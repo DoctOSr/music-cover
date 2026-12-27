@@ -7716,10 +7716,14 @@
       "static 261/261",
       "mixer_shot 265/265"
     ],
-    "updated_at": "2026-12-27 22:57:00",
+    "updated_at": "2026-12-27 23:02:52",
     "incremental_new_checks": 83,
     "incremental_run_checks": 264,
-    "note": "merged = v0.2 baseline 434 checks (git 23eaf8d) + v0.2.1 final run checks (264, replacing same-named baseline checks) -> 517 unique checks; 21 screenshots (01-21)"
+    "note": "merged = v0.2 baseline 434 checks (git 23eaf8d) + v0.2.1 final run checks (264, replacing same-named baseline checks) -> 517 unique checks; 21 screenshots (01-21)",
+    "v0_2_1_results": [
+      "rvc test_12 (54.2s) + test_03/09",
+      "rvc full selftest 12/12 (436.5s, 23:02:27)"
+    ]
   },
   "shot_quality": {
     "03-new-project.png": {

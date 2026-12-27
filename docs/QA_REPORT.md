@@ -52,7 +52,7 @@
 - **失败回退**（`test_v021` 注入 `backend.de_electric.apply_de_electric` 抛错）：转换仍成功、输出保留（1,321,314B/44.1k/14.98s）、结果 `de_electric=false`、`de_electric_segments=0`、**`de_electric_error="去电音失败：RuntimeError: QA injected de_electric failure"`**、job log「警告：去电音失败，已保留原转换结果（…）」；rvc 另验证真实缺解释器/坏解释器（`MUSIC_COVER_DE_ELECTRIC_PYTHON=/bin/false`）路径。
 - **UI**（`v021_flow`）：项目音色页与工具音色页均有「去电音修复 S/SH 电音 · 实验性」复选框，**默认勾选**、badge「已开启 · 默认」；取消勾选 →「已关闭（A/B 对比）」→ 再勾选恢复（A/B 切换 PASS）；「自然（少电音）」预设按钮应用后 `protect=0.5 / index_rate=0.5 / f0=rmvpe / pitch=0`（PASS）；结果 badge/结果区 `去电音 N 段 / 去电音关 / 去电音失败 · 已回退`（`05`/`16` 截图；frontend mock 失败回退 `.de-result.warn` + toast 28 断言 PASS）；无缩放/模糊回归由 `final_shots` 124 项（no blur/backdrop/zoom=1/min font≥11）覆盖。
 - 实现/合规：`backend/de_electric.py` 适配 `third_party/RVC_natural-sibilant_transplant.py`（MIT，LICENSE 保留于 `third_party/RVC_natural-LICENSE`，已在 `docs/DE_ELECTRIC.md` 注明）；TASKS 仍 9 项（未新增任务类型）；`HEAVY_TASKS` 行为不变。
-- 回归：rvc `test_12_de_electric_and_voice_naming` PASS 54.2s（含 default/true/fail、convert_file 与项目 convert、时长/采样率/声道/样本数一致、差异、helper 边界）；rvc `test_03`/`test_09` PASS（73.8s）；**rvc full selftest（test_rvc 01–12，约 10–11 分钟）在报告定稿时仍在运行（22:54:35 起，06 训练中），完整结果由 rvc 另报 lead**；QA 独立证据为 `test_v021` 5/5 + 真实 Electron flow。
+- 回归：rvc `test_12_de_electric_and_voice_naming` PASS 54.2s（含 default/true/fail、convert_file 与项目 convert、时长/采样率/声道/样本数一致、差异、helper 边界）；rvc `test_03`/`test_09` PASS（73.8s）；**rvc full selftest（test_rvc 01–12）已于 23:02:27 全绿：12/12 PASS（436.5s，EXIT=0，`/tmp/rvc_v021_full.log`，evidence `/tmp/music-cover-rvc-full21/evidence/`）**：test_03 convert 9.71s→label=`test01`；test_06 train 10ep 201.49s→label=`测试小模型`；test_09 convert_file 5.65s label=`test01`；test_10 files 49.69s；test_11 import 11.02s→label=`导入音色A`/`myvoice`；test_12：convert_file 默认 5.39s（de=false/无 segments）→ true 6.36s（`segments=2`、时长一致、maxdiff 0.546/rmsdiff 0.0446）→ fail 5.40s（false/error/保留原转换/日志 warning）；项目 convert true/default/fail 同理；helper 边界全过。QA 独立证据为 `test_v021` 5/5 + 真实 Electron flow。
 - 局限（详见 `docs/DE_ELECTRIC.md` §4）：仅修复长 S/SH 擦音高频“电音”，不能消除模型/训练数据导致的整体机械感；无该片段时无效果；主观听感未纳入自动化。
 
 ### 0.1.3 ③ 应用名 = MusicCover Studio（dev vs 打包）
@@ -74,7 +74,8 @@
 | `test_v021`（命名/de_electric/失败回退/旧数据） | ✅ PASS 5/5（67.0s） | `/tmp/music-cover-qa/logs/v021.log`、`v021/evidence/v021_evidence.json` |
 | `test_v021_assets`（图标/应用名静态） | ✅ PASS 5/5（0.04s） | `/tmp/music-cover-qa/logs/v021_assets.log` |
 | `v02_import_model`（受影响模块回归） | ✅ PASS 4/4（62.4s） | `/tmp/music-cover-qa/logs/v02_import_model.log` |
-| `rvc` 定向（test_12 + test_03/09） | ✅ PASS 54.2s / 73.8s | `/tmp/rvc_v021_t12b.log`、`/tmp/rvc_v021_t03_09.log`；full selftest 01–12 报告定稿时运行中（rvc 另报） |
+| `rvc` 定向（test_12 + test_03/09） | ✅ PASS 54.2s / 73.8s | `/tmp/rvc_v021_t12b.log`、`/tmp/rvc_v021_t03_09.log` |
+| `test_rvc` full selftest 01–12（rvc 独立） | ✅ **12/12 PASS**（436.5s，23:02:27，EXIT=0） | `/tmp/rvc_v021_full.log`、`/tmp/music-cover-rvc-full21/evidence/`（含 train 10ep 201.49s、import 11.02s、de_electric 全链路与 helper 边界） |
 | `v021_flow`（最终 dist，真实引擎） | ✅ **60/60**（74.06s；首跑 22:49 候选版 60/60/70.56s） | `run_v021_flow_final2.log`、`ui_electron_report.json#modes.v021_flow`；新建项目拖 15s→自动分离→预设+de_electric→convert（segments=1）→混音标题 test01→导出 WAV 15.0s/44.1k/2ch→工具音色 A/B+预设+convert_file（label=test01, de=true, 11.98s/44.1k）→设置；5 张图 |
 | `final_shots`（legacy 旧数据 + 1280×800 + 新图标） | ✅ 124/124 | `14-1280x800.png`：Master/全部通道条在视口内、无横向滚动、无 `→`；legacy 标题=`test01`；01/02/14/17 重拍 |
 | `desktop`（可见窗口 + 菜单栏对照） | ✅ 131/131 | `13-window-desktop.png`（3168×2044）、`21-menubar-dev-electron.png`；dev=Electron（已修正/文档化） |
@@ -96,7 +97,7 @@
 
 1. **dev 模式菜单栏/Dock/切换器仍为 Electron**（bundle 名限制，无法在源码运行修正；已文档化）；打包 app 为 MusicCover Studio。About 面板实际 UI 未截图（dev About 图标=Electron；打包=新图标；`setAboutPanelOptions` 与 info() 字段已核验）。
 2. **de_electric 效果为主观/素材相关**：仅长 S/SH 高频替换；`segments=0` 合法；不能修复模型/训练数据造成的机械感；未做听感 A/B 盲测（仅波形/高频差异与段数可测）。
-3. rvc **full selftest（01–12）报告定稿时仍在跑**（22:54:35 起 06 训练；约 23:05–06 结束，由 rvc 另报）；QA 独立覆盖命名/de_electric/失败回退 + rvc 定向 test_12/test_03/09 PASS。
+3. rvc full selftest（01–12）**已完成并全绿（12/12 PASS，436.5s，23:02:27）**，由 rvc 独立执行（`/tmp/rvc_v021_full.log`），耗时较长未纳入 QA 时间盒；QA 独立覆盖命名/de_electric/失败回退（`test_v021` 5/5 + 真实 Electron flow 60/60）+ rvc 定向 test_12/test_03/09。
 4. **v0.2 长回归链未在 v0.2.1 窗口重跑**（后端未改路径沿用 v0.2 基线 §7）；已跑 `v02_import_model`、`test_packaging`、`v02_visual`、rvc 定向。
 5. 截图 `03/04/07/09/10/15/18` 未重拍（内容未变，页脚 v0.2.0）；`19/20/21` 新图需同步进 README/QUICKSTART/PRODUCT/ACCEPTANCE 索引（PM 负责）。
 6. 机器重启清空 `/tmp/music-cover-qa`：v0.2 raw 证据/归档/QA 资产不在；v0.2 报告与截图在 repo 内保留；旧 0.2.0 dmg/zip hashes 作废（release 仅 0.2.1）。

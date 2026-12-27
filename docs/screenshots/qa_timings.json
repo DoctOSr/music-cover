@@ -200,9 +200,9 @@
       "v02_import_model": "PASS 4/4 62.4s",
       "test_packaging": "PASS 13/13 19.3s",
       "v02_visual": "PASS 7/7",
-      "rvc_test_12": "PASS 54.2s",
+      "rvc_test_12": "PASS 54.2s (segments=2, maxdiff 0.546, rmsdiff 0.0446)",
       "rvc_test_03_09": "PASS 73.8s",
-      "rvc_full_selftest": "running at report time (06 train); rvc reports separately"
+      "rvc_full_selftest": "PASS 12/12 436.5s (23:02:27, /tmp/rvc_v021_full.log, evidence /tmp/music-cover-rvc-full21/evidence)"
     },
     "electron": {
       "v021_flow": "60/60 PASS 74.06s (final dist)",
