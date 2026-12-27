@@ -12,7 +12,7 @@
 
 想做一首 AI 翻唱，通常要拼五六个工具：`.ncm` 解密、UVR 分离、去混响、多人声分离、RVC 训练/推理，最后再到 DAW 里对轨混音——每一步都有独立的安装、路径、参数和报错。
 
-**MusicCover Studio v0.2** 把这些能力收进一个 **Electron 桌面应用**，并把使用方式分成两条主线：
+**MusicCover Studio v0.2.1** 把这些能力收进一个 **Electron 桌面应用**，并把使用方式分成两条主线：
 
 ```
 项目线（完整做一首歌，持久保存）
@@ -27,8 +27,10 @@
 - **跨平台**：macOS（Apple Silicon 实机验证；未签名 dmg 首次打开需右键「打开」）与 Windows 10/11 x64（构建配置/脚本/CI 已提供，**本轮未实机验证**）；Linux 源码可运行但未验证、不提供安装包。
 
 ### 界面预览
+> **v0.2.1 增量（本次用户反馈）**：① 转换轨/转换结果统一以**音色名**（模型名，如 `test01`）命名；② 音色阶段与音色转换新增**去电音修复（S/SH 电音，实验性）**复选框（默认开启、可关）与「**自然（少电音）**」预设（`protect 0.5` / `index_rate 0.5` / `rmvpe`），并给出 A/B 步骤与局限（见 [docs/DE_ELECTRIC.md](docs/DE_ELECTRIC.md)）；③ 菜单栏/关于/打包 Dock/任务栏应用名统一 **MusicCover Studio**（不再显示 Electron）；④ 新**极简石墨图标**（银白 5 栏声波 + 中间一条 Logic 蓝，无圆环/星弧/投影）；⑤ 版本 **0.2.1**，截图由 QA 在最终 dist 重拍后校准。
 
-> 以下为 Electron 应用截图（由 QA 在最终 Logic 风格 dist `index-BiTXgRsq.js` 上重拍；以 [docs/screenshots/](docs/screenshots/) 实际文件与 [docs/QA_REPORT.md](docs/QA_REPORT.md) §11.1 为准；旧 v0.1 与早期多彩版截图已归档替换）。
+
+> 以下为 Electron 应用截图（**v0.2.1 最终 dist `index-C8uay1ls.js` / `style-D20E0S05.css`（22:52，frontend 冻结）**；**QA 已在最终 dist 重拍/新增：最终 21 张 = 01–21**——更新 `01/02/05/06/08/11/12/13/14/16/17`，新增 `19-new-icon.png`（极简图标对照）、`20-menubar-appname.png`（**打包 app** 菜单栏 MusicCover Studio）、`21-menubar-dev-electron.png`（dev 菜单栏仍 Electron 对照）；`03/04/07/09/10/15/18` 沿用 v0.2.0 图（内容未受 v0.2.1 影响，页脚 v0.2.0）；About 面板未截图；清单见 `docs/QA_REPORT.md` §0.1.6/§11.1；旧 v0.1 与早期多彩版截图已归档替换）。
 
 | 首页 | 项目列表 |
 |---|---|
@@ -48,7 +50,11 @@
 | **工具 · 音色转换结果** | **任务中心 / 首启引导等** |
 | ![工具·音色转换结果](docs/screenshots/16-tool-voice-result.png) | 见 `docs/screenshots/`：`12-setup-firstrun.png`、`13-window-desktop.png`、`14-1280x800.png`、`15-task-center.png`、`18-import-model-result.png` 等（QA 最终清单） |
 
-> 截图清单（QA 最终）：`01-home`、`02-projects`、`03-new-project`、`04-project-separate`、`05-project-voice`、`06-project-mixer`、`07-tool-separate`、`08-tool-voice`、`09-tool-train`、`10-tool-mixer`、`11-settings`、`12-setup-firstrun`、`13-window-desktop`、`14-1280x800`、`15-task-center`、`16-tool-voice-result`、`17-import-model-dialog`、`18-import-model-result`；以 `docs/screenshots/` 实际文件与 `docs/QA_REPORT.md` §7 为准。
+> 截图清单：`01-home`、`02-projects`、`03-new-project`、`04-project-separate`、`05-project-voice`、`06-project-mixer`、`07-tool-separate`、`08-tool-voice`、`09-tool-train`、`10-tool-mixer`、`11-settings`、`12-setup-firstrun`、`13-window-desktop`、`14-1280x800`、`15-task-center`、`16-tool-voice-result`、`17-import-model-dialog`、`18-import-model-result`、**`19-new-icon`（极简图标对照）、`20-menubar-appname`（打包菜单栏=MusicCover Studio）、`21-menubar-dev-electron`（dev 菜单栏仍 Electron，限制说明）**；最终 21 张（01–21），以 `docs/screenshots/` 实际文件与 `docs/QA_REPORT.md` §0.1.6 / §11.1 为准。
+>
+> **v0.2.1 极简新图标**（`build/icon.png` 1024 + brand-icon/favicon 512/128/64/32；`19-new-icon.png`）；**菜单栏实测**：`20-menubar-appname.png`（打包 app = `MusicCover Studio 编辑 窗口 帮助`）、`21-menubar-dev-electron.png`（dev 源码运行仍 Electron；见 INSTALL/ELECTRON §8.1）：
+>
+> ![v0.2.1 极简新图标](docs/screenshots/19-new-icon.png)
 
 ### 两条主线一览
 
@@ -61,15 +67,17 @@
 
 ### 功能亮点
 
-- **Electron 桌面体验**：自绘顶栏（mac 红绿灯留白 / Windows 自绘最小化·最大化·关闭）、面包屑、任务中心（运行中角标 + 浮层进度/日志）、引擎状态胶囊、新建项目按钮；深石墨 + 银白声波/音符的新应用图标（Logic 蓝细线点缀）贯穿 Dock/任务栏/界面。
-- **Apple Logic Pro 风格界面**（用户要求改版）：中性深灰面板、扁平控件、细发丝分隔、**单一 Logic 蓝 `#4DA3FF`** 强调、系统字体、紧凑专业；**无紫青渐变/毛玻璃/霓虹**；混音台为 Logic 式**通道条**（M/S、声像、竖直推子、电平条、Master 通道条）；正文最小 11px、100% 缩放、1280×800 可用且无横向滚动。
+- **Electron 桌面体验**：自绘顶栏（mac 红绿灯留白 / Windows 自绘最小化·最大化·关闭）、面包屑、任务中心（运行中角标 + 浮层进度/日志）、引擎状态胶囊、新建项目按钮；**v0.2.1 极简石墨图标**——深石墨圆角底 + 银白 5 栏声波、仅中间一栏 Logic 蓝（无圆环/星弧/蓝弧/投影），贯穿 Dock/任务栏/关于/顶栏/侧边栏；**应用名统一 MusicCover Studio**（**打包 app** 的菜单栏顶层/关于/Dock/任务栏/Info.plist/进程名均为 MusicCover Studio；**源码 dev 运行**时 macOS 菜单栏顶层/Dock/切换器仍显示 Electron（Electron.app bundle 名限制；仅自定义菜单项「关于 MusicCover Studio…」与 About 面板为 MusicCover Studio）；**验收以打包 `.app`/dmg 为准**，见 INSTALL §3.1/ELECTRON §8.1；`20-menubar-appname.png`=打包菜单栏、`21-menubar-dev-electron.png`=dev 对比）。
+- **Apple Logic Pro 风格界面**（用户要求改版）：中性深灰面板、扁平控件、细发丝分隔、**单一 Logic 蓝 `#4DA3FF`** 强调、系统字体、紧凑专业；**无紫青渐变/毛玻璃/霓虹**；混音台为 Logic 式**通道条**（M/S、声像、竖直推子、电平条、Master 通道条；**转换轨标题=音色名**）；正文最小 11px、100% 缩放、1280×800 可用且无横向滚动。
+- **转换轨以音色名命名（v0.2.1）**：项目与工具的转换结果不再显示「人声（已去混响/降噪）→ 模型」这类长源名，而是直接以**音色名（模型名）**显示（如 `test01`、`Naiteiy_tain_mic`）；源人声/保存点/参数放在子标题或来源信息里；旧 workspace 数据（label 含 `→`）自动取箭头后的音色名，无 `model_label` 时回退 `model_id`/「转换轨」；混音通道条/结果列表/选择器统一。
+- **去电音（v0.2.1 新增，实验性）**：项目「音色」阶段与「音色转换」工具的转换面板新增复选框「**去电音修复（S/SH 电音，实验性）**」（**默认开启、可关闭做 A/B**）与「**自然（少电音）**」一键预设（`protect=0.5` / `index_rate=0.5` / `rmvpe` / 变调 0）；只修长 S/SH 擦音的高频电音，**不消除模型/素材本身造成的整体机械感**（模型与素材仍是第一因素）；失败自动回退不影响换声；详见 [docs/DE_ELECTRIC.md](docs/DE_ELECTRIC.md)。
 - **新建项目必须上传原唱**：支持 `.ncm`（自动解密为 mp3、项目名自动取元数据歌名）与 mp3/wav/flac/m4a 等，以及常见视频（mp4/mkv/mov 自动提取音轨）；可改项目名（≤60 字）、预设分离选项、默认创建后自动开始分离并进入项目详情。
 - **项目详情三阶段串联**：分离 → 音色 → 混音，同一页面内切换；项目上下文不丢，任务后台继续。
 - **四个独立工具**：分离台（临时分离，不建项目）、音色转换（上传一段人声直接转换）、人声训练（多文件一键训练 + 保存点试听）、混音台（添加多段音频实时混音导出）。
 - **导入自己的 RVC 模型**：在人声训练模型列表、音色转换工具、项目音色阶段都能点「导入模型」——选 `.pth`（可多个）+ 可选 `.index` + 可选参考音频，导入后即可试听保存点、设为当前、用于转换；同名不可覆盖。
 - **保存点试听/设为当前**：项目「音色」阶段与「音色转换」工具都能试听每个保存点；训练完成的模型自动带 12 秒试听；导入模型可用参考音频/当前人声生成试听；设为当前后全局默认使用。
 - **一键训练**：多段人声素材 → 预处理→提取→训练→索引→每个保存点试听全自动；训练失败保留已生成保存点（标记未完成）。
-- **混音所见即所得**：Web Audio 实时预览；音量/声像/静音/独奏/主音量；默认静音源人声避免与转换轨叠加；导出与监听同口径（WAV 44.1k/16-bit/立体声；MP3 320kbps）。
+- **混音所见即所得**：Web Audio 实时预览；音量/声像/静音/独奏/主音量；默认静音源人声避免与转换轨叠加（**转换轨标题=音色名**）；导出与监听同口径（WAV 44.1k/16-bit/立体声；MP3 320kbps）。
 - **运行环境引导**：无 Python 也能开窗；设置页一键安装/修复运行环境（`run_setup`，约 10–40 分钟，含日志/进度）与一键下载模型（约 1.5 GB）。
 - **失败可读**：任务失败给「发生了什么 + 怎么办」，日志可查，不白屏；退出/关窗会清理子进程（运行任务时请勿关闭应用）。
 - **临时会话可清理**：设置页「清理临时工具项目」/清理缓存；工具页可清空临时结果；不误删持久项目/模型。
@@ -99,14 +107,14 @@
 
 **macOS**
 
-1. 获取构建产物：`release/MusicCover Studio-0.2.0-arm64.dmg`（约 126MB；推荐）或 `...-arm64.zip`（约 113MB）；也可直接运行未打包的 `release/mac-arm64/MusicCover Studio.app`（约 265MB）。构建方式见下「方式三」。**已按最终 dist `index-BiTXgRsq.js`（21:21）重建并验证**：dmg 132,567,935 bytes（约 126 MiB，sha256 `0848c0f2…`；由 `scripts/make_dmg.sh` + `hdiutil` 生成，只读挂载含 app + Applications 软链）；zip 118,524,965 bytes（约 113 MiB，sha256 `6829f84d…`）；`.app` 约 265MB。完整哈希/说明见 `docs/INSTALL.md` §3.1/§7 与 `docs/ELECTRON.md` §12。
+1. 获取构建产物：`release/MusicCover Studio-0.2.1-arm64.dmg`（约 126MB；推荐）或 `...-arm64.zip`（约 113MB）；也可直接运行未打包的 `release/mac-arm64/MusicCover Studio.app`（约 265MB）。构建方式见下「方式三」。**最终产物（v0.2.1，按最终 dist `index-C8uay1ls.js` 重打包；`release/` 仅 0.2.1，旧 0.2.0 已清）**：`MusicCover Studio-0.2.1-arm64.dmg` 131,730,666B / 126 MiB，sha256 `5a56708418437125f799680742b0157e071726891f329e76a48d704e2ce1c982`；`…-0.2.1-arm64.zip` 117,732,109B / 112 MiB，sha256 `999028474855ea5578def77df6c4ee23a37fa29ed0b2c38029e042b8a21a3d51`（dmg 由 `scripts/make_dmg.sh` + `hdiutil` 生成、只读挂载含 app + Applications 软链；实测 DMG 挂载/zip 解压/无 Python 首启 13/13/真实 UI 7 路由/打包 `lsappinfo`=MusicCover Studio）。
 2. 双击 dmg → 把 **MusicCover Studio** 拖入「应用程序」→ 推出 dmg。
 3. 首次打开：因当前构建**未签名/未公证**，系统可能提示「无法验证开发者」→ 在「应用程序」里**右键（Control-点击）应用 → 打开 → 再点打开**；或到「系统设置 → 隐私与安全性」点「仍要打开」。
 4. 首次启动后按界面引导安装运行环境并下载模型（见下「首次启动后」）。
 
 **Windows**
 
-1. 获取 `release/MusicCover Studio-0.2.0-x64-setup.exe`（或 `-x64-win.zip` 免安装版；**本机 mac 不产 Windows 包**，需在 Windows 或 CI 构建）。
+1. 获取 `release/MusicCover Studio-0.2.1-x64-setup.exe`（或 `-x64-win.zip` 免安装版；以实际构建为准；**本机 mac 不产 Windows 包**，需在 Windows 或 CI 构建）。
 2. 运行安装器（NSIS：可选安装目录、创建桌面/开始菜单快捷方式；可设置是否安装后立即运行）；SmartScreen 可能提示未知发布者 → 选择「更多信息 → 仍要运行」。
 3. 首次启动按引导安装运行环境并下载模型。
 > Windows 实机未验证：窗口自绘按钮、安装运行环境（PowerShell 脚本/Applio CUDA/CPU）、路径与杀软兼容等风险见 `docs/INSTALL.md` 与 `docs/QA_REPORT.md`；如遇问题请保留日志反馈。
@@ -161,9 +169,9 @@ npm run dist:mac:dir   # 只出未打包 .app（调试用）
 
 1. **新建项目**：首页/项目列表点「新建项目」（或顶栏按钮）→ **上传原唱**（`.ncm`/mp3/wav/flac 等；可拖拽或选择文件）→ 可改项目名、展开分离选项；保持「创建后自动开始分离」→ 点「创建项目」。
 2. **项目详情 · 分离**：自动跳到项目详情并显示分离进度 → 完成后试听「伴奏」与「人声（已去混响/降噪）」；对唱/多人歌可在分离前勾选「多人声分轨」。
-3. **项目详情 · 音色**：没有可用模型？点「去人声训练」→ 在「人声训练」上传/使用项目人声素材训练（建议 10–30 分钟干净人声）→ 逐个试听保存点 → 设为当前 → 回项目音色阶段；已有模型则直接选模型/保存点（可试听）→ 点「转换为所选音色」。
-4. （可选）**高级参数**：变调（男→女 +12 / 女→男 -12 起步）、索引相似度、清辅音保护、F0（rmvpe/fcpe）；默认即可用。
-5. **项目详情 · 混音**：默认保留「伴奏 + 转换轨」并静音源人声（互斥提示）→ 调音量/声像，用独奏逐轨检查，点击波形跳转。
+3. **项目详情 · 音色**：没有可用模型？点「去人声训练」→ 在「人声训练」上传/使用项目人声素材训练（建议 10–30 分钟干净人声）→ 逐个试听保存点 → 设为当前 → 回项目音色阶段；已有模型则直接选模型/保存点（可试听）→ 转换面板保持「**去电音修复（S/SH 电音，实验性）**」勾选（默认）→ 点「转换为所选音色」。转换完成后转换轨以**音色名**（模型名，如 `test01`）显示。
+4. （可选）**高级参数与去电音**：变调（男→女 +12 / 女→男 -12 起步）、索引相似度、清辅音保护、F0（rmvpe/fcpe）；觉得电音/金属感重先点「**自然（少电音）**」预设（rmvpe + index_rate 0.5 + protect 0.5 + 原调），再按需微调；去电音复选框可关掉做 A/B（详见下文与 [docs/DE_ELECTRIC.md](docs/DE_ELECTRIC.md)）。
+5. **项目详情 · 混音**：默认保留「伴奏 + 转换轨」并静音源人声（互斥提示）→ 转换轨标题即**音色名**（模型名，如 `test01`），便于区分不同模型 → 调音量/声像，用独奏逐轨检查，点击波形跳转。
 6. **导出**：选 WAV（无损）或 MP3（体积小）→ 点「导出混音（WAV/MP3）」→ 完成后点「在 Finder 显示」（Windows 为资源管理器）拿到 `projects/<项目>/exports/mix_<时间戳>.<ext>`。
 7. **（可选）清理**：不需要的项目在项目列表删除（原曲/结果/导出一并删）；临时工具结果在设置页「清理临时工具项目」清理。
 
@@ -183,15 +191,15 @@ npm run dist:mac:dir   # 只出未打包 .app（调试用）
 ### 项目详情 · 三阶段
 
 - **分离**：模型（MDX HQ3 推荐 / Kim Vocal 2 / HP-Karaoke）、去混响、降噪、多人声分轨；进度/阶段/日志；结果卡片（波形/试听/删除）；重新分离需确认（清空旧结果含转换版本）；中间文件自动清理。多人声：对唱/多人→人声 A/B + 合唱/重叠；单人/缺模型自动降级；同时发声的合唱无法拆成两条独立声部（见「合唱/重叠轨」）。
-- **音色**：源人声（人声/人声 A/B/合唱，可多选）→ 模型/保存点（试听/生成试听/设为当前）→ 高级参数 → 转换；同一源+同一模型只保留最新结果（替换），不同模型可并存；无模型空状态引导去「人声训练」；缺引擎/预训练引导设置。
-- **混音**：Logic 通道条——自动载入全部音轨（每轨：轨道名/色点、M/S、声像、竖直推子+电平条、波形、试听/移除/重置）+ Master 输出通道条 + transport bar；有转换轨时默认保留最新转换轨 + 静音源人声（互斥）；导出 WAV/MP3 到项目 `exports/`；导出结果卡可「在 Finder 显示」。
+- **音色**：源人声（人声/人声 A/B/合唱，可多选）→ 模型/保存点（试听/生成试听/设为当前）→ 高级参数 + **去电音修复复选框（默认开启）** +「自然（少电音）」预设 → 转换；**转换轨/结果以音色名（模型名）命名**（如 `test01`；旧数据含 `→` 取箭头后名称，回退 `model_id`/「转换轨」）；同一源+同一模型只保留最新结果（替换），不同模型可并存；无模型空状态引导去「人声训练」；缺引擎/预训练引导设置。
+- **混音**：Logic 通道条——自动载入全部音轨（每轨：轨道名/色点、M/S、声像、竖直推子+电平条、波形、试听/移除/重置）+ Master 输出通道条 + transport bar；**转换轨的轨道名=音色名（模型名，如 `test01`），源人声信息在子标题**（通道条中转换轨按创建时间排列、位置不固定；不同模型以音色名区分）；有转换轨时默认保留最新转换轨 + 静音源人声（互斥）；导出 WAV/MP3 到项目 `exports/`；导出结果卡可「在 Finder 显示」。
 
 ### 四个独立工具
 
 | 工具 | 做什么 | 结果去哪 |
 |---|---|---|
 | **分离台** | 临时分离一首歌（选项同分离）；可重跑/清空；最近临时结果 | 临时项目（`ephemeral`，**不进项目列表**）+ 结果可试听/在 Finder 显示；设置可清理 |
-| **音色转换** | 上传一段人声 + 选模型/保存点（可试听/生成/设为当前）→ 转换为新文件 | `workspace/tools/convert/convert_<时间戳>_<model_slug>.wav`（44.1k 单声道；中文模型名用 `m<hash6>`）；结果卡可试听/在 Finder 显示/「再转换一份（覆盖同路径）」/「清空结果列表」；换模型或保存点再转生成新文件；不建项目 |
+| **音色转换** | 上传一段人声 + 选模型/保存点（可试听/生成/设为当前）→（可勾选「去电音修复」，默认开；可点「自然（少电音）」预设）→ 转换为新文件 | `workspace/tools/convert/convert_<时间戳>_<model_slug>.wav`（44.1k 单声道；中文模型名用 `m<hash6>`）；结果卡标签=**音色名**；可试听/在 Finder 显示/「再转换一份（覆盖同路径）」/「清空结果列表」；换模型或保存点再转生成新文件；不建项目 |
 | **人声训练** | 多文件上传（或从项目预载）→ 一键训练 → 保存点试听/设为当前/删除模型 | 模型进入全局模型列表（项目音色阶段/音色转换可用；持久）；训练集在 `workspace/datasets/<模型名>/` |
 | **混音台** | 添加多段音频 → 实时调音 → 导出 | `workspace/exports/mix_<时间戳>.wav/.mp3`；不写项目 |
 
@@ -250,6 +258,8 @@ npm run dist:mac:dir   # 只出未打包 .app（调试用）
 - 扫描规则：列出 `*_e_*s.pth` 与导入模型里的推理 `.pth`；`G_*.pth`/`D_*.pth` 不列出；按轮次/文件名排序；有 `.index` 支持索引相似度；设置页可查看/打开目录。通过「导入模型」或手动放入的模型，来源显示「导入模型」。
 
 ## 文件保存在哪里
+**转换轨命名与去电音（v0.2.1）**：项目转换轨与工具转换结果以**音色名（模型名）**命名（如 `test01`）；项目混音的通道条标题即音色名，源人声/保存点在子标题。转换面板新增「去电音修复（S/SH 电音，实验性）」复选框（默认开启）与「自然（少电音）」预设；A/B 时先导出/复制首版再关开关重转（同源同模型会替换旧轨；不同模型可并存），或换模型对比。详见 [docs/DE_ELECTRIC.md](docs/DE_ELECTRIC.md)。
+
 
 - **安装包版**：`<userData>/workspace/`、`<userData>/engines/`、`<userData>/logs/`。macOS userData = `~/Library/Application Support/MusicCover Studio/`；Windows = `%APPDATA%\MusicCover Studio\`（以设置页/`docs/ELECTRON.md` 为准）。
 - **源码/dev**：默认 `repo/workspace/`、`repo/engines/`（可用 `MUSIC_COVER_DATA`、`MUSIC_COVER_ENGINES_DIR` 覆盖；本机已有引擎可自动探测）。
@@ -296,7 +306,9 @@ npm run dist:mac:dir   # 只出未打包 .app（调试用）
 - **训练失败/模型还在吗？** 若失败前已生成保存点，会保留（模型标记未完成；当前列表可能未显示徽标，见 PRODUCT §9）；同名重试会覆盖未完成模型；训练集在 `workspace/datasets/<模型名>/` 可手动清理。
 - **怎么导入自己的 RVC 模型？** 人声训练模型列表 / 音色转换 / 项目音色阶段 →「导入模型」→ 选 `.pth`（可多个）+ 可选 `.index` + 可选参考音频 → 导入后即可试听保存点、设为当前、用于转换。同名模型不能覆盖（先删或改名）；损坏/非 RVC/`G_*`/`D_*` 会被拒绝。只能导入自己训练或已获授权的模型。
 - **导入模型提示「模型已存在」/「不是有效的 RVC 模型」？** 前者改个模型名或先删除同名模型；后者确认 `.pth` 是完整的 RVC 推理模型（通常 50MB+，非训练断点/非截断文件、非其他框架格式），换文件重试。
-- **转换出来有电音/破音？** 变调幅度小一点（±12 内逐步试）、索引相似度降到 0.5 左右、清辅音保护调 0.4 附近；检查源人声是否干净。
+- **转换出来有电音/破音/金属感？** ① 先点转换面板的「**自然（少电音）**」预设（`rmvpe` + `index_rate 0.5` + `protect 0.5` + 原调），再按需微调；② 保持「**去电音修复（S/SH 电音，实验性）**」勾选（默认开启）；③ 关掉复选框再转一遍做 **A/B**（同源同模型会替换旧轨：先试听/导出/复制首版，或换一个模型再转使两条并存）；④ 整首都「电」多为模型/训练素材问题：用 40k、10–30 分钟干净干声重训（演示模型 `test01` 是 TTS 合成音训练，不代表正常模型效果）；⑤ 大幅变调会放大伪影。去电音只修长 S/SH 高频，不能消除模型本身的机械感；详见 [docs/DE_ELECTRIC.md](docs/DE_ELECTRIC.md)。
+- **转换轨/转换结果为什么显示 `test01` 而不是「人声 → test01」？** v0.2.1 起转换轨统一以**音色名（模型名）**命名，源人声/保存点信息放在子标题或来源里；旧工作区数据（旧 label 含 `→`）自动取箭头后的音色名，无 `model_label` 时回退 `model_id`/「转换轨」。不同模型可并存，用音色名区分更直观。
+- **菜单栏/Dock 还显示 Electron？** v0.2.1 已修复应用名：**打包 app**（dmg/zip/`.app`）菜单栏顶层 `MusicCover Studio 编辑 窗口 帮助`（`20-menubar-appname.png`）、Dock/切换器/关于/进程名（`lsappinfo`）均为 **MusicCover Studio**；**dev 源码运行**（`npm run electron:dev`，`Electron.app`）系统菜单栏顶层/Dock/切换器/进程名仍显示 Electron（`21-menubar-dev-electron.png`；Electron.app bundle 名限制），仅自定义菜单项（关于 MusicCover Studio…）与 About 面板为 MusicCover Studio——**验收以打包 app 为准**（详见 INSTALL §3.1/ELECTRON §8.1）。应用图标改为**极简石墨**：深石墨圆角底 + 银白 5 栏声波、仅中间一栏 Logic 蓝（无圆环/星弧/蓝弧/投影）；`19-new-icon.png` 为 1024 + brand/favicon 512/128/64/32 对照；Dock/任务栏/关于/顶栏/侧边栏/favicon 同款。
 - **多人声没分开 / 只有一个人声轨？** 可能只检测到 1 位歌手、模型未就绪（已降级）或整首齐唱；重叠/和声可能漏检（实验性能力）。详见下文。
 - **为什么转换轨（单声道）在混音里比原 wav 小约 3 dB？** 转换轨/说话人/合唱轨是单声道，预览与导出都按等功率上混为立体声（每声道 -3 dB）；两者一致。觉得人声偏小可调高约 +3 dB。
 - **导出 MP3 失败？** 需要 FFmpeg；先导 WAV，或按 INSTALL 安装 ffmpeg 并在设置里确认路径。
@@ -342,23 +354,25 @@ npm run dist:mac:dir   # 只出未打包 .app（调试用）
 - 同时发声的合唱不能拆成两人各自独立声部 → 用「合唱/重叠」轨方案（重叠召回有限，实验性）。
 - 只改音色，不改歌词/语言/旋律/节奏/口音；不做自动修音准、作曲作词、MV、多轨录音、专业效果器、多轨剪辑与淡入淡出。
 - 训练不是零样本，效果取决于素材；不支持断点续训/训练中途改参数；v0.2 训练/转换采样率固定 40k，F0 仅 rmvpe/fcpe（32k/48k、swift/crepe 训练列入后续规划）；训练失败保留已生成保存点（标记未完成），同名重试覆盖；训练集保留需手动清理。
-- 混音：转换轨/说话人/合唱轨单声道按等功率上混（-3 dB，预览/导出一致）；导出为硬求和裁剪（无自动限幅，过载会削波）；不提供效果器。
+- 混音：转换轨/说话人/合唱轨单声道按等功率上混（-3 dB，预览/导出一致）；导出为硬求和裁剪（无自动限幅，过载会削波）；不提供效果器。**转换轨以音色名（模型名）命名**（旧数据含 `→` 自动取箭头后名称；回退 `model_id`/「转换轨」）；同源+同模型（换保存点/参数）会替换旧转换轨，不同模型可并存。
+- **去电音（v0.2.1，实验性）**：只修复长 S/SH 擦音（≥80ms 高频）的「电子感」；不消除模型/训练素材造成的整体机械感（模型与素材仍是第一因素）；无 S/SH 片段无影响；方言/特殊唱法可能检测不到片段；效果因歌/模型而异，以主观试听为准；失败自动回退、不影响换声；开关默认开启（后端 API 默认 false）。详见 [docs/DE_ELECTRIC.md](docs/DE_ELECTRIC.md)。
 - 工具页临时会话/目录：分离台临时项目不进项目列表；转换/混音输出不写项目；**设置「清理临时项目」只删临时项目，不删 `tools/convert/`、`exports/`、`uploads/`**（这些需手动清理；缓存用「清理音频缓存」）；输出文件默认保留至手动清理。
 - 导入 RVC 模型：同名不可覆盖；仅接受工作区内文件（应用已暂存）；需与 Applio 推理格式兼容（不做模型格式转换）；`G_*`/`D_*` 断点不作推理模型；`.index` 需与模型配套；仅可导入本人训练或已获明确授权的模型。
 - 不支持网络链接/流媒体/其他 DRM/文件夹直接导入；常见视频（mp4/mkv/mov）会自动提取音轨；超长歌曲/多轨不保证流畅。
-- 界面固定 100% 缩放（不提供界面缩放/大字体模式）；最小字号 11px、1280×800 可用；视觉为 Logic Pro 风格（无渐变/毛玻璃）；若系统显示缩放非 100% 可能影响观感。
+- 界面固定 100% 缩放（不提供界面缩放/大字体模式）；最小字号 11px、1280×800 可用；视觉为 Logic Pro 风格（无渐变/毛玻璃）；若系统显示缩放非 100% 可能影响观感。v0.2.1 图标改为**极简石墨**（银白 5 栏声波 + 中间 Logic 蓝，无圆环/星弧/投影）；应用名：**打包 app** 统一 MusicCover Studio（dev 源码运行菜单栏顶层/Dock/切换器仍显示 Electron，属运行时限制；验收以打包 app 为准，见 ELECTRON §8.1）。
 - Electron 打包版**不内置**运行环境与模型；首次需联网安装与下载（约 10–40 分钟 + 约 1.5 GB）；安装后离线可用。
 - 单实例：重复启动只聚焦已有窗口；不同数据目录多开不推荐（MPS 并发风险）。
 - 运行任务时关闭应用会中断并清理子进程；需要重新开始（已完成产物保留）。
 
 **本轮验证范围**
 
-- ✅ macOS Apple Silicon（M4/16GB）实机：打包 `.app`（约 265MB）/zip（约 113MB）/dmg（约 126MB，`scripts/make_dmg.sh`+`hdiutil`，已挂载验证）已产出（最终 dist `BiTXgRsq`；dmg 132,567,935B/sha256 `0848c0f2…`；zip 118,524,965B/sha256 `6829f84d…`；详见 INSTALL §3.1/ELECTRON §12）；**QA 最终报告 `docs/QA_REPORT.md` 结论 PASS：UI 合并报告 434/434 checks、0 error、18 张最终截图**（含真实 E2E flow 170.92s：项目全流程 + 4 工具 + 导入模型自动试听/UI + 清理 + 退出无残留；另 probe/display/firstrun/lock/desktop/packaged、`test_packaging` 13/13、`v02_visual` 7/7）；**v0.1 回归模块全部在 v0.2 复跑 PASS**：`separate` 5/5（207.6s；首轮 3 FAIL 为旧测试断言 `allowed_top` 未含 `workspace/tools`，修正后通过，非产品回归）、`convert` 6/6、`training` 4/4（334.8s）、`mixer` 6/6、`robustness` 12/12；回归链 745.8s；全曲 279.6s 分离/真实对唱 100s/10–30 分钟训练等长场景沿用 v0.1 基线（`docs/QA_REPORT.md` §7/§10）；Electron dev/打包产物、新导航/顶栏、新建项目（真实 `.ncm`/mp3）、项目详情三阶段、4 工具页、设置、运行环境/依赖引导、v0.1 核心能力回归等——详见 [docs/QA_REPORT.md](docs/QA_REPORT.md)（v0.2 主体）与 `docs/PRODUCT.md` §9.1。
+- ✅ macOS Apple Silicon（M4/16GB）实机（**v0.2.0 基线**）：打包 `.app`（约 265MB）/zip（约 113MB）/dmg（约 126MB，`scripts/make_dmg.sh`+`hdiutil`，已挂载验证）已产出（dist `BiTXgRsq`；dmg 132,567,935B/sha256 `0848c0f2…`；zip 118,524,965B/sha256 `6829f84d…`；v0.2.1 最终：dist `C8uay1ls`/`D20E0S05`、dmg 131,730,666B/sha256 `5a567084…`、zip 117,732,109B/sha256 `99902847…`，详见 INSTALL §3.1/ELECTRON）；**QA 最终报告 `docs/QA_REPORT.md`（v0.2）结论 PASS：UI 合并报告 434/434 checks、0 error、18 张最终截图**（含真实 E2E flow 170.92s：项目全流程 + 4 工具 + 导入模型自动试听/UI + 清理 + 退出无残留；另 probe/display/firstrun/lock/desktop/packaged、`test_packaging` 13/13、`v02_visual` 7/7）；**v0.1 回归模块全部在 v0.2 复跑 PASS**：`separate` 5/5（207.6s；首轮 3 FAIL 为旧测试断言 `allowed_top` 未含 `workspace/tools`，修正后通过，非产品回归）、`convert` 6/6、`training` 4/4（334.8s）、`mixer` 6/6、`robustness` 12/12；回归链 745.8s；全曲 279.6s 分离/真实对唱 100s/10–30 分钟训练等长场景沿用 v0.1 基线（`docs/QA_REPORT.md` §7/§10）；Electron dev/打包产物、新导航/顶栏、新建项目（真实 `.ncm`/mp3）、项目详情三阶段、4 工具页、设置、运行环境/依赖引导、v0.1 核心能力回归等——详见 [docs/QA_REPORT.md](docs/QA_REPORT.md)（v0.2 主体）与 `docs/PRODUCT.md` §9.1。
 - ⚠️ **Windows**：安装包/脚本/CI/自绘窗口按钮均提供并静态审查，**未实机验证**（CI 首次跑通待确认）；CUDA/CPU、路径、杀软/安装器/窗口按钮风险见 INSTALL/QA_REPORT。
 - ⚠️ **打包版从零安装运行环境**（网络/耗时/权限/中文路径）、真实对唱素材质量、长训练/超长音频、多实例 MPS 并发、写入瞬间强杀等：按 QA 报告与 PRODUCT 边界为准，不夸大。
 - ⚠️ **Linux**：源码可运行（自绘按钮）但未验证、无安装包；**Intel Mac**：未验证；**移动端**：不支持。
 - ⚠️ 未签名构建：Gatekeeper/SmartScreen 需手动放行；正式分发建议签名/公证。
 - ⚠️ **视觉改版（Logic Pro 风格）与截图**：逻辑/功能不变，视觉按用户反馈改版（中性深灰、蓝色单强调、通道条混音台、新图标）；最终截图以 QA 重拍 + `docs/screenshots/` 为准；字体清晰度（最小 11px、固定 100% 缩放、无模糊）已纳入验收（ACCEPTANCE N12/N17–N20）。
+- ✅ **v0.2.1 增量验证（QA_REPORT §0.1 结论 PASS；127,148B/22:57:54/0 占位）**：最终 dist `index-C8uay1ls.js`/`style-D20E0S05.css` 上——合并 UI 报告 **517/517**（0 failed/0 JS error、21 图）；`test_v021` 5/5、`test_v021_assets` 5/5、`v021_flow` 60/60（74.06s）、`final_shots` 124/124、`mixer_shot` 265/265、`desktop` 131/131、`packaged` 250/250、`static` 261/261、`test_packaging` 13/13、`v02_import_model` 4/4、`v02_visual` 7/7、rvc 定向 test_12/test_03/09 PASS。**残留/未覆盖**：v0.2 长回归链未在 v0.2.1 窗口重跑（后端未改路径，沿用 v0.2 基线）；rvc full selftest 报告定稿时运行中（rvc 另报）；去电音为实验性（仅长 S/SH 高频；段数/波形差异可测，未做听感盲测）；About 面板未截图；`03/04/07/09/10/15/18` 沿用 v0.2.0 图（页脚 v0.2.0）。详见 `docs/QA_REPORT.md` §0.1.7 与 `docs/REVIEW.md` v0.2.1。
 - 详细实测数据、性能与问题记录见 [docs/QA_REPORT.md](docs/QA_REPORT.md)、[docs/REVIEW.md](docs/REVIEW.md)、[docs/PRODUCT.md §9](docs/PRODUCT.md#9-实测记录与问题建议)。
 
 ---
@@ -370,7 +384,8 @@ npm run dist:mac:dir   # 只出未打包 .app（调试用）
 | [docs/QUICKSTART.md](docs/QUICKSTART.md) | 傻瓜式教程：安装/首启运行环境→新建项目→三阶段→工具页→FAQ | 所有用户（先看这个） |
 | [docs/INSTALL.md](docs/INSTALL.md) | Electron 安装/打包/运行环境安装/数据目录/代理镜像/Windows/排错/卸载（PM 主笔 + infra 技术审改；含用户视角 §10） | 安装/打包/排错 |
 | [docs/ELECTRON.md](docs/ELECTRON.md) | Electron 架构、RPC 协议、路径约定、安全基线、自动化参数、已知限制 | 开发者 / 进阶 |
-| [docs/PRODUCT.md](docs/PRODUCT.md) | v0.2 产品定位、页面规格、工具临时会话、首启引导、限制边界、合规、v0.2 实测 + v0.1 历史 | 用户 / 产品 / 开发 / 测试 |
+| [docs/PRODUCT.md](docs/PRODUCT.md) | v0.2.1 产品定位、页面规格、工具临时会话、首启引导、限制边界、合规、去电音/音色命名、实测 + v0.1 历史 | 用户 / 产品 / 开发 / 测试 |
+| [docs/DE_ELECTRIC.md](docs/DE_ELECTRIC.md) | 去电音（RVC 后「电音/机械感」）调研、实现、自然预设、A/B 步骤与局限 | 想改善电音的用户 / 开发者 |
 | [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) | v0.2 可勾选验收清单（Electron/新 IA/两主线/首启/回归/风险） | 测试 / 验收 |
 | [docs/QA_REPORT.md](docs/QA_REPORT.md) | v0.2 独立测试结果、证据、性能、风险（+ v0.1 历史基线） | 验收 / 维护者 |
 | [docs/REVIEW.md](docs/REVIEW.md) | 开发经理评审：第二部分 v0.2 结论与遗留（+ v0.1 历史） | 维护者 |
@@ -393,7 +408,7 @@ music-cover/
 ├── release/          打包产物（dmg/zip/exe；gitignore，不提交）
 ├── workspace/        运行时数据（默认 dev；gitignore；可用 MUSIC_COVER_DATA 覆盖）
 ├── engines/          运行环境（dev；gitignore；打包版在 userData/engines）
-├── package.json      Electron/脚本/electron-builder 配置（v0.2.0）
+├── package.json      Electron/脚本/electron-builder 配置（v0.2.x）
 ├── .github/workflows CI（macOS + Windows 构建）
 └── README.md / LICENSE
 ```
@@ -433,4 +448,4 @@ npm run dist:mac
 
 ---
 
-*MusicCover Studio v0.2.0 · Electron 桌面版 · 本地优先的 AI 翻唱工作台 · 请合法、合规、尊重版权地使用*
+*MusicCover Studio v0.2.1 · Electron 桌面版 · 本地优先的 AI 翻唱工作台 · 请合法、合规、尊重版权地使用*

@@ -975,7 +975,7 @@ onBeforeUnmount(() => {
 
 .mixer-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 286px;
+  grid-template-columns: minmax(0, 1fr) 270px;
   gap: 10px;
   align-items: start;
 }
@@ -1011,8 +1011,10 @@ onBeforeUnmount(() => {
 }
 
 .channel {
-  flex: 0 0 136px;
-  min-width: 136px;
+  /* v0.2.1: flexible strips so 5 tracks + Master fit fully at 1280×800 (long tone names still wrap to 2 lines). */
+  flex: 1 1 122px;
+  min-width: 122px;
+  max-width: 168px;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -1048,8 +1050,9 @@ onBeforeUnmount(() => {
   background: #2a2a2d;
   border-right: none;
   border-left: 1px solid #4a4a4e;
-  flex-basis: 128px;
-  min-width: 128px;
+  flex: 1 1 108px;
+  min-width: 108px;
+  max-width: 128px;
 }
 
 .ch-top {
@@ -1084,6 +1087,16 @@ onBeforeUnmount(() => {
   line-height: 1.35;
   min-height: 34px;
   word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+/* converted tracks: tone name is the primary identity; long model names (test01 / Naiteiy_*...) wrap cleanly. */
+.channel.is-conv .ch-name {
+  color: #ffffff;
+}
+
+.channel.is-conv .ch-color {
+  box-shadow: 0 0 0 1px rgba(76, 217, 100, 0.35);
 }
 
 .ch-del {
@@ -1109,14 +1122,18 @@ onBeforeUnmount(() => {
   cursor: not-allowed;
 }
 
+/* v0.2.1: converted title = tone name (2 lines); source + checkpoint go on the 2-line subtitle. */
 .ch-sub {
   font-size: 11px;
   color: var(--muted);
   line-height: 1.4;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-height: 15px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  word-break: break-word;
+  min-height: 30px;
 }
 
 .ch-tags {

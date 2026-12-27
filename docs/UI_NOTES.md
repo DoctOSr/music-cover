@@ -1,15 +1,69 @@
-# MusicCover Studio · 前端实现说明（UI Notes · v0.2）
+# MusicCover Studio · 前端实现说明（UI Notes · v0.2.1）
 
 > 归属：frontend（task-9 / task-17）｜对应契约：`docs/CONTRACT_V2.md`（含 §6 Logic Pro 视觉规范、§6.5 模型导入）、`docs/PRODUCT.md`、`docs/ACCEPTANCE.md`
 > 源码：`web/`｜生产构建：`web/dist/`（随仓库提交，**已冻结**）｜Mock 构建：`web/dist-mock/`（gitignore）
-> 最终冻结产物（2026-12-27 21:22）：
-> - `web/dist/index.html`（927 B，sha256 `198ec6c1…`）
-> - `web/dist/assets/index-BiTXgRsq.js`（387,939 B，sha256 `14732c81…8deab4aa060`）
-> - `web/dist/assets/style-Bw2FAmVa.css`（125,824 B，sha256 `9f6c2b05…946f1fb7`）
-> - `web/dist/brand-icon.svg` = `web/public/brand-icon.svg` = `build/brand-icon.svg`（Logic 石墨 + 银白声波 + 蓝弧）；`favicon.svg` 同款。
-> - release：`release/mac-arm64/MusicCover Studio.app/Contents/Resources/app/web/dist/assets/index-BiTXgRsq.js` 与仓库 dist 同 hash；`release/MusicCover Studio-0.2.0-arm64.{dmg,zip}` 21:23 产出。
+> **当前最终冻结产物（v0.2.1，2026-12-27 22:51）**：
+> - `web/dist/index.html`（927 B，sha256 `3162512cbe734e80c26b335412d460475181e298c06eb5a1e15f3e1d60d1fc9d`）
+> - `web/dist/assets/index-C8uay1ls.js`（395,577 B，sha256 `5a4715b5336ef8eb65418c9f98053b53010ca56ab456b16f682cdbf82ada4577`）
+> - `web/dist/assets/style-D20E0S05.css`（129,777 B，sha256 `090df269486bc37d057312d0c37c864b84e7bcbb94eb286eebd07919a49f199d`）
+> - `web/dist/brand-icon.svg`（616 B，md5 `ed5ea1d1…`，极简 5 竖条符号版）= `web/public/brand-icon.svg` = `build/brand-icon.svg`；`web/dist/favicon.svg`（1,014 B，md5 `391a6a46…`，squircle 同款）= `web/public/favicon.svg` = `build/favicon.svg`。
+> - release（infra 已按此 dist 重打并验证）：**`release/MusicCover Studio-0.2.1-arm64.dmg`（131,730,666 B，sha256 `5a567084…`）、`...-arm64.zip`（117,732,109 B，sha256 `99902847…`）**；app 内 dist 与冻结版同 hash（`5a4715b5…`/`090df269…`），旧 0.2.0 包与 22:49 旧构建已清。打包 app 实测 @1280×800：7 路由渲染、无 JS 错误、无横向溢出（5 轨+Master 弹性宽度生效）、无 Python 首启 13/13、顶栏新符号版 brand-icon 正常（截图 `/tmp/mc-preview-v021/`；详见 `docs/ELECTRON.md` §12）。
 >
-> 本文档旧 v0.1（pywebview 六页签 / 深色玻璃拟态 / `#/library` 路由）记录已归档到 git 历史；v0.2 以本文档与源码为准。
+> 历史版本：v0.2.0 冻结于 21:22（`index-BiTXgRsq.js` / `style-Bw2FAmVa.css`）；v0.1（pywebview 六页签 / 深色玻璃拟态 / `#/library`）记录已归档到 git 历史。当前以 v0.2.1 为准（增量见下方「v0.2.1 增量」）。
+
+---
+
+## v0.2.1 增量（音色命名 · 去电音 · 极简图标 · 版本 0.2.1）
+
+> 对应 `docs/CONTRACT_V2.md`（v0.2.1：§5/§6.6/§6.7）、`docs/DE_ELECTRIC.md`；用户反馈：① 混音台/项目/工具里的 converted 轨主标题显示**音色名**；② 增加**去电音修复**（S/SH 电音，实验性，默认开）+「自然（少电音）」预设；③ 新极简图标；④ 版本 0.2.1。
+
+### A. 音色命名（converted 轨主标题 = 音色名）
+
+- **Helpers（`src/lib/derived.ts`）**：`convertedToneName(stem)` = `model_label` 优先，否则 `label`，并去掉旧式 `… → ` 前缀（取最后一个 `→` 之后）；再回退 `model_id` / `'转换轨'`；`convertedCheckpointName(stem, state)` = 保存点 label（按 `model_id/checkpoint_id` 查）；`stemDisplayName(stem)`。
+- **展示位置统一**：
+  - 混音通道条（`mix-inputs.ts` → `MixWorkbench`）：`label` = 音色名；`subtitle` = `由「源人声」转换 · 保存点`；M/S/试听/推子/声像/删除/波形 `aria-label` 与确认弹窗均用音色名；互斥提示中的“较早转换版本”列表也用音色名；通道 `.ch-name` 允许 2 行、`overflow-wrap:anywhere`，`.ch-sub` 2 行显示来源+保存点；**通道条弹性宽度**（`flex:1 1 122px`、Master 108–128px、导出列 270px）→ 1280×800 下 5 轨（伴奏+人声+3 音色）+ Master 全部完整可见且无需横向滚动。
+  - 项目分离阶段 `StemCard`：converted 标题=音色名；子标题 `由「源」转换 · 保存点`；源人声卡片“已生成 N 个转换版本：音色1、音色2”；删除确认/Toast/试听名均用音色名。
+  - 项目音色阶段 `VoiceWorkbench`：转换结果卡 `.conv-label`=音色名（2 行）、子标题=来源+保存点；源人声已转换 chips `→ 音色名`（替代旧 `→ model_label`）；试听/删除 aria-label 用音色名。
+  - 独立音色转换（`VoiceWorkbench` file 模式）：`convert_file` 结果 `label`=音色名；当前结果卡主标题=音色名、副标题 `由「源文件」转换 · 保存点`；历史列表主标题=音色名 + 来源/保存点副行；`ConvertFileResult` 扩展 `source_name/model_label/checkpoint_label/de_electric/de_electric_segments/de_electric_error` 并持久化到 `mc.v02.toolVoice.results`；旧持久化结果（如 `新歌 → test01`）经 `resultTitle()` 剥离箭头显示 `test01`。
+- **旧数据兼容**：真实旧 workspace（`label: "人声（已去混响/降噪） → test01"`, `model_label: "test01"`）与更旧的无 `model_label` 数据（`?legacy=1` mock）均显示 `test01 / Naiteiy_tain_mic / Naiteiy_music_train` 等音色名，不显示箭头长前缀；T18 之后新转换的 `label/model_label` 直接为音色名。
+
+### B. 去电音修复（S/SH 电音，实验性）+「自然（少电音）」预设
+
+- **位置**：`VoiceWorkbench`（项目详情「音色」阶段与独立「音色转换」共用）参数卡内，模型/源选择下方。
+- **复选框**：`aria-label="去电音修复（S/SH 电音，实验性）"`，**默认勾选**；选中显示 badge「已开启 · 默认」，关闭显示「已关闭（A/B 对比）」；`resetParams()` 恢复默认同时重新勾选。提交时 `convert` / `convert_file` 均带 `de_electric: true|false`。
+- **文案（引用 DE_ELECTRIC）**：只修复长 **S/SH** 擦音的高频“电音”——用原始输入真实气声替换转换输出该片段高频，其余保持 RVC 输出、时长不变；**模型与训练素材质量仍是第一因素**；可取消勾选做 A/B；失败保留原始结果并提示；指向 `docs/DE_ELECTRIC.md`。
+- **「自然（少电音）」预设**：参数卡头部按钮（`leaf` 图标）；点击设置 `protect=0.5、index_rate=0.5、f0=rmvpe、pitch=0`（原调），可继续手动微调；命中参数时按钮高亮（`.btn-primary`）并显示 `.preset-note` 说明（提示可关闭去电音做 A/B、或继续降 index_rate/提 protect）。
+- **结果与日志**：
+  - 项目模式：`convert` 结果 `{de_electric, de_electric_segments, de_electric_error?}`；结果区 `.de-result` 横幅显示：`已修复 N 个 S/SH 电音片段` / `未检测到需要修复的长 S/SH 片段（模型与素材质量仍是第一因素）` / `已关闭（A/B 对比）`（`.off`）/ 失败 `.warn`：`未能完成，已保留原始转换结果（error）`；Toast 同样按开/关/0 段/失败（warning）区分。
+  - 文件模式：当前结果卡 `.de-line`（正常/`.off`/`.warn`）+ Toast；历史行 badge：`去电音 N 段` / `去电音关` / `去电音失败 · 已回退`，并在副行显示错误原因；持久化。
+  - 日志：后端/ mock 均写入 `去电音修复：已修复 N 个 S/SH 电音片段…` / `未检测到长 S/SH 片段` / `去电音修复：关闭（A/B 对比）` / `WARNING 去电音修复失败，已保留转换结果：…`。
+  - 失败回退：转换任务仍成功、转换轨/结果保留并高亮；`de_electric=false` + `de_electric_error`；UI warning + toast，不阻断。
+- **字段对齐**：后端 T18 返回 `de_electric`（bool）、`de_electric_segments`（int）、`de_electric_error`（str，失败时），`convert_file` 还返回 `label`（音色名）/`model_label`；前端兼容缺省（无字段时视为未启用，不显示去电信息）。
+- **Mock**：`runConvert` / `runConvertFile` 支持 `de_electric`，结果含 `de_electric/de_electric_segments/de_electric_error` 与仅 mock 的 `applied_params`（便于 E2E 校验参数确实传入）；URL hooks：`?delectric=ok`（默认，模拟修复段数）、`?delectric=none`（0 段）、`?delectric=fail`（失败回退）；`?legacy=1`（旧 label 种子）。
+
+### C. 极简新图标 / 版本 0.2.1
+
+- `web/public/brand-icon.svg`（616 B，仅符号版：5 根圆角竖条、中间 Logic 蓝、透明底；顶栏/侧栏/登录页 `BrandMark` 以 `./brand-icon.svg` 引用）；`web/public/favicon.svg`（1,014 B，squircle+符号同款）；`BrandMark` 内联回退也改为同款极简 5 竖条（石墨 squircle + 4 银白 + 中间蓝），无渐变/圆环/星芒/投影。
+- 版本：`web/package.json` = `0.2.1`；`store.ts` 回退、`SidebarNav`/`SettingsPage` 回退、`App` splash/无桥接说明、`mock-bridge` 的 `state.version`/`ping`/`versions.app` 均 0.2.1；侧栏/设置/关于显示 v0.2.1（真实后端 0.2.1 已核对）。
+- `BrandMark` 顶栏视觉：新图标为无底 5 竖条符号，深色 46px 顶栏上更干净（infra 提供）；如需带 squircle 底可换 `build/icon.svg`（当前保持符号版）。
+
+### D. v0.2.1 测试记录
+
+- **Mock E2E（新增 2 套，共 82 断言全 PASS、零 JS 错误）**：
+  - `/tmp/mc-e2e-v21-project.mjs`（54）：分离/音色/混音标题=音色名、子标题来源+保存点、旧数据 `?legacy=1`（无 model_label 也剥箭头）、去电音默认开/结果段数/日志、自然预设参数实际传入 `convert`、A/B 关闭传 `de_electric:false`、导入第三模型后 3 音色并存且通道可辨/完整显示/aria-label 可区分、按音色名独奏试听、`?delectric=fail` 失败回退（toast+结果区 warn+日志 WARNING+结果保留）、`?delectric=none`（0 段说明）。
+  - `/tmp/mc-e2e-v21-tools.mjs`（28）：独立音色转换标题=音色名+来源副标题、去电音默认开/段数/结果卡/历史 badge、自然预设、A/B 关闭、旧持久化结果 `新歌 → test01` 回退 `test01`、`?delectric=fail` 失败回退、v0.2.1 版本、新图标、其余工具/设置冒烟。
+- **真实 Electron 只读冒烟（`/tmp/mc-electron-v21.js`，隔离 workspace 副本，真实后端 0.2.1，真实项目「庐州月」3 音色）**：**40 断言全 PASS** —— 混音通道 `伴奏 / 人声（已去混响/降噪）/ test01 / Naiteiy_tain_mic / Naiteiy_music_train / Master`；三个音色标题 2 行内完整显示；5 轨+Master 在 1280×800 完整可见、无横向滚动（`channelsW=740, scrollW=738, masterRight=975 ≤ chRight=976`）；子标题 `由「人声（已去混响/降噪）」转换 · 第 2 轮 · step 12 / nnaiteiy_mic / naiteiy_best`；音色阶段结果卡标题=三个音色名；去电音默认开、预设（.75/.33 → .5/.5/rmvpe/0）、A/B 勾选切换；版本 v0.2.1、新图标、设置 4 引擎卡；无 JS/CSP 错误。截图：`/tmp/mc-fe-electron-shots-v21/fe-v21-01-mixer-tone-titles.png`、`fe-v21-02-voice-de-electric.png`。
+- **QA**：v0.2.1 真实 flow 首跑 55/56（唯一 FAIL 为 QA 断言误设 12s 素材须 segments>0；后端 15s 素材实测 segments=1，非产品问题）；de_electric 默认开/预设/A-B/convert+convert_file/结果 badge/通道标题=test01/旧标签回退/0 JS error 均通过；QA 将按最终 dist `C8uay1ls` 重跑+重拍。
+- **devmgr**：既有核验通过（音色名/旧数据回退/预设/以 `/bin/false` 注入失败 → toast/结果卡/badge 回退）；指出 22:50 包内 `Ca3uuUQY` 已过期，须按 `C8uay1ls` 重打。
+- **v0.2.0 回归**：本次增量只改展示与转换参数；v0.2.0 的 294 断言覆盖的功能路径（新建/分离/转换/混音导出/工具/设置/场景）未改结构；v0.2.1 E2E 已覆盖其关键路径（导入模型、转换、通道条、试听、A/B、设置、版本、图标）。
+
+### E. v0.2.1 新增选择器/文案（QA 速查）
+
+- 去电音复选框：`.de-toggle input`（`aria-label="去电音修复（S/SH 电音，实验性）"`，默认 checked）；badge `.de-toggle .badge-accent`（已开启 · 默认）/ `.badge-neutral`（已关闭（A/B 对比））；提示 `.de-desc`。
+- 预设按钮：文案含 `自然（少电音）`（`.btn-primary` 表示已应用）；说明 `.preset-note`；输入 `#vw-pitch/#vw-index/#vw-protect/#vw-f0`。
+- 项目结果横幅：`.de-result`（`.warn` 失败 / `.off` 关闭）；文件结果卡：`.de-line`（`.warn`/`.off`）；历史 badge 文案：`去电音 N 段` / `去电音关` / `去电音失败 · 已回退`。
+- 混音通道：`.channel-strip .ch-name`（音色名，2 行）、`.ch-sub`（`由「…」转换 · <保存点>`）；M/S/试听/推子/声像 `aria-label` 使用音色名（`静音 test01`/`取消静音 星野 · 温柔女声`/`独奏试听 Naiteiy_tain_mic`/`Naiteiy_music_train 音量（dB）` 等；具体为 `静音` 或 `取消静音` 取决于默认静音状态）；通道顺序：`伴奏`、`人声…`、音色轨（按 `created_at`，**不要写死音色顺序**）、`Master`。
+- 版本/图标：`.sb-ver` = `v0.2.1`；`.tb-brand .brand-img` src `./brand-icon.svg`；设置关于 `v0.2.1`。
 
 ---
 

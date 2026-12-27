@@ -27,8 +27,10 @@ import { routePath } from '@/lib/router'
 import { confirmDialog } from '@/lib/confirm'
 import {
   activeCheckpoint,
+  convertedCheckpointName,
   convertedStems as convertedOfProject,
   convertedSourceIds,
+  convertedToneName,
   findCheckpoint,
   findModel,
   findStem,
@@ -111,11 +113,82 @@ watch(
   { immediate: true },
 )
 
+/* v0.2.1 de-electric (docs/DE_ELECTRIC.md): default ON; pass `de_electric` to convert / convert_file. */
+const deElectric = ref(true)
+interface DeResultInfo {
+  enabled: boolean
+  segments: number
+  error: string
+  mode: 'project' | 'file'
+  modelName: string
+}
+const deResult = ref<DeResultInfo | null>(null)
+let pendingFileMeta = { source: '', model: '', cp: '' }
+
+/** 「自然（少电音）」preset: protect 0.5 · index_rate 0.5 · rmvpe · 原调 (can still be tweaked manually). */
+const presetActive = computed(
+  () =>
+    params.f0_method === 'rmvpe' &&
+    Math.abs(params.index_rate - 0.5) < 0.005 &&
+    Math.abs(params.protect - 0.5) < 0.005 &&
+    Math.round(params.pitch) === 0,
+)
+
+function applyNaturalPreset(): void {
+  if (busy.value) return
+  params.pitch = 0
+  params.index_rate = 0.5
+  params.protect = 0.5
+  params.f0_method = 'rmvpe'
+  toast.success('已应用「自然（少电音）」预设', 'protect 0.5 · index_rate 0.5 · rmvpe · 原调；可继续手动微调，或关闭去电音修复做 A/B')
+}
+
 function resetParams(): void {
   params.pitch = 0
   params.index_rate = 0.75
   params.protect = 0.33
   params.f0_method = 'rmvpe'
+  deElectric.value = true
+}
+
+/** Parse de-electric result fields (new backend; old backend omits them → treated as off/unknown). */
+function parseDeResult(res: Record<string, unknown>): { enabled: boolean; segments: number; error: string } {
+  const err = typeof res.de_electric_error === 'string' ? res.de_electric_error.trim() : ''
+  const enabled = res.de_electric === true
+  const segs = Number(res.de_electric_segments)
+  return { enabled, segments: Number.isFinite(segs) ? Math.max(0, Math.round(segs)) : 0, error: err }
+}
+
+function deDetailText(info: { enabled: boolean; segments: number; error: string }): string {
+  if (info.error) return `去电音修复失败，已保留转换结果：${info.error}`
+  if (!info.enabled) return '去电音修复已关闭（A/B 对比）'
+  if (info.segments > 0) return `去电音修复：已修复 ${info.segments} 个 S/SH 电音片段`
+  return '去电音修复：未检测到长 S/SH 片段（模型与素材质量仍是第一因素）'
+}
+
+/** Display title for convert_file results: backend label is the tone name; old "源 → 音色" labels are stripped. */
+function resultTitle(r: { label?: string; model_label?: string } | null | undefined): string {
+  if (!r) return '转换结果'
+  return convertedToneName({ kind: 'converted', label: r.label || '', model_label: r.model_label || '' }) || '转换结果'
+}
+
+function resultDeText(r: ConvertFileResult | null | undefined): string {
+  if (!r) return ''
+  if (r.de_electric_error) return `去电音修复失败，已保留转换结果：${r.de_electric_error}`
+  if (r.de_electric === false) return '去电音修复：已关闭（A/B 对比）'
+  if (r.de_electric === true) {
+    return (r.de_electric_segments || 0) > 0
+      ? `去电音修复：已修复 ${r.de_electric_segments} 个 S/SH 电音片段`
+      : '去电音修复：未检测到长 S/SH 片段（模型/素材仍是第一因素）'
+  }
+  return ''
+}
+
+function resultSourceText(r: ConvertFileResult | null | undefined): string {
+  if (!r) return ''
+  const src = r.source_name || sourceName.value || '上传人声'
+  const parts = [r.checkpoint_label || ''].filter(Boolean)
+  return `由「${src}」转换${parts.length ? ' · ' + parts.join(' · ') : ''}`
 }
 
 /* ------------------------------------------------------------ project mode: sources */
@@ -150,6 +223,7 @@ watch(pid, (id, old) => {
   if (old && id !== old) {
     stopAudition()
     highlightIds.value = []
+    deResult.value = null
     selection.value = null
   }
 })
@@ -180,10 +254,8 @@ function convertedWithSelection(stem: Stem): Stem | null {
 
 function relationOf(stem: Stem): string {
   const src = findStem(props.project, stem.source_stem_id)
-  const m = findModel(state.value, stem.model_id)
-  const cp = findCheckpoint(m, stem.checkpoint_id)
-  const parts = [stem.model_label || m?.name || '', cp?.label || ''].filter(Boolean)
-  return `由「${src?.label || '源人声已删除'}」转换${parts.length ? ' · ' + parts.join(' · ') : ''}`
+  const cp = convertedCheckpointName(stem, state.value)
+  return `由「${src?.label || '源人声已删除'}」转换${cp ? ' · ' + cp : ''}`
 }
 
 function sourceKey(stem: Stem): string {
@@ -227,6 +299,7 @@ function setSource(path: string): void {
   sourceName.value = baseNameOf(path) || fileNameOf(path) || '人声文件'
   currentResult.value = null
   highlightFile.value = ''
+  deResult.value = null
   stopAudition()
 }
 
@@ -248,6 +321,7 @@ function clearSource(): void {
   sourcePath.value = ''
   sourceName.value = ''
   sourceUrl.value = ''
+  deResult.value = null
 }
 
 function playSourceFile(): void {
@@ -264,11 +338,21 @@ const sourceFilePaused = computed(() => isAuditionPaused(fileSourceKey.value))
 const convertRunner = useTaskRunner({
   task: 'convert',
   onDone(job) {
-    const res = (job.result || {}) as { converted_stem_ids?: string[] }
+    const res = (job.result || {}) as Record<string, unknown> & { converted_stem_ids?: string[] }
     const ids = Array.isArray(res.converted_stem_ids) ? res.converted_stem_ids : []
+    const de = parseDeResult(res)
     highlightIds.value = ids
+    deResult.value = { ...de, mode: 'project', modelName: selectedModel.value?.name || '' }
     const n = ids.length || selectedStems.value.length
-    toast.success(`转换完成，已生成 ${n} 个转换版本`, '已自动加入当前项目；可试听或去混音台导出')
+    if (de.error) {
+      toast.warning(`转换完成，已生成 ${n} 个转换版本，但去电音修复失败`, `已保留原始转换结果：${de.error}`)
+    } else if (!de.enabled) {
+      toast.success(`转换完成，已生成 ${n} 个转换版本`, '去电音修复已关闭（A/B 对比）；可试听或去混音台导出')
+    } else if (de.segments > 0) {
+      toast.success(`转换完成，已生成 ${n} 个转换版本`, `去电音修复：已修复 ${de.segments} 个 S/SH 电音片段；可试听或去混音台导出`)
+    } else {
+      toast.success(`转换完成，已生成 ${n} 个转换版本`, '去电音修复：未检测到长 S/SH 片段（模型/素材仍是第一因素）')
+    }
     void nextTick(() => resultsRef.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
   },
 })
@@ -276,23 +360,36 @@ const convertRunner = useTaskRunner({
 const fileRunner = useTaskRunner({
   task: 'convert_file',
   onDone(job) {
-    const res = (job.result || {}) as { path?: string; rel?: string; duration?: number; label?: string }
+    const res = (job.result || {}) as Record<string, unknown> & { path?: string; rel?: string; duration?: number; label?: string }
     if (!res.path) {
       toast.info('转换任务完成，但未返回结果路径', '请展开任务中心日志查看')
       return
     }
+    const de = parseDeResult(res)
+    const modelName = pendingFileMeta.model || selectedModel.value?.name || ''
+    const cpLabel = pendingFileMeta.cp || selectedCheckpoint.value?.label || ''
+    const sourceNameSnap = pendingFileMeta.source || sourceName.value || ''
+    const rawLabel = typeof res.label === 'string' && res.label ? res.label : modelName || '转换结果'
     const item: ConvertFileResult = {
       path: res.path,
       rel: res.rel,
       duration: Number(res.duration) || 0,
-      label: res.label || sourceName.value || '转换结果',
+      label: rawLabel,
+      source_name: sourceNameSnap || undefined,
+      model_label: modelName || undefined,
+      checkpoint_label: cpLabel || undefined,
+      de_electric: de.enabled,
+      de_electric_segments: de.segments,
+      de_electric_error: de.error || undefined,
     }
     currentResult.value = item
     highlightFile.value = item.path
+    deResult.value = { ...de, mode: 'file', modelName }
     // Move to front / dedupe by path.
     results.value = [item, ...results.value.filter((r) => r.path !== item.path)].slice(0, 10)
     saveVoiceResults(results.value)
-    toast.success('音色转换完成', '可试听或在文件夹中显示结果')
+    if (de.error) toast.warning('音色转换完成，但去电音修复失败', `已保留原始转换结果：${de.error}`)
+    else toast.success(`音色转换完成：${resultTitle(item)}`, deDetailText(de))
     void nextTick(() => resultsRef.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
   },
 })
@@ -333,6 +430,7 @@ async function onSubmit(): Promise<void> {
     return
   }
   stopAudition()
+  deResult.value = null
   if (isProject.value) {
     if (!props.project || !selection.value) return
     highlightIds.value = []
@@ -345,10 +443,16 @@ async function onSubmit(): Promise<void> {
       index_rate: Number(params.index_rate.toFixed(2)),
       protect: Number(params.protect.toFixed(2)),
       f0_method: params.f0_method,
+      de_electric: deElectric.value,
     })
   } else {
     if (!selection.value) return
     highlightFile.value = ''
+    pendingFileMeta = {
+      source: sourceName.value,
+      model: selectedModel.value?.name || '',
+      cp: selectedCheckpoint.value?.label || '',
+    }
     await fileRunner.submit({
       path: sourcePath.value,
       model_id: selection.value.modelId,
@@ -357,6 +461,7 @@ async function onSubmit(): Promise<void> {
       index_rate: Number(params.index_rate.toFixed(2)),
       protect: Number(params.protect.toFixed(2)),
       f0_method: params.f0_method,
+      de_electric: deElectric.value,
     })
   }
 }
@@ -368,8 +473,9 @@ async function deleteConverted(stem: Stem): Promise<void> {
     toast.warning('任务运行中，暂不能删除转换版本')
     return
   }
+  const titleName = convertedToneName(stem)
   const ok = await confirmDialog({
-    title: `删除转换版本「${stem.label}」？`,
+    title: `删除转换版本「${titleName}」？`,
     message: '该转换版本会从项目中移除，且无法恢复；源人声不受影响。',
     confirmText: '删除版本',
     danger: true,
@@ -380,7 +486,7 @@ async function deleteConverted(stem: Stem): Promise<void> {
     await call('delete_stem', props.project.id, stem.id)
     await refreshState({ silent: true, force: true })
     highlightIds.value = highlightIds.value.filter((id) => id !== stem.id)
-    toast.success(`已删除「${stem.label}」`)
+    toast.success(`已删除「${titleName}」`)
   } catch {
     /* call() already toasted */
   }
@@ -388,7 +494,7 @@ async function deleteConverted(stem: Stem): Promise<void> {
 
 function playConverted(stem: Stem): void {
   if (!pid.value) return
-  void toggleStemAudition(pid.value, stem.id, stem.label)
+  void toggleStemAudition(pid.value, stem.id, convertedToneName(stem))
 }
 
 function goMixer(): void {
@@ -586,7 +692,7 @@ onMounted(() => {
               <div v-if="convertedFromSource(s).length" class="src-converted">
                 <AppIcon name="sparkles" :size="12" />
                 <span>已转换：</span>
-                <span v-for="c in convertedFromSource(s)" :key="c.id" class="conv-chip">→ {{ c.model_label || c.label }}</span>
+                <span v-for="c in convertedFromSource(s)" :key="c.id" class="conv-chip" :title="convertedToneName(c)">→ {{ convertedToneName(c) }}</span>
                 <span v-if="convertedWithSelection(s)" class="badge badge-warn">当前选择已转换，重复转换将替换</span>
               </div>
             </div>
@@ -656,9 +762,26 @@ onMounted(() => {
               <div class="eyebrow">STEP 3 · 参数与转换</div>
               <div class="page-section-title"><AppIcon name="sliders" :size="16" /> 调整参数并转换</div>
             </div>
-            <button type="button" class="btn btn-sm btn-ghost" :disabled="busy" @click="resetParams">
-              <AppIcon name="refresh" :size="12" /> 恢复默认
-            </button>
+            <div class="row-wrap" style="gap: 5px">
+              <button
+                type="button"
+                class="btn btn-sm"
+                :class="{ 'btn-primary': presetActive }"
+                :disabled="busy"
+                title="自然（少电音）预设：protect 0.5 · index_rate 0.5 · rmvpe · 原调（应用后仍可手动微调）"
+                @click="applyNaturalPreset"
+              >
+                <AppIcon name="leaf" :size="13" /> 自然（少电音）
+              </button>
+              <button type="button" class="btn btn-sm btn-ghost" :disabled="busy" @click="resetParams">
+                <AppIcon name="refresh" :size="12" /> 恢复默认
+              </button>
+            </div>
+          </div>
+
+          <div v-if="presetActive" class="preset-note">
+            <AppIcon name="leaf" :size="13" />
+            <span>已应用「自然（少电音）」预设：<b>protect 0.5 · index_rate 0.5 · rmvpe · 原调</b>。可继续手动微调；若仍觉金属感，可关闭下方去电音修复做 A/B 对比，或降低 index_rate / 提高 protect（见 docs/DE_ELECTRIC.md）。</span>
           </div>
 
           <div class="params-grid">
@@ -739,6 +862,26 @@ onMounted(() => {
               <div class="field-hint">rmvpe 最稳、推荐；fcpe 更快、占用低。当前版本仅支持 rmvpe / fcpe。</div>
             </div>
           </div>
+
+          <label class="de-toggle" :class="{ disabled: busy }">
+            <input
+              type="checkbox"
+              :checked="deElectric"
+              :disabled="busy"
+              aria-label="去电音修复（S/SH 电音，实验性）"
+              @change="deElectric = ($event.target as HTMLInputElement).checked"
+            />
+            <span class="de-body">
+              <span class="de-title-row">
+                <span class="de-title"><AppIcon name="sparkles" :size="13" /> 去电音修复 <span class="de-sub">S/SH 电音 · 实验性</span></span>
+                <span class="badge" :class="deElectric ? 'badge-accent' : 'badge-neutral'">{{ deElectric ? '已开启 · 默认' : '已关闭（A/B 对比）' }}</span>
+              </span>
+              <span class="de-desc">
+                只修复长 <b>S/SH</b> 擦音的高频“电音”：在这些片段用<strong>原始输入的真实气声</strong>替换转换输出的高频，其余保持 RVC 输出、时长不变。
+                模型与训练素材质量仍是第一因素（详见 <code class="inline-code">docs/DE_ELECTRIC.md</code>）；可取消勾选做 A/B 对比；失败时会保留转换结果并提示。
+              </span>
+            </span>
+          </label>
 
           <div v-if="selection && selectedModel && selectedCheckpoint" class="wb-selection">
             <AppIcon name="check" :size="13" />
@@ -850,6 +993,17 @@ onMounted(() => {
           </button>
         </div>
       </div>
+      <div v-if="deResult && deResult.mode === 'project'" class="de-result" :class="{ warn: !!deResult.error, off: !deResult.enabled }">
+        <AppIcon :name="deResult.error ? 'alert' : deResult.enabled ? 'sparkles' : 'info'" :size="14" />
+        <div class="de-result-body">
+          <b>本次去电音修复</b>
+          <template v-if="deResult.error">：未能完成，已保留原始转换结果（{{ deResult.error }}）</template>
+          <template v-else-if="!deResult.enabled">：已关闭（A/B 对比）</template>
+          <template v-else-if="deResult.segments > 0">：已修复 {{ deResult.segments }} 个 S/SH 电音片段</template>
+          <template v-else>：未检测到需要修复的长 S/SH 片段（模型与素材质量仍是第一因素）</template>
+          <span class="faint"> · 仅修复 S/SH 高频电音；模型/素材仍是第一因素</span>
+        </div>
+      </div>
       <div class="conv-grid">
         <article v-for="c in [...converted].reverse()" :key="c.id" class="conv-card card" :class="{ highlighted: highlightIds.includes(c.id) }">
           <div class="conv-head">
@@ -867,19 +1021,19 @@ onMounted(() => {
                 type="button"
                 class="btn btn-sm"
                 :class="{ 'btn-primary': stemPlaying(c) }"
-                :aria-label="`${stemPlaying(c) ? '暂停' : '试听'} ${c.label}`"
+                :aria-label="`${stemPlaying(c) ? '暂停' : '试听'} ${convertedToneName(c)}`"
                 @click="playConverted(c)"
               >
                 <span v-if="stemLoading(c)" class="spinner" />
                 <AppIcon v-else :name="stemPlaying(c) ? 'pause' : 'play'" :size="12" />
                 {{ stemLoading(c) ? '加载中' : stemPlaying(c) ? '暂停' : stemPaused(c) ? '继续' : '试听' }}
               </button>
-              <button type="button" class="icon-btn danger btn-sm" :disabled="busy" :aria-label="`删除 ${c.label}`" title="删除此转换版本" @click="deleteConverted(c)">
+              <button type="button" class="icon-btn danger btn-sm" :disabled="busy" :aria-label="`删除 ${convertedToneName(c)}`" title="删除此转换版本" @click="deleteConverted(c)">
                 <AppIcon name="trash" :size="14" />
               </button>
             </div>
           </div>
-          <div class="conv-label" :title="c.label">{{ c.label }}</div>
+          <div class="conv-label" :title="convertedToneName(c)">{{ convertedToneName(c) }}</div>
           <Waveform
             :peaks="entries[c.id]?.peaks || []"
             :progress="stemProgress(c)"
@@ -887,7 +1041,7 @@ onMounted(() => {
             :accent="kindMeta('converted').color"
             :accent2="kindMeta('converted').color2"
             :loading="!entries[c.id] || entries[c.id]?.status === 'loading'"
-            :aria-label="`${c.label} 波形`"
+            :aria-label="`${convertedToneName(c)} 波形`"
           />
           <div class="conv-meta">
             <span class="conv-rel"><AppIcon name="link" :size="12" /> {{ relationOf(c) }}</span>
@@ -920,7 +1074,11 @@ onMounted(() => {
               <span class="badge badge-ok">新文件</span>
               <span v-if="currentResult.duration" class="badge badge-neutral">{{ formatDuration(currentResult.duration) }}</span>
             </div>
-            <div class="rc-label">{{ currentResult.label || fileNameOf(currentResult.path) }}</div>
+            <div class="rc-label" :title="resultTitle(currentResult)">{{ resultTitle(currentResult) }}</div>
+            <div class="rc-source">
+              <AppIcon name="link" :size="11" /> {{ resultSourceText(currentResult) }}
+              <span v-if="currentResult.model_label" class="rc-model">· 模型 {{ currentResult.model_label }}</span>
+            </div>
           </div>
           <div class="rc-actions">
             <button
@@ -938,6 +1096,10 @@ onMounted(() => {
               <AppIcon name="folderOpen" :size="13" /> 在 Finder 显示
             </button>
           </div>
+        </div>
+        <div v-if="resultDeText(currentResult)" class="de-line" :class="{ warn: !!currentResult.de_electric_error, off: currentResult.de_electric === false && !currentResult.de_electric_error }">
+          <AppIcon :name="currentResult.de_electric_error ? 'alert' : currentResult.de_electric ? 'sparkles' : 'info'" :size="13" />
+          <span>{{ resultDeText(currentResult) }}<span v-if="currentResult.de_electric && !currentResult.de_electric_error" class="faint"> · 仅修复 S/SH 高频电音；模型/素材仍是第一因素</span></span>
         </div>
         <div class="path-box">
           <div class="path-text">{{ currentResult.path }}</div>
@@ -959,9 +1121,16 @@ onMounted(() => {
             <div class="rc-row-icon"><AppIcon name="fileAudio" :size="15" /></div>
             <div class="rc-row-main">
               <div class="rc-row-title">
-                <span class="rc-row-name">{{ r.label || fileNameOf(r.path) }}</span>
+                <span class="rc-row-name" :title="resultTitle(r)">{{ resultTitle(r) }}</span>
                 <span v-if="r.duration" class="badge badge-neutral">{{ formatDuration(r.duration) }}</span>
+                <span v-if="r.de_electric_error" class="badge badge-warn">去电音失败 · 已回退</span>
+                <span v-else-if="r.de_electric === true && (r.de_electric_segments || 0) > 0" class="badge badge-accent">去电音 {{ r.de_electric_segments }} 段</span>
+                <span v-else-if="r.de_electric === false" class="badge badge-neutral">去电音关</span>
                 <span v-if="currentResult?.path === r.path" class="badge badge-ok">最新</span>
+              </div>
+              <div class="rc-row-sub">
+                <span v-if="r.source_name || r.checkpoint_label">{{ resultSourceText(r) }}</span>
+                <span v-if="r.de_electric_error" class="warn-text"><AppIcon name="alert" :size="11" /> {{ r.de_electric_error }}</span>
               </div>
               <div class="rc-row-path mono" :title="r.path">{{ r.path }}</div>
             </div>
@@ -970,9 +1139,9 @@ onMounted(() => {
                 type="button"
                 class="icon-btn btn-sm"
                 :class="{ accent: filePlaying(r.path) }"
-                :aria-label="`${filePlaying(r.path) ? '暂停' : '试听'} ${r.label || fileNameOf(r.path)}`"
+                :aria-label="`${filePlaying(r.path) ? '暂停' : '试听'} ${resultTitle(r)}`"
                 :title="filePlaying(r.path) ? '暂停' : '试听'"
-                @click="playFileResult(r.path, r.label)"
+                @click="playFileResult(r.path, resultTitle(r))"
               >
                 <span v-if="fileLoading(r.path)" class="spinner" style="width: 11px; height: 11px" />
                 <AppIcon v-else :name="filePlaying(r.path) ? 'pause' : 'play'" :size="12" />
@@ -1626,4 +1795,263 @@ onMounted(() => {
     padding-left: 0;
   }
 }
+
+/* ------------------------------------------------------------ v0.2.1: preset + de-electric */
+
+.preset-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(77, 163, 255, 0.34);
+  background: rgba(77, 163, 255, 0.07);
+  font-size: 11.5px;
+  color: #9ecbff;
+  line-height: 1.55;
+}
+
+.preset-note svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+
+.preset-note b {
+  color: #d6e9ff;
+  font-weight: 600;
+}
+
+.de-toggle {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid #3a3a3d;
+  background: #1f1f21;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.de-toggle:hover:not(.disabled) {
+  border-color: #4a4a4e;
+  background: #212124;
+}
+
+.de-toggle:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.de-toggle.disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.de-toggle input {
+  accent-color: var(--accent);
+  width: 15px;
+  height: 15px;
+  margin: 2px 0 0;
+  flex: none;
+  cursor: pointer;
+}
+
+.de-toggle input:disabled {
+  cursor: not-allowed;
+}
+
+.de-body {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.de-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.de-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.4;
+}
+
+.de-title svg {
+  color: var(--accent);
+}
+
+.de-sub {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.de-desc {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.de-desc b,
+.de-desc strong {
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.de-result {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(77, 163, 255, 0.34);
+  background: rgba(77, 163, 255, 0.07);
+  font-size: 12px;
+  color: #9ecbff;
+  line-height: 1.55;
+  margin-bottom: 9px;
+}
+
+.de-result > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+
+.de-result-body {
+  min-width: 0;
+}
+
+.de-result-body b {
+  color: #d6e9ff;
+  font-weight: 600;
+}
+
+.de-result.off {
+  border-color: #3a3a3d;
+  background: #2a2a2d;
+  color: var(--text-2);
+}
+
+.de-result.off > svg {
+  color: var(--muted);
+}
+
+.de-result.warn {
+  border-color: rgba(255, 179, 0, 0.42);
+  background: rgba(255, 179, 0, 0.08);
+  color: #ffd166;
+}
+
+.de-result.warn > svg {
+  color: var(--warn);
+}
+
+.de-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(77, 163, 255, 0.32);
+  background: rgba(77, 163, 255, 0.06);
+  font-size: 11.5px;
+  color: #9ecbff;
+  line-height: 1.5;
+}
+
+.de-line > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
+}
+
+.de-line.off {
+  border-color: #3a3a3d;
+  background: #1f1f21;
+  color: var(--muted);
+}
+
+.de-line.off > svg {
+  color: var(--muted);
+}
+
+.de-line.warn {
+  border-color: rgba(255, 179, 0, 0.42);
+  background: rgba(255, 179, 0, 0.08);
+  color: #ffd166;
+}
+
+.de-line.warn > svg {
+  color: var(--warn);
+}
+
+.rc-source {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 3px;
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.rc-source svg {
+  color: var(--faint);
+  flex: none;
+}
+
+.rc-model {
+  color: var(--faint);
+}
+
+.rc-row-sub {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.warn-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: #ffd166;
+}
+
+.rc-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.conv-label {
+  white-space: normal;
+  word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.35;
+}
+
 </style>

@@ -14,16 +14,16 @@ const logoSrc = './brand-icon.svg'
 <template>
   <span class="brand-mark" :style="{ width: `${size}px`, height: `${size}px` }">
     <img v-if="!failed" class="brand-img" :src="logoSrc" :alt="alt" draggable="false" @error="failed = true" />
+    <!-- Minimal v0.2.1 mark fallback: graphite squircle + 5 symmetric silver bars, center bar Logic blue (no ring/glow). -->
     <svg v-else viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true">
-      <rect x="2" y="2" width="60" height="60" rx="14" fill="#232326" stroke="#4a4a4e" stroke-width="1.5" />
-      <g fill="#e5e5e7">
-        <rect x="14" y="28" width="4" height="8" rx="2" />
-        <rect x="21" y="20" width="4" height="24" rx="2" />
-        <rect x="28" y="14" width="4" height="36" rx="2" />
-        <rect x="35" y="22" width="4" height="20" rx="2" />
-        <rect x="42" y="27" width="4" height="10" rx="2" />
+      <rect x="1.5" y="1.5" width="61" height="61" rx="14" fill="#2a2a2d" stroke="#4a4a4e" stroke-width="1.5" />
+      <g>
+        <rect x="15" y="27" width="5" height="10" rx="2.5" fill="#e5e5e7" />
+        <rect x="23.5" y="21" width="5" height="22" rx="2.5" fill="#e5e5e7" />
+        <rect x="32" y="14" width="5" height="36" rx="2.5" fill="#4da3ff" />
+        <rect x="40.5" y="21" width="5" height="22" rx="2.5" fill="#e5e5e7" />
+        <rect x="49" y="27" width="5" height="10" rx="2.5" fill="#e5e5e7" />
       </g>
-      <rect x="14" y="49" width="32" height="2" rx="1" fill="#4da3ff" />
     </svg>
   </span>
 </template>

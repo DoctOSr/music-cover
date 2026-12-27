@@ -98,6 +98,12 @@ export function loadVoiceResults(): ConvertFileResult[] {
       rel: typeof r.rel === 'string' ? r.rel : undefined,
       duration: typeof r.duration === 'number' ? r.duration : undefined,
       label: typeof r.label === 'string' ? r.label : undefined,
+      source_name: typeof r.source_name === 'string' ? r.source_name : undefined,
+      model_label: typeof r.model_label === 'string' ? r.model_label : undefined,
+      checkpoint_label: typeof r.checkpoint_label === 'string' ? r.checkpoint_label : undefined,
+      de_electric: typeof r.de_electric === 'boolean' ? r.de_electric : undefined,
+      de_electric_segments: typeof r.de_electric_segments === 'number' ? r.de_electric_segments : undefined,
+      de_electric_error: typeof r.de_electric_error === 'string' ? r.de_electric_error : undefined,
     }))
     .slice(0, 10)
 }

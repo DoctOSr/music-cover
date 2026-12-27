@@ -144,7 +144,7 @@ window.musicCover = {
 
 - `import`：**ephemeral 项目不得改动 `app_state.active_project_id`**（前端也不应对 ephemeral 调 set_active_project）。params 增加 `ephemeral?: bool`（项目写 `"ephemeral": true`，名称可为 "临时 · <name>"）与 `name?: str`（可选的自定义项目名；只传 1 个路径时生效，多路径时忽略）。get_state 返回所有项目（含 ephemeral，前端自行过滤项目列表）；新增 `get_project(id)`、`cleanup_tool_projects()`。
 - `export_mix`：新增 `files: [{"path","gain_db","pan","muted"}]` 模式（与 `tracks` 二选一）；输出到 `WORKSPACE/exports/mix_<ts>.<ext>`，结果 `{rel(相对 workspace), path, duration}`；`tracks` 模式行为不变。
-- `convert_file`：`{"path": "<workspace 内音频>", "model_id", "checkpoint_id", "pitch", "index_rate", "protect", "f0_method"}` → 输出到 `WORKSPACE/tools/convert/convert_<ts>_<slug>.wav`，结果 `{"path": abs, "rel": 相对 workspace, "duration": s, "label": "..."}`；校验路径在工作区内；复用现有转换校验/原子写入；TASKS 中新增 `convert_file`。
+- `convert_file`：`{"path": "<workspace 内音频>", "model_id", "checkpoint_id", "pitch", "index_rate", "protect", "f0_method", "de_electric"?: bool}` → 输出到 `WORKSPACE/tools/convert/convert_<ts>_<slug>.wav`，结果 `{"path": abs, "rel": 相对 workspace, "duration": s, "label": "..."}`；校验路径在工作区内；复用现有转换校验/原子写入；TASKS 中新增 `convert_file`。
 - `train`：来源增加 `files: ["<workspace 内音频路径>", ...]`（与 `sources` 可混用，至少一个）；其余不变。
 - `import_model`（新增，rvc）：把用户自己的 RVC 模型导入模型库。`{"paths": ["<workspace 内 .pth>", ... 1 个或多个],"index_path": "<workspace 内 .index>" | null | "","name": "自定义模型名" | "","reference_path": "<workspace 内参考音频>" | null, "auto_preview": true|false（可选）}`。
   **试听策略**：`auto_preview` 省略时 = 是否给了 `reference_path`；为真则导入后用该参考音频为每个 checkpoint 生成 12s 试听（MPS 调用），false 则轻量导入、试听由前端链式 `preview_checkpoints {model_id, path: reference_path}` 生成；`import_model` 属于 HEAVY_TASKS（与训练/转换串行）。规则：仅接受 workspace 内路径；每个 pth 必须通过 `is_valid_checkpoint_file`；name 为空时取第一个 pth 文件名（去扩展名，可去掉常见的 `_e_...s` 后缀；默认名会做安全处理）；**自定义名字非法（含 `/ \ ..`、以 `.` 开头、`G_`/`D_` 前缀、`.pth/.index` 后缀、Windows 保留名、超长 >64）直接拒绝**（中文错误）；若模型目录已存在则报错“模型已存在”；创建 `rvc_models_dir/<id>/`，按原名复制 pth（重名加后缀）、可选复制 index（保留文件名，`index_rel` 识别）、可选 `reference.wav`；模型来源标记 `source="imported"`，写入 rvc_state；**扫描器需支持导入模型里任意推理 pth**（排除 `G_*`/`D_*`；保存点 label 用文件名主干；保持 `*_e_*s.pth` 旧 label 规则）；结果 `{"model_id","name","checkpoints":[{"id","label","filename"}]}`。`TASKS` 增加 `import_model`。
@@ -187,9 +187,22 @@ window.musicCover = {
 - 图标全部用细线风格（1.5px stroke）同色系；不要彩色 emoji 作为主要图标（可少量保留但统一风格）。
 - 动效：悬停 120–180ms 颜色/亮度变化即可；禁止入场 scale/发光。
 
-### 6.6 应用图标（重做）
-- 深石墨色圆角 squircle（如 #1C1C1E → #2A2A2D 轻微层次，或纯石墨），中间为**银白/浅灰声波或音符**，可加一条 Logic 蓝（#4DA3FF）细线/高光作强调；不要紫青大渐变、不要发光星芒。要求 1024×1024 透明外缘、mac 圆角规范、小尺寸（32/64）仍清晰可辨。
-- 生成 build/icon.png（1024）、build/icon.icns、build/icon.ico，以及 web/public/brand-icon.svg（与图标同款声波/音符 mark，供顶栏/侧边栏）。
+### 6.6 应用图标（v0.2.1 重做：更简约）
+- 用户反馈上一版图标偏复杂/不好看 → 重做为**极简**：
+  - 深石墨色圆角 squircle（纯色或极轻的纵向明暗，不要渐变发光、不要同心圆环、不要星芒、不要蓝色弧形装饰、不要投影）。
+  - 中心只保留一个干净的音乐/声波符号：推荐 **5 根等宽圆角竖条**（中间最高，左右对称递减；统一银白/浅灰，仅中间一根用 Logic 蓝 `#4DA3FF` 做唯一强调色）；或同等的极简“波形/音符”符号。整体一眼可辨，32px 下仍清晰。
+  - 1024×1024，透明外缘，mac 圆角规范（边缘留白 ~10%）。
+- 生成 `build/icon.png`（1024）、`build/icon.icns`、`build/icon.ico`、`build/icon.svg`；`build/brand-icon.svg`、`web/public/brand-icon.svg`、`web/public/favicon.svg` 使用同一极简 mark（小尺寸版可去掉 squircle，仅符号）。
+- **应用名称**：菜单栏 / Dock / 任务栏 / 关于面板必须显示 **MusicCover Studio**（dev 模式也不能显示 Electron）：Electron 主进程 `app.setName('MusicCover Studio')`，macOS 自定义应用菜单首项 label 为 MusicCover Studio（含关于/隐藏/退出），`app.setAboutPanelOptions` 设置应用名；打包 productName/可执行文件名一致。窗口标题保持 `MusicCover Studio` / 路由页标题。
+
+### 6.7 去电音（可选，实验性）
+- 用户要求：RVC 转换后“电音”难免，需要可选的去电音功能。
+- 方案（详见 `docs/DE_ELECTRIC.md`，调研结论）：
+  1. **参数预设**：`protect` 0.5、`index_rate` 0.5、`f0=rmvpe`、避免极端变调/自动修音；前端提供「自然（少电音）」一键预设。
+  2. **S/SH 电音修复后处理**（默认接入）：参考 `yurij-maruda/RVC_natural` 的 sibilant-transplant（MIT），在长 S/SH 段把转换输出的高频替换为原始输入的真实气声，保持时长/采样率；作为 `convert`/`convert_file` 的可选 `de_electric` 开关；UI 复选框默认开启并标注“实验性”，可关闭 A/B。
+  3. 调研但本轮不默认接入：`0xcjy/uv-mel-residual-repair`（清辅音 Mel 残差修复，需要额外 ONNX 权重）、VoiceFixer/Resemble-Enhance（通用语音修复，可能改变音色/音质）；文档说明后续可加。
+- **显式口径**：后端 `convert`/`convert_file` 的 `de_electric` 默认 `false`（省略不启用，`false` 与旧输出一致）；UI 复选框默认勾选并显式传 `true`（可关 A/B）；失败时保留转换结果并回填 `de_electric=false` + `de_electric_error`（job 日志 warning）；成功回填 `de_electric=true` + `de_electric_segments`。
+- 说明与限制：仅修复这一类电音/气声伪影，不能消除训练数据/模型本身导致的机械感；模型质量与素材仍是第一因素；若原始素材中检测不到长 S/SH（如纯元音片段），segments 可为 0，不视为失败。
 
 ## 6.5 RVC 模型导入（用户补充需求）
 

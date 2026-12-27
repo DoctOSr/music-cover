@@ -196,7 +196,16 @@ export interface ConvertFileResult {
   path: string
   rel?: string
   duration?: number
+  /** v0.2.1: tone name (backend `convert_file` result label); old results may contain "源 → 音色". */
   label?: string
+  /** Source vocal display name (for secondary line, not the main title). */
+  source_name?: string
+  model_label?: string
+  checkpoint_label?: string
+  /** v0.2.1 de-electric post-processing info. */
+  de_electric?: boolean
+  de_electric_segments?: number
+  de_electric_error?: string
 }
 
 export interface CleanupResult {

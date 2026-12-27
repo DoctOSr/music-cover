@@ -6,6 +6,7 @@
  *  1) 用 require('electron') 找到已安装的 Electron 可执行文件；
  *  2) 清除 ELECTRON_RUN_AS_NODE（某些 Node 环境/DSH/iTerm 集成会设置它，导致 Electron 以 Node 模式运行）；
  *  3) 以仓库根为应用目录启动 Electron，并把多余参数透传给主进程（--test-js/--debug/--headless/--print-runtime...）。
+ *     注意：Electron/Node 会把 `--debug` 当作已废弃的 node --debug 而拒绝（DEP0062）；这里自动映射为 `--mc-debug`。
  *
  * 用法：
  *   npm run electron:dev
@@ -36,7 +37,9 @@ if (typeof electronPath !== 'string' || !electronPath) {
 
 const env = { ...process.env }
 delete env.ELECTRON_RUN_AS_NODE
-const args = [ROOT, ...process.argv.slice(2)]
+// Electron/Node 自身会拒绝 `--debug`（DEP0062，exit 9）；映射为应用层开关 `--mc-debug`。
+const rawArgs = process.argv.slice(2).map((a) => (a === '--debug' ? '--mc-debug' : a))
+const args = [ROOT, ...rawArgs]
 
 const child = spawn(electronPath, args, { stdio: 'inherit', env, windowsHide: false })
 child.on('error', (err) => {

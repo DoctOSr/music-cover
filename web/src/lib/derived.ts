@@ -51,6 +51,35 @@ export function convertedStems(project: Project | null | undefined): Stem[] {
   return (project?.stems || []).filter((s) => s.kind === 'converted')
 }
 
+/** v0.2.1: main title for a converted track = tone name (model_label first; old labels with "源 → 音色" are stripped). */
+export function convertedToneName(
+  stem: { kind?: string | null; label?: string | null; model_label?: string | null; model_id?: string | null } | null | undefined,
+): string {
+  if (!stem) return '转换轨'
+  const clean = (v: string | null | undefined): string => {
+    let t = String(v || '').trim()
+    const arrow = t.lastIndexOf('→')
+    if (arrow >= 0) t = t.slice(arrow + 1).trim()
+    return t
+  }
+  return clean(stem.model_label) || clean(stem.label) || clean(stem.model_id) || '转换轨'
+}
+
+/** Checkpoint label for a stem (from model/checkpoint lookup; falls back to nothing for deleted models). */
+export function convertedCheckpointName(
+  stem: { model_id?: string | null; checkpoint_id?: string | null } | null | undefined,
+  state: AppState | null | undefined,
+): string {
+  const m = findModel(state, stem?.model_id)
+  return findCheckpoint(m, stem?.checkpoint_id)?.label || ''
+}
+
+/** Display title for any stem: converted tracks use the tone name, others keep their own label. */
+export function stemDisplayName(stem: Stem | null | undefined): string {
+  if (!stem) return ''
+  return stem.kind === 'converted' ? convertedToneName(stem) : stem.label || ''
+}
+
 /** All stems that can appear in the mixer. */
 export function mixableStems(project: Project | null | undefined): Stem[] {
   return (project?.stems || []).filter((s) =>

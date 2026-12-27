@@ -173,5 +173,73 @@
       "mixer 6/6",
       "robustness 12/12"
     ]
+  },
+  "v0_2_1": {
+    "window": "2026-12-27 22:42–23:00",
+    "version": "0.2.1",
+    "dist": {
+      "js": "index-C8uay1ls.js",
+      "js_sha256": "5a4715b5336ef8eb65418c…",
+      "css": "style-D20E0S05.css",
+      "css_sha256": "090df269486bc37d0573…",
+      "html_sha256": "3162512cbe734e80c26b…",
+      "frozen_at": "22:51/22:52"
+    },
+    "release": {
+      "app": "release/mac-arm64/MusicCover Studio.app",
+      "dmg": "MusicCover Studio-0.2.1-arm64.dmg",
+      "dmg_bytes": 131730666,
+      "dmg_sha256": "5a56708418437125f799680742b0157e071726891f329e76a48d704e2ce1c982",
+      "zip": "MusicCover Studio-0.2.1-arm64.zip",
+      "zip_bytes": 117732109,
+      "zip_sha256": "999028474855ea5578def77df6c4ee23a37fa29ed0b2c38029e042b8a21a3d51"
+    },
+    "tests": {
+      "test_v021": "PASS 5/5 67.0s",
+      "test_v021_assets": "PASS 5/5 0.04s",
+      "v02_import_model": "PASS 4/4 62.4s",
+      "test_packaging": "PASS 13/13 19.3s",
+      "v02_visual": "PASS 7/7",
+      "rvc_test_12": "PASS 54.2s",
+      "rvc_test_03_09": "PASS 73.8s",
+      "rvc_full_selftest": "running at report time (06 train); rvc reports separately"
+    },
+    "electron": {
+      "v021_flow": "60/60 PASS 74.06s (final dist)",
+      "final_shots": "124/124",
+      "desktop": "131/131",
+      "packaged": "250/250",
+      "static": "261/261",
+      "mixer_shot": "265/265",
+      "merged_report": "517/517 (434 baseline + 83 incremental), 21 screenshots"
+    },
+    "screenshots_reshot": [
+      "01",
+      "02",
+      "05",
+      "06",
+      "08",
+      "11",
+      "12",
+      "13",
+      "14",
+      "16",
+      "17"
+    ],
+    "screenshots_new": [
+      "19-new-icon.png",
+      "20-menubar-appname.png",
+      "21-menubar-dev-electron.png"
+    ],
+    "screenshots_unchanged": [
+      "03",
+      "04",
+      "07",
+      "09",
+      "10",
+      "15",
+      "18"
+    ],
+    "note": "machine reboot cleared /tmp/music-cover-qa (v0.2 raw evidence/archive); v0.2 report/screenshots/report JSON preserved in repo; v0.2.0 release hashes obsolete"
   }
 }

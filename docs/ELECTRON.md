@@ -1,4 +1,4 @@
-# MusicCover Studio · Electron 架构与开发说明（v0.2）
+# MusicCover Studio · Electron 架构与开发说明（v0.2.1）
 
 > 面向开发者、QA 与打包维护者。用户安装步骤见 [INSTALL.md](INSTALL.md)；产品与验收见 [PRODUCT.md](PRODUCT.md)、[ACCEPTANCE.md](ACCEPTANCE.md)。
 > 契约基线：[CONTRACT_V2.md](CONTRACT_V2.md)（增量）+ [CONTRACT.md](CONTRACT.md)（后端任务/数据模型）。
@@ -34,6 +34,7 @@
 要点：
 
 - **没有自建 HTTP 服务、不需要浏览器、不监听本地端口**（v0.1 pywebview 的 `127.0.0.1:42001` 内部服务已随 pywebview 移除；Electron 用 `file://` 加载 `web/dist`，通过 IPC 通信）。
+- **应用身份（v0.2.1）**：`app.setName('MusicCover Studio')`（任何 ready 之前）；macOS 自定义应用菜单（模板首项 `MusicCover Studio` + 关于/隐藏/退出 + 编辑/窗口/帮助），About 面板由 `app.setAboutPanelOptions` 设置应用名/版本/版权；Windows `app.setAppUserModelId('com.naiteiy.musiccover')`。**打包 `.app` 的菜单栏/Dock/切换器/关于/进程名均为 MusicCover Studio**（Info.plist `CFBundleName`=`CFBundleDisplayName`=`CFBundleExecutable`=`MusicCover Studio`）；**dev 系统菜单栏应用菜单标题/Dock/切换器仍显示 Electron**（Electron.app bundle 名决定，无法在源码运行改；自定义菜单子项与 About 面板为 MusicCover Studio）——详见 §8.1。
 - 前端生产构建 `web/dist` 不包含 mock；`web/dist-mock` 仅用于浏览器 mock 演示。
 - `backend/bridge.py` 保留，`rpc_server.py` 直接复用 `Api`；`backend/main.py`（pywebview 入口）已废弃/删除。
 - 关闭窗口 = 退出应用（macOS 同样），**会终止运行中的任务与子进程**；需要保留结果请等任务完成。
@@ -168,9 +169,10 @@ window.musicCover = {
 window.__musicCoverQA = {
   shot(name: string) → Promise<string>,           // 写 PNG 到 --screenshot 目录（否则 userData/screenshots/），返回绝对路径
   resize(width, height) → Promise<{width, height, maximized}>,  // 最小 1120×720，小于则被钳制；同时复位缩放
-  info() → Promise<{                             // 只读诊断（防模糊/布局断言）
+  info() → Promise<{                             // 只读诊断（防模糊/布局/应用名断言）
     zoomFactor, window: {width,height,x,y}, content: {width,height},
     maximized, fullScreen, displayScaleFactor, zoomBlockedCount, lastZoomInput,
+    appName, appVersion, appId, packaged, menuLabels, menuFirstLabel,
     dpr, inner: {width,height}, outer: {width,height}, visualScale
   }>,
   triggerZoom(action: 'in'|'out'|'reset') → Promise<{
@@ -214,6 +216,8 @@ env -u ELECTRON_RUN_AS_NODE "release/mac-arm64/MusicCover Studio.app/Contents/Ma
 ```
 
 > ⚠️ **`ELECTRON_RUN_AS_NODE` 陷阱**：某些 IDE/DSH/Node 集成环境会设置 `ELECTRON_RUN_AS_NODE=1`（甚至其 `node` 包装器会重新注入）。此时直接执行 Electron 二进制或 `node_modules/.bin/electron` 会以 Node 模式运行（`electron --version` 输出 `v24.x` 而非 `v45.8.2`，`app` 未定义）。`npm run electron:dev`（`scripts/launch_electron.mjs`）与 `start_*.{command,bat}` 已处理；**自动化脚本直启 Electron 二进制/打包二进制时请 `env.pop('ELECTRON_RUN_AS_NODE', None)` 或 `env -u ELECTRON_RUN_AS_NODE`**。正式用户从 Finder/开始菜单启动不受影响。
+>
+> ⚠️ **`--debug` 与 Electron 自身冲突（v0.2.1 修复）**：Electron/Node 会把 `--debug` 当作已废弃的 `node --debug` 并拒绝：`electron: [DEP0062]: node --debug and node --debug-brk are invalid`，进程直接退出（code 9），主进程代码不会执行。因此应用层调试开关为 **`--mc-debug`**：`npm run electron:dev -- --debug`、`scripts/start_macos.command`、`scripts/dev_run_macos.sh`、`scripts/start_windows.bat` 会自动把 `--debug` 映射为 `--mc-debug`；**直接执行 Electron 二进制时请传 `--mc-debug`**（或设 `MUSIC_COVER_DEBUG=1`）。
 
 ### 6.2 完整 flag 表
 
@@ -236,7 +240,7 @@ env -u ELECTRON_RUN_AS_NODE "release/mac-arm64/MusicCover Studio.app/Contents/Ma
 | `--setup-args <args>` | 仅 QA 模式下追加给 setup 脚本的参数（等价 `MUSIC_COVER_SETUP_ARGS`；普通模式忽略） |
 | `--print-runtime` | 打印 `runtime_info()` JSON 到 stdout 后退出（只读模式，不取单实例锁、不开窗） |
 | `--app-version` | 打印 `MusicCover Studio <版本>` 后退出（只读模式） |
-| `--debug` | 主进程日志（stdout/stderr）、`rpc_server.py --debug`（异常堆栈）、打开 devtools、菜单加「视图」 |
+| `--debug` / `--mc-debug` | 主进程调试：`[electron]` 日志（stdout/stderr）、`rpc_server.py --debug` 堆栈、打开 devtools、菜单加「视图」、devTools 可用。启动器/启动脚本把 `--debug` 自动映射为 `--mc-debug`；直启 Electron 用 `--mc-debug`（`--debug` 会被 Electron 拒绝，DEP0062）；也可 `MUSIC_COVER_DEBUG=1` |
 
 退出码：`0` 成功/正常退出，以及第二实例被单实例锁拒绝（`app.quit()`，通常无输出）；`1` `--test-js` 失败、页面加载失败或未捕获启动错误；`2` 参数错误（如非法 `--window-size`）或启动脚本找不到 Electron；`3` 缺 `web/dist/index.html`；`4` 当前未使用（保留）。
 
@@ -321,7 +325,7 @@ npm run electron:dev --silent -- --rpc-script /tmp/mock_rpc.py --headless --test
 
 - `webPreferences.zoomFactor: 1`；不设置 `--force-device-scale-factor` / `deviceScaleFactor`，保持系统默认高 DPI。
 - 窗口 `dom-ready` / `did-finish-load` / `did-navigate` / `zoom-changed` 事件与创建后立即调用 `enforceZoom()`：`webContents.setZoomFactor(1)` + `setVisualZoomLevelLimits(1, 1)`（Promise 结果忽略）。
-- `before-input-event` 拦截 Cmd(mac)/Ctrl(win/linux) + `+`、`=`、`-`、`_`、`0`，以及 `code` 为 `Equal/Minus/Digit0/NumpadAdd/NumpadSubtract/Numpad0/NumpadEqual` 的按键：`event.preventDefault()` 并复位缩放（`--debug` 同样拦截）；`0`/`-`/`=` 全部被拦截并复位为 1。
+- `before-input-event` 拦截 Cmd(mac)/Ctrl(win/linux) + `+`、`=`、`-`、`_`、`0`，以及 `code` 为 `Equal/Minus/Digit0/NumpadAdd/NumpadSubtract/Numpad0/NumpadEqual` 的按键：`event.preventDefault()` 并复位缩放（`--mc-debug`/经启动器的 `--debug` 同样拦截）；`0`/`-`/`=` 全部被拦截并复位为 1。
 - `app.commandLine.appendSwitch('disable-pinch')` 禁用双指捏合；`zoom-changed`（滚轮/捏合）复位；菜单无 `zoomIn/zoomOut/resetZoom` 角色；生产关闭 devtools。
 - QA/实测（`--window-size 1280x800 --headless --no-python`）：
   - 初始 `info()`：`zoomFactor:1`、`window/content/inner/outer` 均 1280×800、`dpr:1`、`visualScale:1`、`displayScaleFactor:1`（本机无头显示为 1x）；
@@ -346,7 +350,8 @@ npm run electron:dev --silent -- --rpc-script /tmp/mock_rpc.py --headless --test
 - CSP：生产 `web/index.html` 含  
   `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'`。  
   （`web/dist` 由前端构建带入；dev mock 页不加。）
-- 菜单：macOS 仅 App/编辑/窗口（debug 时加视图）；win/linux 无菜单栏；生产无 Reload/DevTools 入口。
+- 菜单：macOS 自定义应用菜单——模板首项 `MusicCover Studio`（关于/隐藏/隐藏其他/全部显示/退出）+ 编辑 + 窗口 + 帮助（安装指南/架构说明/关于；debug 时加「视图」）；Window 菜单用自定义「缩放窗口」切换最大化，**不挂 `zoomIn/zoomOut/resetZoom` 或 `role:'zoom'`**；win/linux `Menu.setApplicationMenu(null)`（frame:false 自绘标题栏）；生产无 Reload/DevTools 入口。**打包 app 系统菜单栏显示 `MusicCover Studio 编辑 窗口 帮助`；dev 系统菜单栏应用菜单标题仍为 Electron（bundle 名），仅子项/About 为自定义（见 §8.1）**。
+- 应用身份/关于：`app.setName('MusicCover Studio')` 在 ready 前；`app.setAboutPanelOptions({applicationName, applicationVersion, copyright, credits, authors})`；`about` 菜单 role 走该面板；Windows `setAppUserModelId('com.naiteiy.musiccover')`；打包 Info.plist Name/DisplayName/Executable 均为 MusicCover Studio。
 - `shell.openExternal` 仅 http/https；无远程内容加载；应用不加载 `http://` 页面。
 - `--test-js`/`--screenshot`/`--qa`/`--headless` 仅 CLI 生效；生产正常启动不注入 QA 全局。
 
@@ -356,14 +361,33 @@ npm run electron:dev --silent -- --rpc-script /tmp/mock_rpc.py --headless --test
 
 ## 8. 图标与品牌
 
-- 设计（2026-12 按用户反馈改为 **Apple Logic Pro 风格**，覆盖旧紫青渐变版）：深石墨色圆角 squircle（`#3A3A40 → #2A2A2E → #202023 → #161618` 轻微上下层次，无多彩渐变/发光/星芒），中央为**银白/浅灰 5 栏声波**（白 → 银灰金属渐变 + 极细顶部高光 + 克制投影），外加中性灰细环与顶部一段 **Logic 蓝 `#4DA3FF` 弧线**作强调（类似专业音频设备的刻度/电平环）；透明外缘；1024 画布 + 100px 留白 + 连续圆角（macOS squircle 规范）；Windows 同源 ICO；32/64px 下声波仍清晰可辨（已目视检查 32/48/64/96 及顶栏 34px 预览）。
-- 源文件：`build/icon.svg`（应用图标，1024）、`build/brand-icon.svg`（顶栏品牌，128；同款石墨底 + 银白声波 + 蓝弧线，略浅底色以便在 `#2A2A2D` 顶栏上有对比）。
+- 设计（v0.2.1 按用户反馈**再次极简化**，覆盖 2026-12-27 早先的「Logic 蓝弧 + 细环」版与更早的紫青渐变版）：
+  - **深石墨色圆角 squircle**：`#28282C → #1B1B1E` 仅极轻纵向明暗（无发光/无投影/无渐变装饰），约 10% 留白、透明外缘、连续圆角（macOS squircle 规范）。
+  - **中心 5 根等宽圆角竖条**：中间最高、左右对称递减（height 172/300/452/300/172，宽 76、圆角 38，间距 48）；4 根银白 `#EDEEF0`，**仅中间一根 Logic 蓝 `#4DA3FF`**。
+  - 无圆环、无星芒、无蓝弧、无投影、无发光、无渐变装饰；1024 画布；32/64px 目视清晰（已检查 16/24/32/48/64/96/128 与顶栏 28/24/20px 预览）。
+- 源文件：`build/icon.svg`（应用图标，1024）、`build/brand-icon.svg`（品牌小图标，128，**仅符号版**：5 根竖条透明底、无 squircle，供深色顶栏/侧边栏）、`build/favicon.svg`（favicon，128，App 图标同款 squircle+符号，保证浅/深色标签页可辨）。
 - 生成：`npm run build:icons`（`node scripts/build_icons.mjs`，依赖 sharp；macOS 上额外用系统 `iconutil` 生成 icns；非 mac 跳过 icns 并保留已提交文件）。
-  - 输出（新图标）：`build/icon.png`（1024×1024 RGBA，约 111KB）、`build/icon.ico`（16/24/32/48/64/128/256 PNG 条目，约 43KB）、`build/icon.icns`（约 430KB）、`web/public/brand-icon.svg`（由 `build/brand-icon.svg` 复制，约 2.6KB）。
+  - 输出（v0.2.1）：`build/icon.png`（1024×1024 RGBA，21KB）、`build/icon.ico`（16/24/32/48/64/128/256 PNG 条目，9.5KB）、`build/icon.icns`（89KB）、`web/public/brand-icon.svg`（616B，由 `build/brand-icon.svg` 复制）、`web/public/favicon.svg`（1.0KB，由 `build/favicon.svg` 复制）。
   - 校验：`node scripts/build_icons.mjs --check`。
-- 应用图标接入：electron-builder `mac.icon`/`win.icon`/`dmg.icon`；开发模式 `app.dock.setIcon(build/icon.png)`（mac）与 `BrowserWindow.icon`（非 mac）；`build/icon.*` 随 app 打包并在 `files` 中显式包含。
-- 顶栏/侧边栏使用 `web/public/brand-icon.svg`（`<img src="./brand-icon.svg">`；Vite 拷到 dist 根）。
-- 应用名：**MusicCover Studio**；appId：`com.naiteiy.musiccover`；窗口标题 `MusicCover Studio`；版本 `0.2.0`。
+- 应用图标接入：electron-builder `mac.icon`/`win.icon`/`dmg.icon`；开发模式 `app.dock.setIcon(build/icon.png)`（mac）与 `BrowserWindow.icon`（非 mac）；`build/icon.*` 随 app 打包并在 `files` 中显式包含；打包后 `Contents/Resources/icon.icns` 与 `build/icon.icns` 同 hash。
+- 顶栏/侧边栏使用 `web/public/brand-icon.svg`（`<img src="./brand-icon.svg">`；Vite 拷到 dist 根；`BrandMark.vue` 使用）。favicon 由 `web/index.html` 引用 `/favicon.svg`。
+- 应用名：**MusicCover Studio**（v0.2.1：打包 app 的菜单栏/Dock/切换器/关于/进程名全部为 MusicCover Studio；dev 的菜单栏标题/Dock/切换器仍为 Electron，详见 §8.1）；appId：`com.naiteiy.musiccover`；窗口标题 `MusicCover Studio` / 路由标题 `首页 · MusicCover Studio`；打包版本 `0.2.1`。
+
+### 8.1 应用名、菜单栏与关于面板（v0.2.1 修复）
+
+用户反馈任务栏/菜单栏名称仍显示 Electron → 全面改为 **MusicCover Studio**：
+
+- `app.setName('MusicCover Studio')` 在**任何 ready 之前**调用（模块顶层，早于参数解析/单实例/窗口）；`APP_ID='com.naiteiy.musiccover'`。
+- macOS 自定义 `Menu.setApplicationMenu`（`applyMenu()`，在 `whenReady` 中、创建窗口前调用，`--print-runtime`/`--app-version` 只读模式也会应用）：
+  - 首项 `label: 'MusicCover Studio'` → 关于（`role:'about'`）/ 隐藏 / 隐藏其他 / 全部显示 / 退出；
+  - 编辑（撤销/重做/剪切/复制/粘贴/全选）；窗口（最小化 / **自定义「缩放窗口」**切换最大化 / 前置全部窗口；**不用 `role:'zoom'`**）；帮助（安装指南 `docs/INSTALL.md`、架构与开发说明 `docs/ELECTRON.md`、关于）；
+  - `--mc-debug`/经启动器 `--debug` 时追加「视图」（重新加载 / 开发者工具）；生产无 Reload/DevTools。
+- `app.setAboutPanelOptions({ applicationName:'MusicCover Studio', applicationVersion, version, copyright:'Copyright © 2026 Naiteiy · MusicCover Studio', credits, authors, iconPath })`；mac 关于面板显示应用名/版本/版权。
+- Windows：`app.setAppUserModelId('com.naiteiy.musiccover')`（任务栏分组/通知）；Windows/Linux `frame:false` 自绘标题栏，`Menu.setApplicationMenu(null)`；打包后任务栏/进程名为 MusicCover Studio，dev 下仍为 Electron（见下）。
+- 打包：`productName=MusicCover Studio` → `.app` 名、可执行名、Info.plist `CFBundleName`/`CFBundleDisplayName`/`CFBundleExecutable` 均为 `MusicCover Studio`；`CFBundleShortVersionString=0.2.1`。
+- **dev 模式限制（如实）**：从仓库 `node_modules/electron` 启动时，进程的 bundle 仍是 `Electron.app`（`lsappinfo` 显示 `"Electron"`、bundleID `com.github.Electron`）。macOS 的**系统菜单栏最左侧应用菜单标题由应用 bundle 名决定，不取 Menu 模板的 label** → **dev 系统菜单栏实际显示 `Electron 编辑 窗口 帮助`**（dev 实测记录，devmgr 复核；`docs/screenshots/20-menubar-appname.png` 现为打包 app 截屏，见下）；**Dock 名称/图标、应用切换器、进程名也仍为 Electron**，均无法在源码运行改为 MusicCover Studio。dev 下能生效的是：自定义菜单的**子项/结构**（`关于 MusicCover Studio…`、编辑/窗口/帮助，debug 时「视图」）与 About 面板的 `applicationName`（MusicCover Studio）、版本、版权（About 图标在 dev 下仍受 Electron.app 图标影响）。**`info().menuFirstLabel='MusicCover Studio'`、`menuLabels=[...]` 只是 `Menu.getApplicationMenu()` 的模板值，不代表 macOS 实际渲染的菜单栏标题**。
+- **打包 app（验收口径）**：系统菜单栏显示 `MusicCover Studio 编辑 窗口 帮助`（实测桌面截屏：QA 已更新 `docs/screenshots/20-menubar-appname.png`（2026-12-27 22:57，约 175KB）为**打包 app 菜单栏**截屏；devmgr 独立核 `/tmp/mc-v021-pkgmenu/menubar.png`）；`lsappinfo` 显示 `"MusicCover Studio"`、bundleID `com.naiteiy.musiccover`、进程名 MusicCover Studio；Dock/切换器/About 为 MusicCover Studio + 新图标；`CFBundleName`=`CFBundleDisplayName`=`CFBundleExecutable`=`MusicCover Studio`、`CFBundleShortVersionString=0.2.1`。**正式使用与验收一律以打包 `.app`/dmg 为准。**
+- QA 自动化：`__musicCoverQA.info()` 返回 `appName`、`appVersion`、`appId`、`packaged`、`menuLabels`、`menuFirstLabel`（mac 下从 `Menu.getApplicationMenu().items` 读取=模板值）——**不能证明 dev 系统菜单栏显示 MusicCover Studio**；本机 `osascript` 访问 System Events 被拒（`-1719 不允许辅助访问`）。系统菜单栏标题以桌面截屏为准：**打包 app 为 MusicCover Studio（`docs/screenshots/20-menubar-appname.png`，QA 22:57 更新为打包 app 截屏）**；dev 实测为 Electron（该截图已替换为打包版，dev 记录见 QA/devmgr 报告）。
 
 ---
 
@@ -395,14 +419,14 @@ npm run electron:dev
 
 ### 9.3 调试
 
-- `npm run electron:dev:debug` 或 `npm run electron:dev -- --debug`：`[electron]` 启动日志、`rpc_server.py --debug` 堆栈、DevTools（独立窗口）、菜单「视图」。
+- `npm run electron:dev:debug` 或 `npm run electron:dev -- --debug`（启动器自动映射 `--mc-debug`；直启 Electron 二进制要用 `--mc-debug`/`MUSIC_COVER_DEBUG=1`，见 §6.1）：`[electron]` 启动日志、`rpc_server.py --debug` 堆栈、DevTools（独立窗口）、菜单「视图」。
 - 日志：`<userData>/logs/electron.log`（启动参数/路径/异常）、`python.log`（RPC 子进程 stderr + 退出）、`setup.log`（安装）；dev 默认 userData=`~/Library/Application Support/MusicCover Studio/`。
-- `--debug --print-runtime` 可看实际解析的路径（stdout 的 `[electron]` 行包含 app_dir/data_dir/engines_dir/user_data）。
+- `--debug --print-runtime` 可看实际解析的路径（stdout 的 `[electron]` 行包含 app_dir/data_dir/engines_dir/user_data；走 npm/启动脚本时自动映射 `--mc-debug`）。
 - 后端 RPC 手工验证：
 
   ```bash
   echo '{"id":1,"method":"ping","args":[]}' | engines/app-venv/bin/python -u backend/rpc_server.py
-  # → {"id": 1, "ok": true, "result": {"ok": true, "version": "0.2.0"}}
+  # → {"id": 1, "ok": true, "result": {"ok": true, "version": "0.2.1"}}
   ```
 - 用 mock RPC 验证壳层（`--rpc-script /tmp/mock_rpc.py`）：mock 需从 stdin 读行、向 stdout 写 `{"id","ok","result"}`，普通日志走 stderr。
 - 常见错误：
@@ -421,7 +445,7 @@ npm run electron:dev
 - `files`：`electron/**`、`backend/**`、`web/dist/**`、`scripts/{setup_macos.sh,setup_windows.ps1,configure_settings.py,download_models.py}`、`requirements*.txt`、`build/icon.{png,icns,ico}`、`docs/{INSTALL,ELECTRON}.md`、`LICENSE`、`package.json`；排除 `__pycache__`/`*.pyc`/`.DS_Store`/`backend/main.py`。**不包含** `engines/`、`workspace/`、`models/`、`tests/`、`web/src`、`node_modules`、`.github/`。
 - macOS：`icon: build/icon.icns`；`target: [dmg, zip]`；`identity: null`（未签名）；`hardenedRuntime: false`；`artifactName: MusicCover Studio-${version}-${arch}.${ext}`；`dmg` 含 Applications 快捷方式。
 - Windows：`icon: build/icon.ico`；`target: [nsis, zip]`；`artifactName: MusicCover Studio-${version}-${arch}-win.${ext}`；`nsis.artifactName: MusicCover Studio-${version}-${arch}-setup.${ext}`；`oneClick: false`、`allowToChangeInstallationDirectory: true`、`perMachine: false`、`deleteAppDataOnUninstall: false`、桌面/开始菜单快捷方式、`shortcutName: MusicCover Studio`。
-- 产物命名：`release/MusicCover Studio-0.2.0-arm64.dmg|.zip`（+ `-x64` 可选）、`release/MusicCover Studio-0.2.0-x64-setup.exe`、`release/MusicCover Studio-0.2.0-x64-win.zip`；解包目录 `release/mac-arm64/MusicCover Studio.app`、`release/win-unpacked/`。`release/` 已 gitignore。
+- 产物命名（v0.2.1）：`release/MusicCover Studio-0.2.1-arm64.dmg|.zip`（+ `-x64` 可选）、`release/MusicCover Studio-0.2.1-x64-setup.exe`、`release/MusicCover Studio-0.2.1-x64-win.zip`；解包目录 `release/mac-arm64/MusicCover Studio.app`、`release/win-unpacked/`。`release/` 已 gitignore。
 
 ### 10.2 本机构建命令与 builder 包装器
 
@@ -440,7 +464,7 @@ npm run dist:win:dir
 **为什么 `dist:mac` 的 DMG 用 hdiutil 而不是 electron-builder 的 dmg 目标**：本机实测 `electron-builder --mac --arm64`（配置含 dmg）在 zip/blockmap 完成后卡在 DMG 阶段 7 分钟无子进程——原因是它要从 GitHub 下载 `dmgbuild-bundle-arm64`（临时目录里可见未完成的 tar.gz，网络受限时挂起）。`scripts/make_dmg.sh` 用 macOS 自带 `hdiutil` 把 electron-builder 产出的 `.app` 打成标准 UDZO 镜像（内含 `MusicCover Studio.app` + `/Applications` 软链），10 秒完成、无需联网；`hdiutil verify` 校验通过。`electron-builder` 的 `mac.target: [dmg, zip]` 与 `dmg` 配置仍保留，供网络良好时用 `dist:mac:eb-dmg`；CI 与默认 `dist:mac` 走 hdiutil 方案。
 - `dist:*` 调用 `scripts/run_electron_builder.mjs`：正常情况下等价于直接运行 electron-builder；若当前 Node 进程是 **Electron-as-Node**（`process.versions.electron` 存在，例如 DSH/IDE 内置 Node），electron-builder 26 的 yargs 会报 `Unknown argument: .../electron-builder`。包装器自动寻找真实 Node（`/usr/local/bin/node`、`/opt/homebrew/bin/node`、`/usr/bin/node`，或 `MUSIC_COVER_NODE`）或 bun 来运行；CI/普通环境直接用当前 Node。
 - Electron 二进制缓存：`~/Library/Caches/electron/`（`electron-v45.8.2-*.zip`）；本地可用 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 加速；`CSC_IDENTITY_AUTO_DISCOVERY=false` 可避免无证书时探测签名。
-- 本机实测（macOS 27.4 arm64）：`dist:mac:dir` 成功产出 `release/mac-arm64/MusicCover Studio.app`（265MB；`CFBundleIdentifier=com.naiteiy.musiccover`、`CFBundleName=MusicCover Studio`、版本 `0.2.0`、`icon.icns` 已入包；`Resources/app` 含 backend/electron/web/dist/scripts/docs/build/requirements，无 engines/workspace/node_modules/tests）；`dist:mac` 产出 `release/MusicCover Studio-0.2.0-arm64.dmg`（约 126MB）与 `...-arm64.zip`（约 113MB）；DMG 只读挂载验证内含 app + Applications 软链、挂载卷内 app `--app-version` 正常；`hdiutil verify` 校验通过。最终数字见 §12。
+- 本机实测（macOS 27.4 arm64，v0.2.1 最终）：`dist:mac:dir` 成功产出 `release/mac-arm64/MusicCover Studio.app`（约 265MB；`CFBundleIdentifier=com.naiteiy.musiccover`、`CFBundleName=CFBundleDisplayName=CFBundleExecutable=MusicCover Studio`、版本 `0.2.1`、`icon.icns` 与 `build/icon.icns` 同 hash；`Resources/app` 含 backend/electron/web/dist/scripts/docs/build/requirements，无 engines/workspace/node_modules/tests）；`dist:mac` 产出 `release/MusicCover Studio-0.2.1-arm64.dmg`（131,730,666 B / 126 MiB）与 `...-arm64.zip`（117,732,109 B / 112 MiB）；DMG 只读挂载验证内含 app + Applications 软链、挂载卷内 app `--app-version`=`MusicCover Studio 0.2.1`；`hdiutil verify` 校验通过。最终数字见 §12。
 
 ### 10.3 GitHub Actions（`.github/workflows/build.yml`）
 
@@ -466,9 +490,12 @@ npm run dist:win:dir
 - **无签名/无公证/无自动更新**：首次打开需手动放行；升级需重新安装产物。
 - **`ELECTRON_RUN_AS_NODE`**：见 §6.1；自动化脚本请用 `npm run electron:dev` 或清除该 env。
 - **builder 的 yargs 兼容**：见 §10.2；`npm run dist:*`/CI 已用包装器，不要直接 `npx electron-builder`（在 Electron-as-Node 环境会失败）。
+- **`--debug` 导致 DEP0062/exit 9**：Electron 自身拒绝 `--debug`；用 `npm run electron:dev -- --debug`/启动脚本（自动映射）或直传 `--mc-debug`/`MUSIC_COVER_DEBUG=1`（v0.2.1 已修）。
+- **dev 菜单栏标题/Dock/切换器仍显示 Electron**：源码运行使用 `node_modules/electron` 的 `Electron.app`，macOS 系统菜单栏应用菜单标题、Dock、应用切换器、进程名均由 bundle 名决定，无法在 dev 改（dev 实测为 `Electron 编辑 窗口 帮助`；`20-menubar-appname.png` 现为打包 app 截屏 `MusicCover Studio 编辑 窗口 帮助`）；dev 仅自定义菜单子项（关于 MusicCover Studio…）与 About 面板应用名为 MusicCover Studio。**打包 app** 的菜单栏（`MusicCover Studio 编辑 窗口 帮助`）、Dock、切换器、关于面板、进程名均为 MusicCover Studio；验收以打包 app 为准（见 §8.1）。
+- **只读 DMG 挂载卷内运行 stderr 噪声**：可能出现 `shared_memory_switch.cc: No rendezvous client, terminating process (parent died?)` / `bootstrap_look_up ... Permission denied` / `sandbox_extension_issue_file_to_process failed`（Chromium 在只读/沙箱挂载下的共享内存初始化；本机从只读挂载卷直跑 `--app-version`/`--print-runtime` 时出现，stdout 与功能正常）；拖入 Applications 或拷出到可写目录后不复现，属无害噪声。
 - **electron-builder 原生 DMG 卡住**：dmg 目标会下载 `dmgbuild` bundle，受限网络下可能长时间无输出；用 `npm run dist:mac`（zip + hdiutil）或 `npm run make:dmg`；`dist:mac:eb-dmg` 仅在网络良好时使用。CI 已走 hdiutil。
 - **stderr 噪声**：无显示/沙箱环境出现 Chromium 诊断属正常；勿据此判失败。
-- **清晰度/缩放**：应用固定 100% 缩放且不强制 device scale factor；本机无头显示环境 `dpr=1`，Retina 上由系统按 2x 渲染（`capturePage` 输出物理像素）。若外部强制 `--force-device-scale-factor` 或系统缩放异常，需在用户系统层面排查；旧版紫青渐变图标/皮肤已替换为 Logic Pro 风格（石墨 + 银白 + Logic 蓝），`web/dist` 需由前端重新构建后才会体现新皮肤。
+- **清晰度/缩放**：应用固定 100% 缩放且不强制 device scale factor；本机无头显示环境 `dpr=1`，Retina 上由系统按 2x 渲染（`capturePage` 输出物理像素）。若外部强制 `--force-device-scale-factor` 或系统缩放异常，需在用户系统层面排查；v0.2.1 图标为极简石墨 + 银白 5 竖条 + 仅中间 Logic 蓝（无圆环/星芒/弧/投影/发光），UI 为 Logic 风格皮肤（由 frontend 构建进 `web/dist`）。
 - **`--headless` 动画/rAF**：窗口隐藏时页面仍渲染、截图正常（实测）；若某些依赖 `requestAnimationFrame` 的动画在隐藏窗口不推进，可加 `--window-size` 保持窗口可见做视觉用例，或等待 `--test-wait` 后用 DOM/状态断言。`backgroundThrottling:false` 已设置以尽量保持定时器/rAF。
 - **首次 `pick_files` staging 复制大文件**：选中大文件会先复制到 `uploads/picked_*`（返回 workspace 路径），耗时随文件大小增加；`uploads/` 可定期手动清理（确认无运行中任务）。
 - **RPC 超时**：默认 180s/请求；若某次 `audio`/`audio_file`/`get_state` 超时，可调 `MUSIC_COVER_RPC_TIMEOUT_MS`；任务本身是异步 job（submit 立即返回），不会因超时中断。
@@ -479,14 +506,16 @@ npm run dist:win:dir
 
 ## 12. 本次实测记录（2026-12-27，macOS 27.4 arm64；Electron 45.8.2 / electron-builder 26.18.0 / Node v22.17.1 与 v24.21.0 / bun 1.4.2）
 
+> 表格顶部为 **v0.2.1 最终记录**（新图标/应用名/菜单/0.2.1 最终包）；其后标注「v0.2.0 历史」的行为上一版本记录，已被 v0.2.1 取代。
+
 | 项目 | 结果 |
 |---|---|
 | 根 `npm install` | 291 包；`package-lock.json` 生成；electron/electron-builder/sharp 解析成功（注意：本会话 `~/.npm` 缓存 EEXIST，改用 `--cache /tmp/mc-npm-cache` 成功；常规环境无此问题） |
 | Electron 二进制 | `node_modules/electron/install.js` 经 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 安装成功；直启 `env -u ELECTRON_RUN_AS_NODE .../Electron --version` → `v45.8.2` |
-| 图标（Logic 风格重做后） | `node scripts/build_icons.mjs` → `icon.png` 1024×1024 111KB、`icon.ico` 43KB（7 尺寸）、`icon.icns` 430KB、`web/public/brand-icon.svg` 2.6KB；`--check` 通过；目视 1024/96/64/48/32 与顶栏 34px 预览：石墨 squircle + 银白声波 + 灰环 + Logic 蓝弧线，小尺寸清晰、无紫青渐变/发光（旧版已废弃） |
+| 图标（v0.2.0 旧版，已被 v0.2.1 极简版替换） | `node scripts/build_icons.mjs` → `icon.png` 1024×1024 111KB、`icon.ico` 43KB（7 尺寸）、`icon.icns` 430KB、`web/public/brand-icon.svg` 2.6KB；`--check` 通过；目视 1024/96/64/48/32 与顶栏 34px 预览：石墨 squircle + 银白声波 + 灰环 + Logic 蓝弧线，小尺寸清晰、无紫青渐变/发光（旧版已废弃） |
 | `--app-version` / `--print-runtime` | dev 与 packaged 均正常；dev 默认 `python_found:true`（`engines/app-venv/bin/python`）；`--no-python` 与无效 `--python` → `python_found:false`；只读模式绕单实例锁实测通过 |
-| `window.musicCover` | `isElectron:true`、`platform:'darwin'`、`versions:{electron:'45.8.2',chrome:'156.0.8078.159',node:'24.24.0',app:'0.2.0'}`；API 28（后端 17 + 原生 11）；`__musicCoverQA` 仅在 QA 模式；preload 阶段 `mc:bootstrap` 实测拿到完整 versions/qa（sender 校验方案有效） |
-| RPC 真实后端 | dev + packaged：`ping` → `{ok:true,version:'0.2.0'}`；`get_state` 成功（engines uvr/rvc/多人声与项目数据）；`--no-python` 时 reject 干净中文 `Error`；stderr 落 `logs/python.log` |
+| `window.musicCover` | `isElectron:true`、`platform:'darwin'`、`versions:{electron:'45.8.2',chrome:'156.0.8078.159',node:'24.24.0',app:'0.2.1'}`（v0.2.1 实测）；API 28（后端 17 + 原生 11）；`__musicCoverQA` 仅在 QA 模式；preload 阶段 `mc:bootstrap` 实测拿到完整 versions/qa（sender 校验方案有效） |
+| RPC 真实后端 | dev + packaged：`ping` → `{ok:true,version:'0.2.1'}`（v0.2.1 实测）；`get_state` 成功（engines uvr/rvc/多人声与项目数据）；`--no-python` 时 reject 干净中文 `Error`；stderr 落 `logs/python.log` |
 | `--headless` + `--test-js` | 成功；`capturePage` 输出 1440×920 PNG（约 207KB）；`__musicCoverQA.shot('01-missing-python')` 正常；`--screenshot` 输出 `TEST_SCREENSHOT` |
 | `--window-size` / resize | `--window-size 1280x800` → `window/content/inner 均 1280×800`；`resize(1200,760)`、`resize(1440,920)` 生效；`resize(800,500)` 钳制为 `1120×720`；`window_toggle_maximize` 返回 `true→false`，`window_is_maximized` 一致 |
 | **缩放锁定 + QA info/triggerZoom** | `info()`：初始 `zoomFactor:1`、`inner 1280×800`、`dpr:1`、`visualScale:1`、`displayScaleFactor:1`；`triggerZoom('in'/'out'/'reset')` → `after.zoomFactor` 均 1、`zoomBlockedCount` 1→2→3、`lastZoomInput`=`=/Equal`、`-/Minus`、`0/Digit0`；`resize(1280,800)/(1440,920)` 后 `zoomFactor` 仍 1；非法 action reject 干净错误；`--screenshot`/`shot()` PNG 为 1440×920（本机 dpr=1） |
@@ -499,8 +528,13 @@ npm run dist:win:dir
 | `setup_macos.sh` | `--engines-dir`、`--yes`、`--skip-app/--skip-engines` 实测；Electron 健康检查改为 `ncmdump/sherpa_onnx/numpy/soundfile/requests/psutil`（无 pywebview）；`run_setup` 路径验证 |
 | `setup_windows.ps1` | 静态：PowerShell 7.7.1 AST 解析 `PARSE_OK`；`-EnginesDir`/`-Yes`/psutil/无 pywebview 变更已审；未实机 |
 | CI workflow | YAML 解析通过（2 jobs × 8 steps）；本地未在 GitHub 运行；Windows 构建待 CI 实跑 |
-| 打包 zip + hdiutil DMG | `node scripts/run_electron_builder.mjs --mac zip --arm64` → app（265MB）+ zip（113MB）；`scripts/make_dmg.sh --arch arm64` → dmg（126MB，10s，`hdiutil verify` 通过）；只读挂载验证含 `MusicCover Studio.app` 与 `/Applications` 软链，挂载卷内 app `--app-version` 正常。electron-builder 原生 dmg 目标在本机卡在 dmgbuild 下载（已弃用为默认，保留 `dist:mac:eb-dmg`） |
-| Logic 新皮肤 UI 冒烟（Electron 内） | 21:13 临时 dist（`index-DqFr5D9I.js`/`style-Bw2FAmVa.css`）在 Electron 中 headless 走 7 个路由（首页/项目/分离台/音色转换/人声训练/混音台/设置）：全部正常渲染、**无 JS 错误**、无横向溢出（1440×920）、顶栏 46px + 新 brand icon（`web/dist/brand-icon.svg` 与 `build/brand-icon.svg` 同 hash）+ Logic 蓝；`get_state` 正常（uvr/rvc 就绪、多人声缺 2 项依赖提示）；`__musicCoverQA.shot` 抓 7 张页面截图目视 Logic 风格正确；`zoomFactor:1`、`dpr:1` |
-| **最终产物（frontend 定稿并冻结 dist `index-BiTXgRsq.js` / `style-Bw2FAmVa.css`；`waitForBridge` 无桥接 2.5s 快速降级；frontend 2026-12-27 21:25 确认冻结、不再 rebuild）** | `release/MusicCover Studio-0.2.0-arm64.dmg`（132,567,935 bytes / 126 MiB；sha256 `0848c0f21241fad6eb899a756326c798fa7597232f580bd0d5ac9d4c434c1102`）；`release/MusicCover Studio-0.2.0-arm64.zip`（118,524,965 bytes / 113 MiB；sha256 `6829f84d005487f0790571b5f3a4d3c35a5b411a9c652beb28f336ce124aad6f`）；`release/mac-arm64/MusicCover Studio.app`（约 265MB；app 内 dist = `index-BiTXgRsq.js` + `style-Bw2FAmVa.css`，与仓库 `web/dist` 同 hash）。`npm run dist:mac` 实跑（21:22–21:23）：build:web 668ms → zip → hdiutil dmg（10s，`hdiutil verify` 通过）。dist hash：index.html `198ec6c1…`、`index-BiTXgRsq.js` `14732c81…`、`style-Bw2FAmVa.css` `9f6c2b05…` |
-| DMG / zip 实机验证（最终 `BiTXgRsq` 构建） | **DMG**：只读挂载成功，含 `MusicCover Studio.app` + `/Applications` 软链；把 app 拷出到临时目录（模拟拖入 Applications）后 `--app-version`→`MusicCover Studio 0.2.0`、`--print-runtime`（空 engines → `python_found:false`，`app_dir` 在 .app 内）正常。**zip**：`ditto -x -k` 解压后 app `--app-version` 正常。**打包版首启（无 Python）**：`tests/electron_firstrun.js` 13/13 checks 通过（窗口打开、bridge 存在、get_state/audio_file 可读错误、引导文案、setup_status、1440×920@zoom1、截图 `12-setup-firstrun.png`）、无 JS 错误。**打包版真实桥接 UI**：7 路由全部渲染、无 JS 错误、无横向溢出、topbar 46px、zoomFactor 1、dpr 1；UVR/RVC 就绪（dev 引擎 env）、models=1。**打包版 run_setup**：`UV_BIN` + `MUSIC_COVER_SETUP_ARGS="--skip-app --skip-engines"` → `{started:true}` → `state:'done'`、`setup.log` 写入、`settings.json` 生成。**退出清理**：带真实 Python 运行 6s 后退出，运行中 rpc_server PID 消失且无新增残留 rpc_server/audio-separator/Applio 进程（QA 自身并发任务进程除外） |
+| 打包 zip + hdiutil DMG（v0.2.0 历史） | `node scripts/run_electron_builder.mjs --mac zip --arm64` → app（265MB）+ zip（113MB）；`scripts/make_dmg.sh --arch arm64` → dmg（126MB，10s，`hdiutil verify` 通过）；只读挂载验证含 `MusicCover Studio.app` 与 `/Applications` 软链，挂载卷内 app `--app-version` 正常。electron-builder 原生 dmg 目标在本机卡在 dmgbuild 下载（已弃用为默认，保留 `dist:mac:eb-dmg`） |
+| **v0.2.1 最终产物（frontend 冻结 dist `index-C8uay1ls.js` / `style-D20E0S05.css`，22:51；22:52–22:53 重打）** | `release/MusicCover Studio-0.2.1-arm64.dmg`（**131,730,666 B / 126 MiB**；sha256 `5a56708418437125f799680742b0157e071726891f329e76a48d704e2ce1c982`）；`release/MusicCover Studio-0.2.1-arm64.zip`（**117,732,109 B / 112 MiB**；sha256 `999028474855ea5578def77df6c4ee23a37fa29ed0b2c38029e042b8a21a3d51`）；`release/mac-arm64/MusicCover Studio.app`（约 265MB；app dist = `index-C8uay1ls.js` + `style-D20E0S05.css`，与仓库同 hash；`icon.icns`=`build/icon.icns`；Info.plist 0.2.1 + Name/DisplayName/Executable=MusicCover Studio）；旧 0.2.0 包已清。dist hash：index.html `3162512c…`、`index-C8uay1ls.js` `5a4715b5…`、`style-D20E0S05.css` `090df269…` |
+| **v0.2.1 应用名/菜单/About（dev vs 打包）** | **dev**：`info()` → `appName='MusicCover Studio'`、`appVersion='0.2.1'`、`packaged=false`、`menuFirstLabel='MusicCover Studio'`（**仅菜单模板值**）、`menuLabels=['MusicCover Studio','编辑','窗口','帮助']`（debug 加 `'视图'`）；**实际 dev 系统菜单栏标题仍为 Electron**（dev 实测；`20-menubar-appname.png` 已由 QA 替换为打包 app 截屏），`lsappinfo` dev 进程=Electron；About 面板应用名/版本/版权为 MusicCover Studio（图标在 dev 受 Electron.app 影响）。**打包 app**（DMG 拷出）：`packaged=true`、appName/menuFirstLabel/appVersion 同上；**系统菜单栏=`MusicCover Studio 编辑 窗口 帮助`**（QA 已更新 `docs/screenshots/20-menubar-appname.png`（22:57，约 175KB）为打包 app 菜单栏截屏；devmgr 独立截屏 `/tmp/mc-v021-pkgmenu/menubar.png`）；`lsappinfo list`=`"MusicCover Studio"`、bundleID `com.naiteiy.musiccover`、in front；Info.plist 0.2.1/Name/DisplayName/Executable 均 MusicCover Studio；`--app-version`=`MusicCover Studio 0.2.1`；`icon.icns`=`build/icon.icns`（`876f3488…`）。**验收以打包 app 为准** |
+| **v0.2.1 图标（极简重做）** | `npm run build:icons`：`icon.png` 1024 21KB、`icon.icns` 89KB、`icon.ico` 9.5KB（16–256）；`brand-icon.svg` 616B（仅符号）、`favicon.svg` 1.0KB（squircle+符号）；`web/public` 与 `web/dist` 同 hash（`bd83bbeb…`/`f15c117b…`）；目视 1024/128/96/64/48/32/24/16 + 顶栏 28/24/20px：石墨 squircle + 银白 5 竖条 + 仅中间 Logic 蓝，无圆环/星芒/弧/投影/发光；打包 app/DMG icon 同源 |
+| **v0.2.1 DMG/zip/首启/UI/清理实测** | DMG 只读挂载→拷出 app（模拟拖入 Applications）→ `--app-version`=`MusicCover Studio 0.2.1`、`--print-runtime`（空 engines→`python_found:false`、app_dir 在 .app 内）；zip 解压→app `--app-version` 0.2.1；打包无 Python 首启 `tests/electron_firstrun.js` **13/13**、无 JS 错误；打包真实桥接 UI@1280×800：7 路由全渲染、无 JS 错误、无横向溢出（含 5 轨+Master 的 CSS 修复）、zoomFactor 1、dpr 1、UVR/RVC 就绪；`--debug`（经 npm 映射 `--mc-debug`）与直传 `--mc-debug` 均正常启动、菜单含「视图」、zoom 仍=1；`--debug` 直传 Electron 会 DEP0062（见 §6.1）；DMG 挂载卷内运行 stderr 有 `shared_memory_switch.cc` 噪声（无害，见 §11） |
+| Logic 新皮肤 UI 冒烟（Electron 内，v0.2.0 历史） | 21:13 临时 dist（`index-DqFr5D9I.js`/`style-Bw2FAmVa.css`）在 Electron 中 headless 走 7 个路由（首页/项目/分离台/音色转换/人声训练/混音台/设置）：全部正常渲染、**无 JS 错误**、无横向溢出（1440×920）、顶栏 46px + 新 brand icon（`web/dist/brand-icon.svg` 与 `build/brand-icon.svg` 同 hash）+ Logic 蓝；`get_state` 正常（uvr/rvc 就绪、多人声缺 2 项依赖提示）；`__musicCoverQA.shot` 抓 7 张页面截图目视 Logic 风格正确；`zoomFactor:1`、`dpr:1` |
+| **v0.2.0 历史最终产物（`index-BiTXgRsq.js` / `style-Bw2FAmVa.css`；已于 v0.2.1 被替换）** | 原记录：`release/MusicCover Studio-0.2.0-arm64.dmg`（132,567,935 B；sha256 `0848c0f2…`）、`...-0.2.0-arm64.zip`（118,524,965 B；sha256 `6829f84d…`）、`index-BiTXgRsq.js`/`style-Bw2FAmVa.css` 已废弃；`release/` 旧 0.2.0 文件已清除。以下为历史记录： |
+| **v0.2.0 历史产物（frontend 定稿并冻结 dist `index-BiTXgRsq.js` / `style-Bw2FAmVa.css`；`waitForBridge` 无桥接 2.5s 快速降级；frontend 2026-12-27 21:25 确认冻结、不再 rebuild）** | `release/MusicCover Studio-0.2.0-arm64.dmg`（132,567,935 bytes / 126 MiB；sha256 `0848c0f21241fad6eb899a756326c798fa7597232f580bd0d5ac9d4c434c1102`）；`release/MusicCover Studio-0.2.0-arm64.zip`（118,524,965 bytes / 113 MiB；sha256 `6829f84d005487f0790571b5f3a4d3c35a5b411a9c652beb28f336ce124aad6f`）；`release/mac-arm64/MusicCover Studio.app`（约 265MB；app 内 dist = `index-BiTXgRsq.js` + `style-Bw2FAmVa.css`，与仓库 `web/dist` 同 hash）。`npm run dist:mac` 实跑（21:22–21:23）：build:web 668ms → zip → hdiutil dmg（10s，`hdiutil verify` 通过）。dist hash：index.html `198ec6c1…`、`index-BiTXgRsq.js` `14732c81…`、`style-Bw2FAmVa.css` `9f6c2b05…` |
+| DMG / zip 实机验证（v0.2.0 `BiTXgRsq` 历史构建） | **DMG**：只读挂载成功，含 `MusicCover Studio.app` + `/Applications` 软链；把 app 拷出到临时目录（模拟拖入 Applications）后 `--app-version`→`MusicCover Studio 0.2.0`、`--print-runtime`（空 engines → `python_found:false`，`app_dir` 在 .app 内）正常。**zip**：`ditto -x -k` 解压后 app `--app-version` 正常。**打包版首启（无 Python）**：`tests/electron_firstrun.js` 13/13 checks 通过（窗口打开、bridge 存在、get_state/audio_file 可读错误、引导文案、setup_status、1440×920@zoom1、截图 `12-setup-firstrun.png`）、无 JS 错误。**打包版真实桥接 UI**：7 路由全部渲染、无 JS 错误、无横向溢出、topbar 46px、zoomFactor 1、dpr 1；UVR/RVC 就绪（dev 引擎 env）、models=1。**打包版 run_setup**：`UV_BIN` + `MUSIC_COVER_SETUP_ARGS="--skip-app --skip-engines"` → `{started:true}` → `state:'done'`、`setup.log` 写入、`settings.json` 生成。**退出清理**：带真实 Python 运行 6s 后退出，运行中 rpc_server PID 消失且无新增残留 rpc_server/audio-separator/Applio 进程（QA 自身并发任务进程除外） |
 | 静态检查（QA） | `python tests/test_packaging.py PackagingStaticTest` → 7/7 OK（配置/安全/无旧依赖残留/图标/生产 dist/CI+脚本/文档） |

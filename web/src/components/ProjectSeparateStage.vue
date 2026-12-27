@@ -8,11 +8,11 @@ import StemCard from './StemCard.vue'
 import { call } from '@/lib/bridge'
 import { confirmDialog } from '@/lib/confirm'
 import {
+  convertedCheckpointName,
   convertedChildrenOf,
   convertedSourceIds,
+  convertedToneName,
   diarizationStatus,
-  findCheckpoint,
-  findModel,
   findStem,
   uvrBlockers,
 } from '@/lib/derived'
@@ -118,9 +118,8 @@ function sourceLabelOf(stem: Stem): string {
   return findStem(props.project, stem.source_stem_id)?.label || ''
 }
 function modelLabelOf(stem: Stem): string {
-  const m = findModel(state.value, stem.model_id)
-  const cp = findCheckpoint(m, stem.checkpoint_id)
-  return [stem.model_label || m?.name || '', cp?.label || ''].filter(Boolean).join(' · ')
+  // Converted title already shows the tone name; the secondary line only carries the checkpoint.
+  return convertedCheckpointName(stem, state.value)
 }
 function childrenOf(stem: Stem): Stem[] {
   return convertedChildrenOf(props.project, stem.id)
@@ -132,16 +131,17 @@ async function onDeleteStem(stem: Stem): Promise<void> {
     return
   }
   const kids = childrenOf(stem)
+  const titleName = stem.kind === 'converted' ? convertedToneName(stem) : stem.label
   let msg = '该音频文件会从项目与磁盘移除，且无法恢复。'
   if (kids.length > 0) msg = `删除后，由它转换出的 ${kids.length} 个版本也会一并删除，且无法恢复。`
   else if (stem.kind === 'converted') msg = '该转换版本会从项目中移除，且无法恢复；源人声不受影响。'
-  const ok = await confirmDialog({ title: `删除音频片段「${stem.label}」？`, message: msg, confirmText: '删除片段', danger: true })
+  const ok = await confirmDialog({ title: `删除音频片段「${titleName}」？`, message: msg, confirmText: '删除片段', danger: true })
   if (!ok) return
   stopAudition()
   try {
     await call('delete_stem', props.project.id, stem.id)
     await refreshState({ silent: true, force: true })
-    toast.success(`已删除「${stem.label}」`)
+    toast.success(`已删除「${titleName}」`)
   } catch {
     /* call() already toasted */
   }

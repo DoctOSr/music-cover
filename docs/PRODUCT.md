@@ -34,8 +34,10 @@
 - **全本地**：歌曲、分离结果、模型、导出文件都在本机（dev：仓库 `workspace/`；打包版：`userData/workspace`，见 3.7）；无账号、无云端上传、无遥测；依赖/模型下载完成后可离线使用。
 - **跨平台**：macOS（Apple Silicon 实机验证；Intel 未验证）与 Windows 10/11 x64（脚本/打包/静态审查；**未实机验证**）；Linux 未验证（Electron 支持，但不承诺）；不支持手机/平板。
 - **单实例**：同一工作目录（userData/workspace）只允许一个实例；重复启动会**聚焦已有窗口**（不新开实例、不损坏任务/数据；`requestSingleInstanceLock` + 文件锁）。
-- **语言/版本**：v0.2.0，简体中文界面。
-- **应用图标（v0.2 改版）**：深石墨色圆角 squircle + **银白 5 栏声波 + 细环 + Logic 蓝（`#4DA3FF`）弧线**；**不用紫青大渐变、不用发光星芒**；1024×1024 透明外缘、mac 圆角规范、32/64 小尺寸仍清晰（`build/icon.svg` → `icon.png`/`icon.icns`/`icon.ico`；`web/public/brand-icon.svg` 同款 mark）。Dock/任务栏/窗口图标用 `build/icon.icns`（mac）/`icon.ico`（win）/`icon.png`（linux/dev）；界面顶栏/侧边栏/空状态用 `web/public/brand-icon.svg`（同款 mark，与图标同源）。
+- **语言/版本**：**v0.2.1**（v0.2.0 基线 + 音色命名 / 去电音 / 应用名 / 极简图标增量），简体中文界面。
+- **应用图标（v0.2.1 极简版，用户反馈重做）**：深石墨色圆角 squircle（纯色或极轻纵向明暗；**不要渐变发光、不要同心圆环、不要星芒、不要蓝色弧形装饰、不要投影**）+ 中心 **5 根等宽圆角竖条声波**（中间最高、左右对称递减；统一银白/浅灰，**仅中间一根 Logic 蓝 `#4DA3FF`**）；1024×1024 透明外缘、mac 圆角规范、边缘留白约 10%；32/64 小尺寸仍清晰。`build/icon.svg` → `icon.png`/`icon.icns`/`icon.ico`；`build/brand-icon.svg`、`web/public/brand-icon.svg`、`web/public/favicon.svg` 同一极简 mark（小尺寸可仅符号）；Dock/任务栏/关于/窗口/顶栏/侧边栏/favicon 一致。
+- **应用名（v0.2.1）**：**打包 app** 的菜单栏顶层、关于面板、Dock、任务栏、Info.plist、进程名均为 **MusicCover Studio**（`app.setName` + 自定义 macOS 应用菜单 + `app.setAboutPanelOptions`；`productName`/可执行名一致；实测 `lsappinfo`=MusicCover Studio、菜单栏 `MusicCover Studio 编辑 窗口 帮助`——`20-menubar-appname.png`）；窗口标题保持 MusicCover Studio / 路由页标题。**源码 dev 运行**（`npm run electron:dev`，运行 `node_modules/electron` 的 `Electron.app`）：macOS 菜单栏顶层/Dock/切换器**仍显示 Electron**（bundle 名限制，无法仅靠 setName/Menu 改；`21-menubar-dev-electron.png`），仅自定义菜单项（关于 MusicCover Studio…）与 About 面板为 MusicCover Studio——**验收以打包 `.app`/dmg 为准**（INSTALL §3.1/ELECTRON §8.1）。
+- **v0.2.1 增量**：① converted 轨/转换结果以**音色名**（模型名）命名；② 可选**去电音修复（S/SH 电音，实验性）**（默认开、可关）+「自然（少电音）」预设；③ 应用名 MusicCover Studio；④ 极简图标。详见 1.4/3.9/4.4/4.6/4.8/5.2/8.3、CONTRACT_V2 §6.6–§6.7 与 `docs/DE_ELECTRIC.md`。on.icns`（mac）/`icon.ico`（win）/`icon.png`（linux/dev）；界面顶栏/侧边栏/空状态用 `web/public/brand-icon.svg`（同款 mark，与图标同源）。
 - **视觉风格（Apple Logic Pro 风格，用户要求改版，覆盖旧“玻璃/渐变”方案）**：见 3.9 与 CONTRACT_V2 §6。
 
 ### 1.4 v0.2 相对 v0.1 的变化
@@ -54,8 +56,13 @@
 | 删除/替换 | — | 移除 pywebview、`backend/main.py`、六页签、素材库页、顶部当前项目选择器、`RVC 音色`页；原能力迁移到项目详情与工具页 |
 | 外部 RVC 模型 | 把模型文件夹手动放进模型目录后刷新/重启扫描 | **应用内「导入模型」**（3 个入口：人声训练模型列表/音色转换/项目音色阶段）；仍兼容手动放入模型目录 |
 | 视觉风格 | 深色玻璃 + 紫青渐变 | **Apple Logic Pro 风格**：中性深灰、扁平面板、单一 Logic 蓝强调、系统字体、紧凑专业；混音台改通道条；无渐变/毛玻璃/霓虹；图标改石墨+银白声波/音符 |
+| 转换轨/结果命名（v0.2.1） | 「人声 → 模型」长源名（`人声（已去混响/降噪）→ test01`） | **音色名（模型名，如 `test01`）**；源人声/保存点/参数在子标题或来源信息；旧 workspace 旧 label（含 `→`）取箭头后音色名，回退 `model_id`/「转换轨」；混音通道条/结果列表/选择器统一 |
+| 电音处理（v0.2.1） | 仅靠参数调优（protect/index_rate/F0） | 新增可选**去电音修复（S/SH 电音，实验性）**：长 S/SH 高频用原始气声替换，默认 UI 开启、API 默认 false、可关 A/B、失败回退；+ 「自然（少电音）」预设（`protect 0.5` / `index_rate 0.5` / `rmvpe`）；**只修该类电音，模型/素材仍是第一因素** |
+| 应用名/图标（v0.2.1） | 菜单栏/关于可能显示 Electron；旧图标（声波+细环+蓝弧） | **打包 app** 的菜单栏/Dock/切换器/关于/进程名=**MusicCover Studio**（dev 源码运行菜单栏顶层/Dock/切换器仍 Electron，属运行时限制；验收以打包 app 为准）；**极简石墨图标**（银白 5 栏声波 + 中间 Logic 蓝；无圆环/星弧/投影） |
 
 > v0.1 的核心引擎能力（UVR 分离/去混响/降噪/多人声、RVC 模型与保存点、训练一键化、混音实时预览与导出、中间产物清理、版权合规）在 v0.2 全部保留；详见第 5 节能力规格与第 9.2 节 v0.1 历史。
+
+> **v0.2.1 增量（本次用户反馈）**：converted 轨以音色名命名；可选去电音（S/SH 实验性）+ 自然预设；应用名 MusicCover Studio；极简石墨图标。详见 1.3/1.4/3.9/4.4/4.6/4.8/5.2/8.3 与 `docs/DE_ELECTRIC.md`。
 
 ### 1.5 设计原则
 
@@ -294,14 +301,18 @@
 - 字体栈：`-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Helvetica Neue", "Segoe UI", "Microsoft YaHei", sans-serif`；数字/时间/波形参数 `font-variant-numeric: tabular-nums`；等宽 `"SF Mono", ui-monospace, Menlo, Consolas`。
 - 字号：正文 12.5–13.5px；**最小 11px（禁止 10–10.5px 正文/标签）**；面板标题 14–16px；页面标题 22–26px；工具栏标签 12px；按钮 12.5–13px；行高 1.4–1.5。
 - **移除** `-webkit-font-smoothing: antialiased` 与 `text-rendering: optimizeLegibility`（暗底上会让小字发虚/过细），用默认 `auto`；文字祖先不使用 `transform/scale/zoom/filter/backdrop-filter/will-change`。
-- Electron（已实现，V2-24）：`webPreferences.zoomFactor: 1`；`did-finish-load`/`dom-ready`/`did-navigate`/`zoom-changed` 复位 `setZoomFactor(1)`；`setVisualZoomLevelLimits(1,1)` + `disable-pinch`；`before-input-event` 拦截 Cmd/Ctrl + `+`/`=`/`-`/`_`/`0`（含小键盘）；`--debug` 下同样锁定；保持高 DPI（不设 device-scale-factor）；`viewport width=device-width, initial-scale=1`。QA 可用 `__musicCoverQA.info()`/`triggerZoom("in"|"out"|"reset")` 验证。
+- Electron（已实现，V2-24）：`webPreferences.zoomFactor: 1`；`did-finish-load`/`dom-ready`/`did-navigate`/`zoom-changed` 复位 `setZoomFactor(1)`；`setVisualZoomLevelLimits(1,1)` + `disable-pinch`；`before-input-event` 拦截 Cmd/Ctrl + `+`/`=`/`-`/`_`/`0`（含小键盘）；`--mc-debug` 下同样锁定（npm/启动脚本自动映射 `--debug`）；保持高 DPI（不设 device-scale-factor）；`viewport width=device-width, initial-scale=1`。QA 可用 `__musicCoverQA.info()`/`triggerZoom("in"|"out"|"reset")` 验证。
 - 布局：**100% 缩放下 1280×800 可用且无横向滚动**；不依赖 `zoom`/`transform: scale()` 适配。
 
 **组件风格**
 - 顶栏：Logic 控制栏风格（见 3.2）；首页：仪表盘（无大号渐变 hero）；新建项目/项目详情/工具页：面板式布局 + 清晰分组小标题（11–12px 灰色）+ 紧凑按钮工具栏；图标统一细线（1.5px stroke）同色系，不用彩色 emoji 作主要图标；动效仅 120–180ms 颜色/亮度变化。
-- 混音台：**Logic 通道条**（见 4.8/5.3）：每轨一列（轨道名/颜色点、M/S 小按钮、声像小条、竖直推子 + 电平条、波形/信息区）；Master 输出通道条；transport bar 置顶；波形蓝/灰、背景 `#1F1F21`、播放头白/蓝细线；不用大圆角卡片 + 紫青渐变。
+- 混音台：**Logic 通道条**（见 4.8/5.3）：每轨一列（轨道名/颜色点、M/S 小按钮、声像小条、竖直推子 + 电平条、波形/信息区）；**转换轨标题=音色名（模型名）**（v0.2.1；旧数据含 `→` 取箭头后音色名，回退 `model_id`/「转换轨」；转换轨按 `created_at` 排列、顺序不固定；5 轨+Master 在 1280×800 完整可见，弹性宽度）；Master 输出通道条；transport bar 置顶；波形蓝/灰、背景 `#1F1F21`、播放头白/蓝细线；不用大圆角卡片 + 紫青渐变。
 
-**验收要点**：见 ACCEPTANCE N12/N17/N18/N19/N20 与 A3；用户可见步骤：100% 缩放、1280×800 无横向滚动；放大/缩小快捷键无效；小字最小 11px、不模糊；无渐变/毛玻璃/霓虹；通道条混音台；新图标 32/64 清晰。
+**应用图标与应用名（v0.2.1）**
+- 图标：极简石墨（见 1.3）：纯色/极轻纵向层次的圆角 squircle + 5 根等宽圆角竖条声波（中间最高、对称递减；银白，仅中间一根 Logic 蓝 `#4DA3FF`）；**无圆环/星芒/蓝弧/投影/发光**；1024 透明外缘；`build/icon.*`、`brand-icon.svg`、`favicon.svg` 同一 mark；32/64 清晰；**对照图 `docs/screenshots/19-new-icon.png`**（1024 + brand 512/128/64/32）。
+- 应用名：**打包 app** 的菜单栏顶层/关于面板/Dock/任务栏/Info.plist/进程名/窗口标题为 **MusicCover Studio**（`20-menubar-appname.png` 实测菜单栏 `MusicCover Studio 编辑 窗口 帮助`）；**源码 dev 运行**菜单栏顶层/Dock/切换器仍显示 Electron（`21-menubar-dev-electron.png`；仅自定义菜单项/关于/`info().appName` 为 MusicCover Studio）——**验收以打包 app 为准**（INSTALL/ELECTRON §8.1）。
+
+**验收要点**：见 ACCEPTANCE N12/N17/N18/N19/N20、A3、U10/U11（应用名/图标）与 U1–U14（v0.2.1 增量）；用户可见步骤：100% 缩放、1280×800 无横向滚动；放大/缩小快捷键无效；小字最小 11px、不模糊；无渐变/毛玻璃/霓虹；通道条混音台；新图标 32/64 清晰；转换轨显示音色名；去电音开关/预设可用。
 
 ---
 
@@ -468,11 +479,12 @@
   - 选源人声：当前项目的 vocals/speaker/chorus（多选；converted 不可作为源）；显示源轨试听/信息。
   - 选模型与保存点：右侧「模型与保存点/模型库」或模型下拉（自训练/导入模型；保存点数量/索引/采样率/F0）；保存点列表；**每个保存点可试听**（`checkpoint_audio`；缺试听可「生成保存点试听」`preview_checkpoints`；可「设为当前」）；提示当前保存点。
   - 高级参数（默认折叠）：变调 pitch（-24..24，默认 0）、索引相似度 index_rate（0..1，默认 0.75）、清辅音保护 protect（0..0.5，默认 0.33）、F0 算法 rmvpe/fcpe（默认 rmvpe）。
-  - 主按钮「转换为所选音色（N 条）」；进度/日志；完成 → 转换结果列表（标签「人声 → 模型」、来源模型/保存点/时长、试听、去混音阶段）；替换预提示（同一源+同一模型仅保留最新一次；不同模型可并存）；重复转换替换、不同模型并存、当前选择已转换提示。
+  - **去电音（v0.2.1）**：转换面板复选框「**去电音修复（S/SH 电音，实验性）**」**默认勾选**、可关（A/B）；传 `de_electric: true|false` 给 `convert`；附「**自然（少电音）**」一键预设（`rmvpe` + `index_rate 0.5` + `protect 0.5` + 变调 0，可再手调）；结果返回 `de_electric` / `de_electric_segments`；后处理失败保留转换结果并在结果/日志提示；边界见 8.3 与 `docs/DE_ELECTRIC.md`。
+  - 主按钮「转换为所选音色（N 条）」；进度/日志；完成 → 转换结果列表（**标签=音色名（模型名，如 `test01`）**；来源模型/保存点/时长、是否去电音/修复片段数、试听、去混音阶段）；替换预提示（同一源+同一模型仅保留最新一次；不同模型可并存）；重复转换替换、不同模型并存、当前选择已转换提示。
   - 失败：可读错误 + 日志；原 stems 不受影响；可重试。
 - **阶段三 · 混音**（内嵌项目混音台）：
   - 自动载入当前项目全部 stems（伴奏/人声/说话人/合唱/转换轨）；默认互斥规则：有转换轨时默认启用伴奏 + 最新转换轨、静音源人声并提示；多转换轨默认只启用最新；无转换轨启用全部。
-  - 每轨：Logic 通道条（轨道名/颜色点、M/S、声像小条、竖直推子+电平条、波形[点击跳转]、试听/删除/重置）；**Master 输出通道条**（OUT L/R + MASTER 推子/电平）；transport bar（播放/暂停/停止/时间/跳转）；播放头；实时预览（详见 4.8/5.3）。
+  - 每轨：Logic 通道条（轨道名/颜色点、M/S、声像小条、竖直推子+电平条、波形[点击跳转]、试听/删除/重置）；**转换轨轨道名=音色名（模型名，如 `test01`）**，源人声/保存点信息在子标题（旧数据含 `→` 取箭头后音色名/回退 `model_id`）；**Master 输出通道条**（OUT L/R + MASTER 推子/电平）；transport bar（播放/暂停/停止/时间/跳转）；播放头；实时预览（详见 4.8/5.3）。
   - 导出：WAV/MP3；导出按钮、进度、结果（文件名/路径/相对路径/时长/在 Finder 显示/继续调整）；导出遵循 mute/solo/gain/pan/master；solo 时非 solo 轨按静音导出；全静音拦截；导出位置项目内 `exports/`。
   - 空状态（未分离）→ 引导去分离阶段；全静音/无轨 → 拦截并说明。
 - **上下文保持**：阶段切换/切到工具页再回来，项目 id 不丢；从工具页返回项目继续；任务在后台继续。
@@ -577,15 +589,15 @@
 - 上传人声（选择文件/拖拽；单选；支持常见音频；显示文件名/大小/时长/可试听）；说明「临时转换，不创建项目；输出为独立 wav 文件」。
 - 右侧「模型库」：模型列表（自训练/导入模型；保存点数量/索引/采样率/F0）；**保存点：每个可试听（`checkpoint_audio`）、无试听可「生成保存点试听」（`preview_checkpoints`）、「设为当前」**；当前保存点标记；无模型空状态 → 去「人声训练」/查看模型目录/**「导入模型」**。
 - **「导入模型」入口**：弹窗填写模型名（可选）→ 选 `.pth`（必选，可多个）+ 可选 `.index` + 可选参考音频 → 导入成功刷新模型列表并设为当前；同名不可覆盖；可用参考音频自动生成保存点试听，否则用当前上传的人声/生成试听。
-- 参数（同 5.2）：变调/索引相似度/清辅音保护/F0（rmvpe/fcpe）。
-- 主按钮「转换为新文件」；进度/日志；结果区「转换结果 N 个文件」：结果卡「本次转换完成 · 新文件」（新文件徽标、时长、标签「人声 → 模型」、绝对路径/复制路径、试听、在 Finder 显示、「再转换一份（覆盖同路径）」、「收起」）；「清空结果列表」；换模型/保存点再转生成新文件便于对比（输出按时间戳命名，同秒冲突 `_2`）；不写项目。
+- 参数（同 5.2）：变调/索引相似度/清辅音保护/F0（rmvpe/fcpe）；**去电音修复（S/SH 电音，实验性）复选框（默认开启、可关 A/B）**；「**自然（少电音）**」一键预设（`rmvpe` / `index_rate 0.5` / `protect 0.5` / 变调 0）。
+- 主按钮「转换为新文件」；进度/日志；结果区「转换结果 N 个文件」：结果卡「本次转换完成 · 新文件」（新文件徽标、时长、**标签=音色名（模型名，如 `test01`）**、去电音结果/修复片段数、绝对路径/复制路径、试听、在 Finder 显示、「再转换一份（覆盖同路径）」、「收起」）；「清空结果列表」；换模型/保存点再转生成新文件便于对比（输出按时间戳命名，同秒冲突 `_2`）；不写项目。
 - 模型列表/保存点试听入口（可选：在页面下方展示全部模型与保存点，便于试听/设为当前）。
 - 合规提示（仅使用本人/已授权声音）。
 
 **主流程**
 1. 上传人声（或从最近一次结果继续）。
 2. 选模型（含已有/自训练/外部放入/刚导入的）→ 试听保存点（或生成试听）→ 设为当前/选定保存点；没有模型可点「导入模型」导入自己的 RVC 模型。
-3. （可选）调高级参数 → 点「转换为新文件」。
+3. （可选）调高级参数 / 点「自然（少电音）」预设 / 确认「去电音修复」勾选（默认开启）→ 点「转换为新文件」。
 4. 等待完成 → 结果可试听/在 Finder 显示；换模型或保存点再转对比。
 5. 切页/返回：会话记住已上传人声与结果列表（localStorage）；关闭后文件仍在 `workspace/tools/convert/`。
 
@@ -610,6 +622,8 @@
 - 保存点的试听/生成/设为当前使用全局模型状态；设为当前影响所有页面默认保存点。
 - 模型导入/放置规则见 5.2；模型名/保存点显示与项目页一致。
 - 输出文件不自动清理（保留至手动删除/设置清理，若实现）；提示路径与清理方式。
+- **命名（v0.2.1）**：`convert_file` 返回/结果卡标签=**音色名（模型名）**（如 `test01`），不再含「人声 →」前缀；`model_id`/`checkpoint_id`/`model_label` 保留；旧数据含 `→` 取箭头后音色名/回退 `model_id`。
+- **去电音（v0.2.1）**：`convert_file` 支持 `de_electric: bool`（默认 false；界面默认勾选传 true）；结果含 `de_electric`/`de_electric_segments`；失败保留输出并提示（`de_electric=false`/`de_electric_error`）；详见 5.2/8.3 与 `docs/DE_ELECTRIC.md`。
 
 **验收关联**：`ACCEPTANCE.md` J1–J14、S1–S16（导入模型）、O13。
 
@@ -677,7 +691,7 @@
 - 作为用户，我想点击波形跳转、播放/暂停/停止，实时听到调整。
 
 **页面结构**
-- 音频源区：添加音频文件（多选：选择文件或拖拽；支持常见音频；上传后形成音轨；显示文件名/时长/加载状态）；「清空音轨」（确认）；说明「临时混音，不写项目；导出到 workspace/exports」。
+- 音频源区：添加音频文件（多选：选择文件或拖拽；支持常见音频；上传后形成音轨；显示文件名/时长/加载状态）；「清空音轨」（确认）；说明「临时混音，不写项目；导出到 workspace/exports」。**音轨标题（v0.2.1）**：普通上传音频显示文件名；若音频来自转换结果并带音色信息，优先显示**音色名（模型名）**（旧数据回退原名；按实现）；**通道条中转换轨顺序按 `created_at` 排列、不固定**（以音色名标题区分不同模型）。
 - **传输控制条（Logic transport 风格）**：置于混音区上方（深灰/黑底、圆角小按钮、等宽数字）；播放/暂停、停止、当前时间/总时长、播放位置/跳转条、主音量（dB）；点击轨道波形跳转；播放头/时间推进；播放时显示状态。
 - **通道条混音区（Logic 风格）**：每条音轨一列通道条——顶部轨道名/颜色点（伴奏蓝点、人声 accent、转换轨绿点等）、`M`/`S` 小按钮（M 黄、S 蓝）、声像小条（Pan）、**竖直推子（fader）+ 电平条（绿色分段）**、波形/音频信息区、试听/移除/重置；右侧 **Master 输出通道条**（OUT L/R、MASTER 推子/电平、写入导出说明）；transport bar 置顶（播放/暂停/停止/时间/跳转、发声轨数）；导出区（WAV/MP3、参与导出/主音量/导出时长/保存位置、导出混音按钮、结果卡）。波形蓝/灰、背景 `#1F1F21`、播放头白/蓝细线；**不用大圆角卡片+紫青渐变**；轨道加载失败不阻塞其他轨。
 - 导出区：格式 WAV/MP3；参与导出数量；主音量/导出时长；保存位置说明（`workspace/exports`）；导出按钮；进度；结果卡（文件名、绝对路径、相对路径、时长、在 Finder 显示、继续调整）；全静音/无轨拦截；提示「每次导出新文件不覆盖」。
@@ -839,13 +853,17 @@
 | 索引相似度（Index Rate） | 0.75 | 0..1；越高越像目标音色但可能带杂音/咬字不清；杂音时降 0.5；无索引时无效 |
 | 清辅音保护（Protect） | 0.33 | 0..0.5；保护呼吸/齿音；过高会「不像」；破音/电音可试 0.4 |
 | 音高提取（F0） | rmvpe | `rmvpe`（稳）/`fcpe`（更快）；v0.2 界面仅这两种（crepe/swift 不开放） |
+| 去电音修复（`de_electric`，v0.2.1） | 界面默认开启；API 默认 false | 传 `true` 时转换后做 S/SH 电音修复（见下）；可关 A/B；失败回退不影响换声 |
+| 自然（少电音）预设（v0.2.1） | 一键 | `rmvpe` + `index_rate 0.5` + `protect 0.5` + 变调 0；应用后可再手调 |
 
 **转换规则**
 - 只改音色，不改歌词/语言/旋律/节奏/时长；输出与源等长对齐。
 - 源：`vocals`/`speaker`/`chorus`（项目页）；工具页为上传的人声文件。`converted`/`instrumental` 不可作源。
 - **项目内**：同一源 + 同一模型（无论保存点/参数）只保留最新一次转换结果（替换旧文件与旧轨）；不同模型可并存；替换前提示；`converted` 与源人声在混音默认互斥。
-- **工具·音色转换**：`convert_file` 输出到 `workspace/tools/convert/convert_<ts>_<model_slug>.wav`（44.1k 单声道 16-bit；`<model_slug>` 为 ASCII 安全 slug，中文模型名如「文件训练小模型」→ `m<hash6>`；同秒冲突自动 `_2` 后缀）；返回 `{path(abs), rel(相对 workspace), duration, label:"人声 → <模型名>", model_id, checkpoint_id, model_label}`；不写项目；同一源多次/多模型产生多个文件便于对比；不改项目状态。
+- **工具·音色转换**：`convert_file` 输出到 `workspace/tools/convert/convert_<ts>_<model_slug>.wav`（44.1k 单声道 16-bit；`<model_slug>` 为 ASCII 安全 slug，中文模型名如「文件训练小模型」→ `m<hash6>`；同秒冲突自动 `_2` 后缀）；返回 `{path(abs), rel(相对 workspace), duration, label:<音色名/model_label>, model_id, checkpoint_id, model_label, de_electric, de_electric_segments?}`（v0.2.1 起 label=音色名，不再含「人声 →」）；不写项目；同一源多次/多模型产生多个文件便于对比；不改项目状态。
 - 试听是 12s 片段，最终以整首转换试听为准。
+- **输出命名（v0.2.1）**：`convert`/`convert_file` 的 converted 结果 **label=音色名（模型名，如 `test01`）**，不再拼接源人声前缀/箭头；保留 `source_stem_id`/`model_label` 等字段；UI 优先 `model_label`；旧 workspace 数据（旧 label 含 `→`）自动取箭头后的音色名，无 `model_label` 时回退 `model_id`/「转换轨」（`convertedToneName`）；项目混音通道条、转换结果列表、选择器统一。同一源+同一模型替换、不同模型并存（以不同音色名区分）。
+- **去电音（v0.2.1，可选/实验性）**：`de_electric` 默认 false；项目与工具 UI 复选框默认勾选并传 true。原理：原始输入人声检测长 S/SH 擦音（≥80ms、频谱质心 ≥6kHz）→ 把 RVC 输出在这些片段 **1.5kHz 以上**的高频替换为原始真实气声（平滑交叉、音量跟随转换后语音、按模型带宽限带）；其余保持，时长/采样率不变。成功 result `de_electric=true`、`de_electric_segments=n`；失败保留转换结果并在日志/结果提示（`de_electric=false`、`de_electric_error`），不阻断换声；无 S/SH 不检出时 segments=0。项目 `convert` 结果字段：`{converted_stem_ids, de_electric, de_electric_segments?, de_electric_error?}`；`convert_file` 结果：`{path, rel, duration, label:音色名, model_id, checkpoint_id, model_label, de_electric, de_electric_segments?, de_electric_error?}`。界面文案：已修复→「去电音修复：已修复 N 个 S/SH 电音片段」；未检出→「未检测到长 S/SH 片段（模型与素材质量仍是第一因素）」；关闭→「去电音修复已关闭（A/B 对比）」；失败→「去电音修复失败，已保留转换结果：…」+ warning toast。归属：RVC_natural sibilant transplant（MIT，`third_party/RVC_natural-LICENSE`）；调研/使用/A-B/局限见 `docs/DE_ELECTRIC.md` 与 8.3。
 
 **训练参数（工具·人声训练）**
 
@@ -1008,6 +1026,7 @@
 | 只改音色 | 不改歌词/语言/旋律/节奏/口音；不修复跑调 | 说明；后期处理 |
 | 变调/相似度/保护 | 过大失真/电音/咬字不清 | 建议值/逐步试听 |
 | 质量取决于模型 | 素材差/短/有伴奏混响→差 | 10–30 分钟干净人声；多保存点试听 |
+| 电音/机械感（v0.2.1 去电音边界） | 多因叠加：**模型/训练素材（第一因素）**、F0 错误、`protect` 低/`index_rate` 高、长 S/SH 高频重建、其余伪影；**去电音只修长 S/SH 高频**，不能消除模型/素材造成的整体机械感；无 S/SH 片段无影响；方言/特殊唱法可能不检出；效果因歌/模型而异，以主观试听为准；大幅变调放大伪影；`test01` 为 TTS 合成训练示例，不代表正常模型效果 | 「自然（少电音）」预设；去电音开关默认开（可关 A/B）；干净干声重训；A/B 步骤与限制详见 `docs/DE_ELECTRIC.md`；UI 标注「实验性」；不夸大 |
 | 训练不是零样本 | 需素材；<3 分钟不稳定 | 时长提示/试训 |
 | 训练耗时/资源 | 取决于轮数/素材/硬件；M4 实测 90s/10 轮≈3′25″（每轮≈16s）；Windows CPU 更慢；16G batch 4 可能吃紧 | 默认 60 轮/保存间隔 10；batch 2/1；一次一个重任务 |
 | 参数范围（v0.2） | 训练/转换采样率固定 40k；F0 仅 rmvpe/fcpe | 界面只给可用项；非法参数可读拒绝 |
@@ -1016,6 +1035,7 @@
 | 外部模型 | 支持应用内「导入模型」（`.pth` 可多个 + 可选 `.index` + 可选参考音频；同名不可覆盖；仅接受工作区内路径；自定义名非法/`G_`/`D_` 前缀/保留名/`.pth` 后缀直接拒绝；需与 Applio 推理格式兼容）与手动放入模型目录；不做模型格式转换（非 RVC/旧版可能无法加载）；`G_*`/`D_*` 断点不作推理模型；有参考音频会自动生成试听（占重任务串行） | 导入弹窗校验与可读错误；参考音频可选用当前人声；保存点可试听/生成试听；设置页查看模型目录；版权提示 |
 | 导入模型版权/授权 | 仅可导入自己训练或已获明确授权的 RVC 模型；不得导入/使用他人未授权音色模型；导入不改变模型原有权利归属 | 导入弹窗/README/QUICKSTART/设置合规提示；违规后果自负 |
 | 工具转换输出 | 新文件可保留多次/多模型结果；不写项目 | 路径/清理说明；Finder 显示 |
+| 转换轨命名（v0.2.1） | converted 结果 label=音色名（模型名）；旧 workspace 旧 label（含 `→`）取箭头后音色名，回退 `model_id`/「转换轨」；源/保存点在子标题 | 项目通道条/结果列表/选择器统一；旧数据兼容；文档/FAQ |
 | 合唱轨转换 | 整段重叠变同一音色、不拆声部 | 见 8.1 |
 | 声音克隆伦理/法律 | 禁止未授权克隆/冒充/诈骗/色情/虚假信息 | 应用内合规提示；第 9 节 |
 
@@ -1034,11 +1054,11 @@
 
 ### 8.5 Electron、平台、打包与性能
 
-- **macOS**：Apple Silicon（M1–M4）为验证平台；M4/16G 实测；Intel 未验证。`hiddenInset` 红绿灯；Dock 图标；dmg/zip（arm64；x64 可选，按打包配置）。
+- **macOS**：Apple Silicon（M1–M4）为验证平台；M4/16G 实测；Intel 未验证。`hiddenInset` 红绿灯；Dock 图标；dmg/zip（arm64；x64 可选，按打包配置）。**v0.2.1 应用名/图标**：`app.setName('MusicCover Studio')` + 自定义应用菜单 + 关于面板；**打包 app** `productName`/Info.plist/Dock/任务栏/进程名/菜单栏顶层=MusicCover Studio（`20-menubar-appname.png`、`lsappinfo`）；dev 源码运行菜单栏顶层/Dock/切换器仍 Electron（`21-menubar-dev-electron.png`，见 ELECTRON §8.1；验收以打包 app 为准）；极简石墨图标（银白 5 栏声波 + 中间 Logic 蓝；无圆环/星弧/投影；`19-new-icon.png`）；`build/icon.*`、`brand-icon.svg`、`favicon.svg` 同 mark（详见 1.3/3.9 与 U10/U11）。
 - **Windows 10/11 x64**：Electron 窗口无边框 + 自绘最小化/最大化/关闭；nsis/zip 构建配置与脚本静态审查；**本轮未在 Windows 实机验证**（窗口控制/路径/CUDA/WebView 等风险见 QA/INSTALL 声明）；如有 CUDA 可选（Applio 安装时选择）；无 GPU CPU 可用但慢。
 - **Linux**：Electron 源码可运行（`frame:false` + 自绘按钮），无安装包、未验证、不承诺。
-- **测试/验收入口（`electron/main.js`）**：`--test-js <file|js>`、`--test-wait <s>`、`--test-timeout <s>`、`--headless`、`--screenshot <dir>`（窗口截图）、`--qa`（启用 `window.__musicCoverQA = {shot(name), resize(w,h), info(), triggerZoom("in"|"out"|"reset")}`）、`--window-size <w>x<h>`、`--data-dir`、`--engines-dir`、`--user-data-dir`、`--python`、`--rpc-script`、`--no-python`（模拟无 Python 首启）、`--allow-multiple-instances`、`--print-runtime`、`--app-version`、`--debug`、`--setup-args`；输出 `TEST_JS_RESULT:`/`TEST_JS_ERROR:`/`TEST_SCREENSHOT:`；**退出码：0 成功/正常退出（第二实例被单实例锁拒绝也退出 0 且无输出）；1 test-js 失败/启动或页面加载失败；2 参数错误（如非法 `--window-size`）或启动脚本找不到 Electron；3 缺 `web/dist/index.html`；4 当前未使用**；可用于独立 workspace 验收与截图（详见 ELECTRON/QA_REPORT）。
-- **打包与运行环境**：安装包不包含 Python/引擎/模型（不打包 engines/workspace/models）；首次使用需安装运行环境（`run_setup`/INSTALL，约 10–40 分钟）并下载模型；打包版数据在 `userData/workspace`、引擎在 `userData/engines`、日志在 `userData/logs`；dev 用仓库 `workspace`/`engines`。macOS 实机已产出并验证 `.app`（约 265MB）、zip（约 113MB）、dmg（约 126MB，`scripts/make_dmg.sh`+`hdiutil` 生成并挂载验证；electron-builder 原生 dmg 在受限网络会卡 `dmgbuild`，`dist:mac` 改用 zip+make_dmg.sh，`dist:mac:eb-dmg` 保留可选；CI 同方案；**已按最终 dist `index-BiTXgRsq.js` 重建**：dmg 132,567,935B（126 MiB，sha256 `0848c0f2…`）、zip 118,524,965B（113 MiB，sha256 `6829f84d…`）、app≈265MB；详见 INSTALL §3.1/ELECTRON §12）；Windows 构建配置+CI（nsis/zip），**未实机**；未签名产物首次打开可能被 Gatekeeper 拦截（按 INSTALL/QUICKSTART 指引右键打开）。
+- **测试/验收入口（`electron/main.js`）**：`--test-js <file|js>`、`--test-wait <s>`、`--test-timeout <s>`、`--headless`、`--screenshot <dir>`（窗口截图）、`--qa`（启用 `window.__musicCoverQA = {shot(name), resize(w,h), info(), triggerZoom("in"|"out"|"reset")}`）、`--window-size <w>x<h>`、`--data-dir`、`--engines-dir`、`--user-data-dir`、`--python`、`--rpc-script`、`--no-python`（模拟无 Python 首启）、`--allow-multiple-instances`、`--print-runtime`、`--app-version`、`--mc-debug`（`--debug` 由启动器自动映射；Electron 自身拒绝 `--debug`）、`--setup-args`；输出 `TEST_JS_RESULT:`/`TEST_JS_ERROR:`/`TEST_SCREENSHOT:`；**退出码：0 成功/正常退出（第二实例被单实例锁拒绝也退出 0 且无输出）；1 test-js 失败/启动或页面加载失败；2 参数错误（如非法 `--window-size`）或启动脚本找不到 Electron；3 缺 `web/dist/index.html`；4 当前未使用**；可用于独立 workspace 验收与截图（详见 ELECTRON/QA_REPORT）。
+- **打包与运行环境**：安装包不包含 Python/引擎/模型（不打包 engines/workspace/models）；首次使用需安装运行环境（`run_setup`/INSTALL，约 10–40 分钟）并下载模型；打包版数据在 `userData/workspace`、引擎在 `userData/engines`、日志在 `userData/logs`；dev 用仓库 `workspace`/`engines`。macOS 实机已产出并验证 `.app`（约 265MB）、zip（约 113MB）、dmg（约 126MB，`scripts/make_dmg.sh`+`hdiutil` 生成并挂载验证；electron-builder 原生 dmg 在受限网络会卡 `dmgbuild`，`dist:mac` 改用 zip+make_dmg.sh，`dist:mac:eb-dmg` 保留可选；CI 同方案；**v0.2.0 基线已按 dist `index-BiTXgRsq.js` 重建**：dmg 132,567,935B（126 MiB，sha256 `0848c0f2…`）、zip 118,524,965B（113 MiB，sha256 `6829f84d…`）、app≈265MB；**v0.2.1 最终 dist `index-C8uay1ls.js` / `style-D20E0S05.css`（22:52，frontend 冻结）；最终产物（`release/` 仅 0.2.1）：dmg 131,730,666B / 126 MiB（sha256 `5a567084…c982`）、zip 117,732,109B / 112 MiB（sha256 `99902847…3d51`）；完整值见 INSTALL §3.1/ELECTRON；实测 DMG 挂载/zip 解压/无 Python 首启 13/13/7 路由/打包 `lsappinfo`=MusicCover Studio**）；Windows 构建配置+CI（nsis/zip），**未实机**；未签名产物首次打开可能被 Gatekeeper 拦截（按 INSTALL/QUICKSTART 指引右键打开）。
 - **开发/启动**（`package.json`，Node ≥ 22.12 + bun 1.4.2）：`npm install` → `npm run install:web`（`cd web && bun install --frozen-lockfile`）→ `npm run build:web`（`cd web && bun run build`）→ `npm run electron:dev`；`scripts/start_macos.command` 会检查 Electron 与 `web/dist` 并启动（缺依赖给指引）；打包（输出 `release/`，`build/icon.*` 为图标资源）：`npm run dist:mac` → `release/MusicCover Studio-0.2.0-arm64.dmg` + `MusicCover Studio-0.2.0-arm64.zip`（另有 `dist:mac:x64`/`dist:mac:all`）；`npm run dist:win` → `release/MusicCover Studio-0.2.0-x64-setup.exe` + `MusicCover Studio-0.2.0-x64-win.zip`（在 Windows/CI 构建，本机 mac 不产）；`npm run dist:mac:dir`/`dist:win:dir` 可出未打包目录；GitHub Actions 可构建；打包版未签名（`identity:null`）、macOS 最低 12.0。详见 INSTALL/ELECTRON。
 - **单实例**：同 workspace 仅一个实例；重复启动聚焦已有窗口；不同 workspace 并存不推荐（MPS 并发）。
 - **MPS 并发**：两个独立进程同时训练/推理会挂死/极慢（实测两次）；应用内 HEAVY 串行 + 单实例；跨实例/多进程请勿并行 RVC；训练时不同时分离/转换。
@@ -1059,7 +1079,7 @@
 
 ## 9. 实测记录与问题建议
 
-> 说明：v0.1 的完整实测与问题清单保留在本节 9.2（精简）；v0.2 的实测（Electron 新建项目→项目详情三阶段→4 工具页→设置、截图、问题）见 9.1，待应用可运行后由 PM 补录。
+> 说明：v0.1 的完整实测与问题清单保留在本节 9.2（精简）；v0.2 的实测（Electron 新建项目→项目详情三阶段→4 工具页→设置、截图、问题）见 9.1（**v0.2.0 基线**）。**v0.2.1 增量**（音色命名/去电音/应用名/极简图标）已由 QA 在最终 dist `index-C8uay1ls.js` / `style-D20E0S05.css`（22:52，frontend 冻结）上验收完成：`docs/QA_REPORT.md`（127,148B/22:57:54/0 占位）§0.1 结论 **PASS**、§0.1.6 最终截图清单（01–21）、合并 UI 报告 **517/517**；v0.2 长回归链沿用基线、rvc full selftest 由 rvc 另报、去电音未做听感盲测、About 面板未截图（§0.1.7）；`docs/REVIEW.md` v0.2.1 与 `docs/UI_NOTES.md` v0.2.1 为配套依据。
 > 证据位置：v0.1 `/tmp/pm-evidence/`；v0.2 `/tmp/pm-v02-evidence/`；QA 截图 `docs/screenshots/`；QA 报告 `docs/QA_REPORT.md`；开发经理评审 `docs/REVIEW.md`。
 
 ### 9.1 v0.2 实测（PM 独立走查，2026-12-27）
@@ -1138,6 +1158,17 @@
 - 未由 PM 独立复核：H2（工具·分离台/音色转换/混音台 files/设置清理 UI，QA flow 覆盖）、H3（90s/10 轮训练 UI，QA flow 训练 1 epoch + 回归 training；PM 的 v0.1 训练 UI 证据见 §9.2）、单实例/退出清理/打包产物（QA/devmgr/infra 覆盖）。
 - 说明：原生文件选择对话框无法自动点选（QA/PM 以弹窗字段 + `import_model`/暂存路径 + 导入后 UI 刷新验证；真实点击由人工/桌面截图覆盖）。
 
+**G. v0.2.1 增量验收（QA_REPORT §0.1，22:42–23:00；最终 dist `index-C8uay1ls.js` / `style-D20E0S05.css`，22:52）**
+
+- **结论**：`docs/QA_REPORT.md`（127,148B/22:57:54/0 占位）§0.1 **PASS**；合并 UI 报告 **517/517**（0 failed/0 JS error、21 图：v0.2 基线 434 + v0.2.1 增量 83）。
+- **命名**：后端 `convert`/`convert_file` label=音色名（`test01`；`test_v021` 5/5）；UI 项目音色结果/混音通道条/工具结果标题=`test01`（`v021_flow` 60/60/74.06s）；旧数据（含 `→`）回退=`test01`（`final_shots` 124/124；`14-1280x800` 通道条/Master 完整、无 `→`）。
+- **去电音**：默认 false 与旧输出一致；true 时 44.1k/时长 14.98→14.98s/样本一致、`diff_rms=0.05366`、`de_electric_segments=1`；**segments=0 合法**（12s 片段无长 S/SH，UI 显示「未检测到长 S/SH 片段（模型与素材质量仍是第一因素）」，非失败）；失败注入→输出保留、`de_electric=false`、`de_electric_error`、日志 warning、不阻断；UI 复选框默认勾选/可关 A/B；自然预设 `protect 0.5/index_rate 0.5/rmvpe/pitch 0`（PASS）；`backend/de_electric.py` 适配 `third_party/RVC_natural-sibilant_transplant.py`（MIT，LICENSE 保留）。
+- **应用名**：打包 app 菜单栏=`MusicCover Studio 编辑 窗口 帮助`（`20-menubar-appname.png`，打包实测）、`lsappinfo`=MusicCover Studio、Info.plist 0.2.1；dev 源码运行=Electron（`21-menubar-dev-electron.png`，bundle 名限制；自定义菜单子项/About/`info().appName`=MusicCover Studio）——验收以打包 app 为准。
+- **图标**：`test_v021_assets` 5/5（5 根等宽圆角竖条、中心最高/对称、仅中心 `#4DA3FF`、深石墨极轻纵向明暗；`brand-icon`/`favicon` 同 mark；`19-new-icon.png` 目视 32/64 清晰）。
+- **回归/打包**：`test_packaging` 13/13、`v02_import_model` 4/4、`v02_visual` 7/7、rvc 定向 test_12（54.2s）/test_03+09（73.8s）PASS；打包（最终 0.2.1 app/DMG/缺 Python 首启 13/13/真实桥接）250/250、`static` 261/261、`desktop` 131/131、`mixer_shot` 265/265。
+- **残留/未覆盖**（QA §0.1.7）：v0.2 长回归链未在 v0.2.1 窗口重跑（后端未改路径，沿用基线）；rvc full selftest 报告定稿时运行中（rvc 另报）；去电音效果主观/素材相关、未做听感盲测；About 面板未截图（字段/配置已核验）；`03/04/07/09/10/15/18` 沿用 v0.2.0 图（页脚 v0.2.0）。
+- **证据**：`docs/QA_REPORT.md` §0.1、`docs/screenshots/ui_electron_report.json`（517/517、21 图）、`/tmp/music-cover-qa/logs/v021.log`、`/tmp/rvc_v021_t12b.log` 等；`docs/UI_NOTES.md` v0.2.1 增量章节（选择器/文案/mock hooks）。
+
 ### 9.2 v0.1 历史与已修复问题（精简）
 
 **v0.1 结论**：QA 独立测试全模块 PASS（A 5/5、B 5/5、C 5/5、D 6/6、E 4/4、F 6/6、G 12/12、I 6/6；UI 52/52 + 19 步流程 + 12 截图）；未见遗留 P0/P1；PM 实测覆盖导入/分离/多人声/混音/RVC/训练/设置/启动竞态等（详见 v0.1 `docs/PRODUCT.md` 备份与 `docs/QA_REPORT.md` v0.1 历史基线）。
@@ -1164,7 +1195,8 @@
 
 - **P1（v0.2 实测后确认）**：Electron 桥接就绪/后端未连接/后端崩溃恢复的加载与重试（对照 v0.1 PM-01）；运行环境安装完成后重新连接 Python/重启提示；首启引导可读性；工具页临时会话清理范围与文案；保存点试听/设为当前在项目页与工具页的联动；Windows 自绘窗口按钮；真实对唱素材验证多人声。
 - **P2（v0.2 实测新增）**：PM-V2-01 不存在项目面包屑；PM-V2-02 「引擎就绪」title 与 FFmpeg 可选文案；PM-V2-03 无头 resize 截图时序（测试注意）；PM-V2-04 关窗确认提示措辞（已改文档）；QA-V2-01 `.pd-cover-fmt` 字号（已修复并复核 11px）；另保留：`incomplete` 徽标、训练收尾提示、预计磁盘、导出峰值提示、mp3 标签命名、工具页最近结果管理。
-- **后续规划**：训练 32k/48k 与 swift/crepe；真实合唱声部拆分（若技术可行）；多轨剪辑/效果器；Linux 官方支持；自动更新。
+- **v0.2.1 已验收/残留（记录）**：QA_REPORT §0.1 **PASS**（517/517、21 图；`test_v021` 5/5、`test_v021_assets` 5/5、`v021_flow` 60/60、`test_packaging` 13/13、`v02_import_model` 4/4、`v02_visual` 7/7、rvc 定向 PASS）；残留：v0.2 长回归链未在 v0.2.1 重跑（沿用基线）、rvc full selftest 另报、去电音主观/未盲测、About 面板未截图、`03/04/07/09/10/15/18` 沿用 v0.2.0 图（页脚）、dev 菜单栏/Dock 仍 Electron（打包 app 为 MusicCover Studio，已文档化）+ 后续去电音增强（`uv-mel-residual-repair`，见 DE_ELECTRIC §3）等。
+- **后续规划**：训练 32k/48k 与 swift/crepe；真实合唱声部拆分（若技术可行）；多轨剪辑/效果器；去电音后续可选增强（如 uv-mel-residual-repair，见 DE_ELECTRIC §3）；Linux 官方支持；自动更新。
 
 ---
 
@@ -1188,7 +1220,10 @@
 | 引擎胶囊 | 顶栏运行环境状态指示（全部就绪/缺依赖/未就绪），点击去设置 |
 | 保存点（checkpoint） | 训练每 N 轮保存的可推理权重；每个可试听（12s）；「设为当前」决定默认；导入模型的每个 `.pth` 也是一个保存点 |
 | 导入模型 | 通过应用内「导入模型」把用户自己的 RVC 模型（`.pth` 可多个 + 可选 `.index` + 可选参考音频）加入模型库；同名不可覆盖；仅本人/已授权模型 |
-| 转换轨（converted） | RVC 转换后的人声轨（项目内）或工具转换输出 wav（工具页） |
+| 转换轨（converted） | RVC 转换后的人声轨（项目内）或工具转换输出 wav（工具页）；**v0.2.1 起以音色名（模型名）命名/显示** |
+| 音色名 | 模型名（如 `test01`）；v0.2.1 起转换轨/结果的主标题；源于 `model_label`；旧数据含 `→` 取箭头后音色名，回退 `model_id`/「转换轨」 |
+| 去电音（`de_electric`） | v0.2.1 可选后处理：长 S/SH 擦音高频用原始输入气声替换（sibilant transplant，MIT RVC_natural），只修这类电音；API 默认 false、UI 默认开启；见 `docs/DE_ELECTRIC.md` |
+| 自然（少电音）预设 | 一键 `rmvpe` + `index_rate 0.5` + `protect 0.5` + 变调 0；可再手动微调 |
 | 合唱/重叠轨 | 多人声分轨中同时发声的片段；可保留或整体换音色 |
 | 试听（preview） | 保存点 12s mp3；或源/转换/混音轨的预览（mp3 base64 + peaks） |
 | 主增益/独奏/静音/声像 | 混音参数；solo 时非 solo 轨按静音导出 |
@@ -1203,11 +1238,12 @@
 | 3.5/4.9/5.5 | CONTRACT_V2 §2（runtime_info/run_setup/setup_status）、§4（Python 探测/路径/打包/首启） |
 | 4.3/4.4/4.5–4.8 | CONTRACT_V2 §3.3–§3.5（新建项目/项目详情/工具页） |
 | 5.1 | CONTRACT §4 separate、§3 Stem、CONTRACT_V2 §5（ephemeral） |
-| 5.2 | CONTRACT §4 convert/train/preview_checkpoints、§3 Model、CONTRACT_V2 §5（convert_file/train files/import_model/preview path）、§6.5（导入模型） |
+| 5.2 | CONTRACT §4 convert/train/preview_checkpoints、§3 Model、CONTRACT_V2 §5（convert_file/train files/import_model/preview path）、§6.5（导入模型）、§6.7（去电音/音色命名） |
+| 4.4/4.6/4.8/5.2/8.3（v0.2.1） | CONTRACT_V2 §6.7（去电音）、§6.6（应用名/图标）、`docs/DE_ELECTRIC.md`（调研/原理/限制） |
 | 5.3 | CONTRACT §4 export_mix、CONTRACT_V2 §5（files 模式） |
 | 3.4/6.3 | CONTRACT_V2 §3.5、§5（cleanup_tool_projects/audio_file） |
 | 第 8 节 | CONTRACT §4/§8、CONTRACT_V2 §6/§7 |
-| 3.2/3.9/4.8/5.3 | CONTRACT_V2 §6（Logic 风格颜色/字体/顶栏/通道条混音台/图标；用户要求改版） |
+| 3.2/3.9/4.8/5.3 | CONTRACT_V2 §6（Logic 风格颜色/字体/顶栏/通道条混音台/图标；用户要求改版）；§6.6（v0.2.1 极简图标/应用名） |
 
 ### 10.3 修订记录
 
@@ -1220,6 +1256,7 @@
 | v0.2-rc2 | 2026-12-27 | 补录 §9.1 D 轻量真实流程（MP3/NCM 建项目→项目详情→删除、`.pd-cover-fmt` 11px 复核、`import_model` 9 项 API 实测、NCM 元数据命名）；修正 NCM 回填口径（歌名/元数据）；更新 QA-V2-01 状态 | PM |
 | v0.2-rc3 | 2026-12-27 | 补录 §9.1 D2（H1 前两段：自动分离 20.2s + test01 转换，真实 UI/文件/时序；混音前中止配合 QA 串行）、E 首启 `--no-python`；更新 E 未跑项（由 QA flow/回归 + devmgr 独立链路覆盖）；同步 rvc 最终口径（convert_file 命名/返回、train files、import_model 参考/命名/HEAVY）、cleanup 范围、PM-V2-04 关窗措辞、dmg/zip/app 与退出码；revision/验收/文档对齐 | PM |
 | v0.2 | 2026-12-27 | 终稿：QA_REPORT v0.2（110,593B，0 占位符）**PASS**——UI 434/434、`test_packaging` 13/13、`v02_visual` 7/7、v0.1 回归全 PASS（separate 5/5、convert 6/6、training 4/4、mixer 6/6、robustness 12/12；回归链 745.8s）；最终截图 01–18 定稿、旧图归档；最终 dist `BiTXgRsq` + dmg/zip hashes 入档；补 QA flow 434/434、H1 前两段、首启、import_model/字体/缩放证据；PM 证据路径与不入库说明；遗留 P2 与未验证项随 QA/REVIEW 声明 | PM |
+| **v0.2.1** | 2026-12-27 | 用户增量反馈：① converted 轨/结果以**音色名**命名（旧数据含 `→` 取箭头后/回退 `model_id`/「转换轨」）；② **去电音修复（S/SH 电音，实验性）**（UI 默认开/可关、自然预设、A/B、失败回退、`de_electric_segments`/`de_electric_error`；只修长 S/SH 高频、模型/素材仍是第一因素）+ 引用 `docs/DE_ELECTRIC.md`；③ 应用名 **MusicCover Studio**（打包 app 菜单栏/About/Dock/任务栏/Info.plist/进程名；dev 菜单栏/Dock 仍 Electron，验收以打包 app 为准）；④ 极简石墨图标（银白 5 栏声波 + 中间 Logic 蓝；`19-new-icon.png`）；版本 0.2.1、最终 dist `C8uay1ls`/`D20E0S05`；**QA_REPORT v0.2.1（127,148B/22:57:54/0 占位）§0.1 PASS：合并 UI 517/517、21 图（20=打包菜单栏、21=dev 对照）、`test_v021` 5/5、`test_v021_assets` 5/5、`v021_flow` 60/60、`test_packaging` 13/13、`v02_import_model` 4/4、`v02_visual` 7/7、rvc 定向 PASS；最终 dmg 131,730,666B/`5a567084…`、zip 117,732,109B/`99902847…`；残留见 §9.1 G/§9.3** | PM |
 
 ---
 

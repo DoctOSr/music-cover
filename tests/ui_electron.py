@@ -169,7 +169,7 @@ def mode_shots_final() -> None:
     """Final-dist light screenshots for the pages not produced by the flow run (01-home, 02-projects, 14-1280x800,
     17-import-model-dialog) + Logic/zoom audit; does NOT overwrite flow screenshots (03-10/15/16/18)."""
     case = _case_dirs("final_shots")
-    info = _reuse_artifacts(case["data"])
+    info = _reuse_artifacts(case["data"], legacy=True)
     js = _js("electron_shots_final.js", {"__DEMO_PID__": json.dumps(info["demo_pid"]), "__EPHEMERAL_PID__": json.dumps(info["ephemeral_pid"])}, case["base"])
     r = run_electron(js, flags=_base_flags(case, headless=True, extra=["--test-wait", "3", "--test-timeout", "180"]), timeout=240, label="shots_final")
     res = r.get("result") if isinstance(r.get("result"), dict) else None
@@ -187,6 +187,33 @@ def mode_shots_final() -> None:
     errs = res.get("errors", [])
     REPORT["errors"] += [str(e) for e in errs]
     check("final-shots: no renderer JS errors", not errs, json.dumps(errs[:5], ensure_ascii=False))
+
+
+def mode_mixer_shot() -> None:
+    """Re-shoot 06-project-mixer at scroll-top on the retained v021_flow workspace (no engines/MPS; light)."""
+    flow_data = ROOT / "v021_flow" / "data"
+    if not (flow_data / "projects").is_dir():
+        check("mixer-shot: v021_flow workspace available", False, str(flow_data))
+        return
+    case = _case_dirs("mixer_shot")
+    flow_case = ROOT / "v021_flow"
+    userdata = flow_case / "userdata" if (flow_case / "userdata").is_dir() else case["userdata"]
+    js = _js("electron_mixer_shot.js", {}, case["base"])
+    flags = ["--data-dir", str(flow_data), "--user-data-dir", str(userdata), "--engines-dir", str(case["engines"]),
+             "--qa", "--screenshot", str(case["shots"]), "--window-size", "1440x920", "--headless",
+             "--python", str(BRIDGE_PY), "--test-wait", "3", "--test-timeout", "120"]
+    r = run_electron(js, flags=flags, timeout=180, label="mixer_shot")
+    res = r.get("result") if isinstance(r.get("result"), dict) else None
+    check("mixer-shot ran", r["rc"] == 0 and r["js_error"] is None and isinstance(res, dict), r["js_error"] or r["stdout_tail"][-400:])
+    if not isinstance(res, dict):
+        return
+    REPORT["modes"]["mixer_shot"] = res
+    for cname, okv, detail in res.get("checks", []):
+        check(f"mixer-shot: {cname}", okv, detail)
+    errs = res.get("errors", [])
+    REPORT["errors"] += [str(e) for e in errs]
+    _shot_ok(r.get("shots", []) + list(res.get("shots", [])), ["06-project-mixer.png", "16-tool-voice-result.png"], case["shots"])
+    _check_shot_quality("06-project-mixer.png", (1440, 920), dpr=None)
 
 
 def mode_voice_verify() -> None:
@@ -265,8 +292,12 @@ def _settings(data_dir: Path, rvc_models_dir: Path, diar: bool = True) -> dict:
         "ffmpeg": FFMPEG,
     }
     (data_dir / "settings.json").write_text(json.dumps(s, indent=2, ensure_ascii=False), "utf-8")
-    if diar and DIAR_ASSETS.is_dir():
-        _clone_dir(DIAR_ASSETS, data_dir / "models" / "diarization")
+    if diar:
+        # QA asset cache first; after a /tmp wipe fall back to the dev repo workspace models
+        for src in (DIAR_ASSETS, REPO / "workspace" / "models" / "diarization"):
+            if src.is_dir() and not (data_dir / "models" / "diarization").exists():
+                _clone_dir(src, data_dir / "models" / "diarization")
+                break
     return s
 
 
@@ -291,24 +322,36 @@ def _seed_models(data_dir: Path, clones: tuple[str, ...] = ("test01",)) -> Path:
     return rvc_models
 
 
-def _reuse_artifacts(data_dir: Path) -> dict:
-    """Copy genuine v0.1 artifacts (separated+converted project, test01 previews, qa_mini) into the UI workspace.
+def _reuse_artifacts(data_dir: Path, legacy: bool = False) -> dict:
+    """Copy genuine artifacts (separated+converted project, models with previews) into the UI workspace.
 
-    Returns {"demo_pid", "models"} -- mirrors v0.1 ui_smoke prep but for v0.2 workspace layout.
+    Sources are searched in order (after a machine reboot /tmp may be cleared): the v0.2.1 flow workspace,
+    then the v0.2 convert/training workspaces. `legacy=True` rewrites the converted stem labels to the v0.2
+    old format ("人声 → test01", keeping model_label/model_id) so old-workspace-data compatibility is exercised.
+    Returns {"demo_pid", "models", "legacy"}.
     """
     rvc_models = _seed_models(data_dir)
-    info: dict = {"demo_pid": None, "models": ["test01"]}
-    conv_ws = Path("/tmp/music-cover-qa/convert/workspace")
+    info: dict = {"demo_pid": None, "models": ["test01"], "legacy": bool(legacy)}
+    src_ws = None
     demo_src = None
-    if (conv_ws / "projects").is_dir():
-        for pd in sorted((conv_ws / "projects").iterdir()):
+    for cand in (ROOT / "v021_flow" / "data", Path("/tmp/music-cover-qa/convert/workspace"), Path("/tmp/music-cover-qa/training/workspace")):
+        if not (cand / "projects").is_dir():
+            continue
+        for pd in sorted((cand / "projects").iterdir()):
             pj = pd / "project.json"
             if not pj.is_file():
                 continue
-            proj = json.loads(pj.read_text("utf-8"))
+            try:
+                proj = json.loads(pj.read_text("utf-8"))
+            except Exception:
+                continue
+            if proj.get("ephemeral"):
+                continue
             if any(s.get("kind") == "converted" for s in proj.get("stems", [])):
-                demo_src = (pd, proj)
+                src_ws, demo_src = cand, (pd, proj)
                 break
+        if demo_src:
+            break
     if demo_src:
         pd, proj = demo_src
         dst = data_dir / "projects" / pd.name
@@ -316,27 +359,30 @@ def _reuse_artifacts(data_dir: Path) -> dict:
             shutil.copytree(pd, dst)
         proj["name"] = "夏夜最后的烟火（演示）"
         proj["ephemeral"] = False
+        if legacy:
+            for st in proj.get("stems", []):
+                if st.get("kind") == "converted":
+                    voice = st.get("model_label") or st.get("model_id") or "test01"
+                    st["label"] = f"人声 → {voice}"  # v0.2 old format (model_label kept for the UI fallback)
+                    st.setdefault("model_label", voice)
         (dst / "project.json").write_text(json.dumps(proj, ensure_ascii=False, indent=2), "utf-8")
         info["demo_pid"] = pd.name
-    # test01 model dir (with previews) + trained qa_mini from the training workspace
-    src_test01 = conv_ws / "models" / "rvc" / "test01"
-    if src_test01.is_dir():
-        dst_test01 = rvc_models / "test01"
-        shutil.rmtree(dst_test01, ignore_errors=True)
-        shutil.copytree(src_test01, dst_test01)
-    train_ws = Path("/tmp/music-cover-qa/training/workspace")
-    if (train_ws / "models" / "rvc").is_dir():
-        for md in sorted((train_ws / "models" / "rvc").iterdir()):
-            if md.is_dir() and md.name.startswith("qa_") and (md / "previews").is_dir():
-                dst = rvc_models / md.name
-                if not dst.exists():
-                    shutil.copytree(md, dst)
-                    info["models"].append(md.name)
-    # merge rvc_state entries
+    ws_list = [w for w in (src_ws, Path("/tmp/music-cover-qa/convert/workspace"), Path("/tmp/music-cover-qa/training/workspace")) if w and (w / "models" / "rvc").is_dir()]
+    for ws in ws_list:
+        for md in sorted((ws / "models" / "rvc").iterdir()):
+            if not md.is_dir():
+                continue
+            dst = rvc_models / md.name
+            if md.name == "test01":
+                shutil.rmtree(dst, ignore_errors=True)
+                shutil.copytree(md, dst)
+            elif md.name.startswith("qa_") and (md / "previews").is_dir() and not dst.exists():
+                shutil.copytree(md, dst)
+                info["models"].append(md.name)
     state_dst = data_dir / "rvc_state.json"
     cur = json.loads(state_dst.read_text("utf-8")) if state_dst.is_file() else {}
-    for sws in (conv_ws, train_ws):
-        sf = sws / "rvc_state.json"
+    for ws in ws_list:
+        sf = ws / "rvc_state.json"
         if sf.is_file():
             try:
                 data = json.loads(sf.read_text("utf-8"))
@@ -346,18 +392,15 @@ def _reuse_artifacts(data_dir: Path) -> dict:
             except Exception:
                 pass
     state_dst.write_text(json.dumps(cur, ensure_ascii=False, indent=2), "utf-8")
-    # copy the demo clip into the data workspace uploads so tool pages can use a real file path
     uploads = data_dir / "uploads"
     uploads.mkdir(parents=True, exist_ok=True)
     for nm, src in (("demo_vocal_15s.mp3", _media("v02_short_15.mp3")), ("demo_ref_12s.wav", _media("v02_ref_12.wav"))):
         if not (uploads / nm).exists():
             shutil.copy2(src, uploads / nm)
-    # seed a real ephemeral project (copy of the demo project, flagged ephemeral) so display mode can verify:
-    # project-list filtering, tool-page "recent temp result", settings temp count/cleanup.
     eph_pid = "p_e0a1b2c3"
     eph_dir = data_dir / "projects" / eph_pid
     if demo_src and not eph_dir.exists():
-        shutil.copytree(conv_ws / "projects" / info["demo_pid"], eph_dir)
+        shutil.copytree(data_dir / "projects" / info["demo_pid"], eph_dir)
         ep = json.loads((eph_dir / "project.json").read_text("utf-8"))
         ep["id"] = eph_pid
         ep["name"] = "临时 · 快速分离素材"
@@ -912,6 +955,57 @@ def mode_flow() -> None:
         _check_shot_quality(name, (1440, 920), dpr=dpr_flow)
 
 
+def mode_v021_flow() -> None:
+    """v0.2.1 minimal real flow: de_electric default ON + preset, converted track named after the voice
+    (backend + mixer UI), tool voice convert_file with de_electric, new shell brand icon. (~90s, real engines)"""
+    case = _case_dirs("v021_flow")
+    data = case["data"]
+    _seed_models(data, clones=("test01",))
+    song = _media("v02_short_15.mp3")
+    ref = _media("v02_ref_12.wav")
+    subs = {
+        "__SONG_NAME__": json.dumps("v02_short_15.mp3"),
+        "__SONG_B64__": json.dumps(base64.b64encode(song.read_bytes()).decode("ascii")),
+        "__REF_NAME__": json.dumps("v02_ref_12.wav"),
+        "__REF_B64__": json.dumps(base64.b64encode(ref.read_bytes()).decode("ascii")),
+    }
+    js = _js("electron_v021_flow.js", subs, case["base"])
+    r = run_electron(js, flags=_base_flags(case, headless=True, extra=["--test-wait", "3", "--test-timeout", "420"]), timeout=520, label="v021_flow")
+    res = r.get("result") if isinstance(r.get("result"), dict) else None
+    check("v0.2.1 flow ran (rc=0, JS result)", r["rc"] == 0 and r["js_error"] is None and isinstance(res, dict), r["js_error"] or r["stdout_tail"][-500:])
+    if not isinstance(res, dict):
+        return
+    REPORT["modes"]["v021_flow"] = {k: v for k, v in res.items() if k not in ("checks",)}
+    for cname, okv, detail in res.get("checks", []):
+        check(f"v0.2.1-flow: {cname}", okv, detail)
+    errs = res.get("errors", [])
+    REPORT["errors"] += [str(e) for e in errs]
+    check("v0.2.1-flow: no renderer JS errors", not errs, json.dumps(errs[:8], ensure_ascii=False))
+    produced = r.get("shots", []) + list(res.get("shots", []))
+    _shot_ok(produced, res.get("shots_expected", []), case["shots"])
+    arts = res.get("artifacts") or {}
+    pid = arts.get("project_id")
+    tc = (arts.get("files") or {}).get("tool_convert") or {}
+    if tc.get("path"):
+        p = Path(tc["path"])
+        info = H.ffprobe(p) if H is not None else {}
+        check("v0.2.1-flow artifact: tool convert_file output exists under tools/convert, 44.1k, ~12s",
+              p.is_file() and str(p.resolve()).startswith(str((data / "tools" / "convert").resolve())) and info.get("sample_rate") == 44100 and abs((info.get("duration") or 0) - 12.0) < 0.5,
+              json.dumps({k: info.get(k) for k in ("codec_name", "sample_rate", "channels", "duration", "size")}))
+    else:
+        check("v0.2.1-flow artifact: convert_file result returned", False, json.dumps(tc)[:200])
+    pm = (arts.get("files") or {}).get("project_mix") or {}
+    if pid and pm.get("path"):
+        p = Path(pm["path"])
+        info = H.ffprobe(p) if H is not None else {}
+        check("v0.2.1-flow artifact: project mixer export exists, 44.1k/2ch, ~15s",
+              p.is_file() and str(p.resolve()).startswith(str((data / "projects" / pid).resolve())) and info.get("sample_rate") == 44100 and abs((info.get("duration") or 0) - 15.0) < 0.6,
+              json.dumps({k: info.get(k) for k in ("codec_name", "sample_rate", "channels", "duration", "size")}))
+    dpr = None
+    for n in ("05-project-voice.png", "06-project-mixer.png", "08-tool-voice.png", "11-settings.png", "16-tool-voice-result.png"):
+        _check_shot_quality(n, (1440, 920), dpr=dpr)
+
+
 def mode_desktop() -> None:
     """Visible Electron window + desktop screencapture; crops the capture to the Electron window.
 
@@ -956,6 +1050,30 @@ def mode_desktop() -> None:
             except Exception:
                 pass
     check("desktop: visible Electron window launched", bool(js_res and js_res.get("hasBridge")), (err or "")[-300:] if not js_res else "")
+    # application name in the menu bar / process list (v0.2.1: must be MusicCover Studio, never Electron)
+    try:
+        # the launched binary may be a wrapper -> find the real main process by its --user-data-dir/--data-dir marker
+        pid_main = proc.pid
+        try:
+            marker = str(case["userdata"])
+            pg = subprocess.run(["pgrep", "-f", f"Electron .*{marker}"], capture_output=True, text=True, timeout=10).stdout.split()
+            if pg:
+                pid_main = int(pg[0])
+        except Exception:
+            pass
+        asn = subprocess.run(["lsappinfo", "find", f"pid={pid_main}"], capture_output=True, text=True, timeout=10).stdout.strip()
+        info_txt = subprocess.run(["lsappinfo", "info", "-only", "name", "-app", asn], capture_output=True, text=True, timeout=10).stdout.strip() if asn else ""
+        ps_name = subprocess.run(["ps", "-o", "comm=", "-p", str(pid_main)], capture_output=True, text=True, timeout=10).stdout.strip()
+        app_name_info = {"pid": pid_main, "asn": asn, "lsappinfo": info_txt, "ps_comm": ps_name}
+        REPORT["modes"]["desktop_app_name"] = app_name_info
+        # dev runs from the Electron.app binary -> OS process name may still be "Electron"; the in-app menu
+        # (info().menuFirstLabel/appName) + menu-bar screenshot are authoritative for the v0.2.1 requirement.
+        di = (js_res or {}).get("info") or {}
+        check("desktop: appName === MusicCover Studio (info())", di.get("appName") == "MusicCover Studio", json.dumps({k: di.get(k) for k in ("appName", "appVersion", "packaged")}, ensure_ascii=False))
+        check("desktop: macOS menu first label === MusicCover Studio", di.get("menuFirstLabel") == "MusicCover Studio", json.dumps({"first": di.get("menuFirstLabel"), "labels": di.get("menuLabels")}, ensure_ascii=False)[:300])
+        note(f"desktop: lsappinfo/ps name (dev binary is Electron.app): lsappinfo={info_txt!r} ps_comm={ps_name!r}")
+    except Exception as exc:  # noqa: BLE001
+        note(f"desktop app-name probe failed: {exc}")
     cropped = None
     if shot_ok and js_res:
         try:
@@ -986,6 +1104,14 @@ def mode_desktop() -> None:
                        "full_size": [im.width, im.height], "crop_box": [x0, y0, x1, y1], "crop_size": list(crop.size)}
             REPORT["modes"]["desktop_capture"] = cropped
             note(f"desktop: full screen {im.width}x{im.height} (scale {scale}); Electron window at ({wx},{wy}) {ww}x{wh} -> cropped 13-window-desktop.png {crop.size}")
+            try:
+                bar = im.crop((0, 0, min(im.width, 2200), min(im.height, 120)))
+                bar_png = SHOTS / "21-menubar-dev-electron.png"  # dev: Electron.app bundle name -> "Electron" (documented)
+                bar.save(bar_png, "PNG", optimize=True)
+                REPORT["shots"].append(str(bar_png))
+                check("desktop: dev menu-bar crop saved as 21-menubar-dev-electron.png (shows Electron; packaged app shows MusicCover Studio in 20)", bar_png.is_file() and bar_png.stat().st_size > 3000, f"{bar.size}")
+            except Exception as exc:  # noqa: BLE001
+                check("desktop: menu-bar crop captured (20-menubar-appname.png)", False, str(exc))
         except Exception as exc:  # noqa: BLE001
             note(f"desktop crop failed: {exc}")
     if shot_ok:
@@ -1219,7 +1345,7 @@ def _packaged_paths() -> dict:
 # =========================================================================== main
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", default="all", choices=["discover", "static", "probe", "display", "flow", "firstrun", "desktop", "lock", "packaged", "voice_verify", "flow_recheck", "shots_final", "all", "light"])
+    ap.add_argument("--mode", default="all", choices=["discover", "static", "probe", "display", "flow", "v021_flow", "firstrun", "desktop", "lock", "packaged", "voice_verify", "flow_recheck", "shots_final", "mixer_shot", "all", "light"])
     ap.add_argument("--merge", action="store_true", help="merge into existing ui_electron_report.json instead of replacing it (use after --mode flow)")
     ap.add_argument("--app", default=None, help="path to packaged app binary (default: auto-discover)")
     args = ap.parse_args(argv)
@@ -1273,6 +1399,10 @@ def main(argv=None) -> int:
                 mode_flow_recheck()
             elif m == "shots_final":
                 mode_shots_final()
+            elif m == "v021_flow":
+                mode_v021_flow()
+            elif m == "mixer_shot":
+                mode_mixer_shot()
         except Exception as exc:  # noqa: BLE001
             REPORT["errors"].append(f"{m}: {type(exc).__name__}: {exc}")
             print(f"[ui] mode {m} exception: {exc}\n{traceback.format_exc()[-1200:]}", flush=True)

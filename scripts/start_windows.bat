@@ -22,6 +22,9 @@ cd /d "%ROOT%"
 rem 某些 Node 环境会设置 ELECTRON_RUN_AS_NODE，导致 Electron 以 Node 模式运行；启动前清除。
 set "ELECTRON_RUN_AS_NODE="
 
+rem Electron/Node 会拒绝 --debug（DEP0062）；统一映射为应用层开关 --mc-debug
+set "ARGS=%*"
+if defined ARGS set "ARGS=%ARGS:--debug=--mc-debug%"
 set "ELECTRON=%ROOT%\node_modules\electron\dist\electron.exe"
 if exist "%ELECTRON%" goto :check_dist
 set "PACKAGED=%ROOT%\release\win-unpacked\MusicCover Studio.exe"
@@ -48,7 +51,7 @@ echo   仓库根目录: %ROOT%
 echo   启动程序  : %ELECTRON%
 echo   启动中（关闭应用窗口即退出）...
 echo.
-"%ELECTRON%" "%ROOT%" %*
+"%ELECTRON%" "%ROOT%" %ARGS%
 set "RC=%ERRORLEVEL%"
 if not "%RC%"=="0" (
     echo.
@@ -60,7 +63,7 @@ exit /b %RC%
 
 :run_packaged
 echo MusicCover Studio（已打包版本：release\win-unpacked）
-"%PACKAGED%" %*
+"%PACKAGED%" %ARGS%
 set "RC=%ERRORLEVEL%"
 if not "%RC%"=="0" (
     echo.

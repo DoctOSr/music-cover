@@ -7,9 +7,13 @@ This module owns:
   (``G_*`` / ``D_*`` resume files are never listed);
 * persistent per-model metadata in ``WORKSPACE/rvc_state.json`` (active
   checkpoint, previews, training params, ``source="trained"|"imported"``);
-* the ``convert`` task (Applio ``core.py infer`` per source stem, v0.1);
+* the ``convert`` task (Applio ``core.py infer`` per source stem, v0.1) — v0.2.1:
+  converted stems are labelled with the **voice/model name** (``model_label``),
+  not ``<source> → <model>``, and an optional ``de_electric`` S/SH repair
+  post-process can be applied (see :mod:`backend.de_electric`);
 * the ``convert_file`` task (v0.2 CONTRACT_V2 §5: standalone workspace audio →
-  ``WORKSPACE/tools/convert/convert_<ts>_<slug>.wav``, no project/stem);
+  ``WORKSPACE/tools/convert/convert_<ts>_<slug>.wav``, no project/stem; result
+  ``label`` is the voice/model name; supports ``de_electric`` too);
 * the ``import_model`` task (v0.2 CONTRACT_V2 §5 / §6.5: import user-supplied
   ``.pth`` / ``.index`` / reference audio from WORKSPACE into ``rvc_models_dir``);
 * the ``preview_checkpoints`` task (12 s MP3 preview per checkpoint; optional
@@ -41,7 +45,7 @@ from collections import deque
 from datetime import datetime
 from pathlib import Path
 
-from . import config, store
+from . import config, de_electric, store
 
 # --------------------------------------------------------------------------- constants
 STATE_FILENAME = "rvc_state.json"
@@ -1382,11 +1386,68 @@ def _stem_source_label(stem: dict) -> str:
     return label
 
 
+def _as_bool_flag(value: object) -> bool:
+    """Coerce an optional boolean API flag (``de_electric``): default False.
+
+    Accepts real booleans, numbers, and the usual string spellings; ``"false"``,
+    ``"0"``, ``"no"``, ``"off"``, ``""`` and ``None`` are False.
+    """
+    if isinstance(value, bool):
+        return value
+    if value is None:
+        return False
+    if isinstance(value, (int, float)):
+        return value != 0
+    if isinstance(value, str):
+        return value.strip().lower() in ("1", "true", "yes", "on")
+    return bool(value)
+
+
+def _postprocess_de_electric(
+    job,
+    source_path: Path,
+    target_wav: Path,
+    *,
+    label_for_log: str = "",
+) -> dict:
+    """Run the optional S/SH de-electric repair on a finished 44.1k conversion.
+
+    Best-effort: never raises.  ``target_wav`` is repaired in place only on
+    success; on failure it is left untouched (the plain RVC conversion is kept),
+    a warning is written to the job log and ``{"ok": False, "error": ...}`` is
+    returned.  Patchable seam for tests: ``rvc.de_electric.apply_de_electric``.
+    """
+    name = label_for_log or target_wav.name
+    try:
+        result = de_electric.apply_de_electric(source_path, target_wav, job=job)
+    except Exception as exc:  # noqa: BLE001 - post-process must never fail the conversion
+        result = {"ok": False, "segments": 0, "error": f"去电音失败：{type(exc).__name__}: {exc}"}
+    if not isinstance(result, dict):
+        result = {"ok": False, "segments": 0, "error": "去电音失败：后处理返回结果异常"}
+    if result.get("ok"):
+        segs = int(result.get("segments") or 0)
+        elapsed = result.get("elapsed_s")
+        extra = f"，耗时 {elapsed}s" if elapsed is not None else ""
+        if segs > 0:
+            job.log(f"去电音：{name} 已应用 S/SH 修复（检测到并修复 {segs} 个长擦音片段{extra}）")
+        else:
+            job.log(f"去电音：{name} 已执行 S/SH 修复，但未检测到长 S/SH 片段（输出保持不变{extra}）")
+        result["segments"] = segs
+        return result
+    err = str(result.get("error") or "去电音失败")
+    job.log(f"警告：去电音失败，已保留原转换结果（{name}）：{err}")
+    result["segments"] = 0
+    result["error"] = err
+    return result
+
+
 def _resolve_conversion_setup(params: dict) -> dict:
     """Validate model / checkpoint / conversion parameters (shared by convert & convert_file).
 
     Raises readable Chinese ``RuntimeError`` for missing model, unknown model,
     unknown checkpoint, missing pth, bad pitch / index_rate / protect / f0.
+    ``de_electric`` is an optional boolean (default False) selecting the S/SH
+    de-electric post-process (CONTRACT_V2 §6.7).
     """
     params = params or {}
     model_id = str(params.get("model_id") or "").strip()
@@ -1446,11 +1507,29 @@ def _resolve_conversion_setup(params: dict) -> dict:
         "index_rate": index_rate,
         "protect": protect,
         "f0_method": f0_method,
+        "de_electric": _as_bool_flag(params.get("de_electric")),
     }
 
 
 def convert_task(job, params: dict) -> dict:
-    """Convert one or more vocal stems with an RVC model (CONTRACT §4 ``convert``)."""
+    """Convert one or more vocal stems with an RVC model (CONTRACT §4 ``convert``).
+
+    v0.2.1:
+    * converted stems are labelled with the **voice/model name** (``model_label``,
+      e.g. ``"test01"`` / ``"Naiteiy_tain_mic"``) — no ``<source> → <model>``
+      prefix; ``source_stem_id`` / ``model_id`` / ``model_label`` /
+      ``checkpoint_id`` are still recorded on the stem;
+    * optional ``de_electric`` (default False) applies the S/SH de-electric repair
+      to each converted stem using that stem's own source audio as reference.
+
+    Result: ``{"converted_stem_ids": [...], "de_electric": bool}`` plus, when
+    ``de_electric`` was requested, ``de_electric_segments`` (total repaired
+    segments) and on failure ``de_electric_error`` (conversion(s) are kept, a
+    warning is logged).  Note: for a multi-stem request where some stems fail
+    the post-process, the successful stems stay repaired and the failed ones keep
+    their plain conversion; the top-level ``de_electric`` is then False with an
+    error listing the failed stems.
+    """
     params = params or {}
     project = _require_project(params.get("project_id"))
     project_dir = store.project_dir(project["id"])
@@ -1482,6 +1561,11 @@ def convert_task(job, params: dict) -> dict:
     stems_dir = project_dir / "stems"
     stems_dir.mkdir(parents=True, exist_ok=True)
 
+    de_requested = bool(setup["de_electric"])
+    de_segments_total = 0
+    de_errors: list[str] = []
+    if de_requested:
+        job.log("去电音：已开启 S/SH 电音修复（实验性后处理，失败时保留原转换结果）")
     total = len(stem_ids)
     converted_ids: list[str] = []
     job.report(progress=2, stage="RVC 音色转换", message=f"准备转换 {total} 条音轨 → {model_name}")
@@ -1583,6 +1667,22 @@ def convert_task(job, params: dict) -> dict:
             )
             if not _is_nonempty_file(tmp_final):
                 raise RuntimeError(f"RVC 音色转换失败：重采样失败（{src_label}）")
+            if de_requested:
+                # v0.2.1 CONTRACT_V2 §6.7: repair long S/SH fricatives using the
+                # ORIGINAL source stem's real hiss as reference.  Best-effort: on
+                # failure tmp_final stays the plain RVC conversion and we warn.
+                job.report(
+                    progress=base_progress + 80.0 / total,
+                    stage="RVC 音色转换",
+                    message=f"去电音修复（S/SH）：{src_label}",
+                )
+                de_res = _postprocess_de_electric(
+                    job, src_path, tmp_final, label_for_log=f"{src_label} → {model_name}"
+                )
+                if de_res.get("ok"):
+                    de_segments_total += int(de_res.get("segments") or 0)
+                else:
+                    de_errors.append(f"{src_label}: {de_res.get('error') or '去电音失败'}")
             # The new audio is ready: only now delete the old stem(s)/file(s) and
             # atomically move the fresh WAV into stems/.  A failure above leaves the
             # previous conversion (and project.json) untouched.
@@ -1620,10 +1720,13 @@ def convert_task(job, params: dict) -> dict:
         rms = _wav_rms(final_path)
         if rms is not None and rms < 1e-4:
             job.log(f"警告：转换结果音量极低（RMS={rms:.6f}），请检查源音轨或模型")
+        # v0.2.1 naming: the converted track is labelled with the VOICE name only
+        # (model_label), so the mixer can tell voices apart at a glance; the source
+        # relation stays available via source_stem_id (and model_label/model_id).
         new_stem = store.add_stem(
             project,
             kind="converted",
-            label=f"{src_label} → {model_name}",
+            label=model_name,
             rel=final_rel,
             duration=duration,
             sample_rate=int(info.get("sample_rate") or 44100),
@@ -1640,22 +1743,36 @@ def convert_task(job, params: dict) -> dict:
 
     job.report(progress=99, stage="RVC 音色转换", message="保存项目")
     job.report(progress=100, stage="RVC 音色转换", message=f"转换完成（{len(converted_ids)} 条）")
-    return {"converted_stem_ids": converted_ids}
+    result: dict = {"converted_stem_ids": converted_ids, "de_electric": False}
+    if de_requested:
+        ok_all = not de_errors
+        result["de_electric"] = ok_all
+        result["de_electric_segments"] = int(de_segments_total)
+        if de_errors:
+            result["de_electric_error"] = "；".join(de_errors)[:500]
+    return result
 
 
 def convert_file_task(job, params: dict) -> dict:
     """Convert one standalone audio file (CONTRACT_V2 §5 ``convert_file``).
 
-    ``params = {path, model_id, checkpoint_id?, pitch?, index_rate?, protect?, f0_method?}``
+    ``params = {path, model_id, checkpoint_id?, pitch?, index_rate?, protect?, f0_method?, de_electric?}``
 
     * ``path`` must resolve inside ``WORKSPACE`` (otherwise a Chinese "路径无效" error);
     * no project / stem is created — the result is a standalone 44.1 kHz mono WAV
       under ``WORKSPACE/tools/convert/convert_<ts>_<model_slug>.wav``;
     * model / checkpoint / parameter validation, atomic temp-then-replace writing
-      and the Applio watchdog are shared with the project ``convert`` task.
+      and the Applio watchdog are shared with the project ``convert`` task;
+    * v0.2.1: the result ``label`` is the **voice/model name** (``model_label``),
+      e.g. ``"test01"``; optional ``de_electric`` (default False) runs the S/SH
+      de-electric repair on the 44.1k output using ``path`` as the reference source
+      (failure keeps the plain conversion, logs a warning, and reports
+      ``de_electric=false`` + ``de_electric_error``).
 
-    Returns ``{"path": abs, "rel": workspace-relative, "duration": s, "label": ...}``
-    (plus ``model_id`` / ``checkpoint_id`` / ``model_label`` for convenience).
+    Returns ``{"path": abs, "rel": workspace-relative, "duration": s,
+    "label": model name, "model_id", "checkpoint_id", "model_label",
+    "de_electric": bool}`` (+ ``de_electric_segments`` when requested, and
+    ``de_electric_error`` on failure).
     """
     params = params or {}
     src_path, src_rel = resolve_workspace_path(params.get("path"), label="输入音频")
@@ -1676,6 +1793,7 @@ def convert_file_task(job, params: dict) -> dict:
     index_rate = setup["index_rate"]
     protect = setup["protect"]
     f0_method = setup["f0_method"]
+    de_requested = bool(setup["de_electric"])
 
     rvc_dir, _rvc_py, _root = require_rvc_env()
     config.ensure_workspace()
@@ -1684,16 +1802,21 @@ def convert_file_task(job, params: dict) -> dict:
     ensure_disk_space(out_dir, 200, "音色转换")
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
     final_path = _unique_output_path(out_dir, f"convert_{ts}_{slug}", ".wav")
-    label = f"人声 → {model_name}"
+    # v0.2.1 naming: result label is the voice/model name only (no "人声 → " prefix).
+    label = model_name
 
     job.report(progress=3, stage="RVC 音色转换", message=f"准备转换 → {model_name}")
     job.log(
         f"转换文件：{src_rel}（{src_duration:.1f}s）→ {model_name} / {ckpt['label']}"
-        f"（pitch={pitch}, f0={f0_method}, index_rate={index_rate}, protect={protect}）"
+        f"（pitch={pitch}, f0={f0_method}, index_rate={index_rate}, protect={protect}"
+        f"{', de_electric=on' if de_requested else ''}）"
     )
+    if de_requested:
+        job.log("去电音：已开启 S/SH 电音修复（实验性后处理，失败时保留原转换结果）")
     config.LOGS_DIR.mkdir(parents=True, exist_ok=True)
     tmp_raw = config.LOGS_DIR / f"convert_file_{job.id}.raw.wav"
     tmp_final = config.LOGS_DIR / f"convert_file_{job.id}.44k.wav"
+    de_res: dict | None = None
     try:
         for tmp in (tmp_raw, tmp_final):
             try:
@@ -1743,6 +1866,14 @@ def convert_file_task(job, params: dict) -> dict:
         )
         if not _is_nonempty_file(tmp_final):
             raise RuntimeError("RVC 音色转换失败：重采样失败")
+        if de_requested:
+            # v0.2.1 CONTRACT_V2 §6.7: repair long S/SH fricatives in the 44.1k WAV
+            # using params.path (the original upload) as the real-hiss reference.
+            # Best-effort: on failure tmp_final stays the plain conversion.
+            job.report(progress=85, stage="RVC 音色转换", message="去电音修复（S/SH）")
+            de_res = _postprocess_de_electric(
+                job, src_path, tmp_final, label_for_log=f"{src_path.name} → {model_name}"
+            )
         # Atomic publish: the complete 44.1 kHz WAV only appears under tools/convert/
         # once it is ready; failures above never leave a half-written result there.
         try:
@@ -1772,7 +1903,7 @@ def convert_file_task(job, params: dict) -> dict:
         raise RuntimeError("RVC 音色转换失败：输出路径不在工作区内") from exc
     job.log(f"转换完成：{rel}（{duration:.2f}s）")
     job.report(progress=100, stage="RVC 音色转换", message=f"转换完成：{final_path.name}")
-    return {
+    result = {
         "path": str(final_path.resolve()),
         "rel": rel,
         "duration": duration,
@@ -1780,7 +1911,17 @@ def convert_file_task(job, params: dict) -> dict:
         "model_id": model_id,
         "checkpoint_id": checkpoint_id,
         "model_label": model_name,
+        "de_electric": False,
     }
+    if de_requested:
+        if de_res and de_res.get("ok"):
+            result["de_electric"] = True
+            result["de_electric_segments"] = int(de_res.get("segments") or 0)
+        else:
+            result["de_electric"] = False
+            result["de_electric_segments"] = 0
+            result["de_electric_error"] = str((de_res or {}).get("error") or "去电音失败")
+    return result
 
 
 def _validate_preview_params(params: dict) -> None:

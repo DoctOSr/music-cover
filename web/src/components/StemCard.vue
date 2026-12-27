@@ -11,6 +11,7 @@ import {
   stemAuditionKey,
   toggleStemAudition,
 } from '@/lib/audition'
+import { convertedToneName } from '@/lib/derived'
 import { formatDuration, kindMeta } from '@/lib/format'
 import type { Stem } from '@/lib/types'
 import type { StemPayloadEntry } from '@/lib/use-stem-payloads'
@@ -61,10 +62,13 @@ const waveErr = computed(() => props.entry?.status === 'error')
 const duration = computed(() => props.entry?.payload?.duration ?? props.stem.duration)
 const isVocalKind = computed(() => ['vocals', 'speaker', 'chorus'].includes(props.stem.kind))
 const sourceText = computed(() => props.sourceLabel || '源人声已删除')
+/** v0.2.1: converted tracks show the tone name as the main title (old "源 → 音色" labels are stripped). */
+const displayName = computed(() => (props.stem.kind === 'converted' ? convertedToneName(props.stem) : props.stem.label))
+const childNames = computed(() => props.convertedChildren.map((c) => convertedToneName(c)).join('、'))
 
 function onPlay(): void {
   if (!waveOk.value) return
-  void toggleStemAudition(props.projectId, props.stem.id, props.stem.label)
+  void toggleStemAudition(props.projectId, props.stem.id, displayName.value)
 }
 </script>
 
@@ -73,7 +77,7 @@ function onPlay(): void {
     <div class="sc-head">
       <div class="sc-title-wrap">
         <span class="kind-badge" :style="kindStyle"><span class="kd-dot" />{{ meta.label }}</span>
-        <h3 class="sc-label" :title="stem.label">{{ stem.label }}</h3>
+        <h3 class="sc-label" :title="displayName">{{ displayName }}</h3>
       </div>
       <div class="sc-actions">
         <button
@@ -81,7 +85,7 @@ function onPlay(): void {
           class="btn btn-sm"
           :class="{ 'btn-primary': playing }"
           :disabled="!waveOk"
-          :aria-label="`${playing ? '暂停' : '试听'} ${stem.label}`"
+          :aria-label="`${playing ? '暂停' : '试听'} ${displayName}`"
           :title="waveOk ? '试听此音轨' : '音频尚未加载'"
           @click="onPlay"
         >
@@ -93,7 +97,7 @@ function onPlay(): void {
           v-if="revealable"
           type="button"
           class="icon-btn btn-sm"
-          :aria-label="`在文件夹中显示 ${stem.label}`"
+          :aria-label="`在文件夹中显示 ${displayName}`"
           title="在文件夹中显示"
           @click="emit('reveal', stem)"
         >
@@ -103,7 +107,7 @@ function onPlay(): void {
           type="button"
           class="icon-btn danger btn-sm"
           :disabled="busy"
-          :aria-label="`删除 ${stem.label}`"
+          :aria-label="`删除 ${displayName}`"
           :title="busy ? '任务运行中，暂不能删除' : '删除此音频片段'"
           @click="emit('delete', stem)"
         >
@@ -120,7 +124,7 @@ function onPlay(): void {
         :height="48"
         :accent="meta.color"
         :accent2="meta.color2"
-        :aria-label="`${stem.label} 波形`"
+        :aria-label="`${displayName} 波形`"
       />
       <div v-else-if="waveErr" class="sc-wave-err">
         <AppIcon name="alert" :size="14" />
@@ -143,7 +147,7 @@ function onPlay(): void {
       </span>
       <span v-else-if="convertedChildren.length" class="sc-rel">
         <AppIcon name="sparkles" :size="12" />
-        已生成 {{ convertedChildren.length }} 个转换版本：{{ convertedChildren.map((c) => c.model_label || c.label).join('、') }}
+        已生成 {{ convertedChildren.length }} 个转换版本：{{ childNames }}
       </span>
     </div>
 

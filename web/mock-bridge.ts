@@ -329,18 +329,19 @@ function demoProjects(): Project[] {
   const windStems: Stem[] = [
     stem('s_wind_inst', 'instrumental', '伴奏', windDur, { created_at: ago(42) }),
     stem('s_wind_vocal', 'vocals', '人声', windDur, { created_at: ago(42) }),
-    stem('s_wind_conv1', 'converted', '人声 → 星野 · 温柔女声', windDur, {
+    // v0.2.1: converted stems are named after the tone/model (source + checkpoint live in subtitles).
+    stem('s_wind_conv1', 'converted', '星野 · 温柔女声', windDur, {
       source_stem_id: 's_wind_vocal',
       model_id: XING.id,
       checkpoint_id: 'c_xing_60',
-      model_label: '星野 · 温柔女声 · 第 60 轮 · step 1200',
+      model_label: '星野 · 温柔女声',
       created_at: ago(28),
     }),
-    stem('s_wind_conv2', 'converted', '人声 → 晚风男声', windDur, {
+    stem('s_wind_conv2', 'converted', '晚风男声', windDur, {
       source_stem_id: 's_wind_vocal',
       model_id: WAN.id,
       checkpoint_id: 'c_wan_40',
-      model_label: '晚风男声 · 第 40 轮 · step 800',
+      model_label: '晚风男声',
       created_at: ago(19),
     }),
   ]
@@ -615,11 +616,28 @@ export function installMockBridge(options: MockOptions = {}): void {
   const scenario = options.scenario || params.get('scenario') || 'demo'
   const seed = buildSeed(scenario)
   const platform = params.get('platform') === 'win32' ? 'win32' : params.get('platform') === 'linux' ? 'linux' : 'darwin'
+  // v0.2.1 mock hooks: `?delectric=fail|none|ok` simulates de-electric outcomes; `?legacy=1` seeds old "源 → 音色" labels.
+  const deMode: 'ok' | 'none' | 'fail' = (() => {
+    const m = (params.get('delectric') || 'ok').toLowerCase()
+    return m === 'fail' || m === 'none' ? m : 'ok'
+  })()
+  const legacyMode = params.get('legacy') === '1'
 
   let runtimeFound = seed.runtimeFound
   let engines: AppState['engines'] = seed.engines
   let deps: DepItem[] = seed.deps
   let projects: Project[] = seed.projects
+  if (legacyMode) {
+    for (const p of projects) {
+      for (const st of p.stems) {
+        if (st.kind !== 'converted') continue
+        const tone = st.model_label || st.label
+        st.label = `人声（已去混响/降噪） → ${tone}`
+        // One legacy track has no model_label (must fall back to stripping the old label); the other has a clean model_label.
+        if (tone.includes('星野')) st.model_label = null
+      }
+    }
+  }
   let models: Model[] = seed.models
   let settings: AppSettings = seed.settings
   let activeId: string | null = seed.activeId
@@ -681,7 +699,7 @@ export function installMockBridge(options: MockOptions = {}): void {
   function stateDto(): AppState {
     ensureActive()
     return {
-      version: '0.2.0',
+      version: '0.2.1',
       platform,
       workspace: WORKSPACE,
       engines: enginesDto(),
@@ -909,6 +927,26 @@ export function installMockBridge(options: MockOptions = {}): void {
 
   /* ------------------------------------------------------------ task: convert (project) */
 
+  /** v0.2.1 de-electric simulation: ok → segments repaired; none → 0 segments; fail → conversion kept + warning. */
+  function deOutcome(j: Job, requested: boolean, segments: number): { de_electric: boolean; de_electric_segments: number; de_electric_error?: string } {
+    if (!requested) {
+      logLine(j, '去电音修复：关闭（A/B 对比）')
+      return { de_electric: false, de_electric_segments: 0 }
+    }
+    if (deMode === 'fail') {
+      const err = '模拟：S/SH 电音修复失败（原始转换输出已保留）'
+      logLine(j, `WARNING 去电音修复失败，已保留转换结果：${err}`)
+      return { de_electric: false, de_electric_segments: 0, de_electric_error: err }
+    }
+    if (deMode === 'none') {
+      logLine(j, '去电音修复：未检测到长 S/SH 片段（0 段；仅修复长擦音高频电音）')
+      return { de_electric: true, de_electric_segments: 0 }
+    }
+    const n = Math.max(1, Math.round(segments))
+    logLine(j, `去电音修复：已修复 ${n} 个 S/SH 电音片段（sibilant transplant，实验性）`)
+    return { de_electric: true, de_electric_segments: n }
+  }
+
   function checkpointLabelOf(m: Model, cpId: string | null | undefined): string {
     const c = m.checkpoints.find((x) => x.id === cpId)
     return c ? c.label : ''
@@ -936,6 +974,7 @@ export function installMockBridge(options: MockOptions = {}): void {
     await sleepMs(520)
     const created: Stem[] = []
     const total = sources.length
+    let totalSegs = 0
     for (let i = 0; i < total; i++) {
       const src = sources[i]
       report(j, {
@@ -946,22 +985,39 @@ export function installMockBridge(options: MockOptions = {}): void {
       await sleepMs(650)
       // Same source + same model replaces the previous converted version.
       project.stems = project.stems.filter((s) => !(s.kind === 'converted' && s.source_stem_id === src.id && s.model_id === model.id))
-      const label = `人声 → ${model.name}`
+      // v0.2.1: label = tone/model name only; source + checkpoint are resolved from source_stem_id/model_id/checkpoint_id.
+      const label = model.name
       const c = stem(newSid(), 'converted', label, src.duration || project.source?.duration || 180, {
         source_stem_id: src.id,
         model_id: model.id,
         checkpoint_id: cp.id,
-        model_label: `${model.name} · ${cp.label}`,
+        model_label: model.name,
         created_at: now(),
       })
       registerAudio(stemAbs(project, c), 'converted', audioDur(c.duration))
       project.stems.push(c)
       created.push(c)
-      logLine(j, `已生成转换轨：${label}（${cp.label}）`)
+      logLine(j, `已生成转换轨：${label}（源：${src.label} · ${cp.label}）`)
+      totalSegs += 1 + (hashStr(`${src.id}:${model.id}`) % 3)
     }
     project.updated_at = now()
+    const de = deOutcome(j, p.de_electric === true, totalSegs)
     report(j, { progress: 100, stage: '完成', message: `完成 ${created.length} 条转换` })
-    return { converted_stem_ids: created.map((c) => c.id), stem_ids: created.map((c) => c.id), model_id: model.id, checkpoint_id: cp.id }
+    return {
+      converted_stem_ids: created.map((c) => c.id),
+      stem_ids: created.map((c) => c.id),
+      model_id: model.id,
+      checkpoint_id: cp.id,
+      // mock-only echo of applied params (real backend does not return this; UI ignores it) — handy for E2E.
+      applied_params: {
+        pitch,
+        index_rate: Number(p.index_rate),
+        protect: Number(p.protect),
+        f0_method: String(p.f0_method || 'rmvpe'),
+        de_electric: p.de_electric === true,
+      },
+      ...de,
+    }
   }
 
   /* ------------------------------------------------------------ task: convert_file */
@@ -994,10 +1050,30 @@ export function installMockBridge(options: MockOptions = {}): void {
     const abs = `${WORKSPACE}/${rel}`
     const dur = audioDur(12)
     registerAudio(abs, 'converted', dur)
-    const label = `${stripExt(cleanUploadName(path))} → ${model.name} · ${cp.label}`
+    // v0.2.1: result label = tone name (source file / checkpoint are returned separately for the UI subtitle).
+    const label = model.name
+    const sourceName = stripExt(cleanUploadName(path))
+    logLine(j, `源人声：${sourceName}；输出音色：${model.name}（${cp.label}）`)
+    const de = deOutcome(j, p.de_electric === true, 1 + (hashStr(path) % 3))
     logLine(j, `已输出：${rel}`)
     report(j, { progress: 100, stage: '完成', message: '转换完成' })
-    return { path: abs, rel, duration: dur, label }
+    return {
+      path: abs,
+      rel,
+      duration: dur,
+      label,
+      source_name: sourceName,
+      model_label: model.name,
+      checkpoint_label: cp.label,
+      applied_params: {
+        pitch: Number(p.pitch) || 0,
+        index_rate: Number(p.index_rate),
+        protect: Number(p.protect),
+        f0_method: f0,
+        de_electric: p.de_electric === true,
+      },
+      ...de,
+    }
   }
 
   /* ------------------------------------------------------------ task: train */
@@ -1349,7 +1425,7 @@ export function installMockBridge(options: MockOptions = {}): void {
     /* -------- backend (17) -------- */
     async ping(): Promise<Record<string, unknown>> {
       if (!runtimeFound) throw new Error('未找到 Python 运行环境：请先在设置页安装 / 修复运行环境')
-      return { ok: true, version: '0.2.0' }
+      return { ok: true, version: '0.2.1' }
     },
     async get_state(): Promise<AppState> {
       if (!runtimeFound) throw new Error('未找到 Python 运行环境：请先在设置页安装 / 修复运行环境')
@@ -1609,7 +1685,7 @@ export function installMockBridge(options: MockOptions = {}): void {
   const root = {
     isElectron: true,
     platform,
-    versions: { app: '0.2.0', electron: '45.8.2', chrome: '156.0.8078.159', node: '24.24.0' },
+    versions: { app: '0.2.1', electron: '45.8.2', chrome: '156.0.8078.159', node: '24.24.0' },
     api,
   }
   try {

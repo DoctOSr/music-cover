@@ -1,7 +1,7 @@
 # MusicCover Studio · 安装指南（v0.2 · Electron 桌面版）
 
 > 面向第一次使用的普通用户与想从源码运行/打包的进阶用户。**普通用户只需看「3.1 / 4.1 安装包」+「5. 首次启动」**；开发/打包/自动化/排错见后续章节。
-> 版本：**v0.2.0**（Electron 桌面外壳 + Python stdio JSON-RPC 后端；不再是 v0.1 的旧窗口/六页签版）。v0.1 的安装方式已不适用。
+> 版本：**v0.2.1**（Electron 桌面外壳 + Python stdio JSON-RPC 后端；不再是 v0.1 的旧窗口/六页签版）。v0.1 的安装方式已不适用。
 > 配套：`README.md`（总览）、`docs/QUICKSTART.md`（新手教程）、`docs/ELECTRON.md`（架构/RPC/CLI 自动化/打包/安全基线，技术细节以它为准）、`docs/PRODUCT.md`、`docs/ACCEPTANCE.md`。
 > 本文档与 `scripts/`、`package.json`、`electron/main.js` 对齐；如文档与脚本行为不一致，以脚本/代码为准并欢迎反馈。
 
@@ -19,7 +19,7 @@ MusicCover Studio v0.2 由三部分组成：
 
 **两种使用方式**：
 
-- **A. 安装包（推荐普通用户）**：拿到 `MusicCover Studio-0.2.0-arm64.dmg`（macOS）或 `MusicCover Studio-0.2.0-x64-setup.exe`（Windows，未实机验证的构建）→ 安装 → 首次启动按引导安装运行环境 + 下载模型。**不需要 Node/Python/命令行**。
+- **A. 安装包（推荐普通用户）**：拿到 `MusicCover Studio-0.2.1-arm64.dmg`（macOS）或 `MusicCover Studio-0.2.1-x64-setup.exe`（Windows，未实机验证的构建）→ 安装 → 首次启动按引导安装运行环境 + 下载模型。**不需要 Node/Python/命令行**。
 - **B. 源码运行/自行打包（进阶）**：需要 **Node.js ≥ 22.12**（Electron 45 要求）、**bun 1.4.2**（仅 web 安装/构建）、git；`npm install` → `npm run install:web` → `npm run build:web` → `npm run electron:dev`；打包 `npm run dist:mac` / `dist:win`。
 
 > 安装包**不包含**运行环境与模型（不打包 `engines/`、`workspace/`、`models/`）。首次使用需联网安装运行环境（约 10–40 分钟）并下载模型（约 1.5 GB）；之后可离线使用。
@@ -59,8 +59,8 @@ MusicCover Studio v0.2 由三部分组成：
 ### 3.1 安装包（推荐普通用户）
 
 1. 获取构建产物（由 `npm run dist:mac` 或 CI 产出；`release/` 不随仓库提交）：
-   - `release/MusicCover Studio-0.2.0-arm64.dmg`，或 `MusicCover Studio-0.2.0-arm64.zip`；也可直接运行未打包的 `release/mac-arm64/MusicCover Studio.app`（`npm run dist:mac:dir` 产出）。
-   - **本机实测状态（2026-12-27 最终产物，含 frontend 最终 dist `index-BiTXgRsq.js`）**：`release/MusicCover Studio-0.2.0-arm64.dmg`（132,567,935 bytes / 126 MiB；sha256 `0848c0f21241fad6eb899a756326c798fa7597232f580bd0d5ac9d4c434c1102`）、`release/MusicCover Studio-0.2.0-arm64.zip`（118,524,965 bytes / 113 MiB；sha256 `6829f84d005487f0790571b5f3a4d3c35a5b411a9c652beb28f336ce124aad6f`）、`release/mac-arm64/MusicCover Studio.app`（约 265MB）；DMG 由 `scripts/make_dmg.sh`（系统 `hdiutil`）生成，已只读挂载验证含 app 与 Applications 快捷方式；从 DMG 拷出的 app 与 zip 解压出的 app 均可启动（`--app-version` / `--print-runtime` / 无 Python 首启引导 13/13 / 真实桥接 UI 7 路由 / `run_setup` 均已实测；详见 `docs/ELECTRON.md` §12）。`release/` 不随仓库提交；CI 构建产物以 Actions artifacts 为准。
+   - `release/MusicCover Studio-0.2.1-arm64.dmg`，或 `MusicCover Studio-0.2.1-arm64.zip`；也可直接运行未打包的 `release/mac-arm64/MusicCover Studio.app`（`npm run dist:mac:dir` 产出）。
+   - **本机实测状态（2026-12-27 最终 v0.2.1 产物，含 frontend 冻结 dist `index-C8uay1ls.js` / `style-D20E0S05.css`，22:51）**：`release/MusicCover Studio-0.2.1-arm64.dmg`（**131,730,666 bytes / 126 MiB**；sha256 `5a56708418437125f799680742b0157e071726891f329e76a48d704e2ce1c982`）、`release/MusicCover Studio-0.2.1-arm64.zip`（**117,732,109 bytes / 112 MiB**；sha256 `999028474855ea5578def77df6c4ee23a37fa29ed0b2c38029e042b8a21a3d51`）、`release/mac-arm64/MusicCover Studio.app`（约 265MB；Info.plist 版本 0.2.1、Name/DisplayName/Executable 均为 MusicCover Studio、`icon.icns` 与 `build/icon.icns` 同 hash）；DMG 由 `scripts/make_dmg.sh`（系统 `hdiutil`）生成，已只读挂载验证含 app 与 Applications 快捷方式；从 DMG 拷出的 app 与 zip 解压出的 app 均可启动（`--app-version` → `MusicCover Studio 0.2.1` / `--print-runtime` / 无 Python 首启引导 13/13 / 真实桥接 UI 7 路由@1280×800 / 菜单与 About 名 `MusicCover Studio` 均已实测；详见 `docs/ELECTRON.md` §12）。`release/` 不随仓库提交；CI 构建产物以 Actions artifacts 为准（0.2.0 旧包已从 release 清除）。
 2. 双击 dmg → 把 **MusicCover Studio** 拖到「应用程序」→ 推出 dmg。
 3. **首次打开（未签名构建）**：系统可能提示「无法验证开发者」或直接拦截：
    - 方法 A：在「应用程序」里**右键（Control-点击）MusicCover Studio → 打开 → 再点「打开」**；
@@ -69,7 +69,7 @@ MusicCover Studio v0.2 由三部分组成：
 4. 若提示「已损坏/无法打开」：多为下载/解压不完整，重新下载；仍不行请核对来源。
 5. 打开后进入「5. 首次启动与运行环境安装」。
 
-> 应用名/进程名：`MusicCover Studio`；appId：`com.naiteiy.musiccover`；Dock 图标为 Logic 风格深石墨 + 银白声波/音符图标。
+> 应用名/进程名：`MusicCover Studio`（打包 app 的 `.app` 名、可执行名、Info.plist `CFBundleName/CFBundleDisplayName/CFBundleExecutable`、Dock/任务栏/菜单栏/关于面板均为 MusicCover Studio）；appId：`com.naiteiy.musiccover`；图标为极简深石墨 squircle + 5 根等宽圆角银白竖条（中间最高、左右对称递减，**仅中间一根 Logic 蓝 `#4DA3FF`**；无圆环/星芒/蓝弧/投影/发光）。**源码 dev 模式**：自定义菜单子项（`关于 MusicCover Studio…`）与 About 面板应用名为 MusicCover Studio，但**系统菜单栏最左侧应用菜单标题仍显示 Electron**（dev 实测为 `Electron 编辑 窗口 帮助`；`docs/screenshots/20-menubar-appname.png` 为打包 app 截屏 `MusicCover Studio 编辑 窗口 帮助`，QA 22:57 更新），Dock/应用切换器/进程名也仍为 Electron——均由 `node_modules/electron` 的 Electron.app bundle 名决定，无法在源码运行改；**打包 app** 的系统菜单栏为 `MusicCover Studio 编辑 窗口 帮助`，Dock/切换器/关于/进程名均为 MusicCover Studio。正式使用与验收请用打包 `.app`/dmg（详见 `docs/ELECTRON.md` §8.1）。
 
 ### 3.2 源码运行（开发/进阶）
 
@@ -81,7 +81,7 @@ npm run build:web           # 构建前端 → web/dist
 npm run electron:dev        # 启动 Electron（实际入口 scripts/launch_electron.mjs）
 ```
 
-- 也可 `npm run electron:dev -- --debug`（打开 DevTools/调试菜单）；`npm run electron:dev -- --print-runtime` 查看运行环境探测。
+- 也可 `npm run electron:dev -- --debug`（打开 DevTools/调试菜单；启动器会把 `--debug` 自动映射为 `--mc-debug`——Electron 自身会拒绝 `--debug`（DEP0062）；直接执行 Electron 二进制时请用 `--mc-debug` 或设 `MUSIC_COVER_DEBUG=1`）；`npm run electron:dev -- --print-runtime` 查看运行环境探测。
 - 也可双击/运行 `bash scripts/start_macos.command`：优先仓库内 Electron，其次 `release/` 下已打包 `.app`，都没有则打印构建指引；缺 `web/dist` 时若已装 web 依赖且有 bun 会尝试自动构建。`scripts/start_macos.command` 支持把 `--debug/--test-js/--headless/--print-runtime/--app-version` 等参数透传给 Electron。
 - 开发机已有本机引擎（如 `/Users/music/tool/envs/uvr`、`/Users/music/tool/rvc/Applio`、`/Users/music/tool/models/*`）时，可运行 `bash scripts/dev_run_macos.sh`（自动以 `../envs/uvr/bin/python` 作后端并复用本机引擎/模型），或把路径写进 `workspace/settings.json`（见 §6.3）；也可用环境变量 `MUSIC_COVER_DATA`、`MUSIC_COVER_ENGINES_DIR`、`MUSIC_COVER_PYTHON` 覆盖（见 §6.2）。
 - **首次运行仍可能需要安装运行环境/模型**：若未复用本机引擎，请按「5. 首次启动」在设置页安装/下载；开发机未复用时源码模式默认使用仓库 `workspace/` 与 `engines/`。
@@ -123,7 +123,7 @@ npm run make:dmg        # 仅把已有 release/mac-arm64/*.app 打成 dmg（hdiu
 ### 4.1 安装包（普通用户）
 
 1. 获取构建产物（Windows 或 CI 构建；**本机 mac 不产 Windows 包**）：
-   - `release/MusicCover Studio-0.2.0-x64-setup.exe`（NSIS 安装器）或 `MusicCover Studio-0.2.0-x64-win.zip`（免安装解压版）。
+   - `release/MusicCover Studio-0.2.1-x64-setup.exe`（NSIS 安装器）或 `MusicCover Studio-0.2.1-x64-win.zip`（免安装解压版）。
 2. 运行 `setup.exe`：可选安装目录；创建桌面/开始菜单快捷方式；可勾选安装后立即运行；若 SmartScreen 提示未知发布者 →「更多信息 → 仍要运行」。
 3. 安装器配置：`oneClick:false`、`allowToChangeInstallationDirectory:true`、`perMachine:false`、`deleteAppDataOnUninstall:false`（**卸载不删用户数据**，见 §11.3）。
 4. 打开后进入「5. 首次启动与运行环境安装」。
@@ -155,7 +155,7 @@ powershell -ExecutionPolicy Bypass -File scripts\setup_windows.ps1 -ApplioBacken
 ### 4.3 自行打包（Windows）
 
 ```powershell
-npm run dist:win       # → release/MusicCover Studio-0.2.0-x64-setup.exe + MusicCover Studio-0.2.0-x64-win.zip
+npm run dist:win       # → release/MusicCover Studio-0.2.1-x64-setup.exe + MusicCover Studio-0.2.1-x64-win.zip
 npm run dist:win:dir   # 未打包目录 release/win-unpacked/
 ```
 
@@ -290,7 +290,7 @@ npm run dist:win:dir   # 未打包目录 release/win-unpacked/
 
 ### 7.1 配置（`package.json` → `build`）
 
-- `appId: com.naiteiy.musiccover`、`productName: MusicCover Studio`、`version: 0.2.0`、`asar:false`、`npmRebuild:false`；输出目录 `release/`；图标资源 `build/`。
+- `appId: com.naiteiy.musiccover`、`productName: MusicCover Studio`、`version: 0.2.1`、`asar:false`、`npmRebuild:false`；输出目录 `release/`；图标资源 `build/`。
 - 打包内容：`electron/**`、`backend/**`、`web/dist/**`、`scripts/{setup_macos.sh,setup_windows.ps1,configure_settings.py,download_models.py}`、`requirements*.txt`、`build/icon.{png,icns,ico}`、`docs/{INSTALL,ELECTRON}.md`、`LICENSE`、`package.json`；**不含** `engines/`、`workspace/`、`models/`、`tests/`、`web/src`、`node_modules`、`.github/`、`backend/main.py`。
 - macOS：`icon: build/icon.icns`、`target:[dmg,zip]`（dmg 目标保留；默认 `dist:mac` 实际用 `--mac zip` + `scripts/make_dmg.sh` 的 hdiutil 方案，见 §7.2）、`identity:null`（未签名）、`hardenedRuntime:false`、`LSMinimumSystemVersion 12.0`、`artifactName: MusicCover Studio-${version}-${arch}.${ext}`；DMG 含 Applications 快捷方式。
 - Windows：`icon: build/icon.ico`、`target:[nsis,zip]`、`artifactName: MusicCover Studio-${version}-${arch}-win.${ext}`、NSIS `artifactName: MusicCover Studio-${version}-${arch}-setup.${ext}`；NSIS 选项见 §4.1。
@@ -313,8 +313,8 @@ npm run dist:win:dir    # release/win-unpacked/
 - **DMG 方案**：`dist:mac` 先用 electron-builder 出 `.app` + zip，再用 `scripts/make_dmg.sh`（`hdiutil create -format UDZO`）把 app + `/Applications` 软链打成 DMG（约 10 秒，无需联网）；本机实测 electron-builder 的原生 dmg 目标会卡在从 GitHub 下载 `dmgbuild-bundle-arm64`（7 分钟无进展），因此不作为默认。`electron-builder` 的 `dmg` 配置保留，可用 `dist:mac:eb-dmg`；CI 也走 hdiutil 方案。
 - `dist:*` 经 `scripts/run_electron_builder.mjs` 调用 electron-builder：若当前 Node 是 Electron-as-Node（IDE/DSH 内置 Node），自动切换到真实 Node/bun（`MUSIC_COVER_NODE` 可指定），避免 yargs 报 `Unknown argument`；CI/普通环境直接使用当前 Node。
 - Electron 二进制缓存：`~/Library/Caches/electron/`；国内可用 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 加速；无证书环境可设 `CSC_IDENTITY_AUTO_DISCOVERY=false`。
-- 实测参考（macOS arm64，2026-12-27）：`dist:mac:dir` 产出 `.app` 约 265MB；`dist:mac` 产出 `release/MusicCover Studio-0.2.0-arm64.zip`（约 113MB）与 `release/MusicCover Studio-0.2.0-arm64.dmg`（约 126MB；`hdiutil verify` 通过；只读挂载含 `MusicCover Studio.app` + `/Applications` 软链，挂载卷内 app `--app-version` 正常）；`CFBundleIdentifier=com.naiteiy.musiccover`、`CFBundleName=MusicCover Studio`、版本 0.2.0、`icon.icns` 入包；`Resources/app` 含 backend/electron/web/dist/scripts/docs/build/requirements，无 engines/workspace/node_modules/tests。
-- **图标（Logic 改版）**：`build/icon.svg`——深石墨 squircle + **银白 5 栏声波 + 细环 + Logic 蓝 `#4DA3FF` 弧线**（无紫青渐变/星芒）；生成 `build/icon.png`（1024 透明外缘，约 111KB）、`icon.icns`（约 430KB）、`icon.ico`（16–256，约 43KB）；`web/public/brand-icon.svg`（约 2.6KB，同款 mark）用于顶栏/侧边栏；Dock/任务栏/窗口/关于同源；32/64 小尺寸清晰（验收见 ACCEPTANCE N20）。
+- 实测参考（macOS arm64，2026-12-27 最终 v0.2.1）：`dist:mac:dir` 产出 `.app` 约 265MB；`dist:mac` 产出 `release/MusicCover Studio-0.2.1-arm64.zip`（117,732,109 B / 112 MiB，sha256 `99902847…`）与 `release/MusicCover Studio-0.2.1-arm64.dmg`（131,730,666 B / 126 MiB，sha256 `5a567084…`；`hdiutil verify` 通过；只读挂载含 `MusicCover Studio.app` + `/Applications` 软链，挂载卷内 app `--app-version` = `MusicCover Studio 0.2.1`）；`CFBundleIdentifier=com.naiteiy.musiccover`、`CFBundleName=CFBundleDisplayName=CFBundleExecutable=MusicCover Studio`、`CFBundleShortVersionString=0.2.1`、`icon.icns` 与 `build/icon.icns` 同 hash（89KB）；`Resources/app` 含 backend/electron/web/dist/scripts/docs/build/requirements，无 engines/workspace/node_modules/tests；app 内 dist = `index-C8uay1ls.js` + `style-D20E0S05.css`（与仓库 dist 同 hash）。
+- **图标（v0.2.1 极简终版）**：`build/icon.svg`——深石墨圆角 squircle（仅极轻纵向明暗 `#28282C→#1B1B1E`）+ **5 根等宽圆角银白竖条**（中间最高、左右对称递减；**仅中间一根 Logic 蓝 `#4DA3FF`**）；无圆环/无星芒/无蓝弧/无投影/无发光/无渐变装饰；透明外缘、1024 画布约 10% 留白。生成 `build/icon.png`（1024，21KB）、`icon.icns`（89KB）、`icon.ico`（16–256，9.5KB）；`build/brand-icon.svg` = 仅符号版（5 竖条透明底，无 squircle；顶栏/侧边栏，616B）；`build/favicon.svg` = App 图标同款 squircle+符号（1.0KB）；`web/public/brand-icon.svg`/`favicon.svg` 已同步。生成脚本 `npm run build:icons`（含 favicon 复制；`--check`）。32/64px 目视清晰；Dock/任务栏/窗口/关于/打包 icon.icns 同源。
 
 ### 7.3 GitHub Actions
 
@@ -399,7 +399,7 @@ npm run electron:dev -- --data-dir /tmp/x/data --engines-dir /tmp/x/engines \
    - 按「安装/修复运行环境」→ 后台安装（约 **10–40 分钟**，看网络）；界面显示状态/日志尾部；日志 `userData/logs/setup.log`；**保持应用开启、不要关闭窗口**（关闭窗口=退出应用，会中断安装）。
    - 安装完成后应用会自动重新探测并连接后端；若仍显示未就绪，点「刷新/重新检测」或重启应用。手动/失败处理见 §5.2、§12。
 2. **运行环境就绪但还没有模型**：顶栏/首页显示「缺依赖」→「设置 → 缺失依赖（N 项）」→「一键下载全部（N 项）」（约 1.5 GB；可只下所需项）；完成后自动重检，状态变绿「全部就绪」。
-3. **两步都完成**：设置页可见版本（0.2.0）、Electron/Node 版本、数据/引擎/应用目录、清理入口、关于与合规；首页「新建项目」可用。
+3. **两步都完成**：设置页可见版本（0.2.1）、Electron/Node 版本、数据/引擎/应用目录、清理入口、关于与合规；首页「新建项目」可用。
 4. **安装/下载期间**：可切页浏览，任务继续；**不要关闭窗口/退出应用**；失败时看日志尾部原因（网络/磁盘/权限），可重试或按 §3.3/§4.2 手动。
 5. 首次启动/环境探测可能需要几秒；若持续白屏，查看 `userData/logs/python.log`、`electron.log`、`setup.log` 并重启。
 
@@ -501,11 +501,14 @@ FFmpeg 不在自动安装范围；mac `brew install ffmpeg`、Windows `winget in
 **Q12：`npm run dist:mac` 报 `Unknown argument: .../electron-builder`？**
 在 Electron-as-Node 环境（IDE/DSH 内置 Node）直接跑 electron-builder 会触发 yargs 问题；请用 `npm run dist:*`（已走 `scripts/run_electron_builder.mjs` 自动切换真实 Node/bun；`MUSIC_COVER_NODE` 可指定 Node）。不要直接 `npx electron-builder`。
 
+**Q12a：`--debug` 启动报 `DEP0062: node --debug ... invalid` 并退出（code 9）？**
+Electron/Node 自身把 `--debug` 当已废弃的 node 参数拒绝。用 `npm run electron:dev -- --debug` 或 `scripts/start_*.{command,bat}`/`dev_run_macos.sh`（会自动映射为 `--mc-debug`）；直接执行 Electron 二进制请用 `--mc-debug`，或设 `MUSIC_COVER_DEBUG=1`。
+
 **Q12b：`electron-builder` 的 DMG 阶段卡住/长时间不动？**
 其原生 dmg 目标会从 GitHub 下载 `dmgbuild` bundle，受限网络下可能挂住；`npm run dist:mac` 默认改为「electron-builder 出 zip + `scripts/make_dmg.sh`（hdiutil）出 dmg」，无需该下载。若只需 zip：`npm run dist:mac:zip`；已有 `.app` 时：`npm run make:dmg`。
 
 **Q13：打包成功但找不到产物？**
-看 `release/`（`MusicCover Studio-0.2.0-arm64.dmg`/`.zip`、`release/mac-arm64/MusicCover Studio.app`、`release/win-unpacked/`）；`release/` 已 gitignore。首次打包需下载 Electron（可设 `ELECTRON_MIRROR`）。
+看 `release/`（`MusicCover Studio-0.2.1-arm64.dmg`/`.zip`、`release/mac-arm64/MusicCover Studio.app`、`release/win-unpacked/`）；`release/` 已 gitignore。首次打包需下载 Electron（可设 `ELECTRON_MIRROR`）。
 
 **Q14：打包版第一次打开提示缺 Python/运行环境？**
 正常：安装包不含运行环境与模型；按首页/设置引导装运行环境+下模型（写到 `<userData>/engines` 与 `<userData>/workspace`）。
@@ -537,7 +540,7 @@ Electron 关闭窗口即退出应用（macOS 也如此），会终止 Python/UVR
 ### 12.1 已验证（macOS Apple Silicon 实机，2026-12-27）
 
 - Electron dev 启动、窗口/自绘顶栏/单实例/退出清理、CLI（`--app-version`/`--print-runtime`/`--no-python`/`--test-js`/`--headless`/`--screenshot`/`--qa`/`--data-dir` 等）见 `docs/ELECTRON.md` §12。
-- `dist:mac:dir` / `dist:mac`：`.app`（265MB）、`zip`（113MB）、`dmg`（126MB，hdiutil；只读挂载验证 app + Applications 软链）；图标（Logic 风格）/版本/包内容检查；`release/` 产物命名。
+- `dist:mac:dir` / `dist:mac`（v0.2.1 最终）：`.app`（265MB）、`zip`（112 MiB / 117,732,109 B）、`dmg`（126 MiB / 131,730,666 B，hdiutil；只读挂载验证 app + Applications 软链、挂载卷内 `--app-version`=0.2.1）；新极简图标（build/icon.* 与 app icon.icns 同 hash）；应用名/菜单栏/About/Info.plist（Name/DisplayName/Executable=MusicCover Studio、版本 0.2.1）；`--app-version`=`MusicCover Studio 0.2.1`；打包 app `__musicCoverQA.info()`：`appName=MusicCover Studio`、`appVersion=0.2.1`、`menuFirstLabel=MusicCover Studio`、`menuLabels=['MusicCover Studio','编辑','窗口','帮助']`；**dev**：About 面板应用名=MusicCover Studio、自定义菜单子项含「关于 MusicCover Studio…」，但系统菜单栏标题/Dock/切换器/进程名仍为 Electron（bundle 名限制；dev 实测为 `Electron 编辑 窗口 帮助`）；**打包 app**：系统菜单栏=`MusicCover Studio 编辑 窗口 帮助`（QA 已更新 `docs/screenshots/20-menubar-appname.png`（22:57）为打包 app 菜单栏截屏），`lsappinfo`=MusicCover Studio、bundleID `com.naiteiy.musiccover`，验收以打包 app 为准。
 - 安装脚本/环境探测/模型下载/复用本机引擎与独立 workspace 场景（PM/QA 实测，见 `docs/QA_REPORT.md`、`docs/PRODUCT.md` §9）。
 - RVC 模型导入（三入口/import_model/试听/转换/同名与坏文件拒绝）、Logic 风格界面/字体/通道条等：最终以 `docs/QA_REPORT.md` v0.2 与 `docs/PRODUCT.md` §9.1 为准（本文档随实测同步）。
 
@@ -550,7 +553,8 @@ Electron 关闭窗口即退出应用（macOS 也如此），会终止 Python/UVR
 - **Intel Mac**：`dist:mac:x64` 未验证。
 - **未签名/未公证**：Gatekeeper/SmartScreen 需手动放行；无自动更新。
 - **真实对唱/多人素材质量**、**长训练/超长音频**、**多实例 MPS 并发**、**写入瞬间强杀**等：见 `docs/PRODUCT.md` §8 与 `docs/QA_REPORT.md` §10（未验证项与风险）。
-- **视觉改版（Logic Pro 风格）**：皮肤/图标（石墨 squircle + 银白声波 + Logic 蓝弧线）/通道条/字体清晰度已落地；最终截图由 QA 按最终 dist 重拍；字体最小 11px、固定 100% 缩放（`zoomFactor:1` + 拦截 Cmd/Ctrl +/-/0 + 禁捏合）等验收见 `docs/ACCEPTANCE.md` N12/N17–N20。
+- **视觉改版（v0.2.1 极简图标 + Logic 风格 UI）**：图标已按用户反馈重做为极简（石墨 squircle + 5 根银白竖条 + 仅中间 Logic 蓝；无圆环/星芒/蓝弧/投影/发光）；应用名/菜单栏/About 已改为 MusicCover Studio（dev Dock/切换器仍受 Electron.app 限制，正式使用打包 app）；UI 皮肤/通道条/字体清晰度由 frontend 落地，最终截图由 QA 按最终 dist 重拍；字体最小 11px、固定 100% 缩放（`zoomFactor:1` + 拦截 Cmd/Ctrl +/-/0 + 禁捏合）等验收见 `docs/ACCEPTANCE.md` N12/N17–N20。
+- **只读 DMG 挂载卷内直接运行**：可能出现 `shared_memory_switch.cc No rendezvous client` / `bootstrap_look_up ... Permission denied` 等 stderr 噪声（Chromium 在只读/沙箱挂载下的共享内存初始化），stdout 与功能正常；拖入 Applications 或拷出后运行不复现，属无害噪声。
 
 ### 12.3 安全与隐私提示
 
@@ -575,6 +579,7 @@ Electron 关闭窗口即退出应用（macOS 也如此），会终止 Python/UVR
 | 版本 | 日期 | 变更 |
 |---|---|---|
 | v0.1 | 2026-12-27 | pywebview 六页签版安装指南（已归档） |
+| v0.2.1 | 2026-12-27 | 应用名修复（app.setName / macOS 自定义应用菜单首项 MusicCover Studio / About 面板 / Windows AppUserModelID；打包 `.app` Name/DisplayName/Executable 均为 MusicCover Studio）；图标重做为极简（石墨 squircle + 5 根银白竖条，仅中间 Logic 蓝；无圆环/星芒/弧/投影/发光；brand 仅符号、favicon 含 squircle）；版本 0.2.1；最终包 `MusicCover Studio-0.2.1-arm64.{dmg,zip}`（dmg 131,730,666 B / sha256 `5a567084…`；zip 117,732,109 B / sha256 `99902847…`）；`--debug` 修复（Electron 拒绝 `--debug`→启动器/脚本映射 `--mc-debug`；直启用 `--mc-debug`/`MUSIC_COVER_DEBUG=1`）；`__musicCoverQA.info()` 增加 appName/appVersion/appId/packaged/menuLabels/menuFirstLabel |
 | v0.2 | 2026-12-27 | 按 Electron 外壳重写：安装包 dmg/exe/源码 dev、`npm run electron:dev`/`dist:mac|win`、`release/` 产物、run_setup 首启引导（10–40 分钟/日志/自动重探测）、userData/engines/workspace 路径、模型目录与一键下载、导入自己的 RVC 模型、代理/镜像、GitHub Actions、Gatekeeper/SmartScreen、Windows 未实机声明、CLI/自动化、用户视角首启/清理/卸载、FAQ、已验证/未验证；Logic 风格图标与截图说明（截图待 QA 重拍） |
 
 ---

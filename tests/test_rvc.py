@@ -26,7 +26,9 @@ What is covered
    (12 s ref), persists state, ``checkpoint_audio`` works, and a second call is
    idempotent.
 3. ``convert`` with ``test01`` on a 25 s vocal: 44.1 kHz mono WAV, duration matches
-   source, converted stem metadata + non-silence; repeated conversion replaces the
+   source, converted stem metadata + non-silence (v0.2.1: stem ``label`` is the
+   voice/model name only, e.g. ``"test01"``, no ``"源 → 模型"`` prefix; source
+   relation kept via ``source_stem_id``); repeated conversion replaces the
    old stem/file; a different checkpoint replaces the old result (same source+model
    keeps only the latest, CONTRACT §4 + PRODUCT “转换记录”), a different model
    coexists; a failed replacement leaves the previous stem/file intact and no
@@ -71,10 +73,25 @@ What is covered
     traversal rejected readably with no leftovers or staging dirs; V2-20 legacy-state
     migration (non-empty entry without ``source`` → trained & retrainable; bare dir
     → imported).
+12. v0.2.1 CONTRACT_V2 §6.7 de-electric + voice naming: converted labels are the
+    voice name for both project ``convert`` and ``convert_file`` (kept
+    ``source_stem_id``/``model_label``/``model_id``/``checkpoint_id``; imported
+    models use their name too); ``de_electric`` defaults to false (no helper call,
+    plain output, result ``de_electric=false``); with ``de_electric=true`` on a
+    12 s vocal containing long synthetic S/SH bursts the S/SH transplant runs
+    (helper under the Applio venv), reports ``de_electric=true`` +
+    ``de_electric_segments >= 1``, preserves duration/sample-rate/channels/sample
+    count and measurably changes the output; failure injection
+    (``rvc.de_electric.apply_de_electric`` raising) keeps the plain conversion,
+    logs a warning and reports ``de_electric=false`` + ``de_electric_error``; the
+    helper edge cases (missing source/target, non-audio target, no-S reference →
+    bit-identical target, bad ``MUSIC_COVER_DE_ELECTRIC_PYTHON``) fail safe
+    without touching the converted WAV; ``_as_bool_flag`` string/bool parsing.
 
 Run with real engines; timings are recorded in ``<TEST_ROOT>/evidence/timings.json``.
-Note: the full suite now takes ~9 minutes (two short real trainings: 10 epochs +
-2 epochs, plus real previews/conversions for import/convert_file).
+Note: the full suite now takes ~10-11 minutes (two short real trainings: 10 epochs
++ 2 epochs, plus real previews/conversions for import/convert_file and the
+de-electric checks).
 
 IMPORTANT (R-35): never run two MPS trainings at the same time (e.g. this test
 and QA's ``test_training``): two concurrent Applio MPS workers can both hang on
@@ -255,6 +272,48 @@ def concat_wavs(inputs: list[Path], dst: Path) -> Path:
     return dst
 
 
+def make_sibilant_source(src: Path, dst: Path) -> Path:
+    """Copy a vocal clip and overlay two long synthetic S/SH hiss bursts.
+
+    Used by the de-electric tests: the overlaid 3.8 kHz+ noise bursts give
+    ``auto_segments`` clear long fricatives (>=80 ms, centroid >6 kHz) so the
+    sibilant-transplant has segments to repair deterministically.
+    """
+    import numpy as np
+
+    with wave.open(str(src), "rb") as w:
+        sr, ch, n = w.getframerate(), w.getnchannels(), w.getnframes()
+        raw = w.readframes(n)
+    x = np.frombuffer(raw, dtype="<i2").astype("float32") / 32768.0
+    if ch > 1:
+        x = x.reshape(-1, ch).mean(axis=1)
+    rng = np.random.default_rng(42)
+
+    def _add_hiss(x: "np.ndarray", t0: float, t1: float, amp: float = 0.16) -> None:
+        a, b = int(t0 * sr), int(t1 * sr)
+        m = b - a
+        noise = rng.standard_normal(m).astype("float32")
+        spec = np.fft.rfft(noise)
+        freqs = np.fft.rfftfreq(m, 1.0 / sr)
+        spec[freqs < 3800] = 0
+        hiss = np.fft.irfft(spec, m).astype("float32")
+        hiss = hiss / (float(np.abs(hiss).max()) + 1e-9) * amp
+        env = np.ones(m, dtype="float32")
+        k = max(1, int(0.01 * sr))
+        env[:k] = np.linspace(0, 1, k)
+        env[-k:] = np.linspace(1, 0, k)
+        x[a:b] = np.clip(x[a:b] + hiss * env, -0.98, 0.98)
+
+    _add_hiss(x, 2.0, 2.45)
+    _add_hiss(x, 7.2, 7.65)
+    with wave.open(str(dst), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes((np.clip(x, -1.0, 1.0) * 32767).astype("<i2").tobytes())
+    return dst
+
+
 def first_existing(cands: list[Path]) -> Path:
     for p in cands:
         if p.is_file():
@@ -365,13 +424,23 @@ class RvcSelfTest(unittest.TestCase):
         shutil.copyfile(cls.media["ref_12"], cls.ws_files["tool_12"])
         extra = make_clip(vocals_a, MEDIA / "extra_train_30s.wav", 70, 30)
         shutil.copyfile(extra, cls.ws_files["extra_30"])
+        # v0.2.1 de-electric fixture: 12 s vocal with two long synthetic S/SH bursts
+        # (usable both as a standalone workspace upload and as a project stem)
+        cls.media["de_12"] = make_sibilant_source(cls.media["ref_12"], MEDIA / "vocal_sibilant_12s.wav")
+        cls.ws_files["de_12"] = uploads / "tool_vocal_12s_sibilant.wav"
+        shutil.copyfile(cls.media["de_12"], cls.ws_files["de_12"])
 
-        # --- project with 3 vocal stems
+        # --- project with vocal stems
         pdir = store.project_dir(cls.pid)
         (pdir / "original").mkdir(parents=True, exist_ok=True)
         (pdir / "stems").mkdir(parents=True, exist_ok=True)
         # keep project self-contained: copy the clips into the project
-        for key, rel in (("train_75", "stems/vocals_train.wav"), ("conv_25", "stems/vocals_conv.wav"), ("ref_12", "stems/vocals_ref.wav")):
+        for key, rel in (
+            ("train_75", "stems/vocals_train.wav"),
+            ("conv_25", "stems/vocals_conv.wav"),
+            ("ref_12", "stems/vocals_ref.wav"),
+            ("de_12", "stems/vocals_de.wav"),
+        ):
             shutil.copyfile(cls.media[key], pdir / rel)
         first = cls.media["train_75"]
         src_meta = ffprobe(first)
@@ -397,6 +466,7 @@ class RvcSelfTest(unittest.TestCase):
             ("train_75", "人声（已去混响/降噪）", "stems/vocals_train.wav"),
             ("conv_25", "人声 A", "stems/vocals_conv.wav"),
             ("ref_12", "人声参考", "stems/vocals_ref.wav"),
+            ("de_12", "人声（S/SH 测试）", "stems/vocals_de.wav"),
         ):
             info = wav_stats(pdir / rel)
             stem = store.add_stem(
@@ -663,8 +733,11 @@ class RvcSelfTest(unittest.TestCase):
         self.assertEqual(stem["model_id"], "test01")
         self.assertEqual(stem["checkpoint_id"], active_id)
         self.assertEqual(stem["model_label"], "test01")
-        self.assertIn("→", stem["label"])
-        self.assertIn("test01", stem["label"])
+        # v0.2.1 naming: converted track label is the voice/model name only (no "源 → 模型" prefix)
+        self.assertEqual(stem["label"], "test01", f"converted label must be the voice name: {stem['label']!r}")
+        self.assertEqual(stem["label"], stem["model_label"])
+        self.assertNotIn("→", stem["label"])
+        self.assertNotIn("人声", stem["label"])
         self.assertRegex(stem["rel"], r"^stems/converted_.*\.wav$")
         self.assertNotIn(" ", stem["rel"])
         self.assertRegex(stem["rel"], r"^[ -~]+$", "converted filename must be ASCII")
@@ -1156,7 +1229,9 @@ class RvcSelfTest(unittest.TestCase):
         self.assertEqual(conv_stem["model_id"], name)
         self.assertEqual(conv_stem["model_label"], name)
         self.assertEqual(conv_stem["checkpoint_id"], model["checkpoints"][0]["id"])
-        self.assertIn(name, conv_stem["label"])
+        # v0.2.1: label = voice name only
+        self.assertEqual(conv_stem["label"], name)
+        self.assertNotIn("→", conv_stem["label"])
         conv_path = store.stem_path(project, conv_stem)
         self.assertTrue(conv_path.is_file())
         conv_stats = wav_stats(conv_path)
@@ -1544,8 +1619,11 @@ class RvcSelfTest(unittest.TestCase):
         self.assertEqual(res["checkpoint_id"], active_id, "omitted checkpoint_id must fall back to active checkpoint")
         self.assertEqual(res["model_id"], "test01")
         self.assertEqual(res["model_label"], "test01")
-        self.assertIn("→", res["label"])
-        self.assertIn("test01", res["label"])
+        # v0.2.1: label = voice name only (no "人声 → 模型" prefix)
+        self.assertEqual(res["label"], "test01", f"convert_file label must be the voice name: {res['label']!r}")
+        self.assertEqual(res["label"], res["model_label"])
+        self.assertNotIn("→", res["label"])
+        self.assertNotIn("人声", res["label"])
         stats = wav_stats(out_path)
         self.assertEqual(stats["sr"], 44100)
         self.assertEqual(stats["channels"], 1)
@@ -1762,7 +1840,9 @@ class RvcSelfTest(unittest.TestCase):
         cf_res = self.assert_done(cf, "convert_file(new model)")
         self.assertRegex(cf_res["rel"], r"^tools/convert/convert_\d{8}_\d{6}_m[0-9a-f]{6}(_\d+)?\.wav$")
         self.assertEqual(cf_res["model_id"], name)
-        self.assertIn(name, cf_res["label"])
+        self.assertEqual(cf_res["label"], name, "convert_file label = voice name")
+        self.assertEqual(cf_res["label"], cf_res["model_label"])
+        self.assertNotIn("→", cf_res["label"])
         self.assertEqual(cf_res["checkpoint_id"], model["active_checkpoint_id"])
         cf_stats = wav_stats(Path(cf_res["path"]))
         self.assertEqual(cf_stats["sr"], 44100)
@@ -1913,7 +1993,8 @@ class RvcSelfTest(unittest.TestCase):
         cj = self.submit("convert_file", {"path": str(self.ws_files["tool_12"]), "model_id": name1}, timeout=420, label="convert_file_imported")
         cres = self.assert_done(cj, "convert_file(imported)")
         self.assertEqual(cres["checkpoint_id"], cks[0]["id"])
-        self.assertIn(name1, cres["label"])
+        self.assertEqual(cres["label"], name1, "convert_file label = imported model voice name")
+        self.assertNotIn("→", cres["label"])
         self.assertEqual(wav_stats(Path(cres["path"]))["sr"], 44100)
         self.assertAlmostEqual(wav_stats(Path(cres["path"]))["duration"], ref_dur, delta=0.3)
         cvj = self.submit(
@@ -1929,7 +2010,8 @@ class RvcSelfTest(unittest.TestCase):
         self.assertEqual(conv_stem["model_id"], name1)
         self.assertEqual(conv_stem["checkpoint_id"], cks[1]["id"])
         self.assertTrue(store.stem_path(self.project(), conv_stem).is_file())
-        self.assertIn(name1, conv_stem["label"])
+        self.assertEqual(conv_stem["label"], name1, "project convert label = imported model voice name")
+        self.assertNotIn("→", conv_stem["label"])
 
         # ============ B. arbitrary pth -> default name from file stem (myvoice); preview via path
         job2 = self.submit("import_model", {"paths": [str(imp_src / "myvoice.pth")]}, timeout=120, label="import_model_myvoice")
@@ -2218,6 +2300,314 @@ class RvcSelfTest(unittest.TestCase):
             "unsafe_names_rejected": True,
             "legacy_state_migration": {"legacy_source": "trained", "bare_dir_source": "imported"},
             "elapsed_s": job["_elapsed"],
+        }
+
+    # ------------------------------------------------------------------ 12. v0.2.1 de-electric + voice naming
+    def test_12_de_electric_and_voice_naming(self):
+        """CONTRACT_V2 §6.7: converted label = voice name; optional S/SH de-electric repair."""
+        import numpy as np
+
+        src = self.ws_files["de_12"]
+        src_dur = wav_stats(src)["duration"]
+        de_mod = rvc.de_electric
+        orig_apply = de_mod.apply_de_electric
+        calls: list[str] = []
+
+        def spy(source, target, **kw):
+            calls.append(Path(source).name)
+            return orig_apply(source, target, **kw)
+
+        def boom(source, target, **kw):
+            calls.append("BOOM:" + Path(source).name)
+            raise RuntimeError("模拟去电音异常")
+
+        def read_mono(p: Path):
+            with wave.open(str(p), "rb") as w:
+                sr, ch, n = w.getframerate(), w.getnchannels(), w.getnframes()
+                raw = w.readframes(n)
+            y = np.frombuffer(raw, dtype="<i2").astype("float32") / 32768.0
+            if ch > 1:
+                y = y.reshape(-1, ch).mean(axis=1)
+            return y, sr
+
+        def diff_rms(a, b) -> float:
+            n = min(len(a), len(b))
+            d = a[:n] - b[:n]
+            return float(np.sqrt(np.mean(d * d))) if len(d) else 0.0
+
+        # bool flag parsing (API default false; strings accepted)
+        self.assertIs(rvc._as_bool_flag(None), False)
+        self.assertIs(rvc._as_bool_flag(False), False)
+        self.assertIs(rvc._as_bool_flag("false"), False)
+        self.assertIs(rvc._as_bool_flag("0"), False)
+        self.assertIs(rvc._as_bool_flag("off"), False)
+        self.assertIs(rvc._as_bool_flag(True), True)
+        self.assertIs(rvc._as_bool_flag("true"), True)
+        self.assertIs(rvc._as_bool_flag("1"), True)
+
+        tmp = TEST_ROOT / "de_test"
+        tmp.mkdir(parents=True, exist_ok=True)
+
+        # ============ A. convert_file default (de_electric omitted) = plain conversion
+        de_mod.apply_de_electric = spy
+        try:
+            j0 = self.submit("convert_file", {"path": str(src), "model_id": "test01"}, timeout=420, label="convert_file_de_default")
+            r0 = self.assert_done(j0, "convert_file(default)")
+            self.assertIs(r0.get("de_electric"), False, "de_electric must default to False")
+            self.assertNotIn("de_electric_segments", r0)
+            self.assertNotIn("de_electric_error", r0)
+            self.assertEqual(calls, [], "de_electric=false/default must not run the post-process")
+            self.assertEqual(r0["label"], "test01")
+            self.assertNotIn("→", r0["label"])
+            out0 = Path(r0["path"])
+            st0 = wav_stats(out0)
+            self.assertEqual(st0["sr"], 44100)
+            self.assertEqual(st0["channels"], 1)
+            self.assertEqual(st0["width"], 2)
+            self.assertAlmostEqual(st0["duration"], src_dur, delta=0.25)
+            self.assertGreater(st0["rms"], 0.002)
+            raw0 = tmp / "cf_default.wav"
+            shutil.copyfile(out0, raw0)
+
+            # ============ B. convert_file de_electric=true -> S/SH transplant applied
+            calls.clear()
+            j1 = self.submit(
+                "convert_file", {"path": str(src), "model_id": "test01", "de_electric": True}, timeout=420, label="convert_file_de_true"
+            )
+            r1 = self.assert_done(j1, "convert_file(de_electric=true)")
+            self.assertEqual(len(calls), 1, f"de_electric=true should run the post-process once: {calls}")
+            self.assertIs(r1.get("de_electric"), True)
+            self.assertGreaterEqual(int(r1.get("de_electric_segments") or 0), 1, f"expected long S/SH segments in fixture: {r1}")
+            self.assertNotIn("de_electric_error", r1)
+            self.assertEqual(r1["label"], "test01")
+            out1 = Path(r1["path"])
+            st1 = wav_stats(out1)
+            self.assertEqual(st1["sr"], 44100)
+            self.assertEqual(st1["channels"], 1)
+            self.assertEqual(st1["width"], 2)
+            self.assertAlmostEqual(st1["duration"], st0["duration"], delta=0.05, msg="de_electric must preserve duration")
+            self.assertLessEqual(abs(st1["duration"] - src_dur), 0.25)
+            self.assertGreater(st1["rms"], 0.002)
+            y0, _ = read_mono(out0)
+            y1, _ = read_mono(out1)
+            self.assertEqual(len(y0), len(y1), "sample count must be unchanged")
+            self.assertGreater(float(np.abs(y0 - y1).max()), 1e-3, "de_electric output should differ from plain output")
+            self.assertGreater(diff_rms(y0, y1), 1e-5)
+            logs1 = "\n".join(j1.get("log") or [])
+            self.assertIn("去电音", logs1)
+            self.assertIn("S/SH", logs1)
+            self.assertTrue(
+                "已应用 S/SH 修复" in logs1 or "未检测到长 S/SH" in logs1, f"missing de-electric log: {logs1[-600:]}"
+            )
+            fixed1 = tmp / "cf_fixed.wav"
+            shutil.copyfile(out1, fixed1)
+
+            # ============ C. failure fallback (convert_file): post-process raises -> conversion kept
+            calls.clear()
+            de_mod.apply_de_electric = boom
+            jc = self.submit(
+                "convert_file", {"path": str(src), "model_id": "test01", "de_electric": True}, timeout=420, label="convert_file_de_fail"
+            )
+            rc = self.assert_done(jc, "convert_file(de_electric failure fallback)")
+            self.assertIs(rc.get("de_electric"), False)
+            self.assertEqual(rc.get("de_electric_segments"), 0)
+            self.assertIn("模拟去电音异常", str(rc.get("de_electric_error") or ""))
+            self.assertEqual(rc["label"], "test01")
+            outc = Path(rc["path"])
+            stc = wav_stats(outc)
+            self.assertTrue(outc.is_file())
+            self.assertGreater(stc["rms"], 0.002)
+            self.assertAlmostEqual(stc["duration"], st0["duration"], delta=0.05)
+            logsc = "\n".join(jc.get("log") or [])
+            self.assertIn("警告：去电音失败", logsc)
+            self.assertIn("已保留原转换结果", logsc)
+            self.assertEqual(len(calls), 1, "failure fallback should still have attempted the post-process once")
+            de_mod.apply_de_electric = spy
+        finally:
+            de_mod.apply_de_electric = orig_apply
+
+        # ============ D. project convert de_electric=true on the sibilant stem
+        calls.clear()
+        de_mod.apply_de_electric = spy
+        try:
+            jp1 = self.submit(
+                "convert",
+                {"project_id": self.pid, "stem_ids": [self.stems["de_12"]], "model_id": "test01", "de_electric": True},
+                timeout=420,
+                label="convert_project_de_true",
+            )
+            rp1 = self.assert_done(jp1, "project convert(de_electric=true)")
+            self.assertEqual(len(calls), 1, f"de_electric=true should run the post-process once per stem: {calls}")
+            self.assertIs(rp1.get("de_electric"), True)
+            self.assertGreaterEqual(int(rp1.get("de_electric_segments") or 0), 1, f"expected segments: {rp1}")
+            self.assertNotIn("de_electric_error", rp1)
+            ids1 = rp1.get("converted_stem_ids") or []
+            self.assertEqual(len(ids1), 1)
+            stem1 = store.get_stem(self.project(), ids1[0])
+            # v0.2.1 naming in project convert: voice name only; relation kept via source_stem_id
+            self.assertEqual(stem1["label"], "test01", f"converted label must be the voice name: {stem1['label']!r}")
+            self.assertNotIn("→", stem1["label"])
+            self.assertNotIn("人声", stem1["label"])
+            self.assertEqual(stem1["label"], stem1["model_label"])
+            self.assertEqual(stem1["source_stem_id"], self.stems["de_12"])
+            self.assertEqual(stem1["model_id"], "test01")
+            self.assertEqual(stem1["model_label"], "test01")
+            self.assertTrue(stem1.get("checkpoint_id"))
+            p1 = store.stem_path(self.project(), stem1)
+            self.assertTrue(p1.is_file())
+            sp1 = wav_stats(p1)
+            self.assertEqual(sp1["sr"], 44100)
+            self.assertEqual(sp1["channels"], 1)
+            self.assertAlmostEqual(sp1["duration"], src_dur, delta=0.25)
+            self.assertGreater(sp1["rms"], 0.002)
+            logs_p1 = "\n".join(jp1.get("log") or [])
+            self.assertIn("去电音", logs_p1)
+            self.assertIn("S/SH", logs_p1)
+            proj_fixed = tmp / "proj_fixed.wav"
+            shutil.copyfile(p1, proj_fixed)
+
+            # ============ E. project convert default (de_electric omitted) -> plain output, same voice label
+            calls.clear()
+            jp0 = self.submit(
+                "convert",
+                {"project_id": self.pid, "stem_ids": [self.stems["de_12"]], "model_id": "test01"},
+                timeout=420,
+                label="convert_project_de_default",
+            )
+            rp0 = self.assert_done(jp0, "project convert(default)")
+            self.assertEqual(calls, [], "default project convert must not run de_electric")
+            self.assertIs(rp0.get("de_electric"), False)
+            self.assertNotIn("de_electric_segments", rp0)
+            self.assertNotIn("de_electric_error", rp0)
+            ids0 = rp0.get("converted_stem_ids") or []
+            self.assertEqual(len(ids0), 1)
+            stem0 = store.get_stem(self.project(), ids0[0])
+            self.assertEqual(stem0["label"], "test01")
+            self.assertEqual(stem0["label"], stem0["model_label"])
+            self.assertEqual(stem0["source_stem_id"], self.stems["de_12"])
+            p0 = store.stem_path(self.project(), stem0)
+            sp0 = wav_stats(p0)
+            self.assertEqual(sp0["sr"], 44100)
+            self.assertAlmostEqual(sp0["duration"], sp1["duration"], delta=0.05, msg="de_electric must preserve duration")
+            yp0, _ = read_mono(p0)
+            yp1, _ = read_mono(proj_fixed)
+            self.assertEqual(len(yp0), len(yp1), "sample count must be unchanged")
+            self.assertGreater(float(np.abs(yp0 - yp1).max()), 1e-3, "repaired project stem should differ from plain conversion")
+            self.assertGreater(diff_rms(yp0, yp1), 1e-5)
+            # replacement rule: same source + model keeps only one converted stem
+            conv_for_de = [
+                s
+                for s in self.project()["stems"]
+                if s.get("kind") == "converted" and s.get("source_stem_id") == self.stems["de_12"] and s.get("model_id") == "test01"
+            ]
+            self.assertEqual(len(conv_for_de), 1, "same source+model conversion should replace the previous converted stem")
+
+            # ============ F. project convert failure fallback (multi-stem style error aggregation)
+            calls.clear()
+            de_mod.apply_de_electric = boom
+            jpf = self.submit(
+                "convert",
+                {"project_id": self.pid, "stem_ids": [self.stems["de_12"]], "model_id": "test01", "de_electric": True},
+                timeout=420,
+                label="convert_project_de_fail",
+            )
+            rpf = self.assert_done(jpf, "project convert(de_electric failure fallback)")
+            self.assertIs(rpf.get("de_electric"), False)
+            self.assertEqual(rpf.get("de_electric_segments"), 0)
+            err = str(rpf.get("de_electric_error") or "")
+            self.assertIn("模拟去电音异常", err)
+            self.assertIn("人声（S/SH 测试）", err, "error should name the failed source stem")
+            idsf = rpf.get("converted_stem_ids") or []
+            self.assertEqual(len(idsf), 1)
+            stemf = store.get_stem(self.project(), idsf[0])
+            self.assertEqual(stemf["label"], "test01")
+            pf = store.stem_path(self.project(), stemf)
+            self.assertTrue(pf.is_file())
+            stf = wav_stats(pf)
+            self.assertGreater(stf["rms"], 0.002)
+            self.assertAlmostEqual(stf["duration"], src_dur, delta=0.25)
+            logsf = "\n".join(jpf.get("log") or [])
+            self.assertIn("警告：去电音失败", logsf)
+            self.assertIn("已保留原转换结果", logsf)
+            self.assertEqual(len(calls), 1, "failure fallback should still have attempted the post-process once")
+        finally:
+            de_mod.apply_de_electric = orig_apply
+
+        # ============ G. helper-level edge cases (coordinator direct, no MCP)
+        r_missing_t = de_mod.apply_de_electric(src, tmp / "no_such_target.wav")
+        self.assertIs(r_missing_t["ok"], False)
+        self.assertIn("转换结果文件不存在", r_missing_t["error"])
+        r_missing_s = de_mod.apply_de_electric(tmp / "no_such_source.wav", raw0)
+        self.assertIs(r_missing_s["ok"], False)
+        self.assertIn("源音频不存在", r_missing_s["error"])
+
+        quiet = WORKSPACE / "uploads" / "quiet_de_2s.wav"
+        with wave.open(str(quiet), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(44100)
+            w.writeframes(b"\x00\x00" * (2 * 44100))
+        old_env = os.environ.get("MUSIC_COVER_DE_ELECTRIC_PYTHON")
+        try:
+            noseg_target = tmp / "noseg_target.wav"
+            shutil.copyfile(raw0, noseg_target)
+            before = noseg_target.read_bytes()
+            # no long S/SH in the reference -> ok, 0 segments, target bit-identical
+            r_ns = de_mod.apply_de_electric(quiet, noseg_target)
+            self.assertIs(r_ns["ok"], True)
+            self.assertEqual(r_ns["segments"], 0)
+            self.assertIs(r_ns.get("changed"), False)
+            self.assertEqual(noseg_target.read_bytes(), before, "0 segments must leave the converted WAV bit-identical")
+            # broken helper interpreter (env override) -> readable failure, target untouched
+            os.environ["MUSIC_COVER_DE_ELECTRIC_PYTHON"] = "/bin/false"
+            r_badpy = de_mod.apply_de_electric(src, noseg_target)
+            self.assertIs(r_badpy["ok"], False)
+            self.assertIn("去电音失败", r_badpy["error"])
+            self.assertEqual(noseg_target.read_bytes(), before, "failed post-process must not touch the target")
+            if old_env is None:
+                os.environ.pop("MUSIC_COVER_DE_ELECTRIC_PYTHON", None)
+            else:
+                os.environ["MUSIC_COVER_DE_ELECTRIC_PYTHON"] = old_env
+            # non-audio target -> readable failure, file untouched
+            bad_target = tmp / "bad_target.wav"
+            bad_target.write_bytes(b"not audio")
+            r_bad = de_mod.apply_de_electric(src, bad_target)
+            self.assertIs(r_bad["ok"], False)
+            self.assertTrue(r_bad["error"].startswith("去电音失败"), f"unexpected error: {r_bad}")
+            self.assertEqual(bad_target.read_bytes(), b"not audio", "failed post-process must not touch the target")
+        finally:
+            if old_env is None:
+                os.environ.pop("MUSIC_COVER_DE_ELECTRIC_PYTHON", None)
+            else:
+                os.environ["MUSIC_COVER_DE_ELECTRIC_PYTHON"] = old_env
+            quiet.unlink(missing_ok=True)
+
+        self.results["de_electric"] = {
+            "fixture": {"src": src.name, "duration": src_dur, "segments_detected": r1.get("de_electric_segments")},
+            "convert_file_default": {"label": r0["label"], "de_electric": r0.get("de_electric"), "rel": r0["rel"]},
+            "convert_file_true": {
+                "label": r1["label"],
+                "de_electric": r1.get("de_electric"),
+                "segments": r1.get("de_electric_segments"),
+                "rel": r1["rel"],
+            },
+            "convert_file_fail": {"de_electric": rc.get("de_electric"), "error": rc.get("de_electric_error"), "rel": rc["rel"]},
+            "project_true": {
+                "label": stem1["label"],
+                "model_label": stem1["model_label"],
+                "source_stem_id": stem1["source_stem_id"],
+                "de_electric": rp1.get("de_electric"),
+                "segments": rp1.get("de_electric_segments"),
+                "rel": stem1["rel"],
+            },
+            "project_default": {"label": stem0["label"], "de_electric": rp0.get("de_electric"), "rel": stem0["rel"]},
+            "project_fail": {"de_electric": rpf.get("de_electric"), "error": rpf.get("de_electric_error"), "rel": stemf["rel"]},
+            "diff": {
+                "convert_file_maxdiff": float(np.abs(y0 - y1).max()),
+                "convert_file_rmsdiff": diff_rms(y0, y1),
+                "project_maxdiff": float(np.abs(yp0 - yp1).max()),
+                "project_rmsdiff": diff_rms(yp0, yp1),
+            },
         }
 
 

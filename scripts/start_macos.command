@@ -7,7 +7,7 @@
 #   3) 都找不到 → 打印安装/构建指引（Node 20+ 与 bun 仅源码运行/构建需要；发布版 dmg 用户直接拖入「应用程序」）
 #
 # 需要先构建前端：web/dist/index.html（缺失时若 web 依赖已装且系统有 bun，会尝试自动构建）。
-# 支持把参数透传给 Electron，如：--debug、--test-js <file>、--headless、--print-runtime、--app-version。
+# 支持把参数透传给 Electron，如：--debug（自动映射为 --mc-debug；Electron 拒绝 --debug）、--test-js <file>、--headless、--print-runtime、--app-version。
 # 详见 docs/INSTALL.md 与 docs/ELECTRON.md。
 
 set -u
@@ -118,6 +118,14 @@ printf 'MusicCover Studio（Electron）\n'
 printf '  仓库根目录: %s\n' "$ROOT"
 printf '  启动程序  : %s\n' "$ELECTRON_BIN"
 printf '  启动中（关闭应用窗口即退出）...\n\n'
+
+# Electron/Node 会拒绝 `--debug`（DEP0062）；统一映射为应用层开关 `--mc-debug`
+PASS_ARGS=()
+for _a in "$@"; do
+    if [ "$_a" = "--debug" ]; then _a="--mc-debug"; fi
+    PASS_ARGS+=("$_a")
+done
+if [ "${#PASS_ARGS[@]}" -gt 0 ]; then set -- "${PASS_ARGS[@]}"; else set --; fi
 
 case "$ELECTRON_BIN" in
     "$ROOT"/release/*)

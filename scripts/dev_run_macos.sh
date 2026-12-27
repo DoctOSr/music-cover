@@ -80,4 +80,12 @@ echo "  数据目录  : $MUSIC_COVER_DATA"
 echo "  启动中（关闭应用窗口即退出）..."
 echo
 
+# Electron/Node 会拒绝 `--debug`（DEP0062）；统一映射为应用层开关 `--mc-debug`
+PASS_ARGS=()
+for _a in "$@"; do
+    if [ "$_a" = "--debug" ]; then _a="--mc-debug"; fi
+    PASS_ARGS+=("$_a")
+done
+if [ "${#PASS_ARGS[@]}" -gt 0 ]; then set -- "${PASS_ARGS[@]}"; else set --; fi
+
 exec "$ELECTRON_BIN" "$ROOT" "$@"

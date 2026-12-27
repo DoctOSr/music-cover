@@ -21,6 +21,7 @@ const path = require('node:path')
 const { pathToFileURL } = require('node:url')
 
 const APP_NAME = 'MusicCover Studio'
+const APP_ID = 'com.naiteiy.musiccover'
 const BG_COLOR = '#1C1C1E'
 const MIN_WIDTH = 1120
 const MIN_HEIGHT = 720
@@ -29,6 +30,10 @@ const WIN_HEIGHT = 920
 const MAX_LOG_TAIL = 16000
 const MAX_PY_LOG_BYTES = 5 * 1024 * 1024
 const MAX_SETUP_TAIL_BUFFER = 64000
+
+// 应用名必须尽早确定（任何 ready 之前）：菜单栏/关于面板/用户数据目录都基于它；
+// 打包产物同时由 productName 决定 .app 名、可执行名与 Info.plist。
+app.setName(APP_NAME)
 
 /** 与 backend/rpc_server.py ALLOWED_METHODS 保持一致。 */
 const BACKEND_METHODS = new Set([
@@ -93,7 +98,7 @@ function parseArgs(argv) {
   }
   const boolFlags = {
     '--headless': 'headless',
-    '--debug': 'debug',
+    '--mc-debug': 'debug',
     '--qa': 'qa',
     '--no-python': 'noPython',
     '--allow-multiple-instances': 'allowMultiple',
@@ -146,6 +151,10 @@ try {
 }
 
 const opts = parseArgs(process.argv)
+// --debug 会被 Electron/Node 自身当作已废弃的 node --debug 而拒绝（DEP0062，exit 9），
+// 因此 Electron 实际收到的调试开关为 --mc-debug；`npm run electron:dev -- --debug` 与启动脚本会自动映射。
+// 直接执行 Electron 二进制时请用 --mc-debug，或设 MUSIC_COVER_DEBUG=1。
+if (process.env.MUSIC_COVER_DEBUG === '1') opts.debug = true
 const WINDOW_SIZE_RAW = String(opts.windowSize || '').trim()
 const WINDOW_SIZE = WINDOW_SIZE_RAW ? parseWindowSize(WINDOW_SIZE_RAW) : null
 const WINDOW_SIZE_INVALID = Boolean(WINDOW_SIZE_RAW) && !WINDOW_SIZE
@@ -169,12 +178,33 @@ function resolveUserDataDir() {
 }
 
 const USER_DATA_DIR = resolveUserDataDir()
-app.setName(APP_NAME)
 try {
   app.setPath('userData', USER_DATA_DIR)
   app.setPath('sessionData', USER_DATA_DIR)
 } catch (err) {
   console.error(`[electron] 设置 userData 失败：${err && err.message ? err.message : err}`)
+}
+
+// 应用身份：Windows 任务栏分组/通知使用 AppUserModelID；macOS「关于」面板显示应用名/版本/版权（而非 Electron）
+if (process.platform === 'win32') {
+  try {
+    app.setAppUserModelId(APP_ID)
+  } catch (_err) {
+    /* ignore */
+  }
+}
+try {
+  app.setAboutPanelOptions({
+    applicationName: APP_NAME,
+    applicationVersion: app.getVersion(),
+    version: app.getVersion(),
+    copyright: 'Copyright © 2026 Naiteiy · MusicCover Studio',
+    credits: 'MusicCover Studio · 本地 AI 翻唱工作台',
+    authors: ['Naiteiy'],
+    iconPath: path.join(APP_DIR, 'build', 'icon.png'),
+  })
+} catch (_err) {
+  /* ignore */
 }
 
 const DEV_FALLBACK_PYTHON = PACKAGED ? '' : path.join(APP_DIR, '..', 'envs', 'uvr')
@@ -1093,6 +1123,13 @@ function registerIpc() {
       } catch (_err) {
         displayScaleFactor = null
       }
+      let menuLabels = []
+      try {
+        const appMenu = Menu.getApplicationMenu()
+        if (appMenu && Array.isArray(appMenu.items)) menuLabels = appMenu.items.map((item) => String(item.label || ''))
+      } catch (_err) {
+        menuLabels = []
+      }
       return okEnvelope({
         zoomFactor: win.webContents.getZoomFactor(),
         window: { width: bounds.width, height: bounds.height, x: bounds.x, y: bounds.y },
@@ -1102,6 +1139,12 @@ function registerIpc() {
         displayScaleFactor,
         zoomBlockedCount,
         lastZoomInput,
+        appName: app.getName(),
+        appVersion: app.getVersion(),
+        appId: APP_ID,
+        packaged: PACKAGED,
+        menuLabels,
+        menuFirstLabel: menuLabels[0] || '',
       })
     } catch (err) {
       return failEnvelope(err)
@@ -1215,13 +1258,36 @@ function registerSecurity() {
 }
 
 // ---------------------------------------------------------------------------
-// 菜单（macOS 保留编辑快捷键；生产非 debug 不提供 devtools/reload）
+// 菜单（macOS 自定义应用菜单：首项固定 MusicCover Studio，覆盖 Electron 默认菜单；保留编辑/窗口/帮助）
+// 生产非 debug 不提供 devtools/reload；不挂任何页面缩放 role（缩放由 before-input-event 锁定 100%）
 // ---------------------------------------------------------------------------
+function openLocalDoc(relPath) {
+  try {
+    const target = path.join(APP_DIR, 'docs', relPath)
+    if (!fs.existsSync(target)) return
+    const ret = shell.openPath(target)
+    if (ret && typeof ret.catch === 'function') ret.catch(() => {})
+  } catch (_err) {
+    /* ignore */
+  }
+}
+
+function toggleWindowMaximize() {
+  try {
+    if (!win || win.isDestroyed()) return
+    if (win.isMaximized()) win.unmaximize()
+    else win.maximize()
+  } catch (_err) {
+    /* ignore */
+  }
+}
+
 function applyMenu() {
   try {
     if (process.platform === 'darwin') {
       const template = [
         {
+          // 菜单栏首项（应用菜单）必须显示 MusicCover Studio；覆盖 Electron 默认菜单（dev 也不再显示 Electron）
           label: APP_NAME,
           submenu: [
             { role: 'about', label: `关于 ${APP_NAME}` },
@@ -1249,9 +1315,29 @@ function applyMenu() {
           label: '窗口',
           submenu: [
             { role: 'minimize', label: '最小化' },
-            { role: 'zoom', label: '缩放' },
+            // 注意：这里不用 role:'zoom'（避免与页面缩放混淆/被自动化误判）；改为切换窗口最大化
+            { label: '缩放窗口', click: toggleWindowMaximize },
             { type: 'separator' },
             { role: 'front', label: '前置全部窗口' },
+          ],
+        },
+        {
+          role: 'help',
+          label: '帮助',
+          submenu: [
+            { label: '安装指南', click: () => openLocalDoc('INSTALL.md') },
+            { label: '架构与开发说明', click: () => openLocalDoc('ELECTRON.md') },
+            { type: 'separator' },
+            {
+              label: `关于 ${APP_NAME}`,
+              click: () => {
+                try {
+                  app.showAboutPanel()
+                } catch (_err) {
+                  /* ignore */
+                }
+              },
+            },
           ],
         },
       ]
@@ -1266,6 +1352,7 @@ function applyMenu() {
       }
       Menu.setApplicationMenu(Menu.buildFromTemplate(template))
     } else {
+      // Windows/Linux：frame:false 自绘标题栏，不显示系统菜单栏；任务栏/进程名由 productName（打包）/ app.setName 决定
       Menu.setApplicationMenu(null)
     }
   } catch (err) {

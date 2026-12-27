@@ -42,6 +42,9 @@ MODULES: dict[str, tuple[str, int]] = {
     "v02_backend": ("test_v02_backend.py", 1200),
     "v02_import_model": ("test_v02_import_model.py", 900),
     "v02_visual": ("test_v02_visual.py", 180),
+    # ---- v0.2.1 (converted naming / de_electric / app name / minimal icon)
+    "v021": ("test_v021.py", 900),
+    "v021_assets": ("test_v021_assets.py", 120),
     "ui_electron": ("ui_electron.py", 1200),
     "packaging": ("test_packaging.py", 420),
 }

@@ -4,13 +4,15 @@
  *
  * 输入（矢量源，提交入库）：
  *   build/icon.svg          应用图标（1024×1024，macOS squircle 留白；透明外缘）
- *   build/brand-icon.svg    品牌小图标（顶栏/侧边栏，128×128）
+ *   build/brand-icon.svg    品牌小图标（顶栏/侧边栏，128×128；极简符号版，透明底）
+ *   build/favicon.svg       浏览器/标签页 favicon（128×128；App 图标同款 squircle + 符号）
  *
  * 输出（提交入库）：
  *   build/icon.png          1024×1024 RGBA（electron-builder / Linux / 文档）
  *   build/icon.icns         macOS 图标（需在 macOS 上运行 iconutil；Windows/Linux 会跳过并保留已提交的 icns）
  *   build/icon.ico          Windows 图标（PNG 压缩条目：16/24/32/48/64/128/256）
  *   web/public/brand-icon.svg  品牌图标（由 build/brand-icon.svg 复制，供前端顶栏使用）
+ *   web/public/favicon.svg     favicon（由 build/favicon.svg 复制）
  *
  * 用法：
  *   npm run build:icons
@@ -29,10 +31,12 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const BUILD = path.join(ROOT, 'build')
 const ICON_SVG = path.join(BUILD, 'icon.svg')
 const BRAND_SVG = path.join(BUILD, 'brand-icon.svg')
+const FAVICON_SVG = path.join(BUILD, 'favicon.svg')
 const OUT_PNG = path.join(BUILD, 'icon.png')
 const OUT_ICNS = path.join(BUILD, 'icon.icns')
 const OUT_ICO = path.join(BUILD, 'icon.ico')
 const WEB_BRAND = path.join(ROOT, 'web', 'public', 'brand-icon.svg')
+const WEB_FAVICON = path.join(ROOT, 'web', 'public', 'favicon.svg')
 
 const ICO_SIZES = [16, 24, 32, 48, 64, 128, 256]
 const ICNS_FILES = [
@@ -92,7 +96,7 @@ async function renderPng(svg, size) {
 async function main() {
   if (checkOnly) {
     let bad = 0
-    for (const f of [OUT_PNG, OUT_ICNS, OUT_ICO, WEB_BRAND, ICON_SVG, BRAND_SVG]) {
+    for (const f of [OUT_PNG, OUT_ICNS, OUT_ICO, WEB_BRAND, WEB_FAVICON, ICON_SVG, BRAND_SVG, FAVICON_SVG]) {
       if (!fs.existsSync(f)) {
         console.error(`[icons] 缺少 ${path.relative(ROOT, f)}`)
         bad++
@@ -106,12 +110,13 @@ async function main() {
       }
     }
     if (bad) process.exit(1)
-    log('输出齐全：icon.png / icon.icns / icon.ico / web/public/brand-icon.svg')
+    log('输出齐全：icon.png / icon.icns / icon.ico / web/public/{brand-icon,favicon}.svg')
     return
   }
 
   if (!fs.existsSync(ICON_SVG)) throw new Error(`找不到 ${ICON_SVG}`)
   if (!fs.existsSync(BRAND_SVG)) throw new Error(`找不到 ${BRAND_SVG}`)
+  if (!fs.existsSync(FAVICON_SVG)) throw new Error(`找不到 ${FAVICON_SVG}`)
   const iconSvg = fs.readFileSync(ICON_SVG)
 
   // 1) 1024 master PNG (transparent outside the squircle)
@@ -147,10 +152,12 @@ async function main() {
     log('非 macOS：跳过 icon.icns 生成（使用已提交的 build/icon.icns；需在 macOS 上重新生成）')
   }
 
-  // 4) web brand icon
+  // 4) web brand icon + favicon（同一极简 mark；brand 仅符号，favicon 含 squircle）
   fs.mkdirSync(path.dirname(WEB_BRAND), { recursive: true })
   fs.copyFileSync(BRAND_SVG, WEB_BRAND)
+  fs.copyFileSync(FAVICON_SVG, WEB_FAVICON)
   log(`web/public/brand-icon.svg  ${(fs.statSync(WEB_BRAND).size / 1024).toFixed(1)} KB`)
+  log(`web/public/favicon.svg     ${(fs.statSync(WEB_FAVICON).size / 1024).toFixed(1)} KB`)
 
   // 5) quick sanity
   const { width: w2, height: h2 } = rgbSize(fs.readFileSync(OUT_PNG))

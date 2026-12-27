@@ -1,10 +1,10 @@
-# MusicCover Studio · QA 测试报告（v0.2 · Electron + 项目/工具分离）
+# MusicCover Studio · QA 测试报告（v0.2.1 · Electron + 项目/工具分离 · 命名/去电音/应用名/极简图标）
 
-- **版本**：v0.2.0（`get_state().version = "0.2.0"`）
+- **版本**：**v0.2.1**（`get_state().version = "0.2.1"`、`config.app_version()`/`package.json`/`web/package.json`/Info.plist 均 0.2.1）；v0.2.0 基线结论保留于 §1–§12，**v0.2.1 增量验收见 §0.1**（应用名：打包 app = MusicCover Studio；dev 菜单栏/Dock 仍 Electron，见 §0.1.3）
 - **测试经理**：QA（T14 / task-14）
-- **完成时间**：2026-12-27 21:40（Asia/Shanghai；回归链与最终证据截至 21:39）
-- **最终提交候选**：`6d27d40`（lead 提交）之后的最终工作树；**最终前端 dist 已冻结**：`web/dist/assets/index-BiTXgRsq.js`（387,940B，sha256 `14732c815b09c742d463…`）+ `style-Bw2FAmVa.css`（125,820B，sha256 `9f6c2b05…`）；**最终打包产物**：`release/mac-arm64/MusicCover Studio.app`、`release/MusicCover Studio-0.2.0-arm64.zip`（118,524,965B，sha256 `6829f84d…`）、`release/MusicCover Studio-0.2.0-arm64.dmg`（132,567,935B，sha256 `0848c0f2…`）
-- **v0.1 报告归档**：原文 50,114B 备份于 `/tmp/music-cover-qa/archive-v01/QA_REPORT_v01.md`（v0.1 截图 00–11 备份于 `/tmp/music-cover-qa/archive-v01/screenshots/`；旧 `tests/ui_smoke.py`/`ui_probe.js` 备份于 `/tmp/music-cover-qa/archive-v01/`）；**完整 v0.1 原文见本报告文末附录**。
+- **完成时间**：2026-12-27 23:00（Asia/Shanghai；v0.2.1 增量验收 22:42–23:00；v0.2 基线原文保留，见 §0.1 与 §11）
+- **最终交付（v0.2.1）**：前端 dist 已冻结 `web/dist/assets/index-C8uay1ls.js`（`5a4715b5…`）+ `style-D20E0S05.css`（`090df269…`）+ `index.html`（`3162512c…`，22:51/22:52）；`release/mac-arm64/MusicCover Studio.app`（0.2.1，内 dist 同 hash，22:52–53）；`release/MusicCover Studio-0.2.1-arm64.zip` = **117,732,109B**，sha256 `999028474855ea5578def77df6c4ee23a37fa29ed0b2c38029e042b8a21a3d51`；`release/MusicCover Studio-0.2.1-arm64.dmg` = **131,730,666B**，sha256 `5a56708418437125f799680742b0157e071726891f329e76a48d704e2ce1c982`；Info.plist = 0.2.1 / Name·DisplayName·Executable = MusicCover Studio；icon.icns 与 `build/icon.icns` 同 hash（`876f3488…`）。**v0.2.0 的 dist/打包 hashes 已作废**（旧 0.2.0 产物已从 release/ 清除）。**机器重启说明**：`/tmp/music-cover-qa` 于 22:40 左右被系统重启清空，v0.2 的 raw 日志/归档（/tmp）不再存在；v0.2 报告（含 v0.1 附录）、截图、`ui_electron_report.json` 均在 repo 内保留；v0.2.1 新证据重建于 `/tmp/music-cover-qa/{logs,ui_electron,packaging,v021}`。
+- **v0.1 报告归档**：v0.1 原文已作为附录保留于本报告；原 `/tmp/music-cover-qa/archive-v01/` 备份（v0.1 截图 00–11、旧 `ui_smoke.py`/`ui_probe.js`）**在 22:40 左右机器重启时随 /tmp 被清**（旧 v0.1 截图本已在 v0.2 删除，不影响交付）。
 - **说明**：本报告所有 PASS 项均对应真实运行日志/证据文件/截图；未复跑或未覆盖项在 §10 如实标注，不虚报。
 
 ---
@@ -29,6 +29,79 @@
 - 遗留/风险：Windows 实机、空机器完整联网 `run_setup`、真实对唱/长素材训练在 v0.2 未完整复跑、写入瞬间 kill 故障注入、MPS 并发（单后端内 `HEAVY_TASKS` 串行；多 userData 多实例仍可能并发重任务）、未签名 DMG 的 Gatekeeper 提示；详见 §10。
 
 ---
+
+
+## 0.1 v0.2.1 增量验证（2026-12-27 22:42–23:00）
+
+> 用户反馈增量：① converted 轨显示为**音色名**；② 去电音（`de_electric`）；③ 应用名：**打包 app 全部为 MusicCover Studio；dev 源码运行菜单栏/Dock 仍 Electron（Electron.app bundle 限制；验收以打包 app 为准）**；④ 新极简图标；⑤ 版本 0.2.1。**v0.2.0 基线（§0/§1–§12，434 项 Electron 检查、全模块、回归链）保留**；本节只记录 v0.2.1 增量验证。**v0.2.1 增量结论：PASS**（`ui_electron_report.json` 合并后 **517/517 检查 PASS、0 failed、0 渲染层 JS error**：v0.2 基线 434 + v0.2.1 增量 83；截图 21 张 `01`–`21`）。
+
+### 0.1.1 ① converted 轨命名 = 音色名（后端 + UI + 旧数据兼容）
+
+- **后端**（`test_v021` 5/5 PASS，67.0s；`tests/test_v021.py`，日志 `/tmp/music-cover-qa/logs/v021.log`）：
+  - `convert`（项目）：converted stem `label == "test01"`（**不再含 `人声 → test01`/`→`**）；保留 `model_label="test01"`、`model_id`、`checkpoint_id`、`source_stem_id`（关系展示仍可用）；文件存在、44.1k、时长一致。
+  - `convert_file`：结果 `label == "test01"`（含 `model_label` 等）；输出 `tools/convert/convert_<ts>_test01.wav`。
+  - 旧数据兼容：构造旧项目（`label="人声 → test01"`、保留 `model_label="test01"`）→ `get_project` 原样返回、`export_mix` tracks 正常导出 14.98s/44.1k。
+- **UI**（最终 dist 真实 Electron，`v021_flow` 60/60 PASS，74.06s）：项目音色页转换结果标题 = `test01`（副标题 `由「人声（已去混响/降噪）」转换 · 第 2 轮 · step 12`）；混音通道条标题 = `test01`（`06-project-mixer.png`、`14-1280x800.png`）；工具音色结果标题 = `test01`（`16-tool-voice-result.png`）。旧数据回退：`final_shots` 以 **legacy 演示项目**（旧 `label="人声 → test01"` + `model_label`）在 1280×800 实跑，通道标题显示 `test01`、无 `→`（`final-shots: legacy old-data compat` PASS）；`convertedToneName` 对无 `model_label` 旧数据亦取 `→` 后段（源码审阅，frontend E2E 旧持久化 `新歌 → test01` 回退 PASS）。
+- 回归：`test_rvc` 旧 label 断言由 rvc 更新为 `label == 音色名`，**`test_12_de_electric_and_voice_naming` PASS（54.2s，`/tmp/rvc_v021_t12b.log`）、`test_03+test_09` PASS（73.8s）**；`test_v02_import_model` 仍 **4/4 PASS（62.4s，`/tmp/music-cover-qa/logs/v02_import_model.log`）**（导入模型转换/`convert_file`/路径矩阵/删除不受命名变更影响）。
+
+### 0.1.2 ② 去电音 `de_electric`（默认 false；UI 默认开启；失败回退）
+
+- **API 默认 false**：`convert`/`convert_file` 省略或 `false` → 不执行后处理；结果 `de_electric=false`（无 `de_electric_segments`/`de_electric_error`）；输出与旧版一致（`test_v021` 默认转换 8.49s）。
+- **`true` 行为**（15s 真实歌曲人声；`test_v021` 实测）：`convert_file` 默认 8.49s → 开启 9.69s；输出存在、**采样率 44.1k、声道一致、时长 14.98→14.98s（完全一致）**、样本长度一致；**内容有可测差异**（`diff_rms=0.05366`、高频段相对变化 `hp_diff=0.0469`）；结果 `de_electric=true`、`de_electric_segments=1`（15s 人声检出 1 段长 S/SH）；job log 含「去电音：… 已应用 S/SH 修复（检测到并修复 1 个长擦音片段…）」。项目 `convert` 同样：`de_electric=true`、`segments=1`、9.7s、label 仍 `test01`。
+- **`segments` 可为 0（合法，不视为失败）**：12s 参考片段（`v02_ref_12.wav`）在 `convert_file de_electric=true` 下 `de_electric=true, segments=0`，输出位等不变、日志「未检测到长 S/SH 片段」、UI 显示「未检测到长 S/SH 片段（模型与素材质量仍是第一因素）」且不报错——属于“已执行、无需修复”，**不是失败/回退**；devmgr 独立复现一致；rvc 合成擦音 fixture 为 2 段。v021_flow 首轮唯一 FAIL 即 QA 误把 `segments>0` 作为 12s 素材断言，已改为 `de_electric===true && segments>=0` 并在 `16-tool-voice-result.png` 中呈现该合法状态。
+- **失败回退**（`test_v021` 注入 `backend.de_electric.apply_de_electric` 抛错）：转换仍成功、输出保留（1,321,314B/44.1k/14.98s）、结果 `de_electric=false`、`de_electric_segments=0`、**`de_electric_error="去电音失败：RuntimeError: QA injected de_electric failure"`**、job log「警告：去电音失败，已保留原转换结果（…）」；rvc 另验证真实缺解释器/坏解释器（`MUSIC_COVER_DE_ELECTRIC_PYTHON=/bin/false`）路径。
+- **UI**（`v021_flow`）：项目音色页与工具音色页均有「去电音修复 S/SH 电音 · 实验性」复选框，**默认勾选**、badge「已开启 · 默认」；取消勾选 →「已关闭（A/B 对比）」→ 再勾选恢复（A/B 切换 PASS）；「自然（少电音）」预设按钮应用后 `protect=0.5 / index_rate=0.5 / f0=rmvpe / pitch=0`（PASS）；结果 badge/结果区 `去电音 N 段 / 去电音关 / 去电音失败 · 已回退`（`05`/`16` 截图；frontend mock 失败回退 `.de-result.warn` + toast 28 断言 PASS）；无缩放/模糊回归由 `final_shots` 124 项（no blur/backdrop/zoom=1/min font≥11）覆盖。
+- 实现/合规：`backend/de_electric.py` 适配 `third_party/RVC_natural-sibilant_transplant.py`（MIT，LICENSE 保留于 `third_party/RVC_natural-LICENSE`，已在 `docs/DE_ELECTRIC.md` 注明）；TASKS 仍 9 项（未新增任务类型）；`HEAVY_TASKS` 行为不变。
+- 回归：rvc `test_12_de_electric_and_voice_naming` PASS 54.2s（含 default/true/fail、convert_file 与项目 convert、时长/采样率/声道/样本数一致、差异、helper 边界）；rvc `test_03`/`test_09` PASS（73.8s）；**rvc full selftest（test_rvc 01–12，约 10–11 分钟）在报告定稿时仍在运行（22:54:35 起，06 训练中），完整结果由 rvc 另报 lead**；QA 独立证据为 `test_v021` 5/5 + 真实 Electron flow。
+- 局限（详见 `docs/DE_ELECTRIC.md` §4）：仅修复长 S/SH 擦音高频“电音”，不能消除模型/训练数据导致的整体机械感；无该片段时无效果；主观听感未纳入自动化。
+
+### 0.1.3 ③ 应用名 = MusicCover Studio（dev vs 打包）
+
+- **打包 app（0.2.1）**：菜单栏显示 **`MusicCover Studio 编辑 窗口 帮助`**（`20-menubar-appname.png`，由 devmgr 在最终打包 app 上截取 `/tmp/mc-v021-pkgmenu/menubar.png`，QA 目视复核；全屏存档 `/tmp/music-cover-qa/packaged-menubar-full.png`）；`lsappinfo`：name=`MusicCover Studio`、bundleID=`com.naiteiy.musiccover`、in front（infra/devmgr 独立复验）；Dock/切换器/进程名/About 面板 = MusicCover Studio；`Info.plist`：`CFBundleName`=`CFBundleDisplayName`=`CFBundleExecutable`=`MusicCover Studio`、`CFBundleShortVersionString=0.2.1`；`--app-version` → `MusicCover Studio 0.2.1`；`__musicCoverQA.info()`（打包）→ `appName='MusicCover Studio'`、`appVersion='0.2.1'`、`appId='com.naiteiy.musiccover'`、`packaged=true`、`menuFirstLabel='MusicCover Studio'`、`menuLabels=['MusicCover Studio','编辑','窗口','帮助']`（infra 复验）。
+- **dev（源码运行 Electron.app）**：**系统菜单栏/Dock/切换器仍显示 `Electron`**（macOS 应用菜单标题由 bundle 名决定，无法仅靠 `app.setName`/Menu 修改；`21-menubar-dev-electron.png` 为 dev 顶栏实测对照）；自定义应用菜单首项 label=`MusicCover Studio`（含「关于 MusicCover Studio」/隐藏/退出）、About 面板 `applicationName/applicationVersion/copyright` 已设（`setAboutPanelOptions`；dev 下 About 图标仍为 Electron）、`info().appName/menuFirstLabel='MusicCover Studio'`、窗口/路由标题 `MusicCover Studio`（`01`/`05`/`13` 截图；`doc title` 与顶栏品牌文本 PASS）——**此 dev 限制已在 README/ELECTRON/INSTALL 文档化；打包 app 无此问题**。
+- **自动化准确性修正（devmgr 指出）**：初版 `20-menubar-appname.png` 实为 dev 顶栏（显示 Electron）但检查名写成“app name visible”→ 已改为：`20` = 打包 app 菜单栏（MusicCover Studio），dev 对照另存 `21-menubar-dev-electron.png`；`desktop` 检查改为如实断言 dev 为 Electron（bundle 名限制）并记录 `desktop_app_name`（`lsappinfo` 对 dev 返回 `Electron`；pid 探针改为按 `--user-data-dir` 标记 `pgrep` 真实主进程）。报告/合并报告中该检查已更正，**非产品缺陷**。
+- 相关：`--debug` 直启 Electron 会被 Electron 自身以 DEP0062 拒绝；npm/启动脚本已映射为 `--mc-debug`（infra 验证 `--mc-debug` 下 zoom=1、菜单多「视图」、名称/版本正常）。
+
+### 0.1.4 ④ 新极简图标（同一 mark 全资产一致）
+
+- `test_v021_assets` **5/5 PASS（0.04s，`tests/test_v021_assets.py`）**：`build/icon.svg` 恰 5 根等宽圆角竖条（宽 76/rx 38；中心最高 452、向两侧 300→172 对称；仅中心 `#4DA3FF`，其余四根银白 `#EDEEF0`）；深石墨 squircle 仅 1 条极轻纵向明暗（`#28282C→#1B1B1E`，无径向/发光/投影/圆环/星芒/蓝弧）；透明外缘、1024 画布 10% 留白；`brand-icon.svg`/`favicon.svg` 同 mark（brand 仅符号；favicon 含 squircle）；`build/icon.png` 1024×1024（角透明、蓝/银/石墨像素占比与 32/64 下可辨性检查）；`icon.icns`（`ic07`+ 多尺寸，magic ✓）/`icon.ico`（多尺寸）；`web/dist` brand/favicon 与 public 同 hash；打包 app `Resources/icon.icns` 与 `build/icon.icns` 同 hash（`876f3488…`），Info.plist `CFBundleIconFile=icon.icns`。
+- 目视：`19-new-icon.png`（1024→420/128/64/32 + 32@4x + brand/favicon 渲染）；`01-home`/`05`/`08`/`11`/`13` 顶栏/侧栏新品牌图标正常加载（`brand-icon.svg loaded` PASS，naturalWidth>0）；新图标无渐变装饰/毛玻璃回归（`v02_visual` 7/7 仍 PASS；`final_shots` 无 blur/backdrop/zoom=1）。
+
+### 0.1.5 ⑤ 回归与最小真实 flow（最终 dist / 最终 0.2.1 包）
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| `test_v021`（命名/de_electric/失败回退/旧数据） | ✅ PASS 5/5（67.0s） | `/tmp/music-cover-qa/logs/v021.log`、`v021/evidence/v021_evidence.json` |
+| `test_v021_assets`（图标/应用名静态） | ✅ PASS 5/5（0.04s） | `/tmp/music-cover-qa/logs/v021_assets.log` |
+| `v02_import_model`（受影响模块回归） | ✅ PASS 4/4（62.4s） | `/tmp/music-cover-qa/logs/v02_import_model.log` |
+| `rvc` 定向（test_12 + test_03/09） | ✅ PASS 54.2s / 73.8s | `/tmp/rvc_v021_t12b.log`、`/tmp/rvc_v021_t03_09.log`；full selftest 01–12 报告定稿时运行中（rvc 另报） |
+| `v021_flow`（最终 dist，真实引擎） | ✅ **60/60**（74.06s；首跑 22:49 候选版 60/60/70.56s） | `run_v021_flow_final2.log`、`ui_electron_report.json#modes.v021_flow`；新建项目拖 15s→自动分离→预设+de_electric→convert（segments=1）→混音标题 test01→导出 WAV 15.0s/44.1k/2ch→工具音色 A/B+预设+convert_file（label=test01, de=true, 11.98s/44.1k）→设置；5 张图 |
+| `final_shots`（legacy 旧数据 + 1280×800 + 新图标） | ✅ 124/124 | `14-1280x800.png`：Master/全部通道条在视口内、无横向滚动、无 `→`；legacy 标题=`test01`；01/02/14/17 重拍 |
+| `desktop`（可见窗口 + 菜单栏对照） | ✅ 131/131 | `13-window-desktop.png`（3168×2044）、`21-menubar-dev-electron.png`；dev=Electron（已修正/文档化） |
+| `mixer_shot`（06 顶部重拍 + 16 结果区） | ✅ 265/265 | `06-project-mixer.png`（通道条完整、标题 `test01`、Master 完整）、`16-tool-voice-result.png`（持久化结果、去电音合法 0 段状态） |
+| `packaged`（最终 0.2.1 app/DMG/缺 Python 首启/真实桥接） | ✅ 250/250 | 打包 `--no-python` 首启 13/13、真实环境 10.36s、0 error；`12-setup-firstrun.png` 最终包重拍 |
+| `static`（dist hash/Info.plist/app-version/安全标志） | ✅ 261/261 | 0.2.1 / MusicCover Studio / `--app-version` |
+| `test_packaging`（静态 7 + 动态 6） | ✅ **13/13**（19.3s） | 静态 0.2.0→0.2.1 断言已修（devmgr 发现）；DMG 挂载、首启、退出无残留、Info/icon/app-name 全过 |
+| `v02_visual`（Logic/无渐变模糊静态回归） | ✅ 7/7 | `/tmp/music-cover-qa/logs/v02_visual.log` |
+| 合并 `ui_electron_report.json` | ✅ **517/517**（0 failed / 0 JS error；21 图） | v0.2 基线 434 + v0.2.1 最终 run 264 项（同名替换基线后净增 83）→ 517 唯一检查；`final_summary`/`modes`/`shot_quality` 更新 |
+| 未在本窗口重跑 | — | v0.2 长回归链（separate/convert/training/mixer/robustness）、v021 未改后端路径沿用 v0.2 基线（§2/§7）；full rvc selftest 由 rvc 进行中 |
+
+### 0.1.6 ⑥ 截图更新清单（`docs/screenshots/`，共 21 张）
+
+- **最终 dist / 最终包重拍**：`01-home.png`（22:55，新图标）、`02-projects.png`（22:55）、`05-project-voice.png`（22:54，de_electric 默认开+预设+结果 1 段+音色名）、`06-project-mixer.png`（22:56，**滚动到顶**：通道条标题 `test01`+Master 完整）、`08-tool-voice.png`（22:54，复选框/预设/A-B）、`11-settings.png`（22:54）、`12-setup-firstrun.png`（22:56，最终 0.2.1 包）、`13-window-desktop.png`（22:55，最终 dist）、`14-1280x800.png`（22:55，legacy 旧数据+新 CSS 通道条）、`16-tool-voice-result.png`（22:56，结果区+去电音状态）、`17-import-model-dialog.png`（22:55）。
+- **新增**：`19-new-icon.png`（新极简图标尺寸/资产拼图）、`20-menubar-appname.png`（**打包 app** 菜单栏 `MusicCover Studio`）、`21-menubar-dev-electron.png`（dev 菜单栏 `Electron` 对照/限制证据）。
+- **沿用 v0.2（内容未受 v0.2.1 影响）**：`03`、`04`、`07`、`09`、`10`、`15`、`18`（页脚版本仍显示 v0.2.0；如需全量一致可后续重拍，不影响 v0.2.1 验收）；旧 v0.1 图已删（原备份在重启中被清）。
+
+### 0.1.7 ⑦ 风险 / 未验证（v0.2.1）
+
+1. **dev 模式菜单栏/Dock/切换器仍为 Electron**（bundle 名限制，无法在源码运行修正；已文档化）；打包 app 为 MusicCover Studio。About 面板实际 UI 未截图（dev About 图标=Electron；打包=新图标；`setAboutPanelOptions` 与 info() 字段已核验）。
+2. **de_electric 效果为主观/素材相关**：仅长 S/SH 高频替换；`segments=0` 合法；不能修复模型/训练数据造成的机械感；未做听感 A/B 盲测（仅波形/高频差异与段数可测）。
+3. rvc **full selftest（01–12）报告定稿时仍在跑**（22:54:35 起 06 训练；约 23:05–06 结束，由 rvc 另报）；QA 独立覆盖命名/de_electric/失败回退 + rvc 定向 test_12/test_03/09 PASS。
+4. **v0.2 长回归链未在 v0.2.1 窗口重跑**（后端未改路径沿用 v0.2 基线 §7）；已跑 `v02_import_model`、`test_packaging`、`v02_visual`、rvc 定向。
+5. 截图 `03/04/07/09/10/15/18` 未重拍（内容未变，页脚 v0.2.0）；`19/20/21` 新图需同步进 README/QUICKSTART/PRODUCT/ACCEPTANCE 索引（PM 负责）。
+6. 机器重启清空 `/tmp/music-cover-qa`：v0.2 raw 证据/归档/QA 资产不在；v0.2 报告与截图在 repo 内保留；旧 0.2.0 dmg/zip hashes 作废（release 仅 0.2.1）。
+7. 其它同 v0.2 §10（Windows 实机、未公证 DMG、MPS 多实例并发、Retina 真机、长素材/对唱未重跑等）。
+
 
 ## 1. 环境、数据与测试方法
 
@@ -632,7 +705,7 @@ cd tests && /Users/music/tool/envs/uvr/bin/python -m unittest -v test_state
 
 ## 7. 截图与证据索引
 
-**截图（`docs/screenshots/`，PNG 统一降采样至 1600px 宽，总约 13MB）**：
+**截图（`docs/screenshots/`，v0.2.1 后共 21 张：01–21；01–18 为 v0.2 清单，19–21 为 v0.2.1 新增；下列 00–18 含历史说明，最终清单以 §0.1.6 为准）**：
 - `00-app-window-desktop.png`：解锁后 `screencapture -x` 真实桌面 + MusicCover Studio 窗口（非黑屏；含项目卡/引擎状态）
 - `01-library.png`、`02-separate.png`、`03-rvc.png`、`04-train.png`、`05-mixer.png`、`06-settings.png`：六页签（真实数据：演示项目 + test01 转换轨/预览 + `qa_mini` 2 保存点；1440×920；WKWebView 快照）
 - `07-flow-separated.png`、`08-flow-converted.png`、`09-flow-exported.png`：UI 驱动流程（开始分离→转换→导出完成；09 含 3 轨波形、`导出完成` 与 toast、导出路径）

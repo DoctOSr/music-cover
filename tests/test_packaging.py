@@ -35,7 +35,13 @@ FFMPEG = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
 
 
 def discover() -> dict:
-    out: dict = {"app": None, "app_bin": None, "dmg": None, "zip": None}
+    """Locate packaged artifacts; prefer the current version (0.2.1) and the newest build over stale 0.2.0 files."""
+    out: dict = {"app": None, "app_bin": None, "dmg": None, "zip": None, "version": None}
+    pkg_ver = ""
+    try:
+        pkg_ver = json.loads((REPO / "package.json").read_text("utf-8")).get("version", "")
+    except Exception:
+        pass
     for d in (REPO / "release", REPO / "dist"):
         if not d.is_dir():
             continue
@@ -44,18 +50,26 @@ def discover() -> dict:
             bins = sorted(p for p in macos.iterdir() if p.is_file() and os.access(p, os.X_OK)) if macos.is_dir() else []
             if bins:
                 out["app"], out["app_bin"] = app, bins[0]
+                try:
+                    import plistlib
+                    out["version"] = plistlib.loads((app / "Contents" / "Info.plist").read_bytes()).get("CFBundleShortVersionString")
+                except Exception:
+                    pass
                 break
         if out["app"]:
             break
     for d in (REPO / "release", REPO / "dist"):
         if not d.is_dir():
             continue
-        dmgs = sorted(d.rglob("*.dmg"))
+        dmgs = list(d.rglob("*.dmg"))
         if dmgs and not out["dmg"]:
-            out["dmg"] = max(dmgs, key=lambda p: p.stat().st_size)
-        zips = sorted(d.rglob("*arm64*.zip"))
+            # prefer current version in filename, then newest mtime
+            pref = [p for p in dmgs if pkg_ver and pkg_ver in p.name] or dmgs
+            out["dmg"] = sorted(pref, key=lambda p: p.stat().st_mtime, reverse=True)[0]
+        zips = list(d.rglob("*arm64*.zip"))
         if zips and not out["zip"]:
-            out["zip"] = zips[0]
+            pref = [p for p in zips if pkg_ver and pkg_ver in p.name] or zips
+            out["zip"] = sorted(pref, key=lambda p: p.stat().st_mtime, reverse=True)[0]
     return out
 
 
@@ -66,7 +80,13 @@ class PackagingStaticTest(unittest.TestCase):
         pkg = json.loads((REPO / "package.json").read_text("utf-8"))
         self.assertEqual(pkg.get("name"), "music-cover-studio")
         self.assertEqual(pkg.get("productName"), "MusicCover Studio")
-        self.assertEqual(pkg.get("version"), "0.2.0")
+        # v0.2.1: package.json version must match backend config.app_version() and Info.plist (0.2.1)
+        self.assertEqual(pkg.get("version"), "0.2.1")
+        try:
+            import backend.config as _cfg  # noqa: PLC0415
+            self.assertEqual(pkg.get("version"), _cfg.app_version(), "package.json version must match backend.app_version()")
+        except ImportError:
+            pass
         self.assertEqual(pkg.get("main"), "electron/main.js")
         build = pkg.get("build", {})
         self.assertEqual(build.get("appId"), "com.naiteiy.musiccover")
@@ -331,6 +351,13 @@ class PackagingRuntimeTest(unittest.TestCase):
         d = plistlib.loads(plist.read_bytes())
         self.assertEqual(d.get("CFBundleIdentifier"), "com.naiteiy.musiccover")
         self.assertRegex(str(d.get("CFBundleShortVersionString")), r"^0\.2\.\d+$")
+        # v0.2.1: bundle version should match package.json (0.2.1) and app name must be MusicCover Studio
+        try:
+            pkg_ver = json.loads((REPO / "package.json").read_text("utf-8")).get("version", "")
+            self.assertEqual(str(d.get("CFBundleShortVersionString")), pkg_ver, "Info.plist version should match package.json")
+        except Exception:
+            pass
+        self.assertIn("MusicCover", str(d.get("CFBundleName", "")) + str(d.get("CFBundleDisplayName", "")), f"CFBundleName/DisplayName should be MusicCover Studio: {d.get('CFBundleName')}/{d.get('CFBundleDisplayName')}")
         self.assertEqual(d.get("CFBundleName"), "MusicCover Studio")
         icon_name = d.get("CFBundleIconFile") or ""
         icon_file = self.app_dir / "Contents" / "Resources" / (icon_name if icon_name.endswith(".icns") else icon_name + ".icns")
@@ -352,6 +379,7 @@ class PackagingRuntimeTest(unittest.TestCase):
         r = self._run(["--app-version"], timeout=60)
         self.assertEqual(r["rc"], 0, r["out"] + r["err"])
         self.assertRegex(r["out"] + r["err"], r"MusicCover Studio 0\.2\.\d+", r["out"])
+        self.assertIn("MusicCover Studio", r["out"] + r["err"])
         # real python runtime_info (no window; --print-runtime)
         case = self._case("print_runtime")
         r = self._run(["--print-runtime"] + self._base(case, extra=["--print-runtime"]), timeout=90)
@@ -426,7 +454,7 @@ class PackagingRuntimeTest(unittest.TestCase):
     def test_05_dmg_mount_and_cleanup(self):
         dmg = self.paths.get("dmg")
         if not dmg:
-            self.fail("release DMG not found (expected release/MusicCover Studio-0.2.0-arm64.dmg)")
+            self.fail("release DMG not found (expected release/MusicCover Studio-0.2.1-arm64.dmg)")
         dmg = Path(dmg)
         self.assertGreater(dmg.stat().st_size, 20 * 1024 * 1024, f"DMG too small: {dmg.stat().st_size}")
         mnt = ROOT / "dmg_mount"

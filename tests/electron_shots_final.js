@@ -14,6 +14,11 @@
   add('state: demo + ephemeral seeded', !!st.projects.find((p) => p.id === DEMO_PID && !p.ephemeral) && !!st.projects.find((p) => p.id === EPHEMERAL_PID && p.ephemeral), JSON.stringify(st.projects.map((p) => [p.id, p.name, !!p.ephemeral])));
   add('home navigated', await goto('#/', ['新建项目', '翻唱'], 1200));
   add('home: breadcrumb 工作区 / 首页', /工作区/.test(crumbs()) && /首页/.test(crumbs()), crumbs());
+  const bImg = $$('img').find((i) => /brand-icon/.test(i.getAttribute('src') || ''));
+  add('new minimal brand icon loaded (brand-icon.svg in shell)', !!bImg && bImg.naturalWidth > 0, bImg ? bImg.getAttribute('src') + ' ' + bImg.naturalWidth + 'x' + bImg.naturalHeight : 'brand img not found');
+  let qi = null;
+  try { if (window.__musicCoverQA && typeof window.__musicCoverQA.info === 'function') qi = await window.__musicCoverQA.info(); } catch (_) {}
+  add('appName/menuFirstLabel = MusicCover Studio (info())', !!qi && qi.appName === 'MusicCover Studio' && qi.menuFirstLabel === 'MusicCover Studio', qi ? JSON.stringify({ appName: qi.appName, first: qi.menuFirstLabel, labels: qi.menuLabels, ver: qi.appVersion }) : 'info() unavailable');
   const aHome = auditStyle();
   styleSummary('final-home', aHome);
   add('home: no horizontal scroll at 1440x920', document.documentElement.scrollWidth <= window.innerWidth + 1, document.documentElement.scrollWidth + ' vs ' + window.innerWidth);
@@ -47,7 +52,19 @@
   await sleep(1400);
   const z1 = await zoomInfo();
   add('1280x800: window 1280x800 @ zoom 1', z1.innerW === 1280 && z1.innerH === 800 && (!z1.qaInfo || Number(z1.qaInfo.zoomFactor) === 1), JSON.stringify(z1));
+  // legacy workspace data (demo project converted label rewritten to old "人声 → test01", model_label kept):
+  // the mixer must still show the voice name only.
+  const legacyNames = $$('.ch-name').map((e) => norm(e.innerText));
+  add('legacy old-data compat: mixer channel title shows voice name (test01), not "人声 → test01"', legacyNames.includes('test01') && !legacyNames.some((t) => t.includes('→')), JSON.stringify(legacyNames));
   add('1280x800: no horizontal scroll', document.documentElement.scrollWidth <= window.innerWidth + 1, document.documentElement.scrollWidth + ' vs ' + window.innerWidth);
+  // v0.2.1: channel strips (incl. Master) must fit fully inside the 1280 viewport (no right-edge clipping)
+  const strips = $$('.channel-strip').filter(visible);
+  const stripRects = strips.map((el) => { const r = el.getBoundingClientRect(); return { cls: String(el.className || ''), left: Math.round(r.left), right: Math.round(r.right), w: Math.round(r.width), master: el.classList.contains('master') || /master/i.test(String(el.className || '')) }; });
+  const masterEl = strips.find((el) => el.classList.contains('master') || /master/i.test(String(el.className || ''))) || $('.master');
+  let masterOk = false, masterDetail = 'no master element';
+  if (masterEl) { const mr = masterEl.getBoundingClientRect(); masterOk = mr.right <= window.innerWidth + 1 && mr.left >= 0 && mr.width >= 80; masterDetail = JSON.stringify({ left: Math.round(mr.left), right: Math.round(mr.right), width: Math.round(mr.width), innerW: window.innerWidth }); }
+  add('1280x800: Master channel strip fully visible (not clipped at right edge)', masterOk, masterDetail);
+  add('1280x800: all channel strips within viewport', stripRects.length >= 2 && stripRects.every((r) => r.right <= window.innerWidth + 1 && r.left >= 0), JSON.stringify(stripRects));
   add('1280x800: sidebar + topbar visible', visible($('.sidebar')) && visible($('.topbar')));
   const a1280 = auditStyle();
   styleSummary('final-1280x800', a1280);
