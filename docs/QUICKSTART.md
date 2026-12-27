@@ -565,7 +565,7 @@ UVR 分离模型、RVC 预训练、多人声离线模型等（完整约 1.5 GB�
 | `17-import-model-dialog.png` | 导入 RVC 模型弹窗（模型名/.pth/.index/参考音频/提示） |
 | `18-import-model-result.png` | 导入模型后：模型库出现（来源「导入模型」）、自动试听（试听约 12 秒）、设为当前、`import_model` 完成 toast |
 
-> 注：截图使用演示素材/模型（如真实歌曲片段、`test01`/自训练小模型/导入模型 `qa_ui_imported`）；你的工作目录会显示你自己的歌曲与模型。**截图由 QA 在最终 Logic 皮肤 dist（`index-BiTXgRsq.js`）上重拍**，以 `docs/screenshots/` 实际文件与 [QA_REPORT.md](QA_REPORT.md) §7 为准（旧 v0.1 与早期多彩版截图已归档）。
+> 注：截图使用演示素材/模型（如真实歌曲片段、`test01`/自训练小模型/导入模型 `qa_ui_imported`）；你的工作目录会显示你自己的歌曲与模型。**截图由 QA 在最终 Logic 皮肤 dist（`index-BiTXgRsq.js`）上重拍**，以 `docs/screenshots/` 实际文件与 [QA_REPORT.md](QA_REPORT.md) §11.1 为准（旧 v0.1 与早期多彩版截图已归档）。
 
 ---
 

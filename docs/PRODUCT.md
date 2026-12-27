@@ -1086,7 +1086,7 @@
 **B. 字体/清晰度与缩放审计（用户反馈重点，1280×800，9 个页面）**
 
 - 字体：9 页面计算字号 **最小 11px**、**无 <11px**（分布 11/11.5/12/12.5/13/13.5/14/20/24/25）；系统字体栈（`-apple-system, "SF Pro Text", "PingFang SC", "Segoe UI", "Microsoft YaHei"…`）；`webkitFontSmoothing=auto`、`textRendering=auto`（已移除 antialiased/optimizeLegibility）；可见文本元素无 `transform/filter/backdrop-filter/zoom`；CSS 无 `backdrop-filter`、无 `font-smoothing`、无 `text-rendering`、无 10/10.5px 字号；仅滑块填充用 `linear-gradient`、等式动画 `scaleY(.45)`（功能性，非主背景/文字/装饰）。
-- 1280×800：`--window-size 1280x800` 下 9 页面 `overflowX=false`、越界元素=0、无文字/按钮裁切；首页内容完整（见 `/tmp/pm-v02-evidence/shots/probe-1280-direct.png`）。
+- 1280×800：`--window-size 1280x800` 下 9 页面 `overflowX=false`、越界元素=0、无文字/按钮裁切；首页内容完整（**QA 最终入库图 `14-1280x800.png`**；PM 过程图在 `/tmp/pm-v02-evidence/shots/`，不入库）。
 - 缩放锁定（V2-24）：`__musicCoverQA.info()` → `zoomFactor=1, visualScale=1, dpr=1`；`triggerZoom("in"/"out"/"reset")` 后 `zoomFactor` 恒 1、`zoomBlockedCount` 0→1→2→3、`lastZoomInput` 依次 `=/Equal`、`-/Minus`、`0/Digit0`；窗口尺寸不变。
 - **QA 另发现**：真实项目详情页封面 MP3 徽标 `.pd-cover-fmt` 计算字号 8.5px（<11px）→ 已报 frontend 修复，修后重建 dist 并重拍全部截图复核（记 QA-V2-01）。
 
@@ -1096,9 +1096,9 @@
 |---|---|---|---|
 | PM-V2-01 | P2 | 不存在的项目：头部「项目不存在或已被删除」，但面包屑显示 `项目 / 项目详情 / 分离`（应更贴近实际状态） | 建议 `项目 / 项目不存在` 或仅 `项目`；不影响功能；待 frontend 评估 |
 | PM-V2-02 | P2 | 顶栏胶囊「引擎就绪」的 title 写「UVR / RVC / 多人声 / FFmpeg 均已就绪」，而 FFmpeg 可显示「未就绪（可选）」 | 建议 title 说明 FFmpeg 可选；不影响功能 |
-| PM-V2-03 | P2/测试注意 | 无头窗口 `resize(1280,800)` 后立即 `shot()` 偶发内容区空白帧（DOM/延迟后/直接 `--window-size 1280x800` 正常；`probe-1280-direct.png` 正常） | 非用户可见缺陷；QA 截图建议直接 `--window-size 1280x800` 或 resize 后等 ≥1s；`14-1280x800.png` 已由 QA 以 1280×800 实拍 |
+| PM-V2-03 | P2/测试注意 | 无头窗口 `resize(1280,800)` 后立即 `shot()` 偶发内容区空白帧（DOM/延迟后/直接 `--window-size 1280x800` 正常；PM 过程图在 /tmp/pm-v02-evidence/shots，不入库） | 非用户可见缺陷；QA 截图建议直接 `--window-size 1280x800` 或 resize 后等 ≥1s；`14-1280x800.png` 已由 QA 以 1280×800 实拍 |
 | PM-V2-04（devmgr V2-28） | P2（文档） | README/QUICKSTART 曾写「请等任务完成再关闭（或留意确认提示）」，但当前**无关闭确认弹窗**：红绿灯/Cmd+Q/`window_close` 直接退出并清理子进程 | **已改文档**：改为「直接退出并终止子进程；当前无关闭确认弹窗；请等任务完成再关闭」；PRODUCT 3.2 同步；不建议为文档改实现（由 lead 定） |
-| QA-V2-01 | P1（字体规范） | 项目详情封面 MP3 徽标 `.pd-cover-fmt` 8.5px（<11px）；QA 发现并报 frontend | **已修复并复核**：PM 轻量流程实测真实项目详情 `.pd-cover-fmt` = 11px（21:10）；待 QA 重拍后最终确认（N17/R9） |
+| QA-V2-01 | P1（字体规范） | 项目详情封面 MP3 徽标 `.pd-cover-fmt` 8.5px（<11px）；QA 发现并报 frontend | **已修复并复核**：PM 轻量流程实测真实项目详情 `.pd-cover-fmt` = 11px（21:10）；QA 在最终 dist 重拍的截图已含项目详情页（05/06 等）→ 已确认（N17/R9） |
 
 **D. 轻量真实流程（不占 MPS/UVR，21:10–21:13）**
 
@@ -1114,8 +1114,14 @@
 
 - 步骤：新建项目（拖拽 10s `pm_full_10s.mp3`，保持自动分离，命名「PM-v02全流程」）→ 自动跳项目详情 → 等待分离（UVR + 去混响 + 降噪）→ 切「音色」→ 全选源人声、选 `test01` 第 2 轮（step 12）→ 点「转换为所选音色（1 条）」→ 转换完成后（我按 QA 协调在进入混音前中止进程，未做导出；H2/H3 亦未跑）。
 - 实测数据：项目 `p_7b9d2ab8`（state=separated，options: hq3+dereverb+denoise+multi=false）；原曲写入 21:22:29 → instrumental 21:22:39 → vocals 21:22:49（**分离任务 UI 显示「已完成 100% · 用时 20 秒」「整理输出·完成，共 2 个 stem（20.2s）」**、日志 44 行、toast「分离完成，已生成 2 个音频片段 · 中间文件已自动清理」）；`stems/` 仅 3 个最终文件（伴奏 10.0s/2ch、人声（已去混响/降噪）9.99s/2ch、转换轨 `converted_s_8d10e9e0_test01_c2fb26a8.wav` 9.98s/44.1k/**单声道**/RMS 0.0878 非静音）；转换轨 21:23:10 写入（约 21s，含模型加载；同时 QA flow 起跑有轻度竞争）；无 `.tmp_sep`/中间文件残留；无 JS 错误。
-- 截图：`pm-50-project-separated.png`（项目详情·已分离：阶段条/已分离徽标/分离任务 100% 20s/中间已清理/下一步转换音色/分离选项/当前引擎）、`pm-51-voice-ready.png`（音色阶段：源人声已选、模型库显示 `PM导入测试`（导入模型、2 保存点、暂无试听/生成试听/设为当前）与 `test01`（第 2 轮已选、当前、试听/继续/设为当前）、参数默认 0/0.75/0.33/rmvpe、底部「本次使用 test01 第 2 轮 · step 12 当前保存点」、转换按钮可用）。
+- 截图：**入库最终图** `04-project-separate.png`（项目详情·已分离）与 `05-project-voice.png`（音色阶段：源人声/模型库/保存点试听/设为当前/转换）——QA 在最终 dist 上重拍；**PM 过程图** `pm-50-project-separated.png`、`pm-51-voice-ready.png` 在 `/tmp/pm-v02-evidence/shots/`（不入库），仅作过程佐证（PM 已分离 10s 项目显示分离任务 100%·用时 20 秒、中间文件已清理、模型库含 `PM导入测试` 与 `test01`、底部「本次使用 test01 第 2 轮 · step 12 当前保存点」）。
 - 说明：完整项目流程（含混音通道条与导出）与 4 工具/import_model UI/清理/退出由 **QA 最终 `--mode flow`** 与 **devmgr 独立真实 UI 全链路**（`/tmp/mc-devmgr-flow/shots/`，新项目→自动分离→音色试听/设当前/转换→混音导出→工具 convert_file，0 JS error）覆盖；PM H1 作为独立交叉证据（前两段真实 UI + 文件/时序核对），不把未完成的混音/导出计为 PM 实测。QA 最终 flow 截图见 `docs/screenshots/06/15/16/18` 与 `ui_electron_report.json`。
+
+**D3. QA 最终 `--mode flow`（21:26:42 报告；最终 dist `index-BiTXgRsq.js` / `style-Bw2FAmVa.css`，21:22）**
+
+- `docs/screenshots/ui_electron_report.json`（最终合并报告，最终 dist `BiTXgRsq`）：**434/434 checks PASS、0 error、18 张最终截图**（其中 flow `rc=0`、**170.92s**：4 工具 + 项目全流程 + 导入模型自动试听/UI + 清理 + 退出无残留；另有 probe/display/firstrun/lock/desktop/packaged 与 `test_packaging` 13/13、`v02_visual` 7/7）；`docs/QA_REPORT.md` §0 结论 **PASS**、§11.1 为最终截图索引；回归链（`v02_backend 7/7`、`v02_import_model 4/4`、`convert 6/6` 已过；`separate/training/mixer/robustness` 以 QA 报告 §2/§7 最终落盘为准）；覆盖：4 工具真实流程（分离台 ephemeral / 音色转换 convert_file / 训练 files 1 epoch+预览 / 混音 files 导出）+ 项目全流程（自动分离→试听/设当前/转换→混音导出）+ 三轮「导入模型」弹窗 + `submit("import_model")` 自动试听/UI 刷新/试听 + 设置清理临时项目 + 任务中心 + 退出无残留；artifact 校验（project mix WAV 44.1k/2ch、converted WAV 44.1k、tool mix WAV）通过；无 JS error。
+- 截图证据：`01-home`、`02-projects`、`03-new-project`、`04-project-separate`、`05-project-voice`、`06-project-mixer`（Logic 通道条：伴奏/人声/转换轨/Master + M/S/Pan/竖直推子/电平条 + transport + 导出区，默认互斥 2/3 发声）、`07-tool-separate`、`08-tool-voice`、`09-tool-train`、`10-tool-mixer`、`11-settings`、`12-setup-firstrun`（打包版无 Python）、`13-window-desktop`、`14-1280x800`、`15-task-center`、`16-tool-voice-result`（新文件/路径/在 Finder 显示/再转换一份）、`17-import-model-dialog`、`18-import-model-result`（模型库出现 qa_ui_imported「导入模型」、自动试听 12s、已设为当前、import_model 完成 toast）。
+- QA 全量回归（v02_backend/import_model/separate/convert/training/mixer/robustness）与 `docs/QA_REPORT.md` v0.2 见 QA 最终落盘；devmgr 独立真实 UI 全链路（`/tmp/mc-devmgr-flow/shots/`）与 infra 打包实测（DMG 挂载/zip 解压/无 Python 首启 13/13/真实 UI 7 路由/run_setup/退出无残留/静态 `test_packaging` 7/7）交叉印证。
 
 **E. 首启引导（`--no-python` + 空 data/engines，21:14 轻量验证；不占 MPS）**
 
@@ -1123,10 +1129,10 @@
 - 首页：顶栏胶囊 **「环境未就绪」**；顶部横幅「运行环境尚未就绪 / 未检测到本地 Python 运行环境；分离、音色转换、训练与导出暂不可用。可在设置页一键安装/修复，或按安装命令手动执行。/ 前往设置安装」；空项目欢迎态 + **FIRST RUN 首次启动**卡：`安装 / 修复本地运行环境`（说明调用安装脚本需网络、完成后自动重新检测）、Python 解释器「未检测到可用的 Python 环境」、应用/数据/引擎/安装脚本路径、「安装 / 修复运行环境」「重新检测」「重试连接后端（禁用）」「复制命令」、手动命令 `bash ".../setup_macos.sh" --engines-dir ".../engines"`、三步指引（安装运行环境 → 下载模型资源 → 开始制作）；工具入口仍可点。
 - 设置：同一 RUNTIME 引导 + 手动命令 + 「检测到 3 项需要处理 · UVR/RVC/多人声：运行环境未就绪」；按钮「刷新检测/安装·修复运行环境/重新检测/重试连接后端(禁用)/复制命令」；无缺失依赖假数据。
 - 新建项目：内联 callout「运行环境尚未就绪，暂时无法创建项目…」+「前往设置安装」；「选择原唱文件」「创建项目」禁用；另有「当前缺少分离所需资源，将只导入不自动分离 · UVR 引擎未就绪…」提示。
-- 工具·音色转换：顶部横幅同上，页面可浏览；无 JS 错误。截图 `pm-40..43-firstrun-*.png`（/tmp/pm-v02-evidence/shots）。
+- 工具·音色转换：顶部横幅同上，页面可浏览；无 JS 错误。**QA 最终入库图 `12-setup-firstrun.png`**（最终打包 app 重拍）；PM 过程图 `pm-40..43-firstrun-*.png` 在 `/tmp/pm-v02-evidence/shots/`（不入库）。
 - 结论：B1/B2/B8/B12（引导）/C7/E11 的「无 Python 首启引导」路径实测通过；`run_setup` 真正执行安装未在 PM 侧跑（耗时/网络；由 infra/QA/INSTALL 覆盖，PM 仅验证引导与按钮/禁用态）。
 
-**F. 待补（MPS/UVR 空闲后执行；与 QA 错开）**
+**F. 未由 PM 独立复核（由 QA / devmgr / infra 覆盖）**
 
 - ~~新建项目→自动分离→三阶段完整流程 / 4 工具 / 训练 H3 / import_model UI / 清理 / 退出~~：因 QA 最终 flow 与全量回归需独占 MPS/UVR，PM 按协调**不再并行重任务**；上述由 **QA 最终 flow（4 工具真实流程 + 项目全流程 + import_model 自动试听/UI 刷新/试听 + 清理 + 任务中心 + 退出无残留）与全量回归（v02_backend/import_model/separate/convert/training/mixer/robustness）** 及 **devmgr 独立真实 UI 全链路** 覆盖；PM 保留：轻量流程（MP3/NCM 建项目→项目详情→删除）、首启 `--no-python`、import_model API 9 项、H1 前两段（自动分离+转换）、字体/缩放/1280×800 审计；最终结果以 `docs/QA_REPORT.md` 与 `docs/REVIEW.md` 为准。
 - 未由 PM 独立复核：H2（工具·分离台/音色转换/混音台 files/设置清理 UI，QA flow 覆盖）、H3（90s/10 轮训练 UI，QA flow 训练 1 epoch + 回归 training；PM 的 v0.1 训练 UI 证据见 §9.2）、单实例/退出清理/打包产物（QA/devmgr/infra 覆盖）。
@@ -1147,8 +1153,8 @@
 | Q-01 / PM-08 | P2 | `engines.diarization.ok` 仅看 sherpa 导入，模型缺失仍 true | 改为 `is_available()` + 原因；与 deps/UI 一致 |
 | Q-04 / Q-05 / Q-06 | P1 | 路径穿越/运行中删除、上传文件名/缓存陈旧、下载失败被当成功 | 校验/containment/运行中拒绝/缓存按 mtime-size-inode/失败抛错；QA 复测 |
 | PM-10 | P2 | 训练失败保留保存点时 `incomplete` 前端未展示徽标 | 后端已透出 `incomplete`；v0.2 模型列表建议显示「未完成」徽标（未完成项） |
-| PM-04 | P2 | v0.1 RVC 页无保存点试听入口（需去训练页） | v0.2 项目「音色」阶段与工具「音色转换」均提供保存点试听（契约要求）→ 待实测确认 |
-| PM-16 | P2 | 训练收尾（索引/试听生成）约 10–15s 缺「收尾中」提示，期间点「设为当前」被 busy 守卫拒绝 | v0.2 训练页建议显示「生成索引/试听中」；待实测 |
+| PM-04 | P2 | v0.1 RVC 页无保存点试听入口（需去训练页） | **v0.2 已解决**：项目「音色」阶段与工具「音色转换」均提供保存点试听/生成/设为当前（PM 只读走查 + QA flow 140/140） |
+| PM-16 | P2 | 训练收尾（索引/试听生成）约 10–15s 缺「收尾中」提示，期间点「设为当前」被 busy 守卫拒绝 | v0.2：ModelLibrary 对无可用保存点模型有「无可用保存点」提示；训练收尾细粒度提示未单测（QA 训练/回归通过）；沿用建议（P2） |
 | PM-17 | P2 | 训练前未展示预计磁盘占用 | 建议训练设置区显示预计占用（约 350MB+ 模型 + 训练集） |
 | 其他 P2 | — | mp3 未用 ID3 命名、删除当前项目不自动切下一个、Swift 预留资源、训练集保留/手动清理、单声道 -3 dB 上混约定、导出限幅/削波提示、时长显示精度 | 已写入 v0.1 文档并沿用；部分在 v0.2 继续跟踪 |
 
@@ -1213,7 +1219,7 @@
 | v0.2-rc | 2026-12-27 | 补录 §9.1：PM 只读走查（12 页截图）、字体/缩放/1280×800 审计、PM-V2-01/02/03、QA-V2-01；按实际 UI 文案校准（引擎就绪/创建项目并开始分离/导入模型等）；对齐 QA 最终截图清单 01–18 | PM |
 | v0.2-rc2 | 2026-12-27 | 补录 §9.1 D 轻量真实流程（MP3/NCM 建项目→项目详情→删除、`.pd-cover-fmt` 11px 复核、`import_model` 9 项 API 实测、NCM 元数据命名）；修正 NCM 回填口径（歌名/元数据）；更新 QA-V2-01 状态 | PM |
 | v0.2-rc3 | 2026-12-27 | 补录 §9.1 D2（H1 前两段：自动分离 20.2s + test01 转换，真实 UI/文件/时序；混音前中止配合 QA 串行）、E 首启 `--no-python`；更新 E 未跑项（由 QA flow/回归 + devmgr 独立链路覆盖）；同步 rvc 最终口径（convert_file 命名/返回、train files、import_model 参考/命名/HEAVY）、cleanup 范围、PM-V2-04 关窗措辞、dmg/zip/app 与退出码；revision/验收/文档对齐 | PM |
-| v0.2 | 待真实流程走查后 | 补录重任务实测（新建项目→三阶段→4 工具→导入模型）与最终截图，终稿 | PM |
+| v0.2 | 2026-12-27 | 终稿：QA_REPORT v0.2 PASS（UI 434/434、`test_packaging` 13/13、`v02_visual` 7/7；回归链以报告为准）；最终截图 01–18 定稿、旧图归档；最终 dist `BiTXgRsq` + dmg/zip hashes 入档；补 QA flow 434/434、H1 前两段、首启、import_model/字体/缩放证据；PM 证据路径与不入库说明；遗留 P2（PM-V2-01/02、incomplete 徽标、训练收尾/磁盘等）与未验证项随 QA/REVIEW 声明 | PM |
 
 ---
 

@@ -28,7 +28,7 @@
 
 ### 界面预览
 
-> 以下为 Electron 应用截图（由 QA 在最终 Logic 风格 dist `index-BiTXgRsq.js` 上重拍；以 [docs/screenshots/](docs/screenshots/) 实际文件与 [docs/QA_REPORT.md](docs/QA_REPORT.md) §7 为准；旧 v0.1 与早期多彩版截图已归档替换）。
+> 以下为 Electron 应用截图（由 QA 在最终 Logic 风格 dist `index-BiTXgRsq.js` 上重拍；以 [docs/screenshots/](docs/screenshots/) 实际文件与 [docs/QA_REPORT.md](docs/QA_REPORT.md) §11.1 为准；旧 v0.1 与早期多彩版截图已归档替换）。
 
 | 首页 | 项目列表 |
 |---|---|
@@ -353,7 +353,7 @@ npm run dist:mac:dir   # 只出未打包 .app（调试用）
 
 **本轮验证范围**
 
-- ✅ macOS Apple Silicon（M4/16GB）实机：打包 `.app`（约 265MB）/zip（约 113MB）/dmg（约 126MB，`scripts/make_dmg.sh`+`hdiutil`，已挂载验证）已产出（最终 dist `BiTXgRsq`；dmg 132,567,935B/sha256 `0848c0f2…`；zip 118,524,965B/sha256 `6829f84d…`；详见 INSTALL §3.1/ELECTRON §12）；Electron dev/打包产物、新导航/顶栏、新建项目（真实 `.ncm`/mp3）、项目详情三阶段、4 工具页、设置、运行环境/依赖引导、v0.1 核心能力回归等——详见 [docs/QA_REPORT.md](docs/QA_REPORT.md)（v0.2 主体）与 `docs/PRODUCT.md` §9.1。
+- ✅ macOS Apple Silicon（M4/16GB）实机：打包 `.app`（约 265MB）/zip（约 113MB）/dmg（约 126MB，`scripts/make_dmg.sh`+`hdiutil`，已挂载验证）已产出（最终 dist `BiTXgRsq`；dmg 132,567,935B/sha256 `0848c0f2…`；zip 118,524,965B/sha256 `6829f84d…`；详见 INSTALL §3.1/ELECTRON §12）；**QA 最终报告 `docs/QA_REPORT.md` 结论 PASS：UI 合并报告 434/434 checks、0 error、18 张最终截图**（含真实 E2E flow 170.92s：项目全流程 + 4 工具 + 导入模型自动试听/UI + 清理 + 退出无残留；另 probe/display/firstrun/lock/desktop/packaged、`test_packaging` 13/13、`v02_visual` 7/7；回归链以 QA 报告 §2/§7 为准）；Electron dev/打包产物、新导航/顶栏、新建项目（真实 `.ncm`/mp3）、项目详情三阶段、4 工具页、设置、运行环境/依赖引导、v0.1 核心能力回归等——详见 [docs/QA_REPORT.md](docs/QA_REPORT.md)（v0.2 主体）与 `docs/PRODUCT.md` §9.1。
 - ⚠️ **Windows**：安装包/脚本/CI/自绘窗口按钮均提供并静态审查，**未实机验证**（CI 首次跑通待确认）；CUDA/CPU、路径、杀软/安装器/窗口按钮风险见 INSTALL/QA_REPORT。
 - ⚠️ **打包版从零安装运行环境**（网络/耗时/权限/中文路径）、真实对唱素材质量、长训练/超长音频、多实例 MPS 并发、写入瞬间强杀等：按 QA 报告与 PRODUCT 边界为准，不夸大。
 - ⚠️ **Linux**：源码可运行（自绘按钮）但未验证、无安装包；**Intel Mac**：未验证；**移动端**：不支持。

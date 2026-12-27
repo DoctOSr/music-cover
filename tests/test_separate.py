@@ -90,7 +90,8 @@ class SeparateTest(H.QATestCase):
                 self.assertNotIn("raw", name, f"raw dir left in project: {d}")
         # workspace-level: no tmp leftovers outside projects/models/etc.
         # "cache" = audio preview cache (WORKSPACE/cache/audio, LRU, by design — see REVIEW R-06)
-        allowed_top = {"projects", "models", "datasets", "uploads", "logs", "exports", "webview", "cache"}
+        # v0.2: config.ensure_workspace() always creates workspace/tools (standalone convert_file output dir)
+        allowed_top = {"projects", "models", "datasets", "uploads", "logs", "exports", "tools", "cache"}
         ws_extra = [p.name for p in H.WORKSPACE.iterdir()
                     if p.name not in allowed_top and p.name != "settings.json" and p.name != "app_state.json"
                     and p.name != "rvc_state.json" and not p.name.startswith(".")]

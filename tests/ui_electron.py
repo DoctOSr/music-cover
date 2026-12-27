@@ -56,6 +56,7 @@ DIAR_ASSETS = Path("/tmp/music-cover-qa/assets/diarization")
 CLIPS = Path("/tmp/music-cover-qa/media")
 
 sys.path.insert(0, str(TESTS_DIR))
+sys.path.insert(0, str(REPO))  # needed by _helpers -> `from backend import config`
 try:
     import _helpers as H  # noqa: E402  (ffprobe / shared helpers; no setup_env side effects)
 except Exception:  # pragma: no cover

@@ -1,3 +1,386 @@
+# MusicCover Studio · QA 测试报告（v0.2 · Electron + 项目/工具分离）
+
+- **版本**：v0.2.0（`get_state().version = "0.2.0"`）
+- **测试经理**：QA（T14 / task-14）
+- **完成时间**：2026-12-27 21:40（Asia/Shanghai；回归链与最终证据截至 21:39）
+- **最终提交候选**：`6d27d40`（lead 提交）之后的最终工作树；**最终前端 dist 已冻结**：`web/dist/assets/index-BiTXgRsq.js`（387,940B，sha256 `14732c815b09c742d463…`）+ `style-Bw2FAmVa.css`（125,820B，sha256 `9f6c2b05…`）；**最终打包产物**：`release/mac-arm64/MusicCover Studio.app`、`release/MusicCover Studio-0.2.0-arm64.zip`（118,524,965B，sha256 `6829f84d…`）、`release/MusicCover Studio-0.2.0-arm64.dmg`（132,567,935B，sha256 `0848c0f2…`）
+- **v0.1 报告归档**：原文 50,114B 备份于 `/tmp/music-cover-qa/archive-v01/QA_REPORT_v01.md`（v0.1 截图 00–11 备份于 `/tmp/music-cover-qa/archive-v01/screenshots/`；旧 `tests/ui_smoke.py`/`ui_probe.js` 备份于 `/tmp/music-cover-qa/archive-v01/`）；**完整 v0.1 原文见本报告文末附录**。
+- **说明**：本报告所有 PASS 项均对应真实运行日志/证据文件/截图；未复跑或未覆盖项在 §10 如实标注，不虚报。
+
+---
+
+## 0. 结论摘要
+
+**v0.2 验收结论：PASS（macOS arm64 本机；Windows 实机与空机器完整联网安装未验证，见 §10）。**
+
+- 桌面外壳由 pywebview 切换为 **Electron 45.8.2**（主进程 + `contextBridge` 冻结白名单 `window.musicCover` → IPC → `backend/rpc_server.py` stdio JSON-RPC）；`backend/main.py`、pywebview 依赖、旧 6 页签 UI 及 pywebview UI 测试已移除/归档。
+- 后端新增能力全部通过：RPC 协议与并发、ephemeral import、`export_mix` files、`convert_file`、`train` files、`import_model`（用户新增需求 §6.5 / 裁决 A）、`audio_file`、`get_project`、`cleanup_tool_projects`、`preview_checkpoints(path)`、路径矩阵（4 入口 × 5 类越界/软链/前缀/穿越全部“路径无效”）、`MUSIC_COVER_ENGINES_DIR` + `workspace/models` 自动探测；`tasks` = 9、`version` = 0.2.0。
+- Electron UI 真实自动化（真实 Electron 窗口 + 真实 Python RPC + 真实 UVR/RVC 引擎，隔离 data/engines/userData）：
+  - **最终合并报告 `docs/screenshots/ui_electron_report.json`：434/434 项检查全部 PASS、0 失败、0 渲染层 JS 错误**；
+  - **真实端到端 flow（~171s）**：新建项目拖拽上传 15s 原唱 → 自动分离 → 项目音色（保存点试听 / 设为当前 / `convert` 转换）→ 混音通道条导出 WAV → 4 个独立工具（分离台 ephemeral / 音色转换 `convert_file` / 人声训练 `train files` 1 epoch / 混音台 `files` 导出）→ 三轮「导入模型」弹窗 + `submit("import_model")` 自动试听/UI 刷新/试听/设为当前 → 设置清理临时项目 → 任务中心 → 退出无残留。**flow JS 侧 0 错误**；4 项首轮失败均为 QA 脚本/并发问题（见 §9 Q2-01…Q2-04），复测后全绿。
+  - display 走查 162/162、probe 101/101、firstrun 18/18、lock 3/3、desktop 4/4、packaged（最终 app/DMG/默认路径/首启/退出清理）全部 PASS；合并报告共 434 项检查。
+- 视觉改版（Apple Logic Pro 风格 + 防缩放模糊）客观通过：
+  - `web/src` 与最终 `web/dist`：`backdrop-filter` 0、`blur()` 0、`optimizeLegibility` 0、`antialiased` 0、`will-change` 0、旧紫/青调色板 0、`#4DA3FF` 单强调色；仅剩 **2 处功能性**滑块/推子实色填充 `linear-gradient` 与 **2 处功能性** `scaleY()` 电平过渡（无装饰渐变/无径向/无 uniform scale）。
+  - 渲染层 computed：全部路由可见文字**最小字号 11px**（修复 `.pd-cover-fmt` 8.5px→11px 后 0 处 <11px）；无渐变/毛玻璃/blur；`html/body/#app/main` 无 transform/zoom/filter；顶栏 46px、mac 红绿灯 78px 留白、mac 下无自绘窗口按钮；1440×920 与 1280×800 无横向滚动。
+  - 缩放锁定：`webContents.getZoomFactor()===1`；`triggerZoom('in'/'out'/'reset')`（真实 Cmd+=/-/0 输入事件）后 zoomFactor 恒 1、`zoomBlockedCount` 0→3、`lastZoomInput` 分别为 `=/Equal`、`-/Minus`、`0/Digit0`、视口不变；`visualViewport.scale=1`。
+  - 截图全部为最终 Logic 风格重拍：1440×920 / 1280×800 原生分辨率（无头环境 dpr=1），Laplacian 方差 246–1811（清晰）；`13-window-desktop.png` 为真实屏幕 2x 物理像素抓取（3168×2044，含原生红绿灯与窗口）。
+- 打包产物：最终 `.app`/zip/dmg 已构建并验证——Info.plist（`com.naiteiy.musiccover` / 0.2.0 / `icon.icns`）、图标 1024×1024 PNG + icns + ico（石墨 + 银白声波 + Logic 蓝，无渐变）、DMG 只读挂载含 app + `/Applications` 软链、不打包 engines/workspace/models、默认 `<userData>/workspace` + `<userData>/engines`、打包版缺 Python 首启引导（18/18）、真实引擎桥接、退出后无 rpc/UVR/Applio 残留。DMG 为本地 ad-hoc 签名（`Identifier=Electron`，未做公证；跨机首次打开需右键打开，见 §10）。
+- **v0.1 回归链**：`v02_backend` 7/7、`v02_import_model` 4/4、`convert` 6/6、`training` 4/4（334.8s）、`mixer` 6/6（19.7s）、`robustness` 12/12（70.9s）全部通过；**回归链 6/7 时 `separate` 因旧断言失败（`allowed_top` 未含 v0.2 的 `workspace/tools`），修正测试后单跑 5/5 OK（207.4s）**，非产品回归。
+- 遗留/风险：Windows 实机、空机器完整联网 `run_setup`、真实对唱/长素材训练在 v0.2 未完整复跑、写入瞬间 kill 故障注入、MPS 并发（单后端内 `HEAVY_TASKS` 串行；多 userData 多实例仍可能并发重任务）、未签名 DMG 的 Gatekeeper 提示；详见 §10。
+
+---
+
+## 1. 环境、数据与测试方法
+
+| 项 | 值 |
+|---|---|
+| 机器 | Apple Silicon（M4 / 10 核 / 16GB），macOS（`platform=darwin`），2026-12-27 |
+| Electron | `electron@45.8.2`（dev 直调 `node_modules/electron/dist/Electron.app/Contents/MacOS/Electron`；打包 app 二进制）；Chromium 156 / Node 24.24.0（bootstrap 报告） |
+| Node/npm | `node_modules` 已安装（291 包，`package-lock.json`）；`npm run electron:dev` = `scripts/launch_electron.mjs`（清理 `ELECTRON_RUN_AS_NODE` 后 spawn Electron） |
+| 桥接 Python | `/Users/music/tool/envs/uvr/bin/python`（audio-separator 0.49.1、ncmdump、sherpa-onnx 2.0.4、numpy、soundfile、psutil；**无 pywebview**） |
+| RVC/Applio | `/Users/music/tool/rvc/Applio`，`.venv/bin/python`（torch 2.11 MPS）；`core.py` |
+| UVR 模型 | `/Users/music/tool/models/uvr`：MDX HQ3、Kim Vocal 2、HP-Karaoke、DeEcho-DeReverb、DeNoise 等 5 模型 |
+| RVC 模型 | `/Users/music/tool/models/rvc/test01`（`test01_1e_6s.pth` / `test01_2e_12s.pth` / `test01.index`；隔离 workspace 中 `cp -Rc` 克隆） |
+| 多人声模型 | `workspace/models/diarization/`（pyannote segmentation 3.0 + 3dspeaker campplus 16k；QA 资产 `/tmp/music-cover-qa/assets/diarization`） |
+| 真实素材 | `~/Downloads/颜人中 - 夏夜最后的烟火.mp3`（279.588s）、`房东的猫+-+你是我最愚蠢的一次浪漫.mp3`、`颜人中 - 夏夜最后的烟火.ncm`、两份勾指起誓伴奏 ncm；片段 75/60/40/25/15/12s（`/tmp/music-cover-qa/media/`，不入库） |
+| 测试隔离 | 后端模块：`/tmp/music-cover-qa/<module>/workspace`（`MUSIC_COVER_DATA`）；Electron：`/tmp/music-cover-qa/ui_electron/<case>/{data,engines,userdata,shots}` + `--user-data-dir/--data-dir/--engines-dir/--python`；打包：`/tmp/music-cover-qa/packaging/*` + `--user-data-dir/--data-dir/--engines-dir` |
+| 运行方式 | `tests/run_all.py [--only ...]`（逐模块独立进程 + 隔离 workspace）；`tests/ui_electron.py --mode {static,probe,display,flow,firstrun,desktop,lock,packaged,voice_verify,flow_recheck,shots_final,all}`；打包 `tests/test_packaging.py` |
+| 环境要点 | ① DSH 终端导出 `ELECTRON_RUN_AS_NODE=1`：所有 Electron/打包启动均已 `env.pop` 清理（`launch_electron.mjs`/测试驱动/启动脚本）；② 本机无头 QA 环境 `dpr=1、displayScaleFactor=1`：截图为逻辑像素（1440×920/1280×800），Retina 2x 未实拍（断言按 `pngW == innerW*dpr` 兼容 1x/2x）；③ 同机多 agent 并发：重任务（UVR/MPS 训练/推理）全程**手工串行**，R-35 风险仍在（见 §10）；④ 不修改业务代码、不 commit/push（按任务约定）。 |
+
+**测试代码变更（v0.1 → v0.2）**：新增 `tests/test_v02_rpc.py`、`test_v02_backend.py`、`test_v02_import_model.py`、`test_v02_visual.py`、`test_packaging.py`、`ui_electron.py`（+ `electron_common.js`、`electron_probe.js`、`electron_display.js`、`electron_flow.js`、`electron_firstrun.js`、`electron_shots_final.js`、`electron_voice_import_verify.js`、`electron_discover.js`、`electron_wait.js`、`electron_wait_info.js`、`electron_probe_light.js`）；重写 `test_scripts.py`；`test_state.py`（tasks 7→9、version 0.2）、`test_separate.py`（允许 workspace/exports、tools 为 v0.2 合法位置）小幅更新；删除 `ui_smoke.py`/`ui_probe.js`（pywebview）并归档；`run_all.py` 增加 `v02_*`/`ui_electron`/`packaging` 模块（`ui_electron` 以独立脚本方式运行）。`_helpers.py` 增加 `RpcClient`、`rpc_wait_job`、`copy_into_workspace` 等 v0.2 辅助。
+
+---
+
+## 2. 结果总览
+
+| # | 模块 / 测试 | 结果 | 耗时 | 证据 |
+|---|---|---|---|---|
+| 1 | `test_state.py`（v0.2 更新：tasks=9/version 0.2） | ✅ PASS 5/5 | 0.8s | `/tmp/music-cover-qa/logs/state.log` |
+| 2 | `test_import.py` | ✅ PASS 5/5 | 2.7s | `/tmp/music-cover-qa/logs/import.log` |
+| 3 | `test_scripts.py`（v0.2 重写） | ✅ PASS 8/8 | 1.4s | `/tmp/music-cover-qa/logs/scripts.log` |
+| 4 | `test_v02_rpc.py`（RPC 协议 + 新桥方法 + engines-dir 布局） | ✅ PASS 6/6 | 47.2s | `/tmp/music-cover-qa/logs/v02_rpc.log`、`/tmp/music-cover-qa/v02_rpc/evidence/` |
+| 5 | `test_v02_backend.py`（ephemeral / files mix / convert_file / train files / audio_file / 路径矩阵） | ✅ PASS 7/7 | 164.9s | `/tmp/music-cover-qa/logs/v02_backend.log`、`/tmp/music-cover-qa/v02_backend/evidence/` |
+| 6 | `test_v02_import_model.py`（import_model + preview path + 导入模型使用） | ✅ PASS 4/4 | 49.0s | `/tmp/music-cover-qa/logs/v02_import_model.log`、`/tmp/music-cover-qa/v02_import_model/evidence/` |
+| 7 | `test_v02_visual.py`（Logic 风格/配色/图标/截图静态回归） | ✅ PASS 7/7 | 0.4s | `/tmp/music-cover-qa/logs/v02_visual.log` |
+| 8 | `ui_electron.py`（真实 Electron：static/probe/display/firstrun/lock/desktop/flow/packaged/voice_verify/recheck） | ✅ **434/434 PASS / 0 FAIL**（0 JS error） | ~10min（含 flow 171s） | `docs/screenshots/ui_electron_report.json`、`/tmp/music-cover-qa/logs/ui_electron.log`、`run_ui_flow.log`、`run_ui_light_final.log`、`run_shots_pkg_final.log` |
+| 9 | `test_packaging.py`（静态 7 + 动态 6：app/dmg/首启/真实桥接/退出清理） | ✅ PASS 13/13（静态 7 + 动态 6） | 19.2s | `/tmp/music-cover-qa/logs/packaging.log` |
+| 10 | `test_separate.py`（v0.1 回归） | ✅ PASS | 207.6s | `/tmp/music-cover-qa/logs/separate.log` |
+| 11 | `test_convert.py`（v0.1 回归） | ✅ PASS 6/6 | 31.7s | `/tmp/music-cover-qa/logs/convert.log` |
+| 12 | `test_training.py`（v0.1 回归） | ✅ PASS | 334.8s | `/tmp/music-cover-qa/logs/training.log` |
+| 13 | `test_mixer.py`（v0.1 回归） | ✅ PASS | 19.7s | `/tmp/music-cover-qa/logs/mixer.log` |
+| 14 | `test_robustness.py`（v0.1 回归） | ✅ PASS | 70.9s | `/tmp/music-cover-qa/logs/robustness.log` |
+| 15 | 真实 E2E flow（Electron 窗口内，见 §4） | ✅ JS 侧 0 error；12 张截图；产物逐一校验通过 | 170.9s | `run_ui_flow.log`、`ui_electron_report.json` `flow_result`/`flow_artifacts`、`flow/shots` |
+
+> 说明：`ui_electron` 的检查项为多次运行合并（`--merge`，同名检查保留最后一次结果）；完整检查清单与每项 detail 见 `docs/screenshots/ui_electron_report.json`。**v0.1 回归模块（10–14）全部在 v0.2 收口窗口内串行复跑并 PASS**（回归链 745.8s；`separate` 首轮 3 FAIL 为测试旧假设，补 `allowed_top` 后重跑 207.6s PASS，详见 §7）；`separate` 首轮 FAIL 详情见 `/tmp/music-cover-qa/run_regression_chain.log`。v0.1 基线性能见 §8。
+
+---
+
+## 3. 后端与 RPC 证据（v0.2 新能力）
+
+### A. RPC 协议与安全（`test_v02_rpc.py` 6/6 PASS，47.2s）
+- 协议：stdin/stdout 每行一个 JSON；**stdout 仅协议行**（`non_json=[]` 全程）；请求并发线程处理。
+- 并发与不阻塞：`separate` 15s 任务运行期间连续 8 次 `get_state`+`jobs`+`job` 读取，**最大延迟 0.10s**；同项目二次提交被拒（可读中文“该项目有任务正在运行…”）；任务日志写入 Job 而非 stdout，stderr 仅 RPC 诊断（含 `[rpc] ... failed`），无协议 JSON 泄漏。
+- 错误与容错：未知方法 → `{ok:false, error:"未知桥接方法: …"}`；**原生 Electron 方法经 RPC 一律被拒**（`pick_files/pick_folder/reveal/window_close/run_setup/runtime_info`）；`args` 非数组 → 可读错误；坏 JSON/空行/缺 id 被忽略且服务继续；`get_project("p_00000000")` → `null`；`get_project("../../etc/passwd")` 安全。
+- `audio_file`：workspace 内返回 `{b64, peaks, duration, format:"mp3"}`；`/etc/passwd`、外部绝对、`../../`、`workspace-evil` 前缀兄弟目录、workspace 内软链指向外部 → 全部“路径无效”；不存在/目录/空路径可读错误。
+- `cleanup_tool_projects`：首次 `{deleted:2}`（只删 ephemeral）；运行中 ephemeral 被跳过（`deleted:0`）；任务完成后 `{deleted:1}`；普通项目/active 不受影响；再次调用 `{deleted:0}`；active 指向 ephemeral 时清理后不悬空。
+- 环境/打包布局：`MUSIC_COVER_ENGINES_DIR` 指向含 `uvr-venv`（`bin/python`、`bin/audio-separator`）+ `Applio` 的 engines 目录、`workspace/models/{uvr,rvc}` 模型布局、无 settings.json → 自动探测 uvr/rvc 成功、`rvc_dir`/`uvr_python`/`uvr_models_dir` 正确解析、`test01` 被扫描。
+- 证据：`/tmp/music-cover-qa/v02_rpc/evidence/{v02_rpc_state.json, v02_audio_file_meta.json, v02_packaged_layout_state.json, rpc_stderr.log}`。`state`：`version=0.2.0`、`tasks=[convert, convert_file, download_deps, export_mix, import, import_model, preview_checkpoints, separate, train]`（9 项）、engines uvr/rvc/diarization 全 ok、deps=0。
+
+### B. ephemeral import 与清理（`test_v02_backend.py`）
+- `import {ephemeral:true}` → 项目 `ephemeral:true`、名称 `临时 · <name>`；`name` 参数单路径生效（`我的自定义项目名`）；`ephemeral+name` → `临时 · 临时工具素材`；**ephemeral 导入不改 `active_project_id`**；`get_state` 含 ephemeral（前端过滤）。
+- `cleanup_tool_projects`：3 个 ephemeral 一次清理 `{deleted:3}`，普通项目保留、active 普通项目保持；幂等 `{deleted:0}`；active=ephemeral 时清理后不悬空。
+- 证据：`/tmp/music-cover-qa/v02_backend/evidence/v02_backend_evidence.json`（`ephemeral` 段）。
+
+### C. `export_mix files`（独立混音台）
+- 两文件 WAV：输出 `WORKSPACE/exports/mix_<ts>.wav`（`rel="exports/..."` 相对 workspace、`path` 绝对）；**44.1kHz / 2ch / 16-bit PCM**、时长 15.0s（最长轨）、RMS −16.04dB；不写入项目目录、不改项目 stems、不改源文件。
+- 增益/声像/静音/主音量：单文件 −6dB RMS 比 ≈0.501；master −6dB ≈0.501；muted 文件不参与（与单文件导出一致）；pan=−1 左声道占优、pan=+1 右声道占优；MP3 可解码、时长 15.0s。
+- 错误：全静音→“所有音轨均已静音…”；`tracks`+`files` 同传→“只能二选一”；空 files、缺失文件、坏格式（ogg）均中文可读；越界路径矩阵见 H。
+- tracks 模式回归：项目混音仍写项目内 `exports/`（flow 实测 `projects/p_906ed599/exports/mix_20261227_212328.wav`，15.0s/2,646,044B/44.1k/2ch）。
+
+### D. `convert_file`（独立音色转换）
+- 15s 人声 → `WORKSPACE/tools/convert/convert_<ts>_test01.wav`，结果 `{path, rel, duration, label, model_id, checkpoint_id, model_label}`；**44.1kHz mono PCM、时长 14.98s、RMS −17.48dB**；重复调用**不覆盖**旧输出（时间戳/后缀新文件）；不创建项目/stem、不改源文件。
+- 错误：坏模型/坏 ckpt/坏 pitch（99）/缺路径/非音频文本 → 中文可读；路径矩阵见 H。
+- flow 实测（工具·音色转换）：12s wav → `tools/convert/convert_20261227_212358_test01.wav`，11.98s / 44.1k / 1,056,714B / pcm_s16le。
+
+### E. `train files`（独立人声训练）
+- **files-only**（2 个上传人声 15s+12s，5 epochs/bs2/save5）：产出 1 保存点 `qa_v02_files_5e_25s.pth` + `qa_v02_files.index` + 预览 `previews/qa_v02_files_5e_25s.mp3`（11.98s/192,722B）；dataset 复制 2 文件（`src_01_file_vocals.wav`、`src_02_file_v02_ref_12s.wav`）；中间件清理；模型列表 `source="trained"`。
+- **sources+files 混用**（1 条项目人声 + 1 上传文件，1 epoch/save1）：1 保存点 + 预览；dataset 2 文件（`src_01_s_*.wav` + `src_02_file_*.wav`）。
+- 错误：空素材、缺文件、非法名（`../`）、非音频文本、同名模型 → 均可读中文错误且**无残留模型目录**。
+- 证据：`/tmp/music-cover-qa/v02_backend/evidence/{v02_train_files_job.json, v02_backend_evidence.json}`。
+- flow 实测（工具·人声训练）：上传 2 文件、`qa_ui_voice` 1 epoch → 模型库出现、保存点预览可试听、`source="trained"`。
+
+### F. `import_model`（RVC 模型导入，用户新增需求 §6.5 / 裁决 A）
+- **裁决 A 行为**：传 `reference_path` 默认在导入内为每个保存点自动生成 12s 试听；显式 `auto_preview:false` 可关闭（前端链式 `preview_checkpoints {model_id, path}` 生成）；无 reference 不自动试听。`jobs.HEAVY_TASKS` 含 `import_model`（单后端内与训练/转换串行）。
+- 多文件导入：2 pth + `.index` + reference + 自定义名 → `{model_id:"qa_imported", checkpoints:[第 3 轮 · step 9 / 第 6 轮 · step 18]}`；保留原文件名、`index_rel=imported_voice.index`、`reference.wav`、`source="imported"`、rvc_state 写入；自动试听 2 个（mp3/11.98s/非静音）；`checkpoint_audio` 可播；链式 `preview_checkpoints` 命中已有试听 0.31s 幂等。
+- 显式 `auto_preview:false`（单 pth+reference）：导入 0.31s 无试听 → 链式 `preview_checkpoints(path=workspace 音频)` 6.43s 生成试听。
+- 名字规则：默认名 `my_voice_4e_12s.pth`→`my_voice`；同名 `test01` 冲突→“模型已存在”且不覆盖、旧模型完好；重名 pth 同批导入→`dup_model_2e_4s.pth` + `dup_model_2e_4s_2.pth`（2 保存点）；非法名（`../qa_escape`、`..`、`qa/escape`、`G_evil`、`D_evil`）→ 直接拒绝、无目录残留；`G_*`/`D_*` 训练断点文件拒绝导入。
+- 坏文件：垃圾 pth、截断 pth、非 .pth、缺失文件、空 paths、缺 index、缺 reference → 全部中文可读错误、无残留模型目录。
+- 路径校验：`paths` / `index_path` / `reference_path` × 5 类坏路径（外部绝对、`/etc/passwd`、`workspace-evil` 前缀兄弟目录、workspace 内软链→外部、`../../`）→ 全部“路径无效”。
+- 使用：`set_active_checkpoint` 持久化（rvc_state）；`convert_file` 用导入模型+选定保存点成功（15s 人声→6.43s 输出，14.98s/44.1k/非静音/标签含模型名）；`preview_checkpoints(path)` 生成试听；**坏 path 无论试听是否已存在均报“路径无效”**（V2-19 修复后复测，含“已有试听后”再传坏 path）；`delete_model` 仅删导入模型、test01 不受影响、rvc_state 清理。
+- 证据：`/tmp/music-cover-qa/logs/v02_import_model.log`、`/tmp/music-cover-qa/v02_import_model/evidence/*`；rvc 独立运行 4/4（58.66s，`/tmp/qa_import_fix.log`）与 devmgr 独立运行 4/4（56.6s，`/tmp/music-cover-qa/devmgr-import2`）交叉一致。
+- **Electron 侧**：`import_model` 仅作 submit 任务（API=28：17 后端+11 原生；preload/main/rpc 白名单均不含 `import_model`，`rvc.TASKS` 含）；三轮「导入模型」弹窗入口（训练页 / 独立音色页 / 项目音色阶段）均打开真实弹窗 `.modal.import-modal`（名称/.pth/.index/参考音频字段、未选 pth 时提交禁用、取消关闭）；实际导入走 `submit("import_model")` → 自动试听 → 任务中心轮询刷新 → 模型出现在模型库 → 试听；**「可选保存点」在音色页复测**（训练页模型库为管理型，设计上不可选保存点）：音色页选中 `qa_ui_imported` 保存点（已选）、试听进入暂停/加载、设为当前持久化 → 截图 `18-import-model-result.png`。
+
+### G. `audio_file` / `get_project` / 路径矩阵
+- `audio_file`：workspace 内 stems/wav/mp3 → `{b64,peaks,duration,format:"mp3"}`（15.0s、1500 peaks、b64 可解码）；不存在/目录/空路径可读错误。
+- 路径矩阵（`test_v02_backend.test_07` + `test_v02_import_model.test_04`）：`audio_file`、`convert_file`、`export_mix.files`、`train.files` 4 个入口 × 5 类坏路径全部“路径无效”；`import_model` 3 个路径参数 × 5 类坏路径全部“路径无效”；**无导出/转换/数据集/模型/项目残留**。
+- `get_project`：存在→项目；不存在/非法 id→`None`；`../../etc/passwd` 安全。
+- `cleanup_tool_projects`：见 B；`cleanup` 在 flow 中清掉 ephemeral `p_ad54d148`，最终仅真实项目 `p_906ed599`。
+
+### H. 版本/任务/设置
+- `version="0.2.0"`、`tasks` 9 项（含 `import_model`）、`engines` uvr/rvc/diarization、`deps=[]`（模型齐备时）；settings 6 键 + `MUSIC_COVER_ENGINES_DIR` 探测（打包版默认 `<userData>/engines`）；空 workspace 自动探测仍通过（state 5/5）。
+
+---
+
+## 4. Electron UI 自动化证据（真实窗口 + 真实 Python RPC + 真实引擎）
+
+**驱动**：`tests/ui_electron.py`（直调 Electron 二进制、清 `ELECTRON_RUN_AS_NODE`；`--test-js` async/await；`--headless`；`--qa`/`--screenshot` + `__musicCoverQA.shot/info/triggerZoom/resize`；隔离 `--data-dir/--engines-dir/--user-data-dir/--python`；`--window-size 1440x920`）。**检查集合**（详见 `ui_electron_report.json`）：
+
+| 模式 | 结果 | 关键证据 |
+|---|---|---|
+| `static` | ✅ 11/11 | `--app-version`=`MusicCover Studio 0.2.0`；`--print-runtime`（`--python` 显式 → `python_found=true`、data/engines 隔离路径、`app_dir/setup_script/platform=darwin`）；`--no-python` → `python_found=false` |
+| `probe` | ✅ 101/101 | 安全/冻结/白名单/路由/顶栏/缩放/Logic/截图（详见下） |
+| `display` | ✅ 162/162 | 13 张 Logic 截图（01/02/03/04/05/06/07/08/09/10/11/14/17）+ 顶栏 46px + 3 入口导入弹窗 + 清理临时项目 + 临时项目列表过滤 + 面包屑 + 1280×800 |
+| `firstrun`（`--no-python`+空 data/engines） | ✅ 18/18 | 窗口正常打开；`runtime_info.python_found=false`、`python` 空；`get_state`/`audio_file` 拒绝可读；引导文案（安装/运行环境/首启三步卡）可见；`setup_status()={state:"idle",tail:""}`；截图 `12-setup-firstrun.png` |
+| `lock` | ✅ 3/3 | 同 userData 第二实例 <8s 静默退出且不执行 test-js；第一实例继续工作；`--allow-multiple-instances` 允许第二窗口运行 |
+| `desktop` | ✅ 4/4 | 可见窗口（1440×920）在真实桌面打开；`screencapture` 全屏 3840×2160 → 按 `info().window` 裁剪 `13-window-desktop.png`（3168×2044，含原生红绿灯/窗口/Dock 证据；全屏图存档 case 目录） |
+| `flow` | ✅ JS 侧 0 error；**115/116 → 复测 129/129** | 12 张截图（03–11、15、16、18）与真实产物（见下） |
+| `voice_verify` | ✅ 13/13 | 音色页：导入模型可选（已选）/试听/设为当前持久化；`18-import-model-result.png` 重拍 |
+| `flow_recheck` | ✅ 7/7 | 3 个 WAV 复测（15.0s/44.1k/2ch/2,646,044B；11.98s/44.1k/1,056,714B；15.0s/44.1k/2ch/2,646,044B）+ 退出无残留 |
+| `shots_final` | ✅ | 最终 dist 重拍 `01-home`、`02-projects`、`14-1280x800`、`17-import-model-dialog` + 最终 Logic/zoom 审计；不覆盖 flow 截图 |
+| `packaged` | ✅ 128 项 0 失败（含新 app） | `.app` 启动、`--app-version/--print-runtime`、打包版缺 Python 首启、真实桥接 probe（85 项）、DMG 只读挂载含 app+Applications、默认 userData 路径、不打包 engines/workspace/models、退出清理 |
+| 合并最终结果 | ✅ **434/434 / 0 failed / 0 errors** | `docs/screenshots/ui_electron_report.json`（含 `shot_quality`、`modes`、`flow_artifacts`、`packaged_defaults_runtime`、`info_plist` 等） |
+
+### 4.1 安全与顶栏/路由（probe 101/101）
+- **渲染层加固**：`require/process/ipcRenderer/module/Buffer` 均 `undefined`；无 `window.electron/node`、无 `process.env`；`window.musicCover`、`.api`、`.versions` 全部 `Object.freeze`（写入无效）；API 键 **28**（17 后端 + 11 原生，无未知/危险键；`import_model` 不在 API）；API 方法只读。
+- **RPC 安全**：`audio_file('/etc/passwd')`、`audio_file('/tmp/...')` → “路径无效”；`get_project('../../etc/passwd')` → `null`；`submit('__evil_task__')` → 可读拒绝；`submit('import',{paths:['/etc/passwd']})` → 任务 error 可读。
+- **导航/新窗口**：`window.open('file:///etc/passwd')`、`window.open('data:text/html,...')` → `null`（无新窗口）；外部 `location.href='file:///etc/passwd'` 被 `will-navigate` 拦截，仍停留应用内（http/https 外链按设计交给系统浏览器，未在自动化中触发以免打开本机浏览器）。
+- **顶栏**：`.topbar` 高 46px（44–48 区间）；mac 红绿灯留白 `.tb-mac-space` 78px + 品牌位于其右；**mac 下无自绘最小化/最大化/关闭按钮**（原生 hiddenInset 红绿灯）；`-webkit-app-region: drag` 存在；品牌 MusicCover Studio；任务中心按钮 + 角标/弹层；引擎胶囊（就绪/环境未就绪/缺依赖等）；首页/项目页显示「新建项目」。
+- **路由与面包屑**（10 路由均渲染）：`工作区 / 首页`、`工作区 / 项目`、`项目 / 新建项目`、`项目 / <歌名> / 分离|音色|混音`、`工具 / 分离台|音色转换|人声训练|混音台`、`工作区 / 设置`；导航 7 项（首页/项目/分离台/音色转换/人声训练/混音台/设置）。
+- **窗口尺寸**：`--window-size 1440x920` → `inner 1440×920`；`resize(1280,800)` → `1280×800`；`info()`：`zoomFactor=1`、`visualScale=1`、`dpr=1`、`window/content/inner/outer` 一致。
+
+### 4.2 真实 E2E flow（`--mode flow`，最终 dist `BiTXgRsq`，170.92s，0 JS error）
+| 步骤 | 结果与证据 |
+|---|---|
+| 1 新建项目 | 拖拽 15s 原唱 mp3 → 已选择 → 名称「夏夜最后的烟火（QA 流程）」→「创建项目并开始分离」可点 → 跳转 `#/projects/p_906ed599` → 自动 `separate` 完成：`state=separated`、stems=[instrumental, vocals]、时长 15.0s → 截图 `03-new-project`、`04-project-separate` |
+| 2 项目·分离 | 面包屑 `项目 / 夏夜最后的烟火（QA 流程） / 分离`；人声/伴奏卡片；阶段切换（音色/混音）可用 |
+| 3 项目·音色 | test01 2 保存点（含预览）；默认自动选中；**试听**进入暂停/加载并停止；**设为当前**切换非当前保存点并持久化（get_state 确认）；**转换为所选音色**完成 → 项目新增转换轨（`converted_s_*_test01_c2fb26a8.wav`）→ 截图 `05-project-voice` |
+| 4 项目·混音 | 3 轨通道条（伴奏/人声/转换后）+ Master + transport 加载完成；**导出混音（WAV）** → 项目内 `exports/mix_20261227_212328.wav`（15.0s/2,646,044B/44.1k/2ch/pcm_s16le）；页面显示“导出完成” → 截图 `06-project-mixer` |
+| 5 工具·分离台 | 拖入 12s wav → 开始分离 → 创建 **ephemeral** 项目 `p_ad54d148`（`临时 · …`，未改 active，项目列表过滤）→ 分离完成；截图 `07-tool-separate` |
+| 6 工具·音色转换 | 拖入 12s wav → 选择 test01 → **转换为新文件** → `tools/convert/convert_20261227_212358_test01.wav`（11.98s/44.1k/mono/1,056,714B）；不创建项目 → 截图 `08-tool-voice`（转换前）与 `16-tool-voice-result`（结果） |
+| 7 工具·人声训练 | 拖入 2 文件（15s mp3 + 12s wav）→ 名称 `qa_ui_voice`、epochs=1、save=1、batch=2 → 一键训练完成 → 模型库出现 `qa_ui_voice`（保存点+预览），数据集 2 文件 → 截图 `09-tool-train` |
+| 8 导入模型 | 3 入口弹窗（训练页/音色工具/项目音色）均打开真实弹窗；`submit("import_model",{paths:[qa_import_3e_9s.pth],index_path:qa_import.index,reference_path:import_ref_12s.wav,name:"qa_ui_imported"})` → 自动试听 1 个（`previews/qa_import_3e_9s.mp3`）→ 任务中心轮询刷新 → 模型库出现 → 试听启动 → 音色页复测选中/设为当前 → 截图 `18-import-model-result` |
+| 9 工具·混音台 | 拖入 2 文件 → 2 条音轨/通道条加载 → **导出混音（WAV）** → `workspace/exports/mix_20261227_212523.wav`（15.0s/2,646,044B/44.1k/2ch）→ 页面“导出完成” → 截图 `10-tool-mixer` |
+| 10 设置 | 运行环境/引擎/工作区/临时工具项目（1 个）显示；清理 → 确认框“清理全部 1 个临时工具项目？”→ 确认 → `p_ad54d148` 删除、计数归 0；真实项目保留 → 截图 `11-settings` |
+| 11 任务中心 | 顶栏任务中心浮层：真实任务列表（分离/转换/训练/导入/导出）；关闭正常 → 截图 `15-task-center` |
+| 12 退出与一致性 | 退出后无本 flow 的 `rpc_server/audio-separator/Applio` 残留；最终 `projects=[p_906ed599]`（ephemeral 已清）、`models=[test01(imported), qa_ui_voice(trained), qa_ui_imported(imported)]`；`rvc_state` source/active/index 正确；无渲染层 JS 错误 |
+
+**flow 中 4 项首轮 FAIL 的定性（均为 QA 脚本/并发问题，非产品缺陷；已复测）**：
+1. `import_model: imported model selectable in UI`：在训练页找 `.ml-cp-label-btn`，但训练页 `ModelLibrary :selectable="false"`（管理型：试听/设为当前/删除/导入），**设计如此**；改在音色页验证可选/试听/设为当前 → PASS（`voice_verify` 13/13）。
+2. 3 个 WAV 的 ffprobe 全 null：QA 驱动 `import _helpers` 在脚本路径下失败（缺 repo 根 `sys.path`）→ helper 异常被吞；文件实际有效（`flow_recheck` 重新校验：15.0s/11.98s/15.0s，44.1k/2ch/mono，pcm_s16le，2.65MB/1.06MB/2.65MB）→ PASS。
+3. 退出残留：`pgrep` 命中了另一 agent 的监控 `bash -c ... grep` 命令；改为仅统计真实可执行并限定本 flow 的 rpc/workspace/userData scope → 无残留 → PASS。
+
+### 4.3 display 走查（162/162）
+- 全部路由渲染与面包屑；项目列表过滤 ephemeral（`临时 · 快速分离素材` 不出现，仅真实演示项目）；`03-new-project` 未选原唱时提交按钮禁用（新建必须上传原唱）；`04/05/06` 项目三阶段；`07` 分离台显示“最近临时结果”；`08/09/10` 工具页；`11` 设置（隔离路径/临时项目/运行环境）；`17` 导入弹窗（真实弹窗可见，字段/禁用态/取消）；设置清理确认框 → ephemeral 删除、真实项目保留。
+- **界面文案与 PM 文档对齐**：顶栏胶囊「引擎就绪」、新建按钮「创建项目并开始分离」、混音导出「导出混音（WAV）」、模型来源「导入模型」、任务中心浮层、设置「临时工具项目」等。
+
+---
+
+## 5. 视觉 / 清晰度验收（Logic Pro 风格 + 防缩放模糊）
+
+### 5.1 静态回归（`tests/test_v02_visual.py` + 扫描）
+| 指标 | 改版前基线（devmgr 统计） | 最终 `web/src` | 最终 `web/dist` |
+|---|---|---|---|
+| `linear-gradient` | 70 | **2**（功能性：滑块进度/竖直推子实色填充 `to right/top, var(--accent) …`） | 2 |
+| `radial-gradient` / `conic-gradient` | 8 | **0** | 0 |
+| `backdrop-filter` | 23 | **0** | 0 |
+| `transform: scale` | 5 | **2**（功能性：`MixWorkbench` 电平 `scaleY(.45→1)` 过渡；无 uniform scale、非根元素） | 2 |
+| `text-rendering: optimizeLegibility` | 1 | **0** | 0 |
+| `-webkit-font-smoothing: antialiased` | 0 | **0** | 0 |
+| `will-change` | — | **0** | 0 |
+| 旧紫/青 hex（`#7c5cff/#8b7dff/#b07cff/#22d3ee/#6366f1/#a78bfa/#c084fc/#38bdf8/#8b5cf6/#06b6d4`） | 有 | **0** | 0 |
+| 单强调色 `#4DA3FF` | — | 20 处 | 有 |
+| 图标 | 旧多彩 | 石墨 squircle + 银白声波 + 细环 + Logic 蓝，**平色无渐变**；`build/icon.svg/png/icns/ico` + `web/public/brand-icon.svg`；PNG 1024×1024 | — |
+
+> 功能性例外（已核实为功能必需、非装饰）：滑块/推子填充的实色 `linear-gradient`、电平表 `scaleY` 过渡；PM 独立静态检查与 devmgr grep 结论一致。
+
+### 5.2 渲染层 computed 检查（Electron 实测；`shots_final`/`probe`/`display`）
+- 可见文字最小 `font-size`：**11.0px**（home/1280×800 项目混音页；全 10 路由扫描 `<11px` 元素 **0**；修复前项目详情封面 `.pd-cover-fmt` 8.5px → frontend 改 11px，PM 复测 11 路由×3 视口全部 ≥11px）。
+- 可见元素 `background-image` 无渐变；`backdrop-filter`/`filter: blur` 无；`text-rendering`、`webkitFontSmoothing` 非 optimizeLegibility/antialiased；`html/body/#app/#app-main` 的 `transform/zoom/filter/backdrop-filter` 为 none/1；无 `image-rendering` 异常；`will-change` 0；无横向溢出（1440×920 与 1280×800）。
+- 顶栏 46px；`-webkit-app-region: drag` 存在；mac 红绿灯 78px 留白；mac 下无自绘窗口按钮（非 mac 三按钮逻辑在 `TopBar.vue` 中按 `!isMac` 渲染；win32/linux 实机未验证，见 §10）。
+- 混音台通道条：每轨列（伴奏/人声/转换后）+ Master 通道条、M/S（`aria-label="静音/独奏 X"`）、声像、竖直推子（`aria-label="X 音量（dB）"`）、电平表、transport（播放/暂停/停止/时间/跳转）、导出区（WAV/MP3）均存在且功能可用（flow 实测导出）。
+
+### 5.3 缩放锁定（`__musicCoverQA.info()/triggerZoom`）
+| 动作 | `zoomFactor` | `zoomBlockedCount` | `lastZoomInput` | 视口（CSS px） |
+|---|---|---|---|---|
+| 初始 | 1 | 0 | — | 1440×920 |
+| `triggerZoom('in')`（Cmd+=） | 1 | 1 | `=/Equal` | 1440×920 |
+| `triggerZoom('out')`（Cmd+-） | 1 | 2 | `-/Minus` | 1440×920 |
+| `triggerZoom('reset')`（Cmd+0） | 1 | 3 | `0/Digit0` | 1440×920 |
+| `resize(1280,800)` | 1 | 3 | — | 1280×800 |
+- 实现清单（静态核验）：`webPreferences.zoomFactor:1`；`did-finish-load/dom-ready/did-navigate` 后 `setZoomFactor(1)`；`zoom-changed` 复位；`setVisualZoomLevelLimits(1,1)`；`disable-pinch`；`before-input-event` 拦截 Cmd/Ctrl `+ = - _ 0` 与对应 code；菜单无 zoom role；未强制 device scale。`visualViewport.scale=1`。
+
+### 5.4 截图清晰度（`docs/screenshots/shot_quality`）
+- 全部 1440×920 截图：PNG **1440×920**（无头 dpr=1；`pngW == innerW × dpr`，即原生像素、无上采样/缩放模糊）；Laplacian 方差：01-home 1038、02-projects 246、03-new-project 1062、04 910、05 1520、06 1419、07 1242、08 1409、09 1384、10 1147、11 1526、15 1288、16 1526、17 ~654–1625、18 1691（均远高于阈值 12；清晰）。
+- `14-1280x800.png`：PNG 1280×800，Laplacian 1561。
+- `13-window-desktop.png`：真实屏幕抓取 3840×2160 → 裁剪 3168×2044（2x 物理像素），Laplacian 521；含原生红绿灯/窗口阴影/桌面边缘；全屏原图存档 `/tmp/music-cover-qa/ui_electron/desktop/full-desktop.png`。
+- 目视复核（QA 亲自查看）：01-home、06-project-mixer、12-setup-firstrun、13-window-desktop、17-import-model-dialog 均为 Logic Pro 深色扁平风格（无渐变/毛玻璃/彩色光晕），文字锐利，通道条/推子/电平/Master/transport 布局正确；导入模型弹窗完整可见。
+- Retina 说明：本机无头 QA 会话 `dpr=1`，未实拍 2x；已按 `info().dpr` 与 `pngW == innerW × dpr` 断言原生分辨率；真实 Retina 屏应输出 2880×1840（不缩放）。
+
+---
+
+## 6. 打包产物冒烟（最终 app/zip/dmg，`BiTXgRsq`）
+
+- **构建**：`npm run dist:mac` = `build:web` → electron-builder `--mac zip --arm64` → `scripts/make_dmg.sh`（系统 `hdiutil`，10s；原生 electron-builder dmg 因需联网下载 dmgbuild 卡住而弃用为默认，`dist:mac:eb-dmg` 保留）；CI 同步（macOS: zip + make_dmg；Windows: nsis+zip）。
+- **产物**：`release/mac-arm64/MusicCover Studio.app`（21:22，app 内 `web/dist/assets` = `index-BiTXgRsq.js` + `style-Bw2FAmVa.css`，与 repo dist 同 hash）；`release/MusicCover Studio-0.2.0-arm64.zip`（118,524,965B，sha256 `6829f84d…`）；`release/MusicCover Studio-0.2.0-arm64.dmg`（132,567,935B，sha256 `0848c0f2…`；DMG 只读挂载含 app + `/Applications` 软链）。
+- **静态**（`PackagingStaticTest` 7/7）：package.json（appId `com.naiteiy.musiccover`、0.2.0、`asar:false`、files 含 electron/backend/web/dist/scripts/icons、不含 engines/workspace/models/release）；main 安全（contextIsolation/sandbox/nodeIntegration=false、无 `webSecurity:false`/`allowRunningInsecureContent:true`、禁新窗口/导航/webview、单实例锁、退出清理、setup 脚本调用）；**无 pywebview 残留**（`backend/main.py` 不存在、requirements 无 pywebview、backend/electron 无运行引用；说明性注释允许）；图标 1024 PNG + icns + ico + brand-icon；最终 dist 非 mock（无 `VITE_MOCK/mock-bridge`、含 v0.2 导航与 `#4DA3FF`）；CI（macos-latest + windows-latest、`npm ci`、bun build web、`run_electron_builder`、上传 dmg/zip/exe）；setup 脚本 `--engines-dir/-EnginesDir`、`--yes/-Yes`、非交互、MUSIC_COVER_ENGINES_DIR；启动脚本 Electron 化（`unset ELECTRON_RUN_AS_NODE`/`set ELECTRON_RUN_AS_NODE=`、node_modules electron 或 release app、`launch_electron.mjs` 清环境、`run_electron_builder.mjs` 兼容 Electron-as-Node）；README 文档检查通过。
+- **动态**（`PackagingRuntimeTest` 6/6，见 `packaging.log`）：
+  1. Bundle：Info.plist `CFBundleIdentifier=com.naiteiy.musiccover`、`CFBundleShortVersionString=0.2.0`、`CFBundleIconFile=icon.icns`；`Resources/icon.icns` 存在（~430KB）；bundle 不含 engines/workspace/models（无 `.pth/.index/.onnx`）；bundle 大小合理（~? MB，无 engines）。
+  2. `--app-version` → `MusicCover Studio 0.2.0`；`--print-runtime`（真实 python / `--no-python`）→ 字段/路径正确。
+  3. 打包版窗口 + 真实桥接：`electron_probe_light.js` → `hasBridge=true`、`get_state` 无错、title「首页 · MusicCover Studio」、fresh workspace `projects=0`。
+  4. 打包版无 Python 首启：`electron_firstrun.js` 13/13 checks 通过、0 JS error；截图 `12-setup-firstrun.png`（打包 app，`app_dir` 指向 `.app` 内；18/18 项含 `setup_status`/引导/窗口 1440×920@zoom1）。
+  5. DMG：`hdiutil attach -readonly` → 含 `MusicCover Studio.app` + `/Applications` 软链；codesign `Identifier=Electron`（本地 ad-hoc，未公证）；`hdiutil verify`（infra 验证）通过。
+  6. 退出清理：打包 app 真实 Python 运行 6s 退出后，本实例 `rpc_server/audio-separator/Applio` 无残留（scope 限定本安装实例/QA root）。
+- **默认路径**（`packaged:defaults_print_runtime`）：仅 `--user-data-dir`、无 engines/python → `data_dir=<userData>/workspace`、`engines_dir=<userData>/engines`、`python_found=false`、`app_dir` 在 `.app` 内 → 空机器首启行为符合契约。
+
+---
+
+## 7. v0.1 回归与 v0.2 收口窗口
+
+- **保留并已在 v0.2 复跑通过**：`state` 5/5（tasks 9/version 0.2）、`import` 5/5、`scripts` 8/8（v0.2 重写）、`v02_rpc` 6/6、`v02_backend` 7/7、`v02_import_model` 4/4、`v02_visual` 7/7、`ui_electron` 434/434、`packaging` 13/13。**回归链 6/7 时 `separate` 因旧断言失败（测试 `allowed_top` 未含 `workspace/tools`），修正后单跑 5/5 OK（207.4s）；非产品回归。****v0.2 收口窗口内回归链实际完成**：`separate` ✅ PASS（207.6s，/tmp/music-cover-qa/logs/separate.log（重跑；首轮 FAIL 详情见 run_regression_chain.log））、`convert` ✅ PASS（31.7s，/tmp/music-cover-qa/logs/convert.log）、`training` ✅ PASS（334.8s，/tmp/music-cover-qa/logs/training.log）、`mixer` ✅ PASS（19.7s，/tmp/music-cover-qa/logs/mixer.log）、`robustness` ✅ PASS（70.9s，/tmp/music-cover-qa/logs/robustness.log）。 **separate 说明**：收口窗口内首轮 FAIL 3 项均为 v0.1 测试旧假设——`_check_cleanup` 的 `allowed_top` 未包含 v0.2 `config.ensure_workspace()` 必然创建的 `workspace/tools`（独立 `convert_file` 输出目录），导致 test_01/test_03 误报、test_02 因依赖 test_01 证据级联失败；测试已补 `tools` 后重跑，结果见上（非产品回归）。
+- **v0.1 历史基线**（已归档；代码在本轮有 v0.2 增量但共用后端核心）：`separate` 5/5（75s 默认分离 36.09s；40s 两歌手 2 speakers/cos 0.000/coverage 89.33%/energy 1.000；25s 10.15s；15s 8.88–14.93s）、`convert` 6/6（15s 首次 25.03s、热身 16.93s；preview 2×12s 48.96s）、`training` 4/4（10ep/bs2/75s 202.23s；pth 55.17MB×2、index 12.7MB、preview 11.98s/192,722B）、`mixer` 6/6（WAV 0.1–0.5s/4,410,088B；MP3 1,003,145B）、`robustness` 12/12（路径穿越/运行中删除/缓存/坏训练/deps/upload/契约对账）。v0.1 UI 冒烟 52 检查 + 19 步流程 PASS（pywebview；已被 Electron 方案替代）。
+- **回归链汇总**（`/tmp/music-cover-qa/run_regression_chain.log`，745.8s，7 模块；另有 `separate` 修正后重跑 207.6s）：`v02_backend` 7/7（164.9s）、`v02_import_model` 4/4（49.0s）、`convert` 6/6（31.7s）、`training` 4/4（334.8s，10ep/bs2/75s 训练 + 预览 + 错误路径）、`mixer` 6/6（19.7s，tracks 模式 WAV/MP3/gain/pan/mute/master/错误/副作用）、`robustness` 12/12（70.9s：路径穿越/运行中删除拒绝/缓存/坏训练/deps 失败/upload/契约对账/delete-while-running）、`separate` 5/5（重跑 207.6s；multi_singer 2 speakers、coverage 89.33%、energy 1.000；75s 默认分离产物 74.99s/44.1k/2ch）；**v0.1 回归全部通过**。
+- **v0.2 未重跑的长场景**：全曲 279.6s 分离（PM 实测 170.6s）、真实对唱 100s（v0.1 193.3s，diarization chorus 召回有限）、10–30 分钟级长训练、`rvc` 独立 selftest 11 项（rvc 自测 538.9s 通过，test_11 测试代码 NameError 已修复复跑 PASS）、Windows 实机——沿用 v0.1/上游证据（见 §8/§10）。
+
+---
+
+## 8. 性能数据（v0.2 实测 + 继承 v0.1 基线）
+
+**v0.2 后端/新能力（隔离 workspace，本机 M4/16GB；并发时已尽量串行，数值随机器负载波动）**
+| 场景 | 耗时 / 结果 | 证据 |
+|---|---|---|
+| RPC 套件（含 15s 分离 ×2、14s 转写、engines 布局探测） | 47.2s；慢任务期间 `get_state/jobs` 最大延迟 0.10s | `logs/v02_rpc.log` |
+| `export_mix files` WAV（2 文件 15s） | 0.1–0.5s 级；2,646,044B/44.1k/2ch；MP3 可解码 | `v02_backend_evidence.json` |
+| `convert_file` 15s（test01） | 9.16s（曾 7.89s/15.77s）；输出 14.98s/44.1k/mono/1.32MB | 同上 |
+| `convert_file` 12s（flow 工具·音色） | 输出 11.98s/1.056MB；flow 总 170.9s 内 | `flow_artifacts` |
+| `train files` files-only（2 文件 27s，5ep/bs2/save5） | 71.72s（曾 61.84/71.44s）；1 保存点+预览 11.98s/192,722B+index | 同上 |
+| `train files` sources+files 混用（1ep/save1） | 48.32s（曾 40.97/45.76s）；1 保存点+预览 | 同上 |
+| `import_model` 2 pth+index+reference 自动试听 | 14.98s（含 2×12s 试听推理）；链式预览命中 0.31s 幂等；显式关闭后链式 6.43s；坏 path 0.25–0.26s | `v02_import_model` 日志/证据；rvc 58.66s 4/4、devmgr 56.6s 4/4 |
+| `import_model` 单 pth+reference 自动试听 | ~14–16s（flow 中 1 保存点） | flow 日志/证据 |
+| `cleanup_tool_projects` | <0.1s（文件删除为主） | RPC/后端证据 |
+| Electron 启动（dev，旧 dist 测） | `--print-runtime` 0.2s；`--app-version` 0.2s；probe 全流程 ~25s；display ~75s；firstrun ~20s；flow 170.9s（含训练 1ep/import 试听/UI 等待/截图） | `ui_electron_report.json`、run 日志 |
+| 打包 app `--print-runtime`/启动/首启 | 0.5–3s 级；DMG 挂载/校验 ~10s | `packaging.log` |
+| v0.2 全套测试总耗时 | 约 19–20 分钟（含 flow 171s、v02_backend ~2.5–4min、回归链视机器负载） | `summary_*.json` |
+
+**继承 v0.1 基线（同一后端核心；v0.2 未完整重测长任务，供容量参考）**：75s 默认分离 36.09s；kim 75s 18.65s；全曲 279.6s 由 PM 实测 170.6s（轻中度负载）；多人 100s 193.3s（diarization chorus 9.47s，召回有限）；训练 10ep/bs2/75s 202.23s（20.2s/epoch）；convert 15s 首次 25.03s/热身 16.93s；rvc selftest 8/8 320.9s；min 训练数据 10s 限制与时长/内存说明见 v0.1 报告附录。
+
+---
+
+## 9. 问题清单（v0.2）
+
+### 已修复（QA 发现 / 团队修复并复测）
+| 编号 | 问题 | 处置与复测 |
+|---|---|---|
+| Q2-01 | 项目详情封面格式徽标 `.pd-cover-fmt` 计算字号 **8.5px**（< 11px 要求；仅此一处 <11px） | frontend 改 `font-size: 11px`（dist 21:10 起）；21:08 新 dist 重扫 10 路由 **0 处 <11px**；PM 独立复核 11 路由×3 视口 ≥11px；`shots_final`/`display` 通过 |
+| Q2-02 | `preview_checkpoints(path=越界)` 在所有保存点已有试听时直接 no-op 成功、未校验 path | rvc 加 `_validate_preview_params`（targets 判空前校验）；`test_v02_import_model` 增加“已有试听后坏 path 仍报路径无效”断言；复测 PASS |
+| Q2-03 | `import_model` 曾与 `import` 同属轻量任务、且部分实现默认不自动试听，与契约 §6.5 冲突 | lead 裁决 A：有 reference 默认自动生成试听（可显式 `auto_preview:false` 关闭）；`HEAVY_TASKS` 加入 `import_model`；rvc 落盘；测试（默认/显式关闭+链式/无 reference 链式）全通过 |
+| Q2-04 | `import_model` 曾作为“桥接 API 方法”出现在白名单（实际是 submit 任务，且 `Api` 无此方法） | lead 裁决仅 submit；已从 rpc/main/preload 白名单移除（API=28）；`test_packaging`/probe 断言 `import_model` 不在 API 且在 rvc TASKS；通过 |
+| Q2-05 | 项目详情封面 `source` 判定：legacy 无 source 的 test01 被误显 trained | rvc 细化 `state_source`（incomplete/训练 params 才 trained；preview-only 保持 imported）；rvc 定向复跑 5/5；测试无影响 |
+| Q2-06 | `backend/main.py`、`bridge.Api.pick_files`（pywebview）、`web/src/dev-main.ts` 注释、`electron/main.js` 注释、README 等 pywebview 残留 | lead 删除 main.py 与 bridge.pick_files；frontend/infra/PM 改注释/措辞；`test_packaging.test_03`、`test_scripts`、`v02_visual` 严格检查通过 |
+| Q2-07 | 旧启动脚本仍启动 pywebview/`backend/main.py` | infra 重写 `start_macos.command`/`start_windows.bat`/`dev_run_macos.sh` + `launch_electron.mjs`/`run_electron_builder.mjs`/`make_dmg.sh`；`test_scripts` 8/8 |
+| Q2-08 | Electron CI 走 electron-builder 原生 dmg 会联网卡住 | 改为 `zip` + `scripts/make_dmg.sh`（hdiutil，10s）；CI/test 兼容 wrapper；DMG 实测挂载验证 |
+| Q2-09 | 打包版/测试脚本在 DSH 终端 `ELECTRON_RUN_AS_NODE=1` 下以 Node 模式运行（`bad option`/无窗口） | 所有驱动/启动脚本/打包测试统一 `env.pop("ELECTRON_RUN_AS_NODE")` 或 `unset`；static/probe/flow/packaged 复测通过 |
+| Q2-10 | 截图清晰度/缩放：用户反馈改版前渐变+毛玻璃+缩放模糊 | Logic 皮肤 + 缩放锁定 + 字体≥11px + 原生分辨率截图（§5）；`.pd-cover-fmt` 修复；全部重拍 |
+| Q2-11 | 测试代码自身修正（不构成产品问题） | 见 §9 下方“QA 测试代码修正” |
+
+### QA 测试代码自身修正（如实记录，避免误报产品问题）
+1. `test_v02_backend.test_02`：早期清理太早（把待断言 ephemeral 一并清掉）→ 重写清理时序；通过。
+2. `test_v02_import_model.test_02`：坏 path 放在试听已生成之后（当时实现 no-op）→ 调整为先测坏 path；`test_03` 用 `rvc_models/".."` 判存在误报 → 改目录集合法；均通过。
+3. `ui_electron` 驱动：`ELECTRON_RUN_AS_NODE` 清理/直调 Electron 二进制（Q2-09）；`required` API 键 28（移除误加的 import_model）；`runtime_info.python` 不硬编码；`firstrun.setup_status.tail` 为字符串；`desktop` 抓取裁剪坐标偏差；`import _helpers` 缺 repo `sys.path` 导致 flow WAV ffprobe null（Q2-04/§4.2）；残留进程误命中他 agent 的 grep 包装命令；`home` 导航文案/“首页”关键字；`17` 弹窗截图未等过渡绘制（已加 opacity/尺寸等待）；`flow` 中 `waitState` 返回整份 state 误当 project 用（`convState.stems`）→ 修正；训练页“可选保存点”断言设计误判（Q2-04）；均已在最终结果中复测/纠正。
+4. `test_scripts`：Windows 脚本参数为 `-EnginesDir/-Yes`（非 `--engines-dir/--yes`）；CI 用 `bun run build` + `run_electron_builder`；归档 UI 旧测试；通过。
+4b. `test_separate`：`_check_cleanup` 的 `allowed_top` 未含 v0.2 `config.ensure_workspace()` 必然创建的 `workspace/tools`（独立 `convert_file` 输出目录）→ 首轮 test_01/test_03 误报、test_02 级联；补 `tools` 后重跑（非产品回归，见 §7）。
+5. `test_packaging`：`NATIVE_METHODS` 正则误抓 `PICK_FILTERS` 注释；`allowRunningInsecureContent` 显式 false；fresh workspace 期望项目数；打包版进程残留按本实例 scope；`_run` 清 `ELECTRON_RUN_AS_NODE`；通过。
+
+### 观察 / 待处理（非阻塞）
+| 编号 | 观察 | 说明 |
+|---|---|---|
+| Q2-O1 | 原生文件选择器（`pick_files` 对话框）无法自动化点选；导入模型真实选文件未自动点击 | 弹窗字段/禁用态/取消、`submit("import_model")` 真实导入+自动试听+UI 刷新+试听/可选/设为当前已自动化；PM/人工走查覆盖原生选择器（验收 S3/§7 已记录） |
+| Q2-O2 | 输入框/无效项目路径面包屑显示「项目 / 项目详情 / 分离」（PM-V2-01 P2） | 不影响功能；文档记录 |
+| Q2-O3 | 引擎胶囊 title 提及 FFmpeg 而 FFmpeg 单独显示状态（PM-V2-02 P2） | 文案细节；文档记录 |
+| Q2-O4 | `setup_status()` 在未启动过安装时 `tail=""`（字符串）而非数组 | 契约/前端已按实际适配；首启 18/18 通过 |
+| Q2-O5 | 多实例并发重任务：单实例内 `HEAVY_TASKS` 串行，但不同 `--user-data-dir` 的两个 Electron 实例可各自跑 MPS 重任务 | 应用默认单实例（同 userData 第二实例静默退出）；QA/开发多开需人工串行；见 §10 |
+
+---
+
+## 10. 未验证项与风险（如实声明）
+
+1. **Windows 实机未验证**：仅静态（`.ps1`/`.bat` 语义、Electron 主进程平台分支、自绘窗口按钮 `TopBar.vue` 的 `!isMac` 路径、`setup_windows.ps1 -EnginesDir/-Yes`、CI `windows-latest` 配置）。自绘最小化/最大化/关闭、任务栏/图标、路径分隔符、Windows 进程树清理均未在真机执行；`.bat` CRLF 与 `ELECTRON_RUN_AS_NODE=` 已静态检查。
+2. **空机器完整联网安装未跑**：`run_setup` 完整下载（Python/UVR/Applio/模型 GB 级）未在 QA 空环境执行；已验证：缺 Python 首启引导（dev `--no-python` 与打包 app 无 engines 默认场景 18/18）、setup 脚本 `--help`/非交互参数/`--engines-dir`/`--yes`、infra 实测 `run_setup`（`--skip-app --skip-engines` → `done`、`setup.log`/`settings.json`）；完整联网安装时长/失败重试/网络异常未验证。
+3. **真实对唱/长素材训练/多人声分轨 v0.2 未完整复跑**：v0.1 基线（40s 两歌手 diarization、75s/10ep 训练、100s 多人）保留；v0.2 实测了 `train files` 5ep/27s、1ep/混用、flow 1ep 及导入模型/试听/转换；长训练（10–30 分钟）与真实对唱素材未在 v0.2 重新跑完；PM 的 90s/10 轮训练计划（H3）因串行窗口取消。短素材（<10s）已有校验；素材时长过短/过长表现见 v0.1 附录。
+4. **写入瞬间 kill / 崩溃故障注入**：R-37（截断 pth）在 v0.1 已有 `is_valid_checkpoint_file` 校验与坏/截断 pth 拒绝（v0.2 复测通过）；但训练/转换/导出/导入“写入瞬间强制 kill -9”的原子性未做故障注入（仅验证正常退出清理、运行中 job 保护、清理跳过运行中 ephemeral、临时/原子 rename 设计）。
+5. **关窗中断**：正常退出（任务完成后关窗）已验证无 `rpc_server/audio-separator/Applio` 残留；`before-quit` 会终止子进程树（含安装/UVR/Applio），但“长任务运行中关窗/强杀”的残留与半成品清理未在 v0.2 做专项 kill 注入；R-35 MPS 并发卡死风险仍在（需人工串行；`HEAVY_TASKS` 仅单后端内串行）。
+6. **DMG 签名/公证**：本地 ad-hoc（`Identifier=Electron`，未 Developer ID 签名/公证）；本机可打开；跨机首次打开可能被 Gatekeeper 拦截（需右键打开；文档已说明）。Windows 安装包（nsis）仅 CI 配置，未本机构建/安装。
+7. **Retina 2x 截图**：QA 无头环境 `dpr=1`；已断言 PNG 原生分辨率（`pngW == innerW × dpr`）与 `zoomFactor=1`，未在 Retina 屏实拍 2x 图；`shake`/缩放模糊由 zoom 锁定 + 字体计算值 + 截图 Laplacian 综合验证。
+8. **原生文件选择器/系统级交互**：`pick_files` 对话框、`reveal` 在 Finder 显示、Dock 图标交互、托盘/菜单栏等系统级行为仅部分验证（`reveal` 对 workspace 外返回 false；DMG/app 图标由 infra 与桌面截图验证）；自动化使用 drop/`save_upload`/直接 `submit` 路径。
+9. **NCM/全曲/长素材 UI 流程**：flow 使用 15s/12s 片段；NCM 解密由 PM 轻量走查（7MB NCM → 元数据歌名/时长正常、可删除）与 v0.1 基线覆盖；全曲 279.6s 分离性能沿用 v0.1/PM 实测 170.6s，v0.2 UI 未重跑全曲。
+10. **v0.1 回归长链**：已在 v0.2 收口窗口内全部复跑通过（§2/§7；`separate` 首轮测试旧假设已修正）；未重跑的只是全曲/真实对唱/长训练等长场景（见 §7 与本节 3）。
+11. **文档**：`docs/UI_NOTES.md` 由 frontend 更新（§9/§11）；`docs/INSTALL.md`/其余文档由 PM/infra 更新；QA 仅校验 README/文档不含 pywebview 要求与 Electron 说明（轻量检查）；最终链接一致性由 PM 负责。
+12. **多 agent 并发导致的时序噪声**：本机同时有 rvc/PM/devmgr 的 UVR/MPS 任务，个别耗时（如 flow 中训练/转换）受 CPU/IO 争抢波动；已确保最终 flow/回归串行运行、证据时间戳可核。
+
+---
+
+## 11. 截图与证据索引
+
+### 11.1 最终截图（`docs/screenshots/`，全部 Logic Pro 风格、最终 dist `BiTXgRsq`；旧 v0.1 图已删除/归档）
+| 文件 | 内容 | 来源（模式/时间） |
+|---|---|---|
+| `01-home.png` | 首页（工作台概览/最近项目/独立工具/最近任务/引擎胶囊） | `shots_final`（最终 dist） |
+| `02-projects.png` | 项目列表（真实项目；ephemeral 已过滤） | `shots_final` |
+| `03-new-project.png` | 新建项目（已选原唱 + 名称 + 创建并开始分离） | flow（真实上传后） |
+| `04-project-separate.png` | 项目·分离阶段（真实分离结果） | flow |
+| `05-project-voice.png` | 项目·音色阶段（预览/设为当前/转换后） | flow |
+| `06-project-mixer.png` | 项目·混音阶段（3 轨通道条 + Master + transport + 导出） | flow（导出前/后） |
+| `07-tool-separate.png` | 工具·分离台（ephemeral 结果/最近临时结果） | flow |
+| `08-tool-voice.png` | 工具·音色转换（上传+模型库，转换前） | flow |
+| `09-tool-train.png` | 工具·人声训练（真实 1 epoch 训练完成 + 模型库） | flow |
+| `10-tool-mixer.png` | 工具·混音台（2 轨 files 模式 + 导出完成） | flow |
+| `11-settings.png` | 设置（运行环境/工作区/临时工具项目） | flow（清理前） |
+| `12-setup-firstrun.png` | 首启无 Python 引导（打包 app，`--no-python`） | `test_packaging`（最终 app，13/13） |
+| `13-window-desktop.png` | 真实桌面上的 Electron 窗口（含原生红绿灯/窗口/Dock 证据；3168×2044@2x） | `desktop` 模式（最终 dist） |
+| `14-1280x800.png` | 1280×800 响应式（项目混音页，无横向溢出） | `shots_final` |
+| `15-task-center.png` | 任务中心浮层（真实任务列表） | flow |
+| `16-tool-voice-result.png` | 工具·音色转换结果（`convert_file` 真实结果） | flow |
+| `17-import-model-dialog.png` | 「导入模型」弹窗（真实可见，字段/禁用态） | `shots_final`（音色页） |
+| `18-import-model-result.png` | 音色页：导入模型可选（已选）/试听/设为当前 | `voice_verify` |
+| `ui_electron_report.json` | 合并报告：全部检查项/detail、`shot_quality`（尺寸+Laplacian）、`flow_artifacts`、打包信息 | 最终合并 |
+| `state_sample.json` | `get_state()` 样例（v0.2：tasks 9、engines、models、projects） | v02_rpc 证据复制 |
+| `qa_timings.json` | v0.2 关键耗时汇总（本报告 §8 数据） | 汇总 |
+
+> `12-setup-firstrun.png` 由 `test_packaging`（最终打包 app）重拍；开发版首启图保留在 `/tmp/music-cover-qa/ui_electron/firstrun/shots/`。旧 v0.1 截图（00–11）与 `ui_smoke_report.json` 备份于 `/tmp/music-cover-qa/archive-v01/screenshots/`，已从 `docs/screenshots/` 删除。
+
+### 11.2 日志与证据文件
+- 模块日志：`/tmp/music-cover-qa/logs/{state,import,scripts,v02_rpc,v02_backend,v02_import_model,v02_visual,ui_electron,packaging,separate,convert,training,mixer,robustness}.log`；合并运行：`/tmp/music-cover-qa/logs/summary_*.json`、`run_regression_chain.log`、`run_ui_flow.log`、`run_ui_light_final.log`、`run_shots_pkg_final.log`、`run_pkg_scripts_state.log`。
+- 后端证据：`/tmp/music-cover-qa/v02_rpc/evidence/`、`/tmp/music-cover-qa/v02_backend/evidence/`、`/tmp/music-cover-qa/v02_import_model/evidence/`、各模块 `evidence/`（v0.1 保留）。
+- Electron 证据：`/tmp/music-cover-qa/ui_electron/<case>/{data,userdata,engines,shots,logs}`（`flow`/`display`/`probe`/`packaged*`/`desktop` 全屏图等）；`docs/screenshots/ui_electron_report.json`。
+- 打包证据：`/tmp/music-cover-qa/packaging/`（dmg_mount、real_bridge、nopy、cleanup 等）；`release/` 产物 sha256 见报告头与 `docs/ELECTRON.md`。
+- 交叉证据：devmgr 独立 UI 全链路（`/tmp/mc-devmgr-flow/`、`/tmp/mc-devmgr-flow/shots/flow-01..05`）；PM 轻量走查/截图（`/tmp/pm-v02-evidence/`）；rvc 自测（`/tmp/rvc_v2_*.log`、`/tmp/qa_import_fix.log`）；infra 打包/DMG/首启实测（`/tmp/mc-verify*`）；lead commit `6d27d40` 与最终 dist hashes（`docs/ELECTRON.md`）。
+
+---
+
+## 12. 结论
+
+- v0.2 核心目标（Electron 桌面化、项目/工具新信息架构、4 独立工具、三阶段项目页、RVC 模型导入、Logic Pro 风格与防缩放模糊、打包安装产物）**已在 macOS arm64 本机通过真实 Electron + 真实引擎自动化与打包冒烟验证**；v0.2 新增后端任务/路径安全/RPC 协议/清理语义均有独立用例与证据。
+- 未验证项集中在 Windows 实机、空机器完整联网安装、真实长素材/对唱训练、故障注入与 Retina 2x 截图，已在 §10 逐条声明，不构成已通过结论的一部分。
+- v0.1 报告与截图已归档（附录/`/tmp/music-cover-qa/archive-v01/`）；旧 pywebview 入口、测试与 UI 已移除/替换。
+
+---
+
+## 附录：v0.1 报告归档（原文，50,114B）
+> 归档说明：v0.1（pywebview 6 页签）报告原文如下，仅作历史基线参考；其中截图/文件引用（00–11、ui_smoke.py、backend/main.py 等）在 v0.2 已移除，原文件备份于 `/tmp/music-cover-qa/archive-v01/`。v0.1 关键基线数据已在本报告 §7/§8 摘录。
+
+
+
+---
+
 # MusicCover Studio · QA 测试报告（T6 测试经理）
 
 > 维护：qa（测试经理，独立验证）。测试计划见 [tests/PLAN.md](../tests/PLAN.md)；可重复测试在 `tests/`（除 `test_pipeline.py`、`test_rvc.py` 归开发）。

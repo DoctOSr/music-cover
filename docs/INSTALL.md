@@ -549,7 +549,7 @@ Electron 关闭窗口即退出应用（macOS 也如此），会终止 Python/UVR
 - **Linux**：源码理论可运行（frame:false + 自绘按钮），无安装包、未验证。
 - **Intel Mac**：`dist:mac:x64` 未验证。
 - **未签名/未公证**：Gatekeeper/SmartScreen 需手动放行；无自动更新。
-- **真实对唱/多人素材质量**、**长训练/超长音频**、**多实例 MPS 并发**、**写入瞬间强杀**等：见 `docs/PRODUCT.md` §8 与 `docs/QA_REPORT.md` §6。
+- **真实对唱/多人素材质量**、**长训练/超长音频**、**多实例 MPS 并发**、**写入瞬间强杀**等：见 `docs/PRODUCT.md` §8 与 `docs/QA_REPORT.md` §10（未验证项与风险）。
 - **视觉改版（Logic Pro 风格）**：皮肤/图标（石墨 squircle + 银白声波 + Logic 蓝弧线）/通道条/字体清晰度已落地；最终截图由 QA 按最终 dist 重拍；字体最小 11px、固定 100% 缩放（`zoomFactor:1` + 拦截 Cmd/Ctrl +/-/0 + 禁捏合）等验收见 `docs/ACCEPTANCE.md` N12/N17–N20。
 
 ### 12.3 安全与隐私提示
