@@ -1,13 +1,21 @@
-"""RVC model scanning, voice conversion (convert) and checkpoint preview tasks.
+"""RVC model scanning, voice conversion (convert / convert_file), model import and preview tasks.
 
 This module owns:
 
-* model discovery under ``rvc_models_dir`` (``<name>_<epoch>e_<step>s.pth``);
+* model discovery under ``rvc_models_dir``: v0.1 ``<name>_<epoch>e_<step>s.pth``
+  checkpoints plus v0.2 imported models with arbitrary inference ``.pth`` names
+  (``G_*`` / ``D_*`` resume files are never listed);
 * persistent per-model metadata in ``WORKSPACE/rvc_state.json`` (active
-  checkpoint, previews, training params);
-* the ``convert`` task (Applio ``core.py infer`` per source stem);
-* the ``preview_checkpoints`` task (12 s MP3 preview per checkpoint);
-* small shared helpers used by :mod:`backend.training` to drive Applio.
+  checkpoint, previews, training params, ``source="trained"|"imported"``);
+* the ``convert`` task (Applio ``core.py infer`` per source stem, v0.1);
+* the ``convert_file`` task (v0.2 CONTRACT_V2 §5: standalone workspace audio →
+  ``WORKSPACE/tools/convert/convert_<ts>_<slug>.wav``, no project/stem);
+* the ``import_model`` task (v0.2 CONTRACT_V2 §5 / §6.5: import user-supplied
+  ``.pth`` / ``.index`` / reference audio from WORKSPACE into ``rvc_models_dir``);
+* the ``preview_checkpoints`` task (12 s MP3 preview per checkpoint; optional
+  workspace ``path`` reference for imported models);
+* shared helpers used by :mod:`backend.training` and v0.2 tasks
+  (``resolve_workspace_path``, Applio subprocess driver, checkpoint validation).
 
 Every Applio invocation runs as a subprocess with ``cwd=rvc_dir`` and the env
 required by docs/CONTRACT.md §2 (``APPLIO_LOGS_DIR=rvc_models_dir``,
@@ -379,10 +387,19 @@ def _infer_model_params(model_dir_path: Path, model_id: str, entry: dict) -> dic
 
 
 def scan_checkpoints(model_id: str, model_dir_path: Path, entry: dict | None = None) -> list[dict]:
-    """List inference checkpoints (``<name>_<e>e_<s>s.pth``); G_/D_ excluded."""
+    """List inference checkpoints in a model dir; ``G_*`` / ``D_*`` are excluded.
+
+    * v0.1 rule: ``<name>_<epoch>e_<step>s.pth`` → label ``第 <epoch> 轮 · step <step>``
+      (``epoch``/``step`` are ints).
+    * v0.2 imported-model rule (CONTRACT_V2 §5): any other inference ``.pth`` →
+      label = file-name stem, ``epoch``/``step`` are ``None``.  This lets users
+      import their own RVC models whose checkpoints use arbitrary file names.
+
+    Every listed file must still pass :func:`is_valid_checkpoint_file` (size +
+    zip/pickle header — a half-written ``extract_model`` output is skipped, R-37).
+    """
     entry = entry or {}
     recorded = entry.get("checkpoints") if isinstance(entry.get("checkpoints"), dict) else {}
-    previews_dir = model_dir_path / "previews"
     out: list[dict] = []
     try:
         files = list(model_dir_path.iterdir())
@@ -391,16 +408,23 @@ def scan_checkpoints(model_id: str, model_dir_path: Path, entry: dict | None = N
     for p in files:
         if not p.is_file() or p.suffix.lower() != ".pth":
             continue
-        if p.name.startswith(_RESUME_PREFIXES):
-            continue
-        m = CKPT_RE.match(p.name)
-        if not m:
+        # Case-insensitive: Windows/macOS filesystems are case-insensitive, so
+        # ``g_*.pth`` / ``d_*.pth`` resume files must be excluded too (V2-21).
+        if p.name[:2].upper() in ("G_", "D_"):
             continue
         if not is_valid_checkpoint_file(p):
             # Truncated / half-written file (e.g. training killed during extract_model) — R-37.
             continue
-        epoch = int(m.group("epoch"))
-        step = int(m.group("step"))
+        m = CKPT_RE.match(p.name)
+        if m:
+            epoch: int | None = int(m.group("epoch"))
+            step: int | None = int(m.group("step"))
+            label = f"第 {epoch} 轮 · step {step}"
+        else:
+            # v0.2 imported model: arbitrary inference pth, label = file-name stem.
+            epoch = None
+            step = None
+            label = p.stem
         cid = checkpoint_id_for(model_id, p.name)
         meta = recorded.get(p.name) if isinstance(recorded.get(p.name), dict) else {}
         preview_rel = _resolve_preview_rel(model_dir_path, meta.get("preview_rel"))
@@ -416,7 +440,7 @@ def scan_checkpoints(model_id: str, model_dir_path: Path, entry: dict | None = N
         out.append(
             {
                 "id": cid,
-                "label": f"第 {epoch} 轮 · step {step}",
+                "label": label,
                 "epoch": epoch,
                 "step": step,
                 "filename": p.name,
@@ -427,8 +451,33 @@ def scan_checkpoints(model_id: str, model_dir_path: Path, entry: dict | None = N
                 else None,
             }
         )
-    out.sort(key=lambda c: (c["epoch"], c["step"], c["filename"]))
+    # Old-style epoch checkpoints first (by epoch/step), then arbitrary imported
+    # checkpoints alphabetically.  For v0.1-only dirs this is identical to the old
+    # (epoch, step, filename) ordering.
+    out.sort(key=lambda c: (c["epoch"] is None, c["epoch"] or 0, c["step"] or 0, c["filename"]))
     return out
+
+
+def state_source(entry: dict | None) -> str:
+    """Effective ``source`` for a model state entry (V2-20 legacy-state migration).
+
+    * explicit ``"trained"`` / ``"imported"`` always wins (v0.1+/v0.2);
+    * a legacy (pre-v0.2) state entry without ``source``:
+        - training produced entries with ``source`` already, but an old *incomplete*
+          training entry (or one carrying training ``params``/``epochs``) must stay
+          retrainable with the same name → ``"trained"``;
+        - a preview/active-checkpoint-only entry (e.g. previews generated for a bare
+          externally placed model like ``test01``) → ``"imported"``;
+    * no state entry at all (bare model dir) → ``"imported"``.
+    """
+    if isinstance(entry, dict):
+        source = entry.get("source")
+        if source in ("trained", "imported"):
+            return source
+        params = entry.get("params")
+        if entry.get("incomplete") or (isinstance(params, dict) and params.get("epochs")):
+            return "trained"
+    return "imported"
 
 
 def _build_model(model_id: str, state: dict | None = None) -> dict | None:
@@ -450,9 +499,7 @@ def _build_model(model_id: str, state: dict | None = None) -> dict | None:
     active = entry.get("active_checkpoint_id")
     if active not in ids:
         active = ids[-1]
-    source = entry.get("source")
-    if source not in ("trained", "imported"):
-        source = "imported"
+    source = state_source(entry)
     name = entry.get("name") if isinstance(entry.get("name"), str) and entry.get("name") else mid
     created_at = entry.get("created_at") if isinstance(entry.get("created_at"), str) else _dir_created_iso(d)
     return {
@@ -1183,12 +1230,25 @@ def make_previews(
 def resolve_preview_reference(model: dict, params: dict, job=None) -> tuple[Path, str]:
     """Find a reference audio for previews.
 
-    Priority (CONTRACT §4 ``preview_checkpoints``): passed stem → model dir
-    ``reference.wav`` → any existing preview audio.  Returns ``(path, kind)``
-    where kind is ``"stem" | "reference" | "preview"``.
+    Priority (CONTRACT §4 ``preview_checkpoints`` + CONTRACT_V2 §5):
+
+    1. ``path`` — a workspace audio file (v0.2, takes priority over project/stem);
+    2. passed project stem (``project_id`` + ``stem_id``);
+    3. model dir ``reference.wav``;
+    4. any existing preview audio in ``previews/``.
+
+    Returns ``(path, kind)`` where kind is ``"path" | "stem" | "reference" | "preview"``.
     """
+    raw_path = params.get("path")
     pid = params.get("project_id")
     sid = params.get("stem_id")
+    if raw_path not in (None, ""):
+        # v0.2: path wins over project/stem; must resolve inside WORKSPACE.
+        ref_path, ref_rel = resolve_workspace_path(raw_path, label="参考音频")
+        info = media_info(ref_path)
+        if float(info.get("duration") or 0.0) <= 0:
+            raise RuntimeError(f"参考音频不是可读取的音频：{ref_path.name}（{ref_rel}）")
+        return ref_path, "path"
     if pid or sid:
         if not (pid and sid):
             raise RuntimeError("预览参数不完整：需要同时提供 project_id 与 stem_id")
@@ -1223,6 +1283,85 @@ def resolve_preview_reference(model: dict, params: dict, job=None) -> tuple[Path
     )
 
 
+# --------------------------------------------------------------------------- workspace paths (v0.2)
+def _path_within(child: Path, parent: Path) -> bool:
+    """Containment check on already-resolved paths, case-insensitive on Windows."""
+    c = os.path.normcase(str(child))
+    p = os.path.normcase(str(parent))
+    return c == p or c.startswith(p.rstrip(os.sep) + os.sep)
+
+
+def _workspace_rel(path: Path, ws: Path | None = None) -> str:
+    """POSIX path of ``path`` relative to WORKSPACE (handles Windows case differences)."""
+    base = (ws or config.WORKSPACE.resolve())
+    try:
+        return path.resolve().relative_to(base).as_posix()
+    except ValueError:
+        rel = os.path.relpath(str(path.resolve()), str(base))
+        return Path(rel).as_posix()
+
+
+def resolve_workspace_path(
+    raw: object,
+    *,
+    label: str = "文件",
+    must_exist: bool = True,
+) -> tuple[Path, str]:
+    """Resolve a caller-supplied path and require it to stay inside WORKSPACE.
+
+    v0.2 CONTRACT_V2 §5: every new entry point that accepts a path must
+    ``resolve()`` it and confirm it lies inside ``WORKSPACE``, otherwise raise a
+    Chinese error containing "路径无效".  Absolute paths are used as given;
+    relative paths are interpreted relative to WORKSPACE.  Symlinks are followed
+    before the containment check, so a link inside the workspace that points
+    outside is rejected.  Returns ``(resolved_path, workspace_relative_posix)``.
+    """
+    if not isinstance(raw, (str, os.PathLike)):
+        raise RuntimeError(f"路径无效：缺少{label}路径")
+    raw_s = str(raw).strip()
+    if not raw_s:
+        raise RuntimeError(f"路径无效：缺少{label}路径")
+    try:
+        ws = config.WORKSPACE.resolve()
+        p = Path(raw_s).expanduser()
+        if not p.is_absolute():
+            p = ws / p
+        resolved = p.resolve(strict=False)
+    except (OSError, RuntimeError) as exc:
+        raise RuntimeError(f"路径无效：无法解析{label}路径") from exc
+    if not _path_within(resolved, ws):
+        raise RuntimeError(f"路径无效：{label}必须位于工作区内")
+    try:
+        rel = _workspace_rel(resolved, ws)
+    except (ValueError, OSError) as exc:
+        raise RuntimeError(f"路径无效：{label}必须位于工作区内") from exc
+    if must_exist:
+        if not resolved.exists():
+            raise RuntimeError(f"路径无效：{label}不存在（{Path(raw_s).name or rel}）")
+        if resolved.is_dir():
+            raise RuntimeError(f"路径无效：{label}需要是音频文件，不能是目录")
+        if not resolved.is_file():
+            raise RuntimeError(f"路径无效：{label}不是可读取的文件")
+        try:
+            if resolved.stat().st_size <= 0:
+                raise RuntimeError(f"路径无效：{label}为空文件")
+        except OSError as exc:
+            raise RuntimeError(f"路径无效：无法读取{label}") from exc
+    return resolved, rel
+
+
+def _unique_output_path(directory: Path, stem: str, suffix: str = ".wav") -> Path:
+    """Return a non-existing ``directory/<stem><suffix>`` (``_2``, ``_3`` … on collision)."""
+    cand = directory / f"{stem}{suffix}"
+    n = 2
+    while cand.exists():
+        cand = directory / f"{stem}_{n}{suffix}"
+        n += 1
+        if n > 999:
+            raise RuntimeError("输出文件重名过多，请稍后重试")
+    return cand
+
+
 # --------------------------------------------------------------------------- tasks
 def _require_project(project_id: object) -> dict:
     pid = str(project_id or "").strip()
@@ -1243,19 +1382,13 @@ def _stem_source_label(stem: dict) -> str:
     return label
 
 
-def convert_task(job, params: dict) -> dict:
-    """Convert one or more vocal stems with an RVC model (CONTRACT §4 ``convert``)."""
+def _resolve_conversion_setup(params: dict) -> dict:
+    """Validate model / checkpoint / conversion parameters (shared by convert & convert_file).
+
+    Raises readable Chinese ``RuntimeError`` for missing model, unknown model,
+    unknown checkpoint, missing pth, bad pitch / index_rate / protect / f0.
+    """
     params = params or {}
-    project = _require_project(params.get("project_id"))
-    project_dir = store.project_dir(project["id"])
-
-    raw_stem_ids = params.get("stem_ids")
-    if isinstance(raw_stem_ids, str):
-        raw_stem_ids = [raw_stem_ids]
-    stem_ids = [str(s) for s in (raw_stem_ids or []) if s]
-    if not stem_ids:
-        raise RuntimeError("请选择要转换的人声轨")
-
     model_id = str(params.get("model_id") or "").strip()
     if not model_id:
         raise RuntimeError("请选择 RVC 模型")
@@ -1272,7 +1405,14 @@ def convert_task(job, params: dict) -> dict:
         raise RuntimeError(f"模型文件不存在或为空：{ckpt['rel']}")
     index_path = (model_dir_path / model["index_rel"]) if model.get("index_rel") else None
 
-    pitch = int(params.get("pitch") or 0)
+    raw_pitch = params.get("pitch")
+    if raw_pitch in (None, ""):
+        pitch = 0
+    else:
+        try:
+            pitch = int(raw_pitch)
+        except (TypeError, ValueError) as exc:
+            raise RuntimeError("变调参数格式错误（pitch 需为整数）") from exc
     if pitch < -24 or pitch > 24:
         raise RuntimeError("变调范围应在 -24 ~ +24 半音之间")
     try:
@@ -1287,15 +1427,61 @@ def convert_task(job, params: dict) -> dict:
     # (plus hybrid[...] combos) — anything else exits with click code 2.
     if f0_method not in ("rmvpe", "fcpe", "crepe"):
         raise RuntimeError(f"不支持的音高提取算法：{f0_method}（可选 rmvpe / fcpe / crepe）")
+    ckpt_short = (
+        checkpoint_id[2:10]
+        if re.match(r"^c_[0-9a-fA-F]{8,}$", checkpoint_id)
+        else _sha1(checkpoint_id)[:8]
+    )
+    return {
+        "model": model,
+        "model_id": model_id,
+        "model_name": str(model.get("name") or model_id),
+        "slug": model_slug(model_id),
+        "checkpoint_id": checkpoint_id,
+        "ckpt": ckpt,
+        "ckpt_short": ckpt_short,
+        "pth_path": pth_path,
+        "index_path": index_path,
+        "pitch": pitch,
+        "index_rate": index_rate,
+        "protect": protect,
+        "f0_method": f0_method,
+    }
+
+
+def convert_task(job, params: dict) -> dict:
+    """Convert one or more vocal stems with an RVC model (CONTRACT §4 ``convert``)."""
+    params = params or {}
+    project = _require_project(params.get("project_id"))
+    project_dir = store.project_dir(project["id"])
+
+    raw_stem_ids = params.get("stem_ids")
+    if isinstance(raw_stem_ids, str):
+        raw_stem_ids = [raw_stem_ids]
+    stem_ids = [str(s) for s in (raw_stem_ids or []) if s]
+    if not stem_ids:
+        raise RuntimeError("请选择要转换的人声轨")
+
+    setup = _resolve_conversion_setup(params)
+    model = setup["model"]
+    model_id = setup["model_id"]
+    model_name = setup["model_name"]
+    checkpoint_id = setup["checkpoint_id"]
+    ckpt = setup["ckpt"]
+    ckpt_short = setup["ckpt_short"]
+    slug = setup["slug"]
+    pth_path = setup["pth_path"]
+    index_path = setup["index_path"]
+    pitch = setup["pitch"]
+    index_rate = setup["index_rate"]
+    protect = setup["protect"]
+    f0_method = setup["f0_method"]
 
     rvc_dir, _rvc_py, _root = require_rvc_env()
     ensure_disk_space(project_dir, 200, "音色转换")
     stems_dir = project_dir / "stems"
     stems_dir.mkdir(parents=True, exist_ok=True)
 
-    ckpt_short = checkpoint_id[2:10] if re.match(r"^c_[0-9a-fA-F]{8,}$", checkpoint_id) else _sha1(checkpoint_id)[:8]
-    slug = model_slug(model_id)
-    model_name = str(model.get("name") or model_id)
     total = len(stem_ids)
     converted_ids: list[str] = []
     job.report(progress=2, stage="RVC 音色转换", message=f"准备转换 {total} 条音轨 → {model_name}")
@@ -1457,8 +1643,189 @@ def convert_task(job, params: dict) -> dict:
     return {"converted_stem_ids": converted_ids}
 
 
+def convert_file_task(job, params: dict) -> dict:
+    """Convert one standalone audio file (CONTRACT_V2 §5 ``convert_file``).
+
+    ``params = {path, model_id, checkpoint_id?, pitch?, index_rate?, protect?, f0_method?}``
+
+    * ``path`` must resolve inside ``WORKSPACE`` (otherwise a Chinese "路径无效" error);
+    * no project / stem is created — the result is a standalone 44.1 kHz mono WAV
+      under ``WORKSPACE/tools/convert/convert_<ts>_<model_slug>.wav``;
+    * model / checkpoint / parameter validation, atomic temp-then-replace writing
+      and the Applio watchdog are shared with the project ``convert`` task.
+
+    Returns ``{"path": abs, "rel": workspace-relative, "duration": s, "label": ...}``
+    (plus ``model_id`` / ``checkpoint_id`` / ``model_label`` for convenience).
+    """
+    params = params or {}
+    src_path, src_rel = resolve_workspace_path(params.get("path"), label="输入音频")
+    src_info = media_info(src_path)
+    src_duration = float(src_info.get("duration") or 0.0)
+    if src_duration <= 0:
+        raise RuntimeError(f"音色转换失败：输入文件不是可读取的音频（{src_path.name}）")
+
+    setup = _resolve_conversion_setup(params)
+    model_name = setup["model_name"]
+    model_id = setup["model_id"]
+    checkpoint_id = setup["checkpoint_id"]
+    ckpt = setup["ckpt"]
+    slug = setup["slug"]
+    pth_path = setup["pth_path"]
+    index_path = setup["index_path"]
+    pitch = setup["pitch"]
+    index_rate = setup["index_rate"]
+    protect = setup["protect"]
+    f0_method = setup["f0_method"]
+
+    rvc_dir, _rvc_py, _root = require_rvc_env()
+    config.ensure_workspace()
+    out_dir = config.WORKSPACE / "tools" / "convert"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    ensure_disk_space(out_dir, 200, "音色转换")
+    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+    final_path = _unique_output_path(out_dir, f"convert_{ts}_{slug}", ".wav")
+    label = f"人声 → {model_name}"
+
+    job.report(progress=3, stage="RVC 音色转换", message=f"准备转换 → {model_name}")
+    job.log(
+        f"转换文件：{src_rel}（{src_duration:.1f}s）→ {model_name} / {ckpt['label']}"
+        f"（pitch={pitch}, f0={f0_method}, index_rate={index_rate}, protect={protect}）"
+    )
+    config.LOGS_DIR.mkdir(parents=True, exist_ok=True)
+    tmp_raw = config.LOGS_DIR / f"convert_file_{job.id}.raw.wav"
+    tmp_final = config.LOGS_DIR / f"convert_file_{job.id}.44k.wav"
+    try:
+        for tmp in (tmp_raw, tmp_final):
+            try:
+                if tmp.is_file():
+                    tmp.unlink()
+            except OSError:
+                pass
+        job.report(progress=10, stage="RVC 音色转换", message=f"转换 {src_path.name} → {model_name}")
+        res = run_applio(
+            infer_args(
+                src_path,
+                tmp_raw,
+                pth_path,
+                index_path,
+                pitch=pitch,
+                f0_method=f0_method,
+                index_rate=index_rate,
+                protect=protect,
+            ),
+            job=job,
+            stage="RVC 音色转换",
+            timeout=1800,
+            on_line=lambda line: job.report(progress=60, message=f"转换 {src_path.name} → {model_name}")
+            if "Converting audio" in line
+            else None,
+        )
+        err = applio_failure(res, "RVC 音色转换")
+        if err:
+            raise RuntimeError(err)
+        if not _is_nonempty_file(tmp_raw):
+            tail = " / ".join(res.get("tail", [])[-4:])
+            raise RuntimeError("RVC 音色转换失败：未生成输出音频" + (f"：{tail}" if tail else ""))
+        job.report(progress=80, stage="RVC 音色转换", message="重采样为 44.1 kHz 单声道 WAV")
+        run_ffmpeg(
+            [
+                "-i",
+                str(tmp_raw),
+                "-vn",
+                "-ac",
+                "1",
+                "-ar",
+                "44100",
+                "-c:a",
+                "pcm_s16le",
+                str(tmp_final),
+            ]
+        )
+        if not _is_nonempty_file(tmp_final):
+            raise RuntimeError("RVC 音色转换失败：重采样失败")
+        # Atomic publish: the complete 44.1 kHz WAV only appears under tools/convert/
+        # once it is ready; failures above never leave a half-written result there.
+        try:
+            os.replace(tmp_final, final_path)
+        except OSError:
+            shutil.move(str(tmp_final), str(final_path))
+    finally:
+        for tmp in (tmp_raw, tmp_final):
+            try:
+                if tmp.is_file():
+                    tmp.unlink()
+            except OSError:
+                pass
+
+    if not _is_nonempty_file(final_path):
+        raise RuntimeError("RVC 音色转换失败：未生成最终文件")
+    info = media_info(final_path)
+    duration = round(float(info.get("duration") or 0.0), 3)
+    if duration <= 0:
+        raise RuntimeError("RVC 音色转换失败：输出音频无法解码")
+    rms = _wav_rms(final_path)
+    if rms is not None and rms < 1e-4:
+        job.log(f"警告：转换结果音量极低（RMS={rms:.6f}），请检查输入音频或模型")
+    try:
+        rel = _workspace_rel(final_path)
+    except (ValueError, OSError) as exc:  # pragma: no cover - final_path is built under WORKSPACE
+        raise RuntimeError("RVC 音色转换失败：输出路径不在工作区内") from exc
+    job.log(f"转换完成：{rel}（{duration:.2f}s）")
+    job.report(progress=100, stage="RVC 音色转换", message=f"转换完成：{final_path.name}")
+    return {
+        "path": str(final_path.resolve()),
+        "rel": rel,
+        "duration": duration,
+        "label": label,
+        "model_id": model_id,
+        "checkpoint_id": checkpoint_id,
+        "model_label": model_name,
+    }
+
+
+def _validate_preview_params(params: dict) -> None:
+    """Validate explicitly passed preview reference params before any no-op return.
+
+    CONTRACT_V2 §5: every entry point that accepts a path must resolve it inside
+    WORKSPACE.  Even when all checkpoints already have previews (so nothing needs
+    generating), an out-of-workspace / missing / non-audio ``path`` — or an
+    incomplete/broken ``project_id``/``stem_id`` pair — must fail readably instead
+    of silently returning the existing previews.  ``path`` wins over project/stem.
+    """
+    params = params or {}
+    raw_path = params.get("path")
+    if raw_path not in (None, ""):
+        ref_path, ref_rel = resolve_workspace_path(raw_path, label="参考音频")
+        if float(media_info(ref_path).get("duration") or 0.0) <= 0:
+            raise RuntimeError(f"参考音频不是可读取的音频：{ref_path.name}（{ref_rel}）")
+        return
+    pid = params.get("project_id")
+    sid = params.get("stem_id")
+    if not (pid or sid):
+        return
+    if not (pid and sid):
+        raise RuntimeError("预览参数不完整：需要同时提供 project_id 与 stem_id")
+    project = store.get_project(str(pid))
+    if not project:
+        raise RuntimeError(f"项目不存在：{pid}")
+    stem = store.get_stem(project, str(sid))
+    if not stem:
+        raise RuntimeError(f"音轨不存在：{sid}")
+    path = store.stem_path(project, stem)
+    if not path.is_file():
+        raise RuntimeError(f"参考音轨文件已丢失：{stem.get('label') or sid}")
+
+
 def preview_task(job, params: dict) -> dict:
-    """Generate MP3 previews for checkpoints that do not have one (CONTRACT §4)."""
+    """Generate MP3 previews for checkpoints that do not have one (CONTRACT §4 / V2 §5).
+
+    Reference audio priority: ``path`` (v0.2 workspace audio, wins over
+    project/stem) → ``project_id``+``stem_id`` → model ``reference.wav`` → an
+    existing preview clip.  A passed reference is cached as ``reference.wav``
+    when the model has none yet.  Explicitly passed ``path`` / project/stem params
+    are validated *before* the "all previews already exist" no-op return, so an
+    invalid path is always rejected with "路径无效".
+    """
     params = params or {}
     model_id = str(params.get("model_id") or "").strip()
     if not model_id:
@@ -1469,6 +1836,16 @@ def preview_task(job, params: dict) -> dict:
     checkpoints = model.get("checkpoints") or []
     if not checkpoints:
         raise RuntimeError(f"模型“{model['name']}”没有可用的保存点")
+    # Must run before the targets/no-op check (V2-19 follow-up): an invalid path must
+    # never be masked by "all checkpoints already have previews".
+    _validate_preview_params(params)
+
+    # Persist an explicit source the first time previews touch a bare/externally
+    # placed model, so the v0.1 state migration (state_source) never misclassifies
+    # it as "trained" merely because a previews entry now exists (V2-20).
+    entry_now = read_state().get(model_id)
+    if not (isinstance(entry_now, dict) and entry_now.get("source") in ("trained", "imported")):
+        patch_state(model_id, {"name": model["name"], "source": model["source"], "created_at": model["created_at"]})
 
     ck_param = params.get("checkpoint_ids")
     if ck_param is None:
@@ -1506,9 +1883,9 @@ def preview_task(job, params: dict) -> dict:
     ref_source, ref_kind = resolve_preview_reference(model, params, job)
     job.log(f"试听参考：{ref_source}（来源：{ref_kind}）")
 
-    # A reference supplied by the caller is cached as <model>/reference.wav so
-    # future previews work without picking a stem again.
-    save_ref = ref_kind == "stem" and not (Path(model["dir"]) / "reference.wav").is_file()
+    # A reference supplied by the caller (project stem or v0.2 workspace path) is
+    # cached as <model>/reference.wav so future previews work without picking it again.
+    save_ref = ref_kind in ("stem", "path") and not (Path(model["dir"]) / "reference.wav").is_file()
     generated = make_previews(
         model,
         ref_source,
@@ -1523,10 +1900,325 @@ def preview_task(job, params: dict) -> dict:
     return {"previews": generated}
 
 
+# --------------------------------------------------------------------------- v0.2 model import
+_IMPORT_NAME_MAX = 64
+_IMPORT_MAX_FILES = 10
+_WIN_RESERVED_NAMES = {
+    "CON", "PRN", "AUX", "NUL",
+    *(f"COM{i}" for i in range(1, 10)),
+    *(f"LPT{i}" for i in range(1, 10)),
+}
+_import_lock = threading.RLock()
+
+
+def _derive_import_model_name(first_pth_name: str) -> str:
+    """Default model name from the first ``.pth`` (strip extension and ``_<e>e_<s>s``)."""
+    stem = Path(first_pth_name).stem
+    derived = re.sub(r"_\d+e_\d+s$", "", stem, flags=re.IGNORECASE).strip()
+    derived = re.sub(r"^[.\s]+|[.\s]+$", "", derived)
+    if (
+        not derived
+        or derived[:2].upper() in ("G_", "D_")
+        or derived.upper() in _WIN_RESERVED_NAMES
+        or any(ch in _INVALID_NAME_CHARS or ord(ch) < 32 for ch in derived)
+    ):
+        derived = "导入模型"
+    return derived[: _IMPORT_NAME_MAX].strip(" .") or "导入模型"
+
+
+def _validate_import_model_name(name: object) -> str:
+    """Validate a custom import model name (V2-21: reject, never rewrite, unsafe names).
+
+    Rules mirror training's model-name validation: non-empty, no path separators /
+    illegal characters / control chars, cannot start with "." (``..`` included),
+    cannot start with ``G_``/``D_``, no ``.pth``/``.index`` suffix, no Windows
+    reserved device names, max 64 chars.  Illegal names are rejected with a readable
+    Chinese error so nothing is ever created outside ``rvc_models_dir``.
+    """
+    if name is None:
+        raise RuntimeError("模型名称不能为空")
+    text = str(name).strip()
+    if not text:
+        raise RuntimeError("模型名称不能为空")
+    if len(text) > _IMPORT_NAME_MAX:
+        raise RuntimeError(f"模型名称过长（最多 {_IMPORT_NAME_MAX} 个字符）")
+    if any(ch in _INVALID_NAME_CHARS or ord(ch) < 32 for ch in text):
+        raise RuntimeError('模型名称包含非法字符（不能包含 / \\ : * ? " < > | 等），请更换模型名称')
+    if text in (".", "..") or text.startswith("."):
+        raise RuntimeError("模型名称不能以 . 开头，请更换模型名称")
+    if text[:2].upper() in ("G_", "D_"):
+        raise RuntimeError("模型名称不能以 G_/D_ 开头，请更换模型名称")
+    if text.lower().endswith((".pth", ".index")):
+        raise RuntimeError("模型名称不能使用 .pth / .index 后缀，请更换模型名称")
+    if text.upper() in _WIN_RESERVED_NAMES:
+        raise RuntimeError(f"模型名称不能使用系统保留名：{text}，请更换模型名称")
+    if _clean_model_id(text) is None:
+        raise RuntimeError(f"模型名称非法：{text}，请更换模型名称")
+    return text
+
+
+def import_model_task(job, params: dict) -> dict:
+    """Import user-supplied RVC model files into ``rvc_models_dir`` (CONTRACT_V2 §5 / §6.5).
+
+    ``params = {paths: [pth...], index_path?, name?, reference_path?, auto_preview?}``
+
+    * every path (pth / index / reference) must resolve inside ``WORKSPACE``;
+    * every ``.pth`` must be a real RVC inference checkpoint
+      (:func:`is_valid_checkpoint_file`); ``G_*`` / ``D_*`` training-resume files
+      are rejected with an explicit message;
+    * the model name defaults to the first pth stem (``_<e>e_<s>s`` stripped); a custom
+      name is validated and unsafe names (path separators / ``..`` / leading ``.`` /
+      ``G_``/``D_`` prefix / Windows reserved names / too long) are rejected readably;
+      an existing model directory *or* state entry is never overwritten ("模型已存在");
+    * files are copied by original name into a staging directory (duplicate pth names
+      get ``_2`` …), optional ``.index`` keeps its file name, optional reference audio
+      becomes a 12 s mono ``reference.wav``; the staging dir is atomically renamed to
+      ``rvc_models_dir/<id>`` only when complete (a failed import leaves nothing);
+    * writes ``rvc_state.json`` with ``source="imported"``.  When a reference audio is
+      supplied, previews are generated for all checkpoints by default (CONTRACT_V2
+      §6.5, lead ruling A); pass ``auto_preview: false`` to keep the import
+      lightweight and chain ``preview_checkpoints {model_id, path}`` (or without
+      ``path`` → the copied ``reference.wav``) afterwards.  Without a reference
+      audio no inference runs and ``previews`` is empty.  Because auto previews run
+      Applio on MPS, this task is registered in ``jobs.HEAVY_TASKS`` (lead) so it
+      never runs concurrently with train/convert/separate; a preview failure never
+      rolls back the imported model and is reported as ``preview_error``.
+
+    Returns ``{"model_id", "name", "checkpoints": [{"id", "label", "filename", ...}],
+    "index_rel", "source", "previews"}`` (``previews`` lists auto-generated previews;
+    ``preview_error`` only when auto-preview generation failed).
+
+    Note: the RVC environment (``rvc_dir`` / ``rvc_models_dir``) is required even for
+    a pth-only import because models are stored under ``rvc_models_dir``.  Sample
+    rate / f0 are recorded as the RVC defaults (40000 / rmvpe); user pths may be
+    32k/48k models — inference still uses the pth's own config, only the metadata
+    shown in the UI is the default.
+    """
+    params = params or {}
+    job.report(progress=2, stage="导入模型", message="校验模型文件")
+    raw_paths = params.get("paths")
+    if isinstance(raw_paths, (str, os.PathLike)):
+        raw_paths = [raw_paths]
+    if not isinstance(raw_paths, list) or not raw_paths:
+        raise RuntimeError("请选择至少 1 个 .pth 模型文件")
+    if len(raw_paths) > _IMPORT_MAX_FILES:
+        raise RuntimeError(f"一次最多导入 {_IMPORT_MAX_FILES} 个模型文件（当前 {len(raw_paths)} 个）")
+
+    pth_sources: list[tuple[Path, str]] = []
+    seen: set[str] = set()
+    for i, raw in enumerate(raw_paths):
+        resolved, rel = resolve_workspace_path(raw, label="模型文件")
+        if resolved.suffix.lower() != ".pth":
+            raise RuntimeError(f"模型文件必须是 .pth 格式：{resolved.name}（第 {i + 1} 个文件）")
+        # Case-insensitive (Windows/macOS filesystems): g_*/d_* are resume files too (V2-21).
+        if resolved.name[:2].upper() in ("G_", "D_"):
+            raise RuntimeError(
+                f"{resolved.name} 是训练断点文件（G_/D_），不是推理模型，请选择推理保存点导入"
+            )
+        if not is_valid_checkpoint_file(resolved):
+            raise RuntimeError(
+                f"不是有效的 RVC 模型文件（.pth）：{resolved.name}（文件过小、已损坏或不是 RVC 推理模型）"
+            )
+        key = str(resolved)
+        if key in seen:
+            continue
+        seen.add(key)
+        pth_sources.append((resolved, rel))
+    if not pth_sources:
+        raise RuntimeError("请选择至少 1 个 .pth 模型文件")
+    if len(pth_sources) > _IMPORT_MAX_FILES:
+        raise RuntimeError(f"一次最多导入 {_IMPORT_MAX_FILES} 个模型文件（去重后 {len(pth_sources)} 个）")
+
+    index_src: Path | None = None
+    idx_rel = ""
+    raw_index = params.get("index_path")
+    if raw_index not in (None, ""):
+        index_src, idx_rel = resolve_workspace_path(raw_index, label="索引文件")
+        if index_src.suffix.lower() != ".index":
+            raise RuntimeError(f"索引文件必须是 .index 格式：{index_src.name}")
+        if index_src.stat().st_size <= 0:
+            raise RuntimeError(f"索引文件为空：{index_src.name}")
+
+    ref_src: Path | None = None
+    raw_ref = params.get("reference_path")
+    if raw_ref not in (None, ""):
+        ref_src, ref_rel = resolve_workspace_path(raw_ref, label="参考音频")
+        if float(media_info(ref_src).get("duration") or 0.0) <= 0:
+            raise RuntimeError(f"参考音频不是可读取的音频：{ref_src.name}（{ref_rel}）")
+
+    # v0.2 lead ruling (A): when a reference audio is supplied, previews are generated
+    # for every checkpoint by default (CONTRACT_V2 §6.5); pass auto_preview:false to
+    # keep the import lightweight and chain preview_checkpoints {model_id, path}
+    # afterwards.  Without a reference there is nothing to auto-generate.  The task is
+    # registered in jobs.HEAVY_TASKS (lead) because auto previews run Applio MPS.
+    raw_auto = params.get("auto_preview", None)
+    if raw_auto is None:
+        auto_preview = ref_src is not None
+    elif isinstance(raw_auto, str):
+        auto_preview = raw_auto.strip().lower() in ("1", "true", "yes", "on")
+    else:
+        auto_preview = bool(raw_auto)
+
+    fallback = _derive_import_model_name(pth_sources[0][0].name)
+    raw_name = params.get("name")
+    if raw_name is None or str(raw_name).strip() == "":
+        name = _validate_import_model_name(fallback)
+    else:
+        name = _validate_import_model_name(raw_name)
+
+    # The bridge's delete_model guard (jobs.active_for_model) keys on params["model_id"];
+    # import_model's own param is "name", so publish it for the duration of the import.
+    try:
+        job.params.setdefault("model_id", name)
+    except Exception:
+        pass
+
+    _rvc_dir, _rvc_py, root = require_rvc_env()
+    root.mkdir(parents=True, exist_ok=True)
+    target = root / name
+    staging: Path | None = None
+    committed = False
+    try:
+        with _import_lock:
+            state_entry = read_state().get(name)
+            if target.exists() or isinstance(state_entry, dict):
+                raise RuntimeError(f"模型已存在：{name}，请先删除旧模型或更换名称")
+            staging = root / f".import_{os.getpid()}_{threading.get_ident()}_{datetime.now().strftime('%H%M%S%f')}"
+            try:
+                staging.mkdir(parents=True, exist_ok=False)
+            except FileExistsError as exc:
+                raise RuntimeError("导入进行中，请稍后重试") from exc
+        need_mb = sum(p.stat().st_size for p, _r in pth_sources) / 1048576 + 100
+        ensure_disk_space(root, max(200.0, need_mb), "导入模型")
+        config.ensure_workspace()
+
+        # --- build the complete model directory in staging first (never a half model in place)
+        job.report(progress=8, stage="导入模型", message=f"复制模型文件 → {name}")
+        copied: list[tuple[Path, str, str]] = []
+        for src, rel in pth_sources:
+            dest = _unique_output_path(staging, src.stem, ".pth")  # duplicate names -> _2, _3 …
+            shutil.copy2(src, dest)
+            copied.append((src, rel, dest.name))
+            job.log(f"模型文件：{rel} → {dest.name}（{dest.stat().st_size / 1048576:.1f} MB）")
+        index_filename: str | None = None
+        if index_src is not None:
+            index_dest = staging / index_src.name
+            shutil.copy2(index_src, index_dest)
+            index_filename = index_dest.name
+            job.log(f"索引文件：{idx_rel} → {index_filename}（{index_dest.stat().st_size / 1048576:.1f} MB）")
+        if ref_src is not None:
+            job.report(progress=40, stage="导入模型", message="准备参考音频")
+            # ffmpeg probes the content, so e.g. mp3 bytes with a .wav extension still work.
+            _prepare_reference_audio(ref_src, staging / "reference.wav", 12.0)
+            job.log(f"参考音频：{ref_rel} → reference.wav（12.0s，44.1k mono）")
+
+        # --- atomic publish: staging -> rvc_models_dir/<name> (re-check under lock)
+        with _import_lock:
+            state_entry = read_state().get(name)
+            if target.exists() or isinstance(state_entry, dict):
+                raise RuntimeError(f"模型已存在：{name}，请先删除旧模型或更换名称")
+            try:
+                os.replace(staging, target)
+            except FileExistsError as exc:
+                raise RuntimeError(f"模型已存在：{name}，请先删除旧模型或更换名称") from exc
+            except OSError as exc:
+                # Cross-process race: another import published the same name first.
+                if target.exists():
+                    raise RuntimeError(f"模型已存在：{name}，请先删除旧模型或更换名称") from exc
+                raise RuntimeError(f"导入失败：无法创建模型目录（{exc}）") from exc
+            staging = None
+            committed = True
+
+        imported_from = [rel for _src, rel, _n in copied] + ([idx_rel] if index_src is not None else [])
+        patch_state(
+            name,
+            {
+                "name": name,
+                "source": "imported",
+                "created_at": store.now_iso(),
+                "index_rel": index_filename,
+                "params": {"sample_rate": 40000, "f0_method": "rmvpe", "imported": True},
+                "imported_from": imported_from,
+                "incomplete": False,
+            },
+        )
+        model = get_model(name)
+        if model is None:
+            raise RuntimeError("导入失败：复制后无法扫描到可用的模型保存点")
+        patch_state(name, {"active_checkpoint_id": model["checkpoints"][-1]["id"]})
+        model = get_model(name) or model
+
+        previews: list[dict] = []
+        preview_error: str | None = None
+        if ref_src is not None and auto_preview:
+            job.report(progress=55, stage="导入模型", message="为保存点生成试听")
+            try:
+                previews = make_previews(
+                    model,
+                    target / "reference.wav",
+                    targets=list(model["checkpoints"]),
+                    job=job,
+                    progress_start=60.0,
+                    progress_end=98.0,
+                    save_reference=False,
+                    overwrite_reference=False,
+                )
+            except Exception as exc:  # noqa: BLE001 - the model import itself succeeded
+                preview_error = f"{type(exc).__name__}: {exc}"
+                job.log(f"警告：模型已导入，但自动生成试听失败：{preview_error}（可稍后对保存点补生成试听）")
+        final_model = get_model(name) or model
+        job.log(
+            f"导入完成：{name}（{len(final_model['checkpoints'])} 个保存点，索引：{final_model.get('index_rel') or '无'}，"
+            f"试听：{len(previews)} 个，来源=imported）"
+        )
+        job.report(progress=100, stage="导入模型", message=f"模型“{name}”已导入（{len(final_model['checkpoints'])} 个保存点）")
+        result = {
+            "model_id": name,
+            "name": name,
+            "checkpoints": [
+                {
+                    "id": c["id"],
+                    "label": c["label"],
+                    "filename": c["filename"],
+                    "epoch": c["epoch"],
+                    "step": c["step"],
+                    "preview_rel": c["preview_rel"],
+                    "preview_duration": c["preview_duration"],
+                }
+                for c in final_model["checkpoints"]
+            ],
+            "index_rel": final_model.get("index_rel"),
+            "source": "imported",
+            "previews": previews,
+        }
+        if preview_error:
+            result["preview_error"] = preview_error
+        return result
+    except BaseException:
+        # Roll back: remove staging (if any) and the published dir/state (if committed).
+        if staging is not None:
+            shutil.rmtree(staging, ignore_errors=True)
+        if committed:
+            try:
+                if target.resolve().parent == root.resolve():
+                    shutil.rmtree(target, ignore_errors=True)
+            except OSError:
+                pass
+            try:
+                remove_state_entry(name)
+            except Exception:
+                pass
+        raise
+
 #: Job runner registry consumed by ``bridge.Api``.  ``set_active_checkpoint``
 #: is a synchronous function called directly by the bridge (not a task).
+#: v0.2 CONTRACT_V2 §5 adds ``convert_file`` (standalone tool) and
+#: ``import_model`` (user model import); v0.1 ``convert`` /
+#: ``preview_checkpoints`` keep their behaviour.
 TASKS = {
     "convert": convert_task,
+    "convert_file": convert_file_task,
+    "import_model": import_model_task,
     "preview_checkpoints": preview_task,
 }
 
@@ -1535,11 +2227,13 @@ __all__ = [
     "applio_env",
     "applio_failure",
     "checkpoint_id_for",
+    "convert_file_task",
     "convert_task",
     "delete_model",
     "deps",
     "ensure_disk_space",
     "get_model",
+    "import_model_task",
     "infer_args",
     "is_valid_checkpoint_file",
     "list_models",
@@ -1554,10 +2248,12 @@ __all__ = [
     "remove_state_entry",
     "require_rvc_env",
     "resolve_preview_reference",
+    "resolve_workspace_path",
     "run_applio",
     "run_ffmpeg",
     "rvc_settings",
     "scan_checkpoints",
     "set_active_checkpoint",
     "state_file",
+    "state_source",
 ]

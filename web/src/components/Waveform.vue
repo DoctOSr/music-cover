@@ -25,8 +25,8 @@ const props = withDefaults(
     height: 48,
     interactive: false,
     loading: false,
-    accent: '#8b7dff',
-    accent2: '#22d3ee',
+    accent: '#4da3ff',
+    accent2: '#4da3ff',
     dim: false,
     ariaLabel: '音频波形',
   },
@@ -81,10 +81,6 @@ function draw(): void {
   const baseAlpha = props.dim ? 0.45 : 1
   const progress = clamp(props.progress || 0, 0, 1)
 
-  const grad = ctx.createLinearGradient(0, 0, w, 0)
-  grad.addColorStop(0, props.accent)
-  grad.addColorStop(1, props.accent2)
-
   const offset = (w - (count * step - gap)) / 2
   for (let i = 0; i < count; i++) {
     let sample = 0
@@ -104,13 +100,15 @@ function draw(): void {
     const y = (h - barH) / 2
     const played = !isPlaceholder && (i + 0.5) / count <= progress
     if (isPlaceholder || props.loading) {
-      ctx.fillStyle = `rgba(148, 163, 184, ${0.16 * baseAlpha})`
+      ctx.fillStyle = `rgba(152, 152, 157, ${0.22 * baseAlpha})`
       roundRect(ctx, x, y, barW, barH, 1.5)
     } else if (played) {
-      ctx.fillStyle = grad
+      ctx.fillStyle = props.accent
+      ctx.globalAlpha = props.dim ? 0.6 : 1
       roundRect(ctx, x, y, barW, barH, 1.5)
+      ctx.globalAlpha = 1
     } else {
-      ctx.fillStyle = `rgba(148, 163, 184, ${(props.dim ? 0.2 : 0.34) * baseAlpha})`
+      ctx.fillStyle = props.dim ? 'rgba(110, 110, 115, 0.55)' : 'rgba(140, 140, 146, 0.72)'
       roundRect(ctx, x, y, barW, barH, 1.5)
     }
   }
@@ -241,7 +239,7 @@ watch(
 }
 
 .waveform.interactive:focus-visible {
-  outline: 2px solid #67e8f9;
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 

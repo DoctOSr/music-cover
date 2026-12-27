@@ -36,8 +36,21 @@ KIND_LABELS = {
 }
 
 
+def engines_dir() -> Path:
+    """Where the runtime environments (app-venv / uvr-venv / Applio) live.
+
+    Packaged Electron sets MUSIC_COVER_ENGINES_DIR to <userData>/engines;
+    dev checkouts use <repo>/engines.
+    """
+    env = os.environ.get("MUSIC_COVER_ENGINES_DIR")
+    if env:
+        return Path(env).expanduser().resolve()
+    return APP_DIR / "engines"
+
+
 def ensure_workspace() -> None:
-    for p in (WORKSPACE, PROJECTS_DIR, MODELS_DIR, DATASETS_DIR, UPLOADS_DIR, LOGS_DIR, EXPORTS_DIR):
+    for p in (WORKSPACE, PROJECTS_DIR, MODELS_DIR, DATASETS_DIR, UPLOADS_DIR, LOGS_DIR, EXPORTS_DIR,
+              MODELS_DIR / "uvr", WORKSPACE / "tools"):
         p.mkdir(parents=True, exist_ok=True)
 
 
@@ -65,13 +78,19 @@ def _uvr_candidates() -> list[Path]:
     env = os.environ.get("MUSIC_COVER_UVR_PYTHON")
     if env:
         out.append(Path(env).expanduser())
-    # repo/distribution layout
-    for base in (APP_DIR / "engines" / "uvr-venv", APP_DIR / "engines" / "uvr", APP_DIR.parent / "envs" / "uvr"):
+    # repo/distribution layout (engines dir may be overridden by Electron)
+    for base in (
+        engines_dir() / "uvr-venv",
+        engines_dir() / "uvr",
+        APP_DIR / "engines" / "uvr-venv",
+        APP_DIR / "engines" / "uvr",
+        APP_DIR.parent / "envs" / "uvr",
+    ):
         py = _venv_python(base)
         if py:
             out.append(py)
     # dev layout: ../envs/uvr/bin/python (no nested venv)
-    for base in (APP_DIR.parent / "envs" / "uvr", APP_DIR / "engines" / "uvr-venv"):
+    for base in (APP_DIR.parent / "envs" / "uvr", engines_dir() / "uvr-venv"):
         direct = base / ("Scripts/python.exe" if IS_WIN else "bin/python")
         if direct.is_file():
             out.append(direct)
@@ -85,7 +104,7 @@ def _rvc_dir_candidates() -> list[Path]:
     env = os.environ.get("MUSIC_COVER_RVC_DIR")
     if env:
         out.append(Path(env).expanduser())
-    for base in (APP_DIR / "engines" / "Applio", APP_DIR.parent / "rvc" / "Applio"):
+    for base in (engines_dir() / "Applio", APP_DIR / "engines" / "Applio", APP_DIR.parent / "rvc" / "Applio"):
         out.append(base)
     return out
 
@@ -95,9 +114,10 @@ def _dir_candidates(env_key: str, names: tuple[str, ...]) -> list[Path]:
     env = os.environ.get(env_key)
     if env:
         out.append(Path(env).expanduser())
-    for base in (APP_DIR / "engines", APP_DIR.parent, WORKSPACE):
+    for base in (engines_dir(), APP_DIR / "engines", APP_DIR.parent, WORKSPACE):
         for name in names:
             out.append(base / name)
+            out.append(base / "models" / name)  # e.g. engines/models/rvc
     return out
 
 
@@ -174,7 +194,7 @@ def resolve_settings(settings: dict | None = None) -> dict:
                 resolved["uvr_models_dir"] = str(cand.resolve())
                 break
         else:
-            resolved["uvr_models_dir"] = ""
+            resolved["uvr_models_dir"] = str((MODELS_DIR / "uvr").resolve())
 
     if not resolved.get("rvc_models_dir"):
         for cand in _dir_candidates("MUSIC_COVER_RVC_MODELS", ("models/rvc", "rvc-models")):
@@ -244,4 +264,4 @@ def platform_name() -> str:
 
 
 def app_version() -> str:
-    return "0.1.0"
+    return "0.2.0"

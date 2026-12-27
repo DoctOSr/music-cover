@@ -7,42 +7,51 @@ export const KIND_META: Record<
   instrumental: {
     label: '伴奏',
     short: '伴奏',
-    color: '#60a5fa',
-    color2: '#93c5fd',
+    color: '#98989d',
+    color2: '#98989d',
     desc: 'UVR 分离出的纯伴奏',
   },
   vocals: {
     label: '人声',
     short: '人声',
-    color: '#34d399',
-    color2: '#6ee7b7',
+    color: '#4da3ff',
+    color2: '#4da3ff',
     desc: '干净人声（可按选项去混响/降噪）',
   },
   speaker: {
     label: '说话人',
     short: '说话人',
-    color: '#fbbf24',
-    color2: '#fde68a',
+    color: '#ffb300',
+    color2: '#ffb300',
     desc: '多人声拆分后的单个歌手音轨（非本人片段静音）',
   },
   chorus: {
     label: '合唱/重叠',
     short: '合唱',
-    color: '#e879f9',
-    color2: '#f0abfc',
+    color: '#6ab4ff',
+    color2: '#6ab4ff',
     desc: '多人同时发声的重叠片段',
   },
   converted: {
     label: '转换轨',
     short: '转换',
-    color: '#22d3ee',
-    color2: '#67e8f9',
+    color: '#4cd964',
+    color2: '#4cd964',
     desc: 'RVC 音色转换后的人声',
   },
 }
 
+export const FILE_KIND_META = {
+  label: '音频文件',
+  short: '音频',
+  color: '#98989d',
+  color2: '#98989d',
+  desc: '上传的音频文件',
+}
+
 export function kindMeta(kind: string) {
-  return KIND_META[kind as StemKind] ?? KIND_META.vocals
+  if (kind === 'file') return FILE_KIND_META
+  return (KIND_META as Record<string, (typeof KIND_META)[StemKind]>)[kind] ?? KIND_META.vocals
 }
 
 export function clamp(v: number, min: number, max: number): number {
@@ -158,10 +167,38 @@ export const IMPORT_EXTENSIONS = [
   'ape',
   'mp4',
   'mkv',
+  'mov',
+  'webm',
 ]
 
 export function isSupportedAudioFile(name: string): boolean {
   return IMPORT_EXTENSIONS.includes(extensionOf(name))
+}
+
+/** Native file-picker accept string (audio + ncm + common video containers). */
+export const PICK_ACCEPT = IMPORT_EXTENSIONS.map((e) => `.${e}`).join(',')
+
+export function fileNameOf(path: string | null | undefined): string {
+  if (!path) return ''
+  return String(path).split(/[\\/]/).pop() || String(path)
+}
+
+export function baseNameOf(path: string | null | undefined): string {
+  const name = fileNameOf(path)
+  const m = /\.([A-Za-z0-9]+)$/.exec(name)
+  return m ? name.slice(0, -m[0].length) : name
+}
+
+/** Clean a display name derived from a path/filename: strip save_upload timestamp prefix. */
+export function cleanDisplayName(raw: string | null | undefined): string {
+  const name = fileNameOf(raw || '')
+  return name.replace(/^\d{10,}_/, '') || '未命名音频'
+}
+
+/** Absolute path of a project stem inside the workspace (for reveal / construction). */
+export function stemAbsPath(workspace: string | null | undefined, projectId: string, stem: { rel?: string | null }): string {
+  const base = String(workspace || '').replace(/[\\/]+$/, '')
+  return `${base}/projects/${projectId}/${stem.rel || ''}`
 }
 
 /** Human summary of a project's stems, e.g. 「伴奏 + 人声 + 2 条转换轨」. */
@@ -219,17 +256,10 @@ export function platformLabel(platform?: string): string {
 }
 
 /** Pick a stable gradient for a project card based on name hash. */
+/** Flat muted cover color for a project (Logic-style neutral tiles; no gradients). */
 export function projectGradient(name: string): string {
-  const palettes = [
-    ['#7c6cff', '#22d3ee'],
-    ['#f472b6', '#a855f7'],
-    ['#34d399', '#22d3ee'],
-    ['#fbbf24', '#fb7185'],
-    ['#60a5fa', '#a855f7'],
-    ['#22d3ee', '#818cf8'],
-  ]
+  const palette = ['#3a3d42', '#363b43', '#3d3a40', '#343a3f', '#3c3c3f', '#383b40']
   let h = 0
   for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0
-  const p = palettes[h % palettes.length]
-  return `linear-gradient(135deg, ${p[0]}, ${p[1]})`
+  return palette[h % palette.length]
 }

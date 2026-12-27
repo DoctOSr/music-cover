@@ -1,230 +1,125 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+/**
+ * 设置：运行环境（Python/安装脚本）、引擎状态、缺失依赖一键下载、数据与工作区清理、
+ * 高级路径设置、关于与合规（版本/开源许可/版权/单实例与并发风险）。
+ */
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import JobProgress from '@/components/JobProgress.vue'
+import PageHeader from '@/components/PageHeader.vue'
+import RuntimeSetupCard from '@/components/RuntimeSetupCard.vue'
 import { call } from '@/lib/bridge'
+import { confirmDialog } from '@/lib/confirm'
+import { depsForModule, engineIssues } from '@/lib/derived'
+import { formatBytes, platformLabel } from '@/lib/format'
+import { clearAllAudio } from '@/lib/audio'
+import { stopAudition } from '@/lib/audition'
 import {
-  depsForModule,
-  engineIssues,
-  missingDepTotalMB,
-  rvcPretrainedReady,
-  uvrAuxReady,
-  uvrModelReady,
-} from '@/lib/derived'
-import { formatMB, formatTimeAgo, platformLabel } from '@/lib/format'
-import { app, navigate, refreshState } from '@/lib/store'
+  app,
+  ephemeralProjects,
+  hasBackend,
+  loadRuntime,
+  navigateTo,
+  needsSetup,
+  refreshState,
+  reloadBackend,
+  state,
+} from '@/lib/store'
 import { toast } from '@/lib/toast'
 import { useTaskRunner } from '@/lib/use-task-runner'
-import type { Job } from '@/lib/types'
+import type { AppSettings, DepItem } from '@/lib/types'
 
-const state = computed(() => app.state)
-const engines = computed(() => app.state?.engines)
-const depsList = computed(() => app.state?.deps || [])
-const settings = computed(() => app.state?.settings || {})
-const issues = computed(() => engineIssues(app.state))
-const taskErrors = computed(() => Object.entries(app.state?.task_errors || {}).filter(([, v]) => !!v))
-const totalMB = computed(() => missingDepTotalMB(depsList.value))
-const downloading = computed(() => runner.isBusy.value)
+const refreshing = ref(false)
+const opening = ref(false)
+const cleaningTemp = ref(false)
+const saving = ref(false)
+const advOpen = ref(false)
+const advDirty = ref(false)
 
-const runner = useTaskRunner({
-  task: 'download_deps',
-  onDone(job) {
-    const result = (job.result || {}) as { downloaded?: string[] }
-    const n = Array.isArray(result.downloaded) ? result.downloaded.length : 0
-    if (n > 0) {
-      toast.success(`依赖下载完成，共 ${n} 项`, '已自动重新检测引擎与模型状态；缺失列表已更新')
-    } else {
-      toast.info('下载任务已完成', '没有新增下载项；若仍缺少资源，请展开日志查看原因')
-    }
-  },
-})
-
-const job = computed(() => runner.job.value)
-
-/* ------------------------------------------------------------ engine cards */
-
-interface EngineChip {
-  label: string
-  ok: boolean
+function engineState(key: string): { ok?: boolean; message?: string } | undefined {
+  return (state.value.engines as unknown as Record<string, { ok?: boolean; message?: string } | undefined>)?.[key]
 }
 
-interface EnginePath {
-  label: string
-  value: string
-  placeholder: string
-}
-
-interface EngineCard {
-  key: string
-  icon: string
-  title: string
-  subtitle: string
-  ok: boolean
-  partial: boolean
-  statusText: string
-  statusClass: string
-  message: string
-  chips: EngineChip[]
-  paths: EnginePath[]
-}
-
-function uvrChip(key: string, label: string): EngineChip {
-  return { label, ok: uvrModelReady(app.state, key) }
-}
-
-const uvrCard = computed<EngineCard>(() => {
-  const uvr = engines.value?.uvr
-  const ok = !!uvr?.ok
-  const chips: EngineChip[] = [
-    uvrChip('hq3', 'HQ3'),
-    uvrChip('kim', 'Kim'),
-    uvrChip('karaoke', 'Karaoke'),
-    uvrChip('dereverb', '去混响'),
-    uvrChip('denoise', '降噪'),
-    { label: '索引文件', ok: uvrAuxReady(app.state) },
+const engineCards = computed(() => {
+  const e = state.value.engines as unknown as Record<string, { ok?: boolean; message?: string } | undefined> | undefined
+  const diarDeps = depsForModule(state.value, 'diarization')
+  const ff = e?.ffmpeg
+  return [
+    {
+      key: 'uvr',
+      name: 'UVR 人声分离',
+      icon: 'separate',
+      desc: 'HQ3 / Kim / Karaoke 分离模型 · 去混响 · 降噪',
+      ok: e?.uvr ? !!e.uvr.ok : false,
+      message: e?.uvr?.message || '',
+      deps: depsForModule(state.value, 'uvr'),
+      optional: false,
+    },
+    {
+      key: 'rvc',
+      name: 'RVC 音色转换 / 训练',
+      icon: 'rvc',
+      desc: 'Applio · ContentVec · rmvpe / fcpe · 40k 预训练',
+      ok: e?.rvc ? !!e.rvc.ok : false,
+      message: e?.rvc?.message || '',
+      deps: depsForModule(state.value, 'rvc'),
+      optional: false,
+    },
+    {
+      key: 'diarization',
+      name: '多人声分轨',
+      icon: 'layers',
+      desc: 'sherpa-onnx 离线说话人分离 · 重叠段检测',
+      ok: (e?.diarization ? !!e.diarization.ok : false) && diarDeps.length === 0,
+      message: e?.diarization?.message || (diarDeps.length ? '缺少多人声离线模型' : ''),
+      deps: diarDeps,
+      optional: true,
+    },
+    {
+      key: 'ffmpeg',
+      name: 'FFmpeg 音频工具',
+      icon: 'waveform',
+      desc: 'MP3 导出 · 视频音轨提取 · 音频转码',
+      ok: ff ? !!ff.ok : false,
+      message: ff?.message || (ff ? '' : '未返回 FFmpeg 状态；若导出 MP3 失败请检查本机 FFmpeg'),
+      deps: [] as DepItem[],
+      optional: true,
+    },
   ]
-  const missing = chips.filter((c) => !c.ok).length
-  return {
-    key: 'uvr',
-    icon: 'waveform',
-    title: 'UVR · 人声分离',
-    subtitle: '把原曲拆成伴奏与干净人声',
-    ok,
-    partial: ok && missing > 0,
-    statusText: !ok ? '未就绪' : missing > 0 ? `部分就绪（缺 ${missing} 项）` : '就绪',
-    statusClass: !ok ? 'badge-danger' : missing > 0 ? 'badge-warn' : 'badge-ok',
-    message: uvr?.message || (ok ? '' : '未找到 UVR 环境（需要安装 audio-separator）'),
-    chips,
-    paths: [
-      { label: 'UVR Python', value: uvr?.python || '', placeholder: '未检测到 UVR Python 环境' },
-      { label: 'UVR 模型目录', value: settings.value.uvr_models_dir || '', placeholder: '未设置 UVR 模型目录' },
-    ],
-  }
 })
 
-const rvcCard = computed<EngineCard>(() => {
-  const rvc = engines.value?.rvc
-  const ok = !!rvc?.ok
-  const keys: Array<[string, string]> = [
-    ['contentvec', 'ContentVec'],
-    ['rmvpe', 'RMVPE'],
-    ['fcpe', 'FCPE'],
-    ['swift', 'Swift'],
-    ['f0G40k', 'f0G40k'],
-    ['f0D40k', 'f0D40k'],
-  ]
-  const chips = keys.map(([k, label]) => ({ label, ok: rvcPretrainedReady(app.state, k) }))
-  const missing = chips.filter((c) => !c.ok).length
-  return {
-    key: 'rvc',
-    icon: 'rvc',
-    title: 'RVC · 音色转换 / 训练',
-    subtitle: 'Applio 推理与训练引擎',
-    ok,
-    partial: ok && missing > 0,
-    statusText: !ok ? '未就绪' : missing > 0 ? `部分就绪（缺 ${missing} 项）` : '就绪',
-    statusClass: !ok ? 'badge-danger' : missing > 0 ? 'badge-warn' : 'badge-ok',
-    message: rvc?.message || (ok ? '' : '未找到 RVC（Applio）环境'),
-    chips,
-    paths: [
-      { label: 'Applio 目录', value: rvc?.dir || '', placeholder: '未检测到 Applio 目录' },
-      { label: 'RVC Python', value: rvc?.python || '', placeholder: '未检测到 RVC Python 环境' },
-      { label: 'RVC 模型目录', value: settings.value.rvc_models_dir || '', placeholder: '未设置 RVC 模型目录' },
-    ],
-  }
-})
+const deps = computed<DepItem[]>(() => state.value.deps || [])
+const depsSizeMB = computed(() => deps.value.reduce((s, d) => s + (Number(d.size_mb) || 0), 0))
+const tempCount = computed(() => ephemeralProjects.value.length)
+const issues = computed(() => engineIssues(state.value))
 
-const diarCard = computed<EngineCard>(() => {
-  const d = engines.value?.diarization
-  const ok = !!d?.ok
-  const depCount = depsForModule(app.state, 'diarization').length
-  const chips: EngineChip[] = [
-    { label: 'sherpa-onnx 运行时', ok },
-    { label: '离线说话人模型', ok: ok && depCount === 0 },
-  ]
-  const full = ok && depCount === 0
-  return {
-    key: 'diarization',
-    icon: 'users',
-    title: '多人声分轨',
-    subtitle: '离线说话人分离（sherpa-onnx）',
-    ok: full,
-    partial: ok && depCount > 0,
-    statusText: !ok ? '不可用' : depCount > 0 ? '模型待下载' : '就绪',
-    statusClass: !full ? (ok ? 'badge-warn' : 'badge-warn') : 'badge-ok',
-    message:
-      d?.message ||
-      (!ok
-        ? '未安装 sherpa-onnx，多人声分轨不可用（仍可正常按单人声分离）'
-        : depCount > 0
-          ? '缺少离线说话人模型，可一键下载'
-          : ''),
-    chips,
-    paths: [],
-  }
-})
-
-const ffmpegCard = computed<EngineCard>(() => {
-  const path = settings.value.ffmpeg || ''
-  const ok = !!path
-  return {
-    key: 'ffmpeg',
-    icon: 'movie',
-    title: 'FFmpeg',
-    subtitle: '音频解码 / 转码 / MP3 导出',
-    ok,
-    partial: false,
-    statusText: ok ? '就绪' : '未检测到',
-    statusClass: ok ? 'badge-ok' : 'badge-warn',
-    message: ok ? '' : '未检测到 ffmpeg；WAV 导出不受影响，MP3 导出与部分音频处理可能不可用',
-    chips: [],
-    paths: [{ label: 'FFmpeg 路径', value: path, placeholder: '未检测到 ffmpeg（可安装后刷新，或在高级设置中指定）' }],
-  }
-})
-
-const cards = computed<EngineCard[]>(() => [uvrCard.value, rvcCard.value, diarCard.value, ffmpegCard.value])
-
-const engineMissing = computed(() => {
-  const uvrOk = !!engines.value?.uvr?.ok
-  const rvcOk = !!engines.value?.rvc?.ok
-  return { uvr: !uvrOk, rvc: !rvcOk }
-})
-
-/* ------------------------------------------------------------ actions */
-
-const refreshing = computed(() => app.refreshing)
+/* ------------------------------------------------------------ refresh / workspace */
 
 async function onRefresh(): Promise<void> {
   if (refreshing.value) return
-  const s = await refreshState({ toastOnError: true })
-  if (s) toast.success('已重新检测引擎与模型状态')
+  refreshing.value = true
+  try {
+    await loadRuntime()
+    const ok = await reloadBackend({ silent: true })
+    if (ok) toast.success('已刷新运行环境与引擎状态')
+  } finally {
+    refreshing.value = false
+  }
 }
 
-const openingWorkspace = ref(false)
 async function onOpenWorkspace(): Promise<void> {
-  if (openingWorkspace.value) return
-  openingWorkspace.value = true
+  if (opening.value) return
+  opening.value = true
   try {
     await call('open_workspace')
-    toast.success('已打开工作区文件夹', state.value?.workspace || '')
   } catch {
     /* call() already toasted */
   } finally {
-    openingWorkspace.value = false
+    opening.value = false
   }
 }
 
-function onDownload(): void {
-  if (downloading.value) return
-  if (!depsList.value.length) {
-    toast.info('没有缺失的依赖需要下载')
-    return
-  }
-  void runner.submit({})
-}
-
-async function copyText(text: string, what = '路径'): Promise<void> {
-  if (!text) return
+async function copyText(text: string, what: string): Promise<void> {
   try {
     await navigator.clipboard.writeText(text)
     toast.success(`已复制${what}`)
@@ -233,61 +128,129 @@ async function copyText(text: string, what = '路径'): Promise<void> {
   }
 }
 
-/* ------------------------------------------------------------ path settings */
+/* ------------------------------------------------------------ deps download */
 
-const SETTING_FIELDS: Array<{ key: string; label: string; hint: string; placeholder: string }> = [
-  { key: 'uvr_python', label: 'UVR Python', hint: 'audio-separator 所在虚拟环境的 python 可执行文件', placeholder: '留空 = 自动探测（例如 ../envs/uvr/bin/python）' },
-  { key: 'rvc_dir', label: 'RVC（Applio）目录', hint: '包含 core.py 与 rvc/ 的 Applio 根目录', placeholder: '留空 = 自动探测（例如 ../rvc/Applio）' },
-  { key: 'rvc_python', label: 'RVC Python', hint: 'Applio 使用的 python 可执行文件', placeholder: '留空 = 自动探测（Applio/.venv/bin/python）' },
-  { key: 'uvr_models_dir', label: 'UVR 模型目录', hint: '存放 UVR 分离 / 去混响 / 降噪模型与索引 json', placeholder: '留空 = 自动探测（例如 ../models/uvr）' },
-  { key: 'rvc_models_dir', label: 'RVC 模型目录', hint: '每个子目录一个音色模型（目录名即模型名）', placeholder: '留空 = 默认工作区 models/rvc' },
-  { key: 'ffmpeg', label: 'FFmpeg 路径', hint: 'ffmpeg 可执行文件；留空时自动在 PATH 中查找', placeholder: '留空 = 自动查找（例如 /opt/homebrew/bin/ffmpeg）' },
+const depsRunner = useTaskRunner({
+  task: 'download_deps',
+  autoRefreshMs: 2500,
+  onDone() {
+    toast.success('缺失依赖下载完成', '已重新检测引擎状态，可继续分离 / 转换 / 训练')
+  },
+})
+const depsJob = computed(() => depsRunner.job.value)
+const downloading = computed(() => depsRunner.isBusy.value)
+const canDownload = computed(() => hasBackend.value && !needsSetup.value && deps.value.length > 0 && !downloading.value)
+
+async function onDownloadDeps(): Promise<void> {
+  if (!canDownload.value) return
+  if (downloading.value) return
+  await depsRunner.submit({})
+}
+
+function depModuleLabel(d: DepItem): string {
+  const mod = String(d.module || '')
+  if (mod === 'uvr') return 'UVR'
+  if (mod === 'rvc') return 'RVC'
+  if (mod === 'diarization') return '多人声'
+  if (mod === 'ffmpeg') return 'FFmpeg'
+  return mod || '资源'
+}
+
+/* ------------------------------------------------------------ data cleanup */
+
+async function onCleanupTemp(): Promise<void> {
+  if (cleaningTemp.value || !hasBackend.value) return
+  if (!tempCount.value) {
+    toast.info('没有需要清理的临时工具项目')
+    return
+  }
+  const ok = await confirmDialog({
+    title: `清理全部 ${tempCount.value} 个临时工具项目？`,
+    message: '将删除独立工具页产生的临时项目及其音频文件（正在运行任务的临时项目会被跳过）。\n\n正式项目、模型、工具转换结果与已导出文件不受影响。',
+    confirmText: '清理临时项目',
+    danger: true,
+  })
+  if (!ok) return
+  cleaningTemp.value = true
+  stopAudition()
+  try {
+    const res = await call<{ deleted?: number }>('cleanup_tool_projects')
+    const n = Number(res?.deleted) || 0
+    await refreshState({ silent: true, force: true })
+    toast.success(n > 0 ? `已清理 ${n} 个临时项目` : '没有可清理的临时项目', n > 0 ? '工作区中对应临时项目目录已删除' : '可能仍有任务在运行，请稍后再试')
+  } catch {
+    /* call() already toasted */
+  } finally {
+    cleaningTemp.value = false
+  }
+}
+
+function onClearAudioCache(): void {
+  stopAudition()
+  clearAllAudio()
+  toast.success('已清理音频预览缓存', '仅释放内存中的解码/波形缓存，不会删除任何磁盘文件')
+}
+
+/* ------------------------------------------------------------ advanced paths */
+
+const PATH_FIELDS: Array<{ key: keyof AppSettings; label: string; hint: string; placeholder: string }> = [
+  { key: 'uvr_python', label: 'UVR Python 解释器', hint: 'UVR 分离使用的 Python（含 audio-separator）', placeholder: '留空自动探测，如 envs/uvr/bin/python' },
+  { key: 'rvc_dir', label: 'Applio (RVC) 目录', hint: 'RVC 推理/训练引擎所在目录', placeholder: '留空自动探测，如 rvc/Applio' },
+  { key: 'rvc_python', label: 'RVC Python 解释器', hint: 'RVC 使用的 Python 解释器', placeholder: '留空自动探测（通常位于 rvc_dir 内）' },
+  { key: 'uvr_models_dir', label: 'UVR 模型目录', hint: '存放 UVR 分离 / 去混响 / 降噪模型', placeholder: '留空使用默认 engines 下模型目录' },
+  { key: 'rvc_models_dir', label: 'RVC 音色库目录', hint: '训练/导入的模型保存在此处；修改后已有模型不会自动迁移', placeholder: '留空使用默认 workspace 下模型目录' },
+  { key: 'ffmpeg', label: 'FFmpeg 可执行文件', hint: '用于 MP3 导出、视频音轨提取与转码', placeholder: '留空自动探测（PATH 或 engines 内 ffmpeg）' },
 ]
 
-const advOpen = ref(false)
-const dirty = ref(false)
-const saving = ref(false)
-const advForm = reactive<Record<string, string>>({
-  uvr_python: '',
-  rvc_dir: '',
-  rvc_python: '',
-  uvr_models_dir: '',
-  rvc_models_dir: '',
-  ffmpeg: '',
-})
+const advForm = reactive<Record<string, string>>({})
+const advOriginal = ref<Record<string, string>>({})
 
-function syncAdvForm(): void {
-  const s = settings.value
-  for (const f of SETTING_FIELDS) {
-    advForm[f.key] = typeof s[f.key] === 'string' ? (s[f.key] as string) : ''
-  }
-  dirty.value = false
+function currentSettings(): Record<string, string> {
+  const s = state.value.settings || {}
+  const out: Record<string, string> = {}
+  for (const f of PATH_FIELDS) out[f.key as string] = String(s[f.key] || '')
+  return out
+}
+
+function syncAdv(): void {
+  const cur = currentSettings()
+  for (const f of PATH_FIELDS) advForm[f.key as string] = cur[f.key as string] || ''
+  advOriginal.value = { ...cur }
+  advDirty.value = false
 }
 
 watch(
-  settings,
+  () => state.value.settings,
   () => {
-    if (!dirty.value) syncAdvForm()
+    if (!advDirty.value) syncAdv()
   },
   { immediate: true, deep: true },
 )
 
-function markDirty(): void {
-  dirty.value = true
+watch(
+  advForm,
+  () => {
+    advDirty.value = PATH_FIELDS.some((f) => (advForm[f.key as string] || '') !== (advOriginal.value[f.key as string] || ''))
+  },
+  { deep: true },
+)
+
+function buildPatch(): Record<string, string> {
+  const patch: Record<string, string> = {}
+  for (const f of PATH_FIELDS) patch[f.key as string] = (advForm[f.key as string] || '').trim()
+  return patch
 }
 
-async function saveAdv(reset = false): Promise<void> {
-  if (saving.value || refreshing.value) return
+async function savePaths(reset = false): Promise<void> {
+  if (saving.value) return
   saving.value = true
   try {
-    const patch: Record<string, string> = {}
-    for (const f of SETTING_FIELDS) {
-      patch[f.key] = reset ? '' : String(advForm[f.key] || '').trim()
-    }
+    const patch = reset ? Object.fromEntries(PATH_FIELDS.map((f) => [f.key as string, ''])) : buildPatch()
     await call('save_settings', patch)
+    await loadRuntime()
     await refreshState({ silent: true, force: true })
-    syncAdvForm()
-    toast.success(reset ? '已清空路径设置并恢复自动探测' : '设置已保存，并已重新检测引擎状态')
+    syncAdv()
+    toast.success(reset ? '已清空路径设置并恢复自动探测' : '路径设置已保存，并已重新检测引擎状态')
   } catch {
     /* call() already toasted */
   } finally {
@@ -295,424 +258,369 @@ async function saveAdv(reset = false): Promise<void> {
   }
 }
 
-/* ------------------------------------------------------------ footer facts */
+/* ------------------------------------------------------------ about */
 
-const platformText = computed(() => platformLabel(state.value?.platform))
-const versionText = computed(() => state.value?.version || '0.1.0')
-const adoptedTasks = computed(() => state.value?.tasks || [])
-const mock = computed(() => app.mock)
+const versionText = computed(() => state.value.version || '0.2.0')
+const modeText = computed(() => (app.mock ? '浏览器 Mock 演示模式（非真实后端）' : 'Electron 桌面应用'))
+const platformText = computed(() => platformLabel(state.value.platform || app.platform))
+const versionsText = computed(() => {
+  const v = app.versions
+  if (!v) return ''
+  return [v.app ? `App ${v.app}` : '', v.electron ? `Electron ${v.electron}` : '', v.chrome ? `Chrome ${v.chrome}` : '', v.node ? `Node ${v.node}` : '']
+    .filter(Boolean)
+    .join(' · ')
+})
+const adoptedTasks = computed(() => state.value.tasks || [])
+const taskErrorEntries = computed(() => Object.entries(state.value.task_errors || {}).filter(([, v]) => !!v))
 
 const OPEN_SOURCE = [
   'Applio（RVC 推理与训练，MIT）',
-  'audio-separator / UVR 模型',
-  'sherpa-onnx（离线说话人分离）',
-  'ncmdump / FFmpeg',
-  'pywebview',
-  'Vue 3 · Vite · TypeScript',
+  'audio-separator / UVR 分离与去混响、降噪模型',
+  'sherpa-onnx（离线多人声说话人分离）',
+  'ncmdump（.ncm 解密）· FFmpeg（转码/导出）',
+  'Vue 3 · Vite · Electron（界面与桌面壳）',
 ]
 
 onMounted(() => {
-  syncAdvForm()
-  void runner.resume()
+  void loadRuntime()
+  void depsRunner.resume()
+  syncAdv()
+})
+
+onBeforeUnmount(() => {
+  /* runner cleans itself */
 })
 </script>
 
 <template>
-  <div class="settings-page">
-    <!-- task errors -->
-    <div v-if="taskErrors.length || engines?.error" class="callout danger">
-      <AppIcon name="alert" :size="16" class="callout-icon" />
-      <div class="callout-body">
-        <div class="callout-title">部分后端模块加载失败，相关功能可能不可用</div>
-        <div v-if="engines?.error" class="err-line"><b>引擎检测：</b>{{ engines.error }}</div>
-        <div v-for="[mod, err] in taskErrors" :key="mod" class="err-line">
-          <b>{{ mod }}：</b><span class="mono">{{ err }}</span>
-        </div>
-        <div class="err-hint">通常是缺少 Python 依赖、模块文件未落盘或路径不正确。请检查安装是否完整，或查看 docs/INSTALL.md。</div>
-      </div>
-    </div>
-
-    <!-- header actions -->
-    <div class="settings-top">
-      <div class="row-wrap">
+  <div class="page-stack settings-page">
+    <PageHeader
+      eyebrow="SETTINGS · 系统"
+      title="设置"
+      desc="运行环境安装/修复、引擎与依赖状态、数据与工作区清理、高级路径设置，以及版本与合规说明。"
+      back-label="返回首页"
+      @back="navigateTo('home')"
+    >
+      <template #actions>
         <button type="button" class="btn" :disabled="refreshing" @click="onRefresh">
           <span v-if="refreshing" class="spinner" />
-          <AppIcon v-else name="refresh" :size="15" />
-          {{ refreshing ? '正在检测引擎…' : '刷新引擎检测' }}
+          <AppIcon v-else name="refresh" :size="14" /> {{ refreshing ? '检测中…' : '刷新检测' }}
         </button>
-        <button type="button" class="btn" :disabled="openingWorkspace" @click="onOpenWorkspace">
-          <span v-if="openingWorkspace" class="spinner" />
-          <AppIcon v-else name="folderOpen" :size="15" />
-          打开工作目录
+        <button type="button" class="btn" :disabled="opening || !hasBackend" @click="onOpenWorkspace">
+          <span v-if="opening" class="spinner" />
+          <AppIcon v-else name="folderOpen" :size="14" /> 打开工作区
         </button>
-      </div>
-      <div v-if="app.lastRefreshAt" class="top-meta">
-        <AppIcon name="clock" :size="12" /> 上次检测：{{ formatTimeAgo(new Date(app.lastRefreshAt).toISOString()) }}
-        <span v-if="refreshing" class="text-accent">· 检测中，首次探测可能需要 10–30 秒</span>
+      </template>
+    </PageHeader>
+
+    <!-- runtime setup -->
+    <RuntimeSetupCard variant="settings" />
+
+    <!-- issue summary -->
+    <div v-if="issues.length || taskErrorEntries.length" class="callout warn">
+      <AppIcon name="alert" :size="16" class="callout-icon" />
+      <div class="callout-body">
+        <div class="callout-title">检测到 {{ issues.length + taskErrorEntries.length }} 项需要处理</div>
+        <div v-for="i in issues" :key="i.key" class="issue-line">· {{ i.label }}：{{ i.detail }}</div>
+        <div v-for="[k, v] in taskErrorEntries" :key="k" class="issue-line">· {{ k }}：{{ v }}</div>
+        <div style="margin-top: 4px; font-size: 11.5px; color: var(--muted)">部分功能可能不可用；可按下方提示补齐依赖或修正路径后刷新检测。</div>
       </div>
     </div>
 
-    <!-- engine cards -->
-    <section class="engine-grid">
-      <article v-for="c in cards" :key="c.key" class="engine-card card" :class="{ ok: c.ok && !c.partial, warn: !c.ok || c.partial }">
-        <div class="ec-head">
-          <div class="ec-icon" :class="{ ok: c.ok && !c.partial }">
-            <AppIcon :name="c.icon" :size="20" />
-          </div>
-          <div class="ec-title-wrap">
-            <div class="ec-title">{{ c.title }}</div>
-            <div class="ec-sub">{{ c.subtitle }}</div>
-          </div>
-          <span class="badge" :class="c.statusClass">
-            <span class="dot" :class="c.ok && !c.partial ? 'dot-ok' : c.ok ? 'dot-warn' : 'dot-danger'" />
-            {{ c.statusText }}
-          </span>
-        </div>
-        <div v-if="c.message" class="ec-msg" :class="{ bad: !c.ok }">
-          <AppIcon name="info" :size="13" /> {{ c.message }}
-        </div>
-        <div v-if="c.chips.length" class="ec-chips">
-          <span v-for="chip in c.chips" :key="chip.label" class="ec-chip" :class="{ ok: chip.ok }" :title="chip.ok ? `${chip.label} 已就绪` : `${chip.label} 缺失`">
-            <span class="dot" :class="chip.ok ? 'dot-ok' : 'dot-idle'" /> {{ chip.label }}
-          </span>
-        </div>
-        <div v-if="c.paths.length" class="ec-paths">
-          <div v-for="p in c.paths" :key="p.label" class="ec-path">
-            <div class="ec-path-label">{{ p.label }}</div>
-            <div class="path-box">
-              <div class="path-text" :class="{ empty: !p.value }">{{ p.value || p.placeholder }}</div>
-              <button
-                v-if="p.value"
-                type="button"
-                class="icon-btn btn-sm"
-                :aria-label="`复制 ${p.label}`"
-                title="复制路径"
-                @click="copyText(p.value, p.label)"
-              >
-                <AppIcon name="copy" :size="12" />
-              </button>
-            </div>
-          </div>
-        </div>
-      </article>
-    </section>
-
-    <!-- deps -->
-    <section class="card card-pad deps-card">
-      <div class="section-head">
+    <!-- engines -->
+    <section class="card card-pad">
+      <div class="page-section-head">
         <div>
-          <div class="eyebrow">DEPENDENCIES · 模型与资源</div>
-          <div class="panel-title">
-            <AppIcon name="download" :size="17" />
-            {{ depsList.length ? `缺失依赖（${depsList.length} 项）` : '依赖检查' }}
-            <span v-if="depsList.length" class="count">约 {{ formatMB(totalMB) }}</span>
-          </div>
+          <div class="eyebrow">ENGINES · 引擎状态</div>
+          <div class="page-section-title"><AppIcon name="cpu" :size="16" /> 本地引擎</div>
         </div>
-        <div class="row-wrap">
-          <button
-            v-if="depsList.length"
-            type="button"
-            class="btn btn-primary"
-            :disabled="downloading || refreshing"
-            :title="downloading ? '正在下载依赖…' : '一键下载全部缺失的模型与资源'"
-            @click="onDownload"
-          >
-            <span v-if="downloading" class="spinner" />
-            <AppIcon v-else name="download" :size="15" />
-            {{ downloading ? '正在下载…' : `一键下载全部（${depsList.length} 项）` }}
-          </button>
-          <span v-else class="badge badge-ok"><AppIcon name="check" :size="12" /> 全部就绪</span>
+        <span class="page-section-sub">检测结果来自本地后端；缺失项可在下方「缺失依赖」一键下载</span>
+      </div>
+      <div class="engine-grid">
+        <div v-for="e in engineCards" :key="e.key" class="engine-card" :class="{ ok: e.ok, optional: e.optional }">
+          <div class="ec-head">
+            <span class="ec-icon" :class="{ ok: e.ok }"><AppIcon :name="e.icon" :size="18" /></span>
+            <div class="ec-title-wrap">
+              <div class="ec-name">{{ e.name }}<span v-if="e.optional" class="ec-opt">可选</span></div>
+              <div class="ec-desc">{{ e.desc }}</div>
+            </div>
+            <span class="badge" :class="e.ok ? 'badge-ok' : e.optional ? 'badge-warn' : 'badge-danger'">
+              <span class="dot" :class="e.ok ? 'dot-ok' : e.optional ? 'dot-warn' : 'dot-danger'" />
+              {{ e.ok ? '就绪' : e.optional ? '未就绪（可选）' : '未就绪' }}
+            </span>
+          </div>
+          <div v-if="!e.ok || e.deps.length" class="ec-body">
+            <div v-if="e.message" class="ec-msg">{{ e.message }}</div>
+            <div v-if="e.deps.length" class="ec-deps">
+              <span class="ec-deps-label">缺少 {{ e.deps.length }} 项：</span>
+              <span v-for="d in e.deps" :key="d.id" class="badge badge-warn">{{ d.label || d.filename || d.id }}</span>
+            </div>
+            <div v-if="e.optional && !e.message && !e.deps.length" class="ec-msg">该引擎为可选能力；缺失时仅相关功能不可用（不影响基础分离/转换）。</div>
+          </div>
         </div>
       </div>
+      <div v-if="!hasBackend" class="callout warn" style="margin-top: 2px">
+        <AppIcon name="alert" :size="15" class="callout-icon" />
+        <div class="callout-body">本地后端未连接，暂时无法获取引擎状态；请先修复运行环境或重试连接。</div>
+      </div>
+    </section>
 
-      <template v-if="depsList.length">
-        <div class="deps-list">
-          <div v-for="d in depsList" :key="d.id" class="dep-row">
-            <div class="dep-icon"><AppIcon name="download" :size="14" /></div>
-            <div class="dep-main">
-              <div class="dep-label">{{ d.label || d.id }}</div>
-              <div class="dep-id mono">{{ d.id }}{{ d.filename ? ` · ${d.filename}` : '' }}</div>
-            </div>
-            <span class="badge badge-neutral dep-mod">{{ d.module || 'other' }}</span>
-            <span class="dep-size num">{{ formatMB(d.size_mb) }}</span>
-          </div>
-        </div>
-        <div class="deps-notes">
-          <div class="dep-note">
-            <AppIcon name="info" :size="13" />
-            <span>
-              下载源会依次尝试镜像与备用地址；已存在的文件会自动跳过。模型较大（合计约 {{ formatMB(totalMB) }}），请保持网络稳定。
-              下载期间可切换页签，任务在后台继续；完成后会自动重新检测。
-            </span>
-          </div>
-          <div v-if="engineMissing.uvr || engineMissing.rvc" class="dep-note warn">
-            <AppIcon name="alert" :size="13" />
-            <span>
-              检测到{{ engineMissing.uvr ? ' UVR ' : '' }}{{ engineMissing.uvr && engineMissing.rvc ? '与' : '' }}{{ engineMissing.rvc ? ' RVC ' : '' }}引擎环境未安装：
-              一键下载只补齐模型与预训练资源，引擎本体（UVR / Applio / FFmpeg）需按 <code class="inline-code">docs/INSTALL.md</code> 或安装脚本安装；
-              也可在上方「高级设置 · 路径配置」中手动指定已有环境路径。
-            </span>
-          </div>
-          <div class="dep-note">
-            <AppIcon name="shield" :size="13" />
-            <span>网络受限时可在终端设置代理后重试，或参考 <code class="inline-code">docs/INSTALL.md</code> 手动下载模型放到对应目录，再点击「刷新引擎检测」。</span>
-          </div>
-        </div>
-      </template>
-      <div v-else class="deps-ready">
-        <div class="dr-icon"><AppIcon name="check" :size="20" :stroke-width="2.4" /></div>
+    <!-- missing deps -->
+    <section class="card card-pad">
+      <div class="page-section-head">
         <div>
-          <div class="dr-title">所有依赖已就绪，可以开始制作</div>
-          <div class="dr-desc">UVR 分离模型、RVC 预训练资源与多人声离线模型均已就位；若引擎状态仍显示未就绪，请检查上方路径或安装环境。</div>
+          <div class="eyebrow">DEPENDENCIES · 模型资源</div>
+          <div class="page-section-title">
+            <AppIcon name="download" :size="16" /> 缺失依赖
+            <span v-if="deps.length" class="badge badge-warn">{{ deps.length }} 项 · 约 {{ Math.round(depsSizeMB) }} MB</span>
+            <span v-else-if="hasBackend && !needsSetup" class="badge badge-ok"><AppIcon name="check" :size="11" /> 全部就绪</span>
+          </div>
         </div>
-        <button type="button" class="btn btn-sm" @click="navigate('library')">
-          <AppIcon name="library" :size="13" /> 去素材库
+        <button type="button" class="btn btn-primary" :disabled="!canDownload" :title="deps.length ? '下载全部缺失的模型与资源' : '没有缺失依赖'" @click="onDownloadDeps">
+          <span v-if="downloading" class="spinner" />
+          <AppIcon v-else name="download" :size="15" />
+          {{ downloading ? '正在下载…' : deps.length ? '一键下载全部缺失依赖' : '无缺失依赖' }}
         </button>
       </div>
-
-      <JobProgress v-if="job" :job="job" title="下载缺失依赖" />
+      <div class="panel-sub">
+        缺失的 UVR / RVC / 多人声模型会按需下载到引擎目录（需要网络；约 {{ Math.round(depsSizeMB) || 0 }} MB）。下载过程中会实时刷新进度与日志，完成后自动重新检测引擎。
+      </div>
+      <JobProgress v-if="depsJob" :job="depsJob" title="下载缺失依赖" />
+      <div v-if="deps.length" class="dep-list">
+        <div v-for="d in deps" :key="d.id" class="dep-row">
+          <span class="dep-ico"><AppIcon name="download" :size="14" /></span>
+          <div class="dep-main">
+            <div class="dep-title-row">
+              <span class="dep-name">{{ d.label || d.filename || d.id }}</span>
+              <span class="badge badge-neutral">{{ depModuleLabel(d) }}</span>
+              <span v-if="d.size_mb" class="badge badge-neutral">{{ formatBytes(Number(d.size_mb) * 1024 * 1024) }}</span>
+            </div>
+            <div class="dep-sub mono">{{ d.filename || d.id }}{{ d.dest ? ` → ${d.dest}` : '' }}</div>
+          </div>
+          <span class="badge badge-warn">待下载</span>
+        </div>
+      </div>
+      <div v-else-if="needsSetup" class="callout warn" style="margin-top: 0">
+        <AppIcon name="info" :size="15" class="callout-icon" />
+        <div class="callout-body">运行环境尚未就绪，依赖列表暂不可用；请先完成上方运行环境安装，再来下载模型资源。</div>
+      </div>
+      <div v-else class="deps-empty">
+        <AppIcon name="check" :size="16" /> 所有必需模型与资源均已就绪，无需下载。
+      </div>
     </section>
 
-    <!-- workspace & paths -->
     <div class="settings-grid">
-      <section class="card card-pad ws-card">
-        <div class="eyebrow">WORKSPACE · 工作目录</div>
-        <div class="panel-title"><AppIcon name="folderOpen" :size="17" /> 本机文件位置</div>
-        <div class="panel-sub" style="margin-top: 4px">
-          歌曲、模型、导出文件都保存在本机工作目录；不会上传到云端，也没有账号与遥测。
+      <!-- data & workspace -->
+      <section class="card card-pad">
+        <div class="page-section-head">
+          <div>
+            <div class="eyebrow">DATA · 数据与工作区</div>
+            <div class="page-section-title"><AppIcon name="folderOpen" :size="16" /> 工作区与清理</div>
+          </div>
         </div>
-        <div class="path-box ws-path">
-          <div class="path-text">{{ state?.workspace || '尚未读取到工作目录' }}</div>
-          <button type="button" class="icon-btn btn-sm" aria-label="复制工作目录路径" title="复制路径" @click="copyText(state?.workspace || '', '工作目录路径')">
-            <AppIcon name="copy" :size="13" />
-          </button>
+        <div class="data-block">
+          <div class="data-label">工作区（workspace）</div>
+          <div class="path-box">
+            <div class="path-text" :title="state.workspace">{{ state.workspace || '未连接后端，无法读取' }}</div>
+            <button type="button" class="icon-btn btn-sm" :disabled="!state.workspace" aria-label="复制工作区路径" title="复制路径" @click="copyText(state.workspace || '', '工作区路径')">
+              <AppIcon name="copy" :size="12" />
+            </button>
+          </div>
+          <div class="field-hint">
+            项目（projects/）、工具转换结果（tools/convert/）、混音导出（exports/）、上传副本（uploads/）都保存在工作区；应用不会上传你的音频。
+          </div>
         </div>
-        <div class="ws-actions">
-          <button type="button" class="btn btn-primary" :disabled="openingWorkspace" @click="onOpenWorkspace">
-            <span v-if="openingWorkspace" class="spinner" />
-            <AppIcon v-else name="folderOpen" :size="15" /> 打开工作目录
-          </button>
-          <button type="button" class="btn" :disabled="refreshing" @click="onRefresh">
-            <span v-if="refreshing" class="spinner" />
-            <AppIcon v-else name="refresh" :size="14" /> 刷新引擎检测
-          </button>
+
+        <div class="data-rows">
+          <div class="data-row">
+            <div class="dr-main">
+              <div class="dr-title"><AppIcon name="eraser" :size="14" /> 临时工具项目 <span class="badge badge-neutral">{{ tempCount }} 个</span></div>
+              <div class="dr-desc">独立工具页（分离台 / 混音台等）产生的临时项目不会出现在项目列表；清理会删除其目录与音频文件（正在运行任务的会被跳过）。</div>
+            </div>
+            <button type="button" class="btn btn-sm" :disabled="cleaningTemp || !hasBackend || !tempCount" :title="!tempCount ? '没有临时工具项目' : '清理全部临时工具项目'" @click="onCleanupTemp">
+              <span v-if="cleaningTemp" class="spinner" />
+              <AppIcon v-else name="eraser" :size="13" /> 清理
+            </button>
+          </div>
+          <div class="data-row">
+            <div class="dr-main">
+              <div class="dr-title"><AppIcon name="waveform" :size="14" /> 音频预览缓存</div>
+              <div class="dr-desc">释放内存中的解码音频与波形缓存（不会删除磁盘文件）；长会话或切换多个项目后如觉得卡顿可清理。</div>
+            </div>
+            <button type="button" class="btn btn-sm" @click="onClearAudioCache"><AppIcon name="refresh" :size="13" /> 清理缓存</button>
+          </div>
+          <div class="data-row">
+            <div class="dr-main">
+              <div class="dr-title"><AppIcon name="folderOpen" :size="14" /> 打开工作区目录</div>
+              <div class="dr-desc">在系统文件管理器中打开工作区；可手动管理 uploads/picked_* 副本、tools/convert、exports 与项目目录。</div>
+            </div>
+            <button type="button" class="btn btn-sm" :disabled="opening || !hasBackend" @click="onOpenWorkspace"><AppIcon name="folderOpen" :size="13" /> 打开</button>
+          </div>
         </div>
-        <div class="ws-tree">
-          <div class="ws-tree-row"><span class="mono">projects/&lt;项目&gt;/</span><span>原曲、<code class="inline-code">stems/</code>、<code class="inline-code">exports/</code>（导出文件在项目内 exports）</span></div>
-          <div class="ws-tree-row"><span class="mono">models/rvc/&lt;模型名&gt;/</span><span>RVC 保存点、索引与试听（或使用上方自定义的 RVC 模型目录）</span></div>
-          <div class="ws-tree-row"><span class="mono">models/diarization/</span><span>多人声离线模型</span></div>
-          <div class="ws-tree-row"><span class="mono">uploads/ · logs/ · settings.json</span><span>拖拽上传缓存、日志、路径设置</span></div>
-        </div>
-        <div class="ws-warn">
-          <AppIcon name="alert" :size="13" />
-          <span>删除项目会同时删除该项目的原曲、stems、转换轨与项目内导出文件；删除模型会删除保存点与试听。均不可恢复，请谨慎操作。建议为工作目录预留充足磁盘空间。</span>
+        <div class="field-hint">
+          说明：使用「选择文件」会先把文件复制到 <code class="inline-code">uploads/picked_*</code> 再交给后端；拖拽上传与模型导入也会复制到 <code class="inline-code">uploads/</code>。这些副本不会自动删除，可定期在设置中打开工作区手动清理。
         </div>
       </section>
 
-      <section class="card card-pad adv-card">
-        <div class="section-head">
+      <!-- about -->
+      <section class="card card-pad">
+        <div class="page-section-head">
           <div>
-            <div class="eyebrow">ADVANCED · 路径配置</div>
-            <div class="panel-title"><AppIcon name="sliders" :size="17" /> 高级设置</div>
+            <div class="eyebrow">ABOUT · 关于</div>
+            <div class="page-section-title"><AppIcon name="info" :size="16" /> 关于与合规</div>
           </div>
-          <button type="button" class="btn btn-sm" :aria-expanded="advOpen" @click="advOpen = !advOpen">
-            {{ advOpen ? '收起' : '展开' }}
-            <AppIcon name="chevronDown" :size="13" :class="{ rot: advOpen }" />
-          </button>
+          <span class="badge badge-accent">v{{ versionText }}</span>
         </div>
-        <div class="panel-sub">
-          默认自动探测引擎与模型目录，一般无需修改。若你把 UVR / Applio / 模型放在自定义位置，可在此手动指定；留空表示自动探测。
+        <div class="about-facts">
+          <div class="af-row"><span>应用</span><span>MusicCover Studio v{{ versionText }}</span></div>
+          <div class="af-row"><span>运行模式</span><span>{{ modeText }}</span></div>
+          <div class="af-row"><span>平台</span><span>{{ platformText }}</span></div>
+          <div v-if="versionsText" class="af-row"><span>运行时</span><span class="mono af-small">{{ versionsText }}</span></div>
+          <div class="af-row"><span>工作区</span><span class="mono af-small break">{{ state.workspace || '—' }}</span></div>
+          <div class="af-row"><span>后端版本</span><span>{{ state.version || '—' }}</span></div>
+          <div v-if="adoptedTasks.length" class="af-row"><span>任务类型</span><span class="af-small">{{ adoptedTasks.join(' · ') }}</span></div>
         </div>
 
-        <div v-if="advOpen" class="adv-form">
-          <div v-for="f in SETTING_FIELDS" :key="f.key" class="field">
-            <label class="field-label" :for="`set-${f.key}`">{{ f.label }}</label>
-            <input
-              :id="`set-${f.key}`"
-              v-model="advForm[f.key]"
-              class="input input-sm mono"
-              type="text"
-              :placeholder="f.placeholder"
-              :disabled="saving"
-              autocomplete="off"
-              spellcheck="false"
-              @input="markDirty"
-            />
+        <div class="about-block">
+          <div class="ab-title"><AppIcon name="sparkles" :size="14" /> 开源与致谢</div>
+          <ul class="ab-list">
+            <li v-for="o in OPEN_SOURCE" :key="o">{{ o }}</li>
+          </ul>
+          <div class="field-hint">各组件遵循其各自开源许可；本项目仅做本地工作流整合，不修改第三方模型版权归属。</div>
+        </div>
+
+        <div class="about-block">
+          <div class="ab-title"><AppIcon name="shield" :size="14" /> 版权与声音授权</div>
+          <div class="ab-text">
+            请仅导入你合法拥有的音频（含 .ncm 解密后的音频）、模型与参考素材；请仅使用本人或已获明确授权的声音训练与转换音色。
+            翻唱作品、音色模型与导出音频的版权与使用责任由使用者自行承担；请遵守当地法律法规与平台规则。
+          </div>
+        </div>
+
+        <div class="about-block">
+          <div class="ab-title"><AppIcon name="alert" :size="14" /> 单实例与并发风险</div>
+          <div class="ab-text">
+            桌面端为单实例应用（重复启动会聚焦已有窗口），请勿同时运行多个窗口或手动启动多个后端。
+            分离 / 转换 / 训练 / 导入模型等重型任务会串行执行（尤其在 Apple Silicon MPS 上），同一项目同时只允许一个任务；
+            训练或转换进行中请勿关闭应用、休眠或断电，否则任务会中断、可能留下未完成的中间文件。
+            导出文件与转换结果不会自动清理，请自行管理磁盘空间。
+          </div>
+        </div>
+
+        <div class="about-foot">
+          <span>音乐翻唱本地工作台 · 全部处理在本机完成</span>
+          <span class="faint">文档：docs/INSTALL.md · docs/ELECTRON.md · docs/CONTRACT_V2.md</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- advanced paths -->
+    <section class="card card-pad">
+      <button type="button" class="adv-head" :aria-expanded="advOpen" @click="advOpen = !advOpen">
+        <div class="adv-head-main">
+          <div class="eyebrow">ADVANCED · 高级</div>
+          <div class="page-section-title"><AppIcon name="sliders" :size="16" /> 高级路径设置</div>
+        </div>
+        <span class="adv-summary">{{ advDirty ? '有未保存的修改' : '通常无需修改 · 留空自动探测' }}</span>
+        <AppIcon :name="advOpen ? 'chevronDown' : 'chevronRight'" :size="15" class="adv-chev" />
+      </button>
+      <div v-if="advOpen" class="adv-body">
+        <div class="callout warn" style="margin-top: 0">
+          <AppIcon name="alert" :size="15" class="callout-icon" />
+          <div class="callout-body">
+            修改路径后应用会重新检测引擎；填错可能导致引擎不可用。留空表示自动探测（推荐）。保存后立即生效，无需重启；如修改 RVC 音色库目录，已有模型不会自动迁移。
+          </div>
+        </div>
+        <div class="adv-grid">
+          <div v-for="f in PATH_FIELDS" :key="f.key as string" class="field">
+            <label class="field-label" :for="`adv-${f.key}`">{{ f.label }}</label>
+            <input :id="`adv-${f.key}`" v-model="advForm[f.key as string]" class="input mono" type="text" :placeholder="f.placeholder" :disabled="saving" autocomplete="off" spellcheck="false" />
             <div class="field-hint">{{ f.hint }}</div>
           </div>
-          <div class="adv-actions">
-            <button type="button" class="btn btn-primary btn-sm" :disabled="saving || refreshing" @click="saveAdv(false)">
-              <span v-if="saving" class="spinner" />
-              <AppIcon v-else name="check" :size="13" /> 保存并重新检测
-            </button>
-            <button type="button" class="btn btn-sm" :disabled="saving || refreshing" @click="saveAdv(true)">
-              <AppIcon name="refresh" :size="13" /> 清空并恢复自动探测
-            </button>
-            <span v-if="dirty" class="dirty-dot"><span class="dot dot-warn" /> 有未保存的修改</span>
-          </div>
-          <div class="field-hint adv-hint">
-            修改会写入 <code class="inline-code">workspace/settings.json</code>，保存后立即重新检测引擎（可能需要几秒）；正在运行的任务不受影响。
-          </div>
         </div>
-        <div v-else class="adv-collapsed">
-          <span class="faint small">已配置路径：</span>
-          <span class="badge badge-neutral">UVR Python {{ settings.uvr_python ? '已设置' : '自动' }}</span>
-          <span class="badge badge-neutral">Applio {{ settings.rvc_dir ? '已设置' : '自动' }}</span>
-          <span class="badge badge-neutral">FFmpeg {{ settings.ffmpeg ? '已设置' : '自动' }}</span>
-          <span v-if="dirty" class="dirty-dot"><span class="dot dot-warn" /> 有未保存的修改</span>
-        </div>
-      </section>
-    </div>
-
-    <!-- about & compliance -->
-    <section class="card card-pad about-card">
-      <div class="about-grid">
-        <div class="about-main">
-          <div class="eyebrow">ABOUT · 关于与合规</div>
-          <div class="panel-title"><AppIcon name="shield" :size="17" /> 本地处理 · 隐私与版权提示</div>
-          <div class="compliance">
-            <div class="comp-item">
-              <AppIcon name="lock" :size="15" />
-              <div>
-                <b>全本地处理</b>：音频分离、音色转换、训练与混音导出都在本机完成；音频不会上传到任何云端服务，应用不收集使用数据、无账号、无遥测。
-                仅「一键下载依赖」会访问模型资源地址。
-              </div>
-            </div>
-            <div class="comp-item">
-              <AppIcon name="shield" :size="15" />
-              <div>
-                <b>版权与声音授权</b>：请仅处理你拥有合法授权的音乐素材；<code class="inline-code">.ncm</code> 解密仅限个人合法获得的文件；
-                请仅使用本人或已获明确授权的声音训练 / 转换音色。翻唱作品的公开发布请遵守著作权法与各平台规则。
-              </div>
-            </div>
-            <div class="comp-item">
-              <AppIcon name="info" :size="15" />
-              <div>
-                <b>免责声明</b>：本软件按「现状」提供，不保证分离 / 转换 / 训练效果满足特定用途，也不保证不中断或无错误；因违反法律法规、侵犯他人权利或不当使用造成的后果由用户自行承担。应用内提示不构成法律意见。
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="about-side">
-          <div class="about-facts">
-            <div class="af-row"><span>版本</span><span class="mono">{{ versionText }}</span></div>
-            <div class="af-row"><span>平台</span><span>{{ platformText }}</span></div>
-            <div class="af-row"><span>运行模式</span><span>{{ mock ? '浏览器 Mock 演示（非真实处理）' : '桌面端 · Python 桥接' }}</span></div>
-            <div class="af-row"><span>已注册任务</span><span class="mono tasks">{{ adoptedTasks.length ? adoptedTasks.join(' / ') : '—' }}</span></div>
-          </div>
-          <div class="oss">
-            <div class="oss-title">开源组件与许可</div>
-            <div class="oss-list">
-              <span v-for="o in OPEN_SOURCE" :key="o" class="oss-chip">{{ o }}</span>
-            </div>
-            <div class="oss-note">Applio 遵循 MIT 及其使用条款；各组件版权归原作者所有。详见 docs/INSTALL.md 与 LICENSE。</div>
-          </div>
+        <div class="adv-actions">
+          <button type="button" class="btn btn-primary" :disabled="saving || !advDirty" :title="advDirty ? '保存并重新检测' : '没有修改'" @click="savePaths(false)">
+            <span v-if="saving" class="spinner" />
+            <AppIcon v-else name="check" :size="14" /> {{ saving ? '保存中…' : '保存并重新检测' }}
+          </button>
+          <button type="button" class="btn" :disabled="saving || !advDirty" @click="syncAdv"><AppIcon name="refresh" :size="13" /> 撤销修改</button>
+          <button type="button" class="btn btn-ghost" :disabled="saving" title="清空全部自定义路径并恢复自动探测" @click="savePaths(true)">
+            <AppIcon name="eraser" :size="13" /> 恢复自动探测
+          </button>
+          <span v-if="advDirty" class="adv-dirty"><span class="dot dot-warn" /> 有未保存的修改</span>
         </div>
       </div>
     </section>
-
-    <div v-if="issues.length" class="callout warn issues-note">
-      <AppIcon name="alert" :size="15" class="callout-icon" />
-      <div class="callout-body">
-        <div class="callout-title">当前仍有 {{ issues.length }} 项环境提示未解决</div>
-        <div v-for="i in issues" :key="i.key" class="issue-line">· <b>{{ i.label }}</b>：{{ i.detail }}</div>
-        <div class="issue-hint">多数情况可通过上方「一键下载全部」补齐；引擎本体缺失请参考 docs/INSTALL.md 安装，或在上方高级设置中指定已有路径。</div>
-      </div>
-    </div>
   </div>
 </template>
 
 <style scoped>
 .settings-page {
-  display: flex;
-  flex-direction: column;
   gap: 14px;
 }
 
-.inline-code {
-  font-family: var(--mono);
-  font-size: 11px;
-  padding: 1px 5px;
-  border-radius: 5px;
-  background: rgba(139, 125, 255, 0.14);
-  color: #c4b5fd;
-  border: 1px solid rgba(139, 125, 255, 0.24);
+.settings-page .card-pad {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
-.err-line {
+.settings-page .page-section-head {
+  margin-bottom: 0;
+}
+
+.settings-page .page-section-head .eyebrow {
+  margin-bottom: 3px;
+}
+
+.issue-line {
   font-size: 12px;
   line-height: 1.65;
   word-break: break-word;
 }
 
-.err-hint {
-  font-size: 11.5px;
-  color: var(--muted);
-  margin-top: 5px;
-  line-height: 1.6;
-}
-
-.settings-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.top-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11.5px;
-  color: var(--faint);
-}
-
-/* engine cards */
 .engine-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 9px;
 }
 
 .engine-card {
-  padding: 15px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #1c1c1e;
+  padding: 10px 11px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  transition: border-color 0.18s ease;
+  gap: 6px;
 }
 
 .engine-card.ok {
-  border-color: rgba(52, 211, 153, 0.22);
-}
-
-.engine-card.warn {
-  border-color: rgba(251, 191, 36, 0.26);
+  border-color: rgba(76, 217, 100, 0.24);
 }
 
 .ec-head {
   display: flex;
-  align-items: center;
-  gap: 10px;
+  align-items: flex-start;
+  gap: 9px;
 }
 
 .ec-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
   display: grid;
   place-items: center;
   flex: none;
-  background: var(--warn-soft);
-  border: 1px solid rgba(251, 191, 36, 0.28);
-  color: #fcd34d;
+  background: var(--danger-soft);
+  border: 1px solid rgba(255, 69, 58, 0.28);
+  color: #ff7a72;
 }
 
 .ec-icon.ok {
   background: var(--ok-soft);
-  border-color: rgba(52, 211, 153, 0.3);
-  color: #6ee7b7;
+  border-color: rgba(76, 217, 100, 0.28);
+  color: #7be387;
 }
 
 .ec-title-wrap {
@@ -720,136 +628,89 @@ onMounted(() => {
   min-width: 0;
 }
 
-.ec-title {
-  font-size: 14px;
-  font-weight: 720;
+.ec-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 700;
   color: #fff;
-  letter-spacing: -0.01em;
   line-height: 1.4;
 }
 
-.ec-sub {
-  font-size: 11.5px;
+.ec-opt {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--faint);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 0 4px;
+}
+
+.ec-desc {
+  font-size: 11px;
   color: var(--muted);
-  line-height: 1.45;
+  line-height: 1.5;
   margin-top: 1px;
 }
 
-.ec-msg {
+.ec-head > .badge {
+  flex: none;
+}
+
+.ec-body {
   display: flex;
-  align-items: flex-start;
-  gap: 6px;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+}
+
+.ec-msg {
   font-size: 11.5px;
   color: var(--muted);
-  line-height: 1.6;
-  padding: 7px 9px;
-  border-radius: 9px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
+  line-height: 1.55;
+  word-break: break-word;
 }
 
-.ec-msg.bad {
-  color: #fde68a;
-  background: rgba(251, 191, 36, 0.07);
-  border-color: rgba(251, 191, 36, 0.24);
-}
-
-.ec-msg svg {
-  flex: none;
-  margin-top: 2px;
-}
-
-.ec-chips {
+.ec-deps {
   display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.ec-chip {
-  display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 23px;
-  padding: 0 7px;
-  border-radius: 7px;
-  border: 1px solid var(--border);
-  background: rgba(7, 10, 18, 0.36);
-  font-size: 10.5px;
+  flex-wrap: wrap;
+  font-size: 11px;
+}
+
+.ec-deps-label {
   color: var(--faint);
 }
 
-.ec-chip .dot {
-  width: 5px;
-  height: 5px;
-}
-
-.ec-chip.ok {
-  color: var(--text-2);
-  border-color: rgba(52, 211, 153, 0.22);
-  background: rgba(52, 211, 153, 0.06);
-}
-
-.ec-paths {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.ec-path-label {
-  font-size: 10.5px;
-  font-weight: 650;
-  color: var(--faint);
-  margin-bottom: 2px;
-  letter-spacing: 0.02em;
-}
-
-.ec-path .path-box {
-  padding: 6px 8px;
-}
-
-/* deps */
-.deps-card {
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
-}
-
-.deps-card .section-head {
-  margin-bottom: 0;
-}
-
-.deps-card .eyebrow {
-  margin-bottom: 3px;
-}
-
-.deps-list {
+.dep-list {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  max-height: 320px;
-  overflow-y: auto;
-  padding-right: 3px;
 }
 
 .dep-row {
   display: flex;
   align-items: center;
-  gap: 9px;
-  padding: 8px 10px;
+  gap: 8px;
+  padding: 7px 9px;
   border-radius: 10px;
   border: 1px solid var(--border);
-  background: rgba(7, 10, 18, 0.34);
+  background: #1c1c1e;
 }
 
-.dep-icon {
-  width: 26px;
-  height: 26px;
+.dep-ico {
+  width: 28px;
+  height: 28px;
   border-radius: 8px;
   display: grid;
   place-items: center;
-  background: rgba(251, 191, 36, 0.12);
-  color: #fcd34d;
   flex: none;
+  background: var(--warn-soft);
+  border: 1px solid rgba(255, 179, 0, 0.28);
+  color: #ffc94d;
 }
 
 .dep-main {
@@ -857,295 +718,120 @@ onMounted(() => {
   min-width: 0;
 }
 
-.dep-label {
-  font-size: 12.5px;
-  font-weight: 650;
-  color: var(--text);
-  line-height: 1.4;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dep-id {
-  font-size: 10.5px;
-  color: var(--faint);
-  line-height: 1.45;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dep-mod {
-  flex: none;
-}
-
-.dep-size {
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 650;
-  color: var(--muted);
-  width: 54px;
-  text-align: right;
-  flex: none;
-}
-
-.deps-notes {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-top: 9px;
-  border-top: 1px dashed var(--border);
-}
-
-.dep-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  font-size: 11.5px;
-  color: var(--muted);
-  line-height: 1.6;
-}
-
-.dep-note svg {
-  flex: none;
-  margin-top: 2px;
-  color: var(--faint);
-}
-
-.dep-note.warn {
-  color: #fde68a;
-}
-
-.dep-note.warn svg {
-  color: #fcd34d;
-}
-
-.deps-ready {
+.dep-title-row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 12px;
-  border-radius: 13px;
-  border: 1px solid rgba(52, 211, 153, 0.28);
-  background: linear-gradient(90deg, rgba(52, 211, 153, 0.09), rgba(255, 255, 255, 0.015));
+  gap: 5px;
   flex-wrap: wrap;
 }
 
-.dr-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 11px;
-  display: grid;
-  place-items: center;
-  background: var(--ok-soft);
-  color: #6ee7b7;
-  flex: none;
-}
-
-.dr-title {
-  font-size: 13px;
+.dep-name {
+  font-size: 12.5px;
   font-weight: 700;
-  color: #fff;
-  line-height: 1.4;
+  color: var(--text);
 }
 
-.dr-desc {
-  font-size: 11.5px;
-  color: var(--muted);
-  line-height: 1.55;
+.dep-sub {
+  font-size: 11px;
+  color: var(--faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   margin-top: 1px;
 }
 
-.deps-ready > div:nth-child(2) {
-  flex: 1;
-  min-width: 200px;
+.deps-empty {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px dashed rgba(76, 217, 100, 0.35);
+  background: rgba(76, 217, 100, 0.06);
+  font-size: 12px;
+  color: #8bea95;
 }
 
-/* workspace + advanced */
 .settings-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
   align-items: start;
 }
 
-.ws-card,
-.adv-card {
+.data-block {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 4px;
 }
 
-.ws-card .eyebrow,
-.adv-card .eyebrow {
-  margin-bottom: -3px;
+.data-label {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--faint);
 }
 
-.adv-card .section-head {
-  margin-bottom: 0;
+.data-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
-.adv-card .rot {
-  transform: rotate(180deg);
-  transition: transform 0.16s ease;
-}
-
-.ws-path {
-  margin-top: 2px;
-}
-
-.ws-actions {
+.data-row {
   display: flex;
   align-items: center;
-  gap: 7px;
-  flex-wrap: wrap;
-}
-
-.ws-tree {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 9px 10px;
-  border-radius: 10px;
-  background: rgba(7, 10, 18, 0.36);
+  gap: 10px;
+  padding: 8px 9px;
+  border-radius: 8px;
   border: 1px solid var(--border);
+  background: #1c1c1e;
+  flex-wrap: wrap;
 }
 
-.ws-tree-row {
+.dr-main {
+  flex: 1;
+  min-width: 180px;
+}
+
+.dr-title {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
   flex-wrap: wrap;
+}
+
+.dr-title svg {
+  color: #6ab4ff;
+}
+
+.dr-desc {
   font-size: 11px;
   color: var(--muted);
   line-height: 1.55;
+  margin-top: 2px;
 }
 
-.ws-tree-row .mono {
-  color: #c4b5fd;
-  font-size: 10.5px;
-  flex: none;
-}
-
-.ws-warn {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
+.inline-code {
+  font-family: var(--mono);
   font-size: 11px;
-  color: var(--warn);
-  line-height: 1.6;
-  padding: 8px 10px;
-  border-radius: 9px;
-  background: rgba(251, 191, 36, 0.06);
-  border: 1px solid rgba(251, 191, 36, 0.22);
-}
-
-.ws-warn svg {
-  flex: none;
-  margin-top: 2px;
-}
-
-.adv-form {
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
-  margin-top: 2px;
-  animation: fadeUp 0.2s ease both;
-}
-
-.adv-actions {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  flex-wrap: wrap;
-  margin-top: 2px;
-}
-
-.dirty-dot {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  color: var(--warn);
-}
-
-.dirty-dot .dot {
-  width: 6px;
-  height: 6px;
-}
-
-.adv-hint {
-  padding-top: 8px;
-  border-top: 1px dashed var(--border);
-}
-
-.adv-collapsed {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-top: 2px;
-}
-
-/* about */
-.about-card {
-  display: flex;
-  flex-direction: column;
-}
-
-.about-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
-  gap: 18px;
-}
-
-.about-main .eyebrow {
-  margin-bottom: 3px;
-}
-
-.compliance {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.comp-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: 12px;
-  color: var(--muted);
-  line-height: 1.7;
-}
-
-.comp-item > svg {
-  flex: none;
-  margin-top: 3px;
-  color: #a5b4fc;
-}
-
-.comp-item b {
-  color: var(--text);
-  font-weight: 700;
-}
-
-.about-side {
-  display: flex;
-  flex-direction: column;
-  gap: 11px;
-  min-width: 0;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(77, 163, 255, 0.14);
+  color: #9ecbff;
+  border: 1px solid rgba(77, 163, 255, 0.24);
 }
 
 .about-facts {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding: 10px 11px;
-  border-radius: 11px;
-  background: rgba(7, 10, 18, 0.36);
+  gap: 4px;
+  padding: 9px 10px;
+  border-radius: 8px;
   border: 1px solid var(--border);
+  background: #1c1c1e;
 }
 
 .af-row {
@@ -1165,86 +851,180 @@ onMounted(() => {
 
 .af-row > span:last-child {
   text-align: right;
-  min-width: 0;
   color: var(--text-2);
+  font-weight: 550;
+  min-width: 0;
   word-break: break-word;
 }
 
-.af-row .tasks {
-  font-size: 10.5px;
-  color: #a5b4fc;
+.af-small {
+  font-size: 11px;
 }
 
-.oss {
+.about-block {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-}
-
-.oss-title {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-  text-transform: uppercase;
-}
-
-.oss-list {
-  display: flex;
-  flex-wrap: wrap;
   gap: 4px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
 }
 
-.oss-chip {
-  font-size: 10.5px;
-  color: var(--text-2);
-  padding: 2px 7px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-  line-height: 1.5;
-}
-
-.oss-note {
-  font-size: 10.5px;
-  color: var(--faint);
-  line-height: 1.6;
-}
-
-.issues-note {
-  margin-top: -2px;
-}
-
-.issue-line {
+.ab-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 12px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.ab-title svg {
+  color: #6ab4ff;
+}
+
+.ab-text {
+  font-size: 11.5px;
+  color: var(--muted);
   line-height: 1.65;
 }
 
-.issue-hint {
+.ab-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   font-size: 11.5px;
   color: var(--muted);
-  margin-top: 5px;
   line-height: 1.6;
 }
 
-@media (max-width: 1120px) {
-  .engine-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.ab-list li {
+  position: relative;
+  padding-left: 10px;
+}
+
+.ab-list li::before {
+  content: '';
+  position: absolute;
+  left: 1px;
+  top: 7px;
+  width: 3.5px;
+  height: 3.5px;
+  border-radius: 50%;
+  background: #4da3ff;
+}
+
+.about-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  font-size: 11px;
+  color: var(--faint);
+}
+
+.adv-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  padding: 0;
+  cursor: pointer;
+}
+
+.adv-head-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.adv-head-main .eyebrow {
+  margin-bottom: 2px;
+}
+
+.adv-head-main .page-section-title {
+  margin: 0;
+}
+
+.adv-summary {
+  font-size: 11.5px;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.adv-chev {
+  color: var(--faint);
+  flex: none;
+}
+
+.adv-head:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+
+.adv-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border);
+  animation: fadeUp 0.18s ease both;
+}
+
+.adv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+
+.adv-grid .field {
+  gap: 3px;
+}
+
+.adv-grid .field-hint {
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.adv-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.adv-dirty {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: #ffd166;
+  margin-left: auto;
+}
+
+@media (max-width: 1024px) {
   .settings-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .about-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media (max-width: 640px) {
-  .dep-mod {
-    display: none;
+@media (max-width: 720px) {
+  .engine-grid,
+  .adv-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .dep-size {
-    width: 46px;
+  .adv-summary {
+    display: none;
   }
 }
 </style>

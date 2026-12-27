@@ -4,45 +4,63 @@ chcp 65001 >nul
 title MusicCover Studio
 
 rem ============================================================
-rem MusicCover Studio - Windows 启动器（双击即可；也可在终端运行）
+rem MusicCover Studio - Windows 启动器（v0.2 Electron 外壳；双击即可）
 rem
-rem 定位 Python 的顺序（选第一个能 import webview 的解释器）：
-rem   1) 环境变量 MUSIC_COVER_PYTHON
-rem   2) engines\app-venv\Scripts\python.exe   （setup_windows.ps1 安装的主程序环境）
-rem   3) engines\uvr-venv\Scripts\python.exe
-rem   4) .venv\Scripts\python.exe、venv\Scripts\python.exe
-rem   5) ..\envs\uvr\Scripts\python.exe        （开发机布局 fallback）
+rem 启动顺序：
+rem   1) 仓库内 Electron（node_modules\electron\dist\electron.exe）
+rem   2) release\win-unpacked\MusicCover Studio.exe（npm run dist:win:dir 产物）
+rem   3) 都没有 -> 打印安装/构建指引
 rem
-rem 若被 SmartScreen 拦截：更多信息 -> 仍要运行。
-rem 详细说明见 docs\INSTALL.md。
+rem 需要先构建前端 web\dist\index.html（缺失时若有 bun 会尝试自动构建）。
+rem 支持参数透传：--debug、--test-js <file>、--headless、--print-runtime、--app-version 等。
+rem 发布版用户直接运行 release 下的 setup.exe 安装后从开始菜单/桌面启动，无需本脚本。
+rem 详见 docs\INSTALL.md 与 docs\ELECTRON.md。
 rem ============================================================
 
 for %%I in ("%~dp0..") do set "ROOT=%%~fI"
 cd /d "%ROOT%"
+rem 某些 Node 环境会设置 ELECTRON_RUN_AS_NODE，导致 Electron 以 Node 模式运行；启动前清除。
+set "ELECTRON_RUN_AS_NODE="
 
-set "PY="
-set "NEAR="
-call :try_py "%MUSIC_COVER_PYTHON%"
-if not defined PY call :try_py "%ROOT%\engines\app-venv\Scripts\python.exe"
-if not defined PY call :try_py "%ROOT%\engines\uvr-venv\Scripts\python.exe"
-if not defined PY call :try_py "%ROOT%\.venv\Scripts\python.exe"
-if not defined PY call :try_py "%ROOT%\venv\Scripts\python.exe"
-if not defined PY call :try_py "%ROOT%\..\envs\uvr\Scripts\python.exe"
+set "ELECTRON=%ROOT%\node_modules\electron\dist\electron.exe"
+if exist "%ELECTRON%" goto :check_dist
+set "PACKAGED=%ROOT%\release\win-unpacked\MusicCover Studio.exe"
+if exist "%PACKAGED%" goto :run_packaged
+goto :no_electron
 
-if not defined PY goto :no_python
-if not "%~1"=="" goto :run
+:check_dist
+if not "%~1"=="" goto :run_dev
+if exist "%ROOT%\web\dist\index.html" goto :run_dev
+where bun >nul 2>&1
+if errorlevel 1 goto :no_dist
+echo 未找到前端构建产物，正在自动构建（bun run build）...
+pushd "%ROOT%\web"
+call bun run build
+set "BUILD_RC=!ERRORLEVEL!"
+popd
+if not "!BUILD_RC!"=="0" goto :no_dist
 if not exist "%ROOT%\web\dist\index.html" goto :no_dist
 
-:run
+:run_dev
 set "PYTHONUTF8=1"
-set "PYTHONIOENCODING=utf-8"
-
-echo MusicCover Studio
+echo MusicCover Studio（Electron）
 echo   仓库根目录: %ROOT%
-echo   运行环境  : %PY%
+echo   启动程序  : %ELECTRON%
 echo   启动中（关闭应用窗口即退出）...
 echo.
-"%PY%" "%ROOT%\backend\main.py" %*
+"%ELECTRON%" "%ROOT%" %*
+set "RC=%ERRORLEVEL%"
+if not "%RC%"=="0" (
+    echo.
+    echo [启动失败] 应用退出码 %RC%，请查看上方错误信息。
+    if "%RC%"=="3" echo   （退出码 3：前端构建产物缺失；请执行 npm run build:web）
+    pause
+)
+exit /b %RC%
+
+:run_packaged
+echo MusicCover Studio（已打包版本：release\win-unpacked）
+"%PACKAGED%" %*
 set "RC=%ERRORLEVEL%"
 if not "%RC%"=="0" (
     echo.
@@ -51,25 +69,18 @@ if not "%RC%"=="0" (
 )
 exit /b %RC%
 
-:try_py
-if "%~1"=="" goto :eof
-if not exist "%~1" goto :eof
-if not defined NEAR set "NEAR=%~1"
-"%~1" -c "import webview" >nul 2>&1
-if not errorlevel 1 set "PY=%~1"
-goto :eof
-
-:no_python
+:no_electron
 echo.
-echo [启动失败] 未找到可用的运行环境（engines\app-venv、engines\uvr-venv、.venv、..\envs\uvr 均不可用）。
-if defined NEAR (
-    echo   找到 Python 但缺少 pywebview：%NEAR%
-    echo   - 推荐运行一键安装：powershell -ExecutionPolicy Bypass -File scripts\setup_windows.ps1
-    echo   - 或补装：uv pip install --python "%NEAR%" -r requirements.txt
-) else (
-    echo   - 请先运行一键安装：powershell -ExecutionPolicy Bypass -File scripts\setup_windows.ps1
-    echo   - 或手动指定：set MUSIC_COVER_PYTHON=C:\path\to\python.exe 后重试
-)
+echo [启动失败] 未找到 Electron（node_modules\electron 或 release\win-unpacked 均不存在）。
+echo.
+echo 源码运行/自行构建需要 Node.js 20+ 与 bun：
+echo   1^) npm install
+echo   2^) cd web ^&^& bun install --frozen-lockfile ^&^& bun run build ^&^& cd ..
+echo      （或 npm run build:web）
+echo   3^) 双击本脚本，或运行 npm run electron:dev
+echo   打包：npm run dist:win（产物在 release\，需在 Windows 上构建）
+echo.
+echo 普通用户：运行 release\ 下的安装包（MusicCover Studio-*-setup.exe）安装后从开始菜单/桌面启动即可。
 echo.
 pause
 exit /b 2
@@ -77,8 +88,9 @@ exit /b 2
 :no_dist
 echo.
 echo [启动失败] 找不到前端构建产物：%ROOT%\web\dist\index.html
-echo   - 正式发布包应已包含 web\dist；请确认仓库完整。
-echo   - 开发机请在 web\ 目录执行：bun install ^&^& bun run build
+echo   请在仓库根执行：
+echo     cd web ^&^& bun install --frozen-lockfile ^&^& bun run build
+echo   或（已装 web 依赖时）：npm run build:web
 echo.
 pause
 exit /b 3

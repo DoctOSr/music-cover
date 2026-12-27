@@ -1,0 +1,1629 @@
+<script setup lang="ts">
+/**
+ * RVC voice conversion workbench shared by:
+ * - Project detail "音色" stage (`mode="project"`): sources = project vocal stems → `convert` task
+ * - Standalone 音色转换 tool (`mode="file"`): uploaded vocal file → `convert_file` task
+ * Both get the full model library with checkpoint audition / generate preview / set active / import.
+ */
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import AppIcon from './AppIcon.vue'
+import DropZone from './DropZone.vue'
+import JobProgress from './JobProgress.vue'
+import ModelLibrary, { type ModelSelection } from './ModelLibrary.vue'
+import Waveform from './Waveform.vue'
+import {
+  auditionProgress,
+  fileAuditionKey,
+  isAuditionLoading,
+  isAuditionPaused,
+  isAuditionPlaying,
+  stemAuditionKey,
+  stopAudition,
+  toggleFileAudition,
+  toggleStemAudition,
+} from '@/lib/audition'
+import { call } from '@/lib/bridge'
+import { routePath } from '@/lib/router'
+import { confirmDialog } from '@/lib/confirm'
+import {
+  activeCheckpoint,
+  convertedStems as convertedOfProject,
+  convertedSourceIds,
+  findCheckpoint,
+  findModel,
+  findStem,
+  f0Ready,
+  F0_OPTIONS,
+  rvcStatus,
+  vocalStems as vocalStemsOf,
+} from '@/lib/derived'
+import {
+  baseNameOf,
+  clamp,
+  fileNameOf,
+  formatDuration,
+  formatTimeAgo,
+  kindMeta,
+  sortStems,
+} from '@/lib/format'
+import {
+  app,
+  hasBackend,
+  markExported,
+  navigateTo,
+  refreshState,
+  state,
+} from '@/lib/store'
+import { toast } from '@/lib/toast'
+import { loadVoiceResults, saveVoiceResults } from '@/lib/tool-session'
+import { useFileIntake } from '@/lib/uploader'
+import { useStemPayloads } from '@/lib/use-stem-payloads'
+import { useTaskRunner } from '@/lib/use-task-runner'
+import { useMixerEngine } from '@/lib/mixer-engine'
+import { buildProjectTrackInputs } from '@/lib/mix-inputs'
+import type { ConvertFileResult, Project, Stem } from '@/lib/types'
+
+const props = withDefaults(defineProps<{ mode: 'project' | 'file'; project?: Project | null }>(), {
+  project: null,
+})
+
+const isProject = computed(() => props.mode === 'project')
+const pid = computed(() => (isProject.value ? props.project?.id || null : null))
+
+/* ------------------------------------------------------------ params & selection */
+
+const params = reactive({
+  pitch: 0,
+  index_rate: 0.75,
+  protect: 0.33,
+  f0_method: 'rmvpe',
+})
+const selection = ref<ModelSelection | null>(null)
+const selectedModel = computed(() => findModel(state.value, selection.value?.modelId))
+const selectedCheckpoint = computed(() => findCheckpoint(selectedModel.value, selection.value?.checkpointId))
+const hasUsableModels = computed(() => (state.value.models || []).some((m) => m.checkpoints.length > 0))
+const indexAvailable = computed(() => !!selectedModel.value?.index_rel)
+const preferredModelId = ref(typeof app.route.query.model === 'string' ? app.route.query.model : '')
+
+// Staying on this page while only `?model=` changes (e.g. "用它去转换" from another view): switch selection.
+watch(
+  () => app.route.query.model,
+  (mid) => {
+    if (typeof mid !== 'string' || !mid) return
+    preferredModelId.value = mid
+    const m = findModel(state.value, mid)
+    if (!m || !m.checkpoints.length) return
+    const cp = activeCheckpoint(m) || m.checkpoints[0]
+    if (cp) selection.value = { modelId: m.id, checkpointId: cp.id }
+  },
+)
+
+const rvcReadiness = computed(() => rvcStatus(state.value, { purpose: 'convert', f0: params.f0_method }))
+const blockers = computed(() => rvcReadiness.value.blockers)
+
+watch(
+  () => f0Ready(state.value, params.f0_method),
+  (ok) => {
+    if (ok) return
+    const first = F0_OPTIONS.find((o) => f0Ready(state.value, o.value))
+    if (first && params.f0_method !== first.value) params.f0_method = first.value
+  },
+  { immediate: true },
+)
+
+function resetParams(): void {
+  params.pitch = 0
+  params.index_rate = 0.75
+  params.protect = 0.33
+  params.f0_method = 'rmvpe'
+}
+
+/* ------------------------------------------------------------ project mode: sources */
+
+const vocals = computed<Stem[]>(() => sortStems(vocalStemsOf(props.project)))
+const converted = computed<Stem[]>(() => sortStems(convertedOfProject(props.project)))
+const tracked = computed<Stem[]>(() => sortStems([...vocals.value, ...converted.value]))
+const { entries, retry } = useStemPayloads(pid, tracked)
+const selectedStems = ref<string[]>([])
+const selectedSet = computed(() => new Set(selectedStems.value))
+const highlightIds = ref<string[]>([])
+const resultsRef = ref<HTMLElement | null>(null)
+
+function resetSelection(): void {
+  const ids = vocals.value.map((s) => s.id)
+  const kept = selectedStems.value.filter((id) => ids.includes(id))
+  if (kept.length) {
+    selectedStems.value = kept
+    return
+  }
+  const defaults = vocals.value.filter((s) => s.kind !== 'chorus').map((s) => s.id)
+  selectedStems.value = defaults.length ? defaults : ids
+}
+
+watch(
+  () => [pid.value, vocals.value.map((s) => s.id).join('|')].join('#'),
+  () => resetSelection(),
+  { immediate: true },
+)
+
+watch(pid, (id, old) => {
+  if (old && id !== old) {
+    stopAudition()
+    highlightIds.value = []
+    selection.value = null
+  }
+})
+
+const selectedSources = computed(() => vocals.value.filter((s) => selectedSet.value.has(s.id)))
+
+function toggleSource(stem: Stem): void {
+  if (busy.value) return
+  if (selectedSet.value.has(stem.id)) selectedStems.value = selectedStems.value.filter((id) => id !== stem.id)
+  else selectedStems.value = [...selectedStems.value, stem.id]
+}
+function selectAllSources(): void {
+  if (!busy.value) selectedStems.value = vocals.value.map((s) => s.id)
+}
+function clearSources(): void {
+  if (!busy.value) selectedStems.value = []
+}
+
+function convertedFromSource(stem: Stem): Stem[] {
+  return (props.project?.stems || []).filter((s) => s.kind === 'converted' && s.source_stem_id === stem.id)
+}
+
+function convertedWithSelection(stem: Stem): Stem | null {
+  const sel = selection.value
+  if (!sel) return null
+  return convertedFromSource(stem).find((c) => c.model_id === sel.modelId && c.checkpoint_id === sel.checkpointId) || null
+}
+
+function relationOf(stem: Stem): string {
+  const src = findStem(props.project, stem.source_stem_id)
+  const m = findModel(state.value, stem.model_id)
+  const cp = findCheckpoint(m, stem.checkpoint_id)
+  const parts = [stem.model_label || m?.name || '', cp?.label || ''].filter(Boolean)
+  return `由「${src?.label || '源人声已删除'}」转换${parts.length ? ' · ' + parts.join(' · ') : ''}`
+}
+
+function sourceKey(stem: Stem): string {
+  return pid.value ? stemAuditionKey(pid.value, stem.id) : ''
+}
+function playStem(stem: Stem): void {
+  if (!pid.value || entries[stem.id]?.status !== 'ok') return
+  void toggleStemAudition(pid.value, stem.id, stem.label)
+}
+function stemPlaying(stem: Stem): boolean {
+  return isAuditionPlaying(sourceKey(stem))
+}
+function stemLoading(stem: Stem): boolean {
+  return isAuditionLoading(sourceKey(stem))
+}
+function stemPaused(stem: Stem): boolean {
+  return isAuditionPaused(sourceKey(stem))
+}
+function stemProgress(stem: Stem): number {
+  return auditionProgress(sourceKey(stem))
+}
+function stemKeyOf(stem: Stem): string {
+  return sourceKey(stem)
+}
+
+/* ------------------------------------------------------------ file mode: upload */
+
+const intake = useFileIntake({ multiple: false })
+const sourcePath = ref('')
+const sourceName = ref('')
+const sourceUrl = ref('')
+const results = ref<ConvertFileResult[]>(loadVoiceResults())
+const currentResult = ref<ConvertFileResult | null>(null)
+const highlightFile = ref('')
+const fileSourceKey = computed(() => (sourcePath.value ? fileAuditionKey(sourcePath.value) : ''))
+const audioInput = ref<HTMLInputElement | null>(null)
+
+function setSource(path: string): void {
+  if (!path) return
+  sourcePath.value = path
+  sourceName.value = baseNameOf(path) || fileNameOf(path) || '人声文件'
+  currentResult.value = null
+  highlightFile.value = ''
+  stopAudition()
+}
+
+async function onPickSource(): Promise<void> {
+  if (busy.value || intake.uploading.value) return
+  const paths = await intake.pickPaths()
+  if (paths.length) setSource(paths[0])
+}
+
+async function onDropSource(files: File[]): Promise<void> {
+  if (busy.value || intake.uploading.value) return
+  const paths = await intake.uploadFiles(files)
+  if (paths.length) setSource(paths[0])
+}
+
+function clearSource(): void {
+  if (busy.value) return
+  stopAudition()
+  sourcePath.value = ''
+  sourceName.value = ''
+  sourceUrl.value = ''
+}
+
+function playSourceFile(): void {
+  if (!sourcePath.value) return
+  void toggleFileAudition(sourcePath.value, sourceName.value || '原人声')
+}
+
+const sourceFilePlaying = computed(() => isAuditionPlaying(fileSourceKey.value))
+const sourceFileLoading = computed(() => isAuditionLoading(fileSourceKey.value))
+const sourceFilePaused = computed(() => isAuditionPaused(fileSourceKey.value))
+
+/* ------------------------------------------------------------ runners & submit */
+
+const convertRunner = useTaskRunner({
+  task: 'convert',
+  onDone(job) {
+    const res = (job.result || {}) as { converted_stem_ids?: string[] }
+    const ids = Array.isArray(res.converted_stem_ids) ? res.converted_stem_ids : []
+    highlightIds.value = ids
+    const n = ids.length || selectedStems.value.length
+    toast.success(`转换完成，已生成 ${n} 个转换版本`, '已自动加入当前项目；可试听或去混音台导出')
+    void nextTick(() => resultsRef.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
+  },
+})
+
+const fileRunner = useTaskRunner({
+  task: 'convert_file',
+  onDone(job) {
+    const res = (job.result || {}) as { path?: string; rel?: string; duration?: number; label?: string }
+    if (!res.path) {
+      toast.info('转换任务完成，但未返回结果路径', '请展开任务中心日志查看')
+      return
+    }
+    const item: ConvertFileResult = {
+      path: res.path,
+      rel: res.rel,
+      duration: Number(res.duration) || 0,
+      label: res.label || sourceName.value || '转换结果',
+    }
+    currentResult.value = item
+    highlightFile.value = item.path
+    // Move to front / dedupe by path.
+    results.value = [item, ...results.value.filter((r) => r.path !== item.path)].slice(0, 10)
+    saveVoiceResults(results.value)
+    toast.success('音色转换完成', '可试听或在文件夹中显示结果')
+    void nextTick(() => resultsRef.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
+  },
+})
+
+const activeRunner = computed(() => (isProject.value ? convertRunner : fileRunner))
+const job = computed(() => (isProject.value ? convertRunner.job.value : fileRunner.job.value))
+const busy = computed(() => activeRunner.value.isBusy.value)
+const hasBackendOk = computed(() => hasBackend.value)
+
+const blockReason = computed(() => {
+  if (!hasBackendOk.value) return '本地后端未就绪，请先到设置页安装/修复运行环境'
+  if (isProject.value) {
+    if (!props.project) return '项目不存在'
+    if (!vocals.value.length) return '当前项目还没有可转换的人声，请先完成分离'
+  } else if (!sourcePath.value) {
+    return '请先上传或选择一段人声文件'
+  }
+  if (!hasUsableModels.value) return '还没有可用的 RVC 音色模型，请先训练或导入模型'
+  if (busy.value) return '音色转换任务进行中…'
+  if (blockers.value.length) return blockers.value[0]
+  if (!selection.value) return '请选择模型与保存点'
+  if (isProject.value && !selectedStems.value.length) return '请至少选择一条源人声'
+  return ''
+})
+const canConvert = computed(() => !blockReason.value)
+const convertLabel = computed(() => {
+  if (busy.value) return '正在转换…'
+  if (isProject.value) {
+    const n = selectedStems.value.length
+    return n ? `转换为所选音色（${n} 条）` : '转换为所选音色'
+  }
+  return '转换为新文件'
+})
+
+async function onSubmit(): Promise<void> {
+  if (blockReason.value) {
+    toast.warning(blockReason.value, blockers.value.length ? '可在设置页一键下载缺失资源' : undefined)
+    return
+  }
+  stopAudition()
+  if (isProject.value) {
+    if (!props.project || !selection.value) return
+    highlightIds.value = []
+    await convertRunner.submit({
+      project_id: props.project.id,
+      stem_ids: selectedSources.value.map((s) => s.id),
+      model_id: selection.value.modelId,
+      checkpoint_id: selection.value.checkpointId,
+      pitch: Math.round(params.pitch),
+      index_rate: Number(params.index_rate.toFixed(2)),
+      protect: Number(params.protect.toFixed(2)),
+      f0_method: params.f0_method,
+    })
+  } else {
+    if (!selection.value) return
+    highlightFile.value = ''
+    await fileRunner.submit({
+      path: sourcePath.value,
+      model_id: selection.value.modelId,
+      checkpoint_id: selection.value.checkpointId,
+      pitch: Math.round(params.pitch),
+      index_rate: Number(params.index_rate.toFixed(2)),
+      protect: Number(params.protect.toFixed(2)),
+      f0_method: params.f0_method,
+    })
+  }
+}
+
+/* ------------------------------------------------------------ results actions */
+
+async function deleteConverted(stem: Stem): Promise<void> {
+  if (!props.project || busy.value) {
+    toast.warning('任务运行中，暂不能删除转换版本')
+    return
+  }
+  const ok = await confirmDialog({
+    title: `删除转换版本「${stem.label}」？`,
+    message: '该转换版本会从项目中移除，且无法恢复；源人声不受影响。',
+    confirmText: '删除版本',
+    danger: true,
+  })
+  if (!ok) return
+  stopAudition()
+  try {
+    await call('delete_stem', props.project.id, stem.id)
+    await refreshState({ silent: true, force: true })
+    highlightIds.value = highlightIds.value.filter((id) => id !== stem.id)
+    toast.success(`已删除「${stem.label}」`)
+  } catch {
+    /* call() already toasted */
+  }
+}
+
+function playConverted(stem: Stem): void {
+  if (!pid.value) return
+  void toggleStemAudition(pid.value, stem.id, stem.label)
+}
+
+function goMixer(): void {
+  if (props.project) navigateTo('project-detail', { id: props.project.id, stage: 'mixer' })
+}
+
+/* file result helpers */
+
+function fileKey(path: string): string {
+  return fileAuditionKey(path)
+}
+function playFileResult(path: string, label?: string): void {
+  void toggleFileAudition(path, label || fileNameOf(path))
+}
+function filePlaying(path: string): boolean {
+  return isAuditionPlaying(fileKey(path))
+}
+function fileLoading(path: string): boolean {
+  return isAuditionLoading(fileKey(path))
+}
+function filePaused(path: string): boolean {
+  return isAuditionPaused(fileKey(path))
+}
+function fileProgress(path: string): number {
+  return auditionProgress(fileKey(path))
+}
+
+async function revealPath(path: string): Promise<void> {
+  if (!path) return
+  try {
+    const ok = await call<boolean>('reveal', path)
+    if (ok === false) toast.warning('无法在文件夹中显示', '文件可能已被移动或清理，路径：' + path)
+    else toast.success('已在文件夹中显示', path)
+  } catch {
+    /* call() already toasted */
+  }
+}
+
+async function copyResultPath(path: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(path)
+    toast.success('已复制路径')
+  } catch {
+    toast.warning('复制失败，请手动选择路径文本复制')
+  }
+}
+
+function removeResult(path: string): void {
+  if (currentResult.value?.path === path) currentResult.value = null
+  results.value = results.value.filter((r) => r.path !== path)
+  saveVoiceResults(results.value)
+}
+
+function clearResults(): void {
+  results.value = []
+  currentResult.value = null
+  highlightFile.value = ''
+  saveVoiceResults([])
+  toast.success('已清空转换结果列表', '工作区 tools/convert 中的历史文件仍保留，可在设置中打开工作区查看')
+}
+
+/* ------------------------------------------------------------ display helpers */
+
+function pitchLabel(v: number): string {
+  const n = Math.round(v)
+  return `${n > 0 ? '+' : ''}${n} 半音`
+}
+function rangeFill(value: number, min: number, max: number): string {
+  const pct = max > min ? ((value - min) / (max - min)) * 100 : 0
+  return `${clamp(pct, 0, 100)}%`
+}
+function f0Label(v: string): string {
+  const o = F0_OPTIONS.find((x) => x.value === v)
+  return o ? `${o.label} · ${o.desc}` : v
+}
+
+const previewRef = computed(() => {
+  if (isProject.value) {
+    const stem = selectedSources.value[0] || vocals.value[0]
+    return stem && props.project ? { project_id: props.project.id, stem_id: stem.id } : null
+  }
+  return sourcePath.value ? { path: sourcePath.value } : null
+})
+
+const trainLink = computed(() => {
+  if (isProject.value && props.project) {
+    const stems = (selectedStems.value.length ? selectedStems.value : vocals.value.map((s) => s.id)).join(',')
+    return routePath('tool-train', { query: { from: props.project.id, stems } })
+  }
+  return routePath('tool-train')
+})
+
+function goTrain(): void {
+  navigateTo('tool-train', { query: isProject.value && props.project ? { from: props.project.id, stems: (selectedStems.value.length ? selectedStems.value : vocals.value.map((s) => s.id)).join(',') } : {} })
+}
+
+/* ------------------------------------------------------------ lifecycle */
+
+onMounted(() => {
+  if (isProject.value) void convertRunner.resume()
+  else void fileRunner.resume()
+})
+</script>
+
+<template>
+  <div class="voice-wb">
+    <JobProgress v-if="job" :job="job" title="音色转换任务" />
+
+    <div class="voice-grid">
+      <!-- left: sources + params -->
+      <div class="voice-left">
+        <!-- project mode sources -->
+        <section v-if="isProject" class="card card-pad">
+          <div class="page-section-head">
+            <div>
+              <div class="eyebrow">STEP 1 · 源人声</div>
+              <div class="page-section-title"><AppIcon name="waveform" :size="16" /> 选择本次要转换的人声</div>
+            </div>
+            <div class="row-wrap">
+              <button type="button" class="btn btn-sm btn-ghost" :disabled="busy" @click="selectAllSources">全选</button>
+              <button type="button" class="btn btn-sm btn-ghost" :disabled="busy" @click="clearSources">清空</button>
+            </div>
+          </div>
+
+          <div v-if="!vocals.length" class="callout warn" style="margin-bottom: 8px">
+            <AppIcon name="alert" :size="15" class="callout-icon" />
+            <div class="callout-body">
+              当前项目还没有可转换的人声轨道。请先到「分离」阶段完成人声与伴奏分离。
+              <div style="margin-top: 6px">
+                <button type="button" class="btn btn-sm btn-primary" @click="goMixer">
+                  <AppIcon name="separate" :size="13" /> 去分离
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="vocals.length" class="source-list">
+            <div
+              v-for="s in vocals"
+              :key="s.id"
+              class="source-card"
+              :class="{ selected: selectedSet.has(s.id), busy }"
+              @click="toggleSource(s)"
+            >
+              <div class="src-head">
+                <input
+                  type="checkbox"
+                  class="src-check"
+                  :checked="selectedSet.has(s.id)"
+                  :disabled="busy"
+                  :aria-label="`选择 ${s.label}`"
+                  @click.stop
+                  @change="toggleSource(s)"
+                />
+                <span
+                  class="kind-badge"
+                  :style="{
+                    color: kindMeta(s.kind).color,
+                    background: `${kindMeta(s.kind).color}1f`,
+                    borderColor: `${kindMeta(s.kind).color}45`,
+                  }"
+                >
+                  <span class="kd-dot" />{{ kindMeta(s.kind).label }}
+                </span>
+                <span class="src-label" :title="s.label">{{ s.label }}</span>
+                <span class="src-dur"><AppIcon name="clock" :size="11" /> {{ formatDuration(s.duration) }}</span>
+                <button
+                  type="button"
+                  class="icon-btn btn-sm play-btn"
+                  :class="{ accent: stemPlaying(s) || stemPaused(s) }"
+                  :disabled="entries[s.id]?.status !== 'ok'"
+                  :aria-label="`${stemPlaying(s) ? '暂停' : '试听'} ${s.label}`"
+                  title="试听源人声"
+                  @click.stop="playStem(s)"
+                >
+                  <span v-if="stemLoading(s)" class="spinner" style="width: 11px; height: 11px" />
+                  <AppIcon v-else :name="stemPlaying(s) ? 'pause' : 'play'" :size="12" />
+                </button>
+              </div>
+              <div class="src-wave">
+                <Waveform
+                  v-if="entries[s.id]?.status === 'ok'"
+                  :peaks="entries[s.id]?.peaks || []"
+                  :progress="stemProgress(s)"
+                  :height="34"
+                  :accent="kindMeta(s.kind).color"
+                  :accent2="kindMeta(s.kind).color2"
+                />
+                <div v-else-if="entries[s.id]?.status === 'error'" class="src-wave-err">
+                  <AppIcon name="alert" :size="13" /> 波形/试听加载失败
+                  <button type="button" class="link-text" @click.stop="retry(s)">重试</button>
+                </div>
+                <div v-else class="skeleton" style="height: 30px; width: 100%" />
+              </div>
+              <div v-if="convertedFromSource(s).length" class="src-converted">
+                <AppIcon name="sparkles" :size="12" />
+                <span>已转换：</span>
+                <span v-for="c in convertedFromSource(s)" :key="c.id" class="conv-chip">→ {{ c.model_label || c.label }}</span>
+                <span v-if="convertedWithSelection(s)" class="badge badge-warn">当前选择已转换，重复转换将替换</span>
+              </div>
+            </div>
+          </div>
+          <div v-if="vocals.length" class="wb-foot-note">
+            <AppIcon name="info" :size="12" /> 已选 {{ selectedStems.length }} / {{ vocals.length }} 条；
+            同一源人声 + 同一模型重复转换会替换旧版本，不同模型的结果可并存。
+          </div>
+        </section>
+
+        <!-- file mode upload -->
+        <section v-else class="card card-pad">
+          <div class="page-section-head">
+            <div>
+              <div class="eyebrow">STEP 1 · 人声文件</div>
+              <div class="page-section-title"><AppIcon name="fileAudio" :size="16" /> 上传一段要换声的人声</div>
+            </div>
+          </div>
+
+          <DropZone
+            v-if="!sourcePath"
+            title="把人声文件拖到这里，或点击选择"
+            desc="建议使用干净、无伴奏的人声（可由分离台得到，或直接选择人声文件）。文件会复制到工作区，不会修改原文件。"
+            hint="支持 .wav / .mp3 / .flac / .m4a / .aac / .ogg 等；大文件请耐心等待上传"
+            button-text="选择人声文件"
+            :busy="intake.uploading.value"
+            :progress-text="`正在上传 ${intake.upload.done + 1} / ${intake.upload.total} · ${intake.upload.current}`"
+            :progress-pct="intake.upload.total ? Math.round((intake.upload.done / intake.upload.total) * 100) : -1"
+            :formats="['WAV', 'MP3', 'FLAC', 'M4A', 'AAC', 'OGG']"
+            @pick="onPickSource"
+            @drop="onDropSource"
+          />
+
+          <div v-else class="picked-file card-inner">
+            <div class="pf-icon"><AppIcon name="fileAudio" :size="20" /></div>
+            <div class="pf-body">
+              <div class="pf-name" :title="sourceName">{{ sourceName }}</div>
+              <div class="pf-path mono" :title="sourcePath">{{ sourcePath }}</div>
+            </div>
+            <div class="pf-actions">
+              <button
+                type="button"
+                class="btn btn-sm"
+                :class="{ 'btn-primary': sourceFilePlaying }"
+                :disabled="busy"
+                :aria-label="`${sourceFilePlaying ? '暂停' : '试听'}原人声`"
+                @click="playSourceFile"
+              >
+                <span v-if="sourceFileLoading" class="spinner" />
+                <AppIcon v-else :name="sourceFilePlaying ? 'pause' : 'play'" :size="12" />
+                {{ sourceFileLoading ? '加载中' : sourceFilePlaying ? '暂停' : sourceFilePaused ? '继续' : '试听原声' }}
+              </button>
+              <button type="button" class="icon-btn danger btn-sm" :disabled="busy" aria-label="移除已选人声" title="移除" @click="clearSource">
+                <AppIcon name="trash" :size="14" />
+              </button>
+            </div>
+          </div>
+          <div class="wb-foot-note">
+            <AppIcon name="info" :size="12" /> 转换只改变音色，不改歌词、旋律与时长；结果保存为工作区 `tools/convert/` 下的新 WAV 文件，不会进入项目列表。
+          </div>
+        </section>
+
+        <!-- params + convert -->
+        <section class="card card-pad">
+          <div class="page-section-head">
+            <div>
+              <div class="eyebrow">STEP 3 · 参数与转换</div>
+              <div class="page-section-title"><AppIcon name="sliders" :size="16" /> 调整参数并转换</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-ghost" :disabled="busy" @click="resetParams">
+              <AppIcon name="refresh" :size="12" /> 恢复默认
+            </button>
+          </div>
+
+          <div class="params-grid">
+            <div class="param-row">
+              <div class="param-head">
+                <label class="field-label" for="vw-pitch">变调 <span class="opt">Pitch</span></label>
+                <span class="param-value num">{{ pitchLabel(params.pitch) }}</span>
+              </div>
+              <input
+                id="vw-pitch"
+                v-model.number="params.pitch"
+                class="range"
+                type="range"
+                min="-24"
+                max="24"
+                step="1"
+                :style="{ '--fill': rangeFill(params.pitch, -24, 24) }"
+                :disabled="busy"
+              />
+              <div class="param-quick">
+                <button type="button" class="chip-btn" :disabled="busy" @click="params.pitch = -12">-12 女→男</button>
+                <button type="button" class="chip-btn" :disabled="busy" @click="params.pitch = 0">0 原调</button>
+                <button type="button" class="chip-btn" :disabled="busy" @click="params.pitch = 12">+12 男→女</button>
+              </div>
+              <div class="field-hint">默认 0；男声转女声可试 +12，女声转男声可试 -12，调整过大可能失真。</div>
+            </div>
+
+            <div class="param-row">
+              <div class="param-head">
+                <label class="field-label" for="vw-index">索引相似度 <span class="opt">Index Rate</span></label>
+                <span class="param-value num">{{ params.index_rate.toFixed(2) }}</span>
+              </div>
+              <input
+                id="vw-index"
+                v-model.number="params.index_rate"
+                class="range"
+                type="range"
+                min="0"
+                max="1"
+                step="0.01"
+                :style="{ '--fill': rangeFill(params.index_rate, 0, 1) }"
+                :disabled="busy || !indexAvailable"
+              />
+              <div class="field-hint">
+                <template v-if="selectedModel && !indexAvailable">当前模型没有索引文件，索引相似度不会生效（保持默认即可）。</template>
+                <template v-else>越高越接近目标音色，过高可能带杂音或咬字不清；默认 0.75。</template>
+              </div>
+            </div>
+
+            <div class="param-row">
+              <div class="param-head">
+                <label class="field-label" for="vw-protect">清辅音保护 <span class="opt">Protect</span></label>
+                <span class="param-value num">{{ params.protect.toFixed(2) }}</span>
+              </div>
+              <input
+                id="vw-protect"
+                v-model.number="params.protect"
+                class="range"
+                type="range"
+                min="0"
+                max="0.5"
+                step="0.01"
+                :style="{ '--fill': rangeFill(params.protect, 0, 0.5) }"
+                :disabled="busy"
+              />
+              <div class="field-hint">保护呼吸、齿音等清辅音；越高越自然，但过高会「不像」目标音色。默认 0.33。</div>
+            </div>
+
+            <div class="param-row">
+              <div class="param-head">
+                <label class="field-label" for="vw-f0">音高提取算法 <span class="opt">F0 Method</span></label>
+              </div>
+              <select id="vw-f0" v-model="params.f0_method" class="select" :disabled="busy">
+                <option v-for="o in F0_OPTIONS" :key="o.value" :value="o.value" :disabled="!f0Ready(state, o.value)">
+                  {{ f0Label(o.value) }}{{ f0Ready(state, o.value) ? '' : '（未下载）' }}
+                </option>
+              </select>
+              <div class="field-hint">rmvpe 最稳、推荐；fcpe 更快、占用低。当前版本仅支持 rmvpe / fcpe。</div>
+            </div>
+          </div>
+
+          <div v-if="selection && selectedModel && selectedCheckpoint" class="wb-selection">
+            <AppIcon name="check" :size="13" />
+            <span>本次使用：<b>{{ selectedModel.name }}</b> · {{ selectedCheckpoint.label }}</span>
+            <span v-if="selectedCheckpoint.id === selectedModel.active_checkpoint_id" class="badge badge-accent">当前保存点</span>
+            <span class="faint">· 可在右侧切换模型 / 保存点并试听</span>
+          </div>
+          <div v-else-if="hasUsableModels" class="wb-selection warn">
+            <AppIcon name="info" :size="13" /> 请在右侧「模型库」中选择要使用的模型与保存点。
+          </div>
+
+          <div v-if="blockers.length" class="callout warn">
+            <AppIcon name="alert" :size="16" class="callout-icon" />
+            <div class="callout-body">
+              <div class="callout-title">RVC 运行环境未就绪，暂时无法转换</div>
+              <div v-for="b in blockers" :key="b" class="blocker-line">· {{ b }}</div>
+              <div class="blocker-actions">
+                <button type="button" class="btn btn-sm" @click="navigateTo('settings')">
+                  <AppIcon name="download" :size="13" /> 前往设置下载
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="start-area">
+            <button
+              type="button"
+              class="btn btn-primary btn-lg btn-block"
+              :disabled="!canConvert"
+              :title="blockReason || '开始转换'"
+              @click="onSubmit"
+            >
+              <span v-if="busy" class="spinner" />
+              <AppIcon v-else name="wand" :size="17" />
+              {{ convertLabel }}
+            </button>
+            <div class="start-hint">
+              <template v-if="busy">
+                <span class="spinner" style="width: 11px; height: 11px" /> 正在转换，可切换页面，任务会在后台继续
+              </template>
+              <template v-else-if="blockReason">
+                <AppIcon name="alert" :size="12" /> {{ blockReason }}
+              </template>
+              <template v-else>
+                <AppIcon name="info" :size="12" /> 转换只改音色，不改歌词、旋律与时长
+              </template>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- right: model library -->
+      <div class="voice-right">
+        <section class="card card-pad">
+          <div class="page-section-head">
+            <div>
+              <div class="eyebrow">STEP 2 · 音色与保存点</div>
+              <div class="page-section-title"><AppIcon name="disc" :size="16" /> 选择目标音色与保存点</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-ghost" title="去人声训练" @click="goTrain">
+              <AppIcon name="train" :size="13" /> 训练新音色
+            </button>
+          </div>
+
+          <ModelLibrary
+            v-model="selection"
+            :prefer-model-id="preferredModelId"
+            :preview-ref="previewRef"
+            :busy="busy"
+            allow-import
+            :allow-delete="true"
+            title="模型与保存点"
+            :show-toolbar="true"
+          >
+            <template #empty="{ openImport }">
+              <div class="ml-empty-icon"><AppIcon name="rvc" :size="22" /></div>
+              <div class="ml-empty-title">{{ hasUsableModels ? '还没有可用的保存点' : '还没有可用的 RVC 音色模型' }}</div>
+              <div class="ml-empty-desc">
+                RVC 音色需要先用干净人声训练（约 10–30 分钟），或导入你已有的 RVC 模型（.pth）。训练/导入完成后，每个保存点都可以在这里试听并设为当前。
+              </div>
+              <div class="ml-empty-actions">
+                <button type="button" class="btn btn-primary" @click="goTrain">
+                  <AppIcon name="train" :size="15" /> 去人声训练
+                </button>
+                <button type="button" class="btn" @click="openImport">
+                  <AppIcon name="upload" :size="14" /> 导入已有模型
+                </button>
+                <button type="button" class="btn btn-ghost" @click="navigateTo('settings')">
+                  <AppIcon name="folderOpen" :size="14" /> 查看模型目录
+                </button>
+              </div>
+            </template>
+          </ModelLibrary>
+        </section>
+      </div>
+    </div>
+
+    <!-- results: project mode -->
+    <section v-if="isProject && converted.length" ref="resultsRef" class="results-section">
+      <div class="page-section-head">
+        <div class="page-section-title">
+          <AppIcon name="wand" :size="17" /> 转换结果
+          <span class="badge badge-neutral">{{ converted.length }} 条</span>
+        </div>
+        <div class="row-wrap">
+          <span class="page-section-sub"><AppIcon name="info" :size="12" /> 转换轨已加入当前项目，混音时默认静音对应源人声</span>
+          <button type="button" class="btn btn-sm btn-primary" @click="goMixer">
+            <AppIcon name="mixer" :size="13" /> 去混音台试听 / 导出
+          </button>
+        </div>
+      </div>
+      <div class="conv-grid">
+        <article v-for="c in [...converted].reverse()" :key="c.id" class="conv-card card" :class="{ highlighted: highlightIds.includes(c.id) }">
+          <div class="conv-head">
+            <div class="conv-title-wrap">
+              <span
+                class="kind-badge"
+                :style="{ color: kindMeta('converted').color, background: `${kindMeta('converted').color}1f`, borderColor: `${kindMeta('converted').color}45` }"
+              >
+                <span class="kd-dot" />转换轨
+              </span>
+              <span v-if="highlightIds.includes(c.id)" class="badge badge-ok"><AppIcon name="sparkles" :size="11" /> 本次生成</span>
+            </div>
+            <div class="row" style="gap: 5px">
+              <button
+                type="button"
+                class="btn btn-sm"
+                :class="{ 'btn-primary': stemPlaying(c) }"
+                :aria-label="`${stemPlaying(c) ? '暂停' : '试听'} ${c.label}`"
+                @click="playConverted(c)"
+              >
+                <span v-if="stemLoading(c)" class="spinner" />
+                <AppIcon v-else :name="stemPlaying(c) ? 'pause' : 'play'" :size="12" />
+                {{ stemLoading(c) ? '加载中' : stemPlaying(c) ? '暂停' : stemPaused(c) ? '继续' : '试听' }}
+              </button>
+              <button type="button" class="icon-btn danger btn-sm" :disabled="busy" :aria-label="`删除 ${c.label}`" title="删除此转换版本" @click="deleteConverted(c)">
+                <AppIcon name="trash" :size="14" />
+              </button>
+            </div>
+          </div>
+          <div class="conv-label" :title="c.label">{{ c.label }}</div>
+          <Waveform
+            :peaks="entries[c.id]?.peaks || []"
+            :progress="stemProgress(c)"
+            :height="40"
+            :accent="kindMeta('converted').color"
+            :accent2="kindMeta('converted').color2"
+            :loading="!entries[c.id] || entries[c.id]?.status === 'loading'"
+            :aria-label="`${c.label} 波形`"
+          />
+          <div class="conv-meta">
+            <span class="conv-rel"><AppIcon name="link" :size="12" /> {{ relationOf(c) }}</span>
+            <span class="conv-dur"><AppIcon name="clock" :size="12" /> {{ formatDuration(c.duration) }}</span>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- results: file mode -->
+    <section v-if="!isProject" ref="resultsRef" class="results-section">
+      <div class="page-section-head">
+        <div class="page-section-title">
+          <AppIcon name="wand" :size="17" /> 转换结果
+          <span v-if="results.length" class="badge badge-neutral">{{ results.length }} 个文件</span>
+        </div>
+        <div v-if="results.length" class="row-wrap">
+          <button type="button" class="btn btn-sm btn-ghost" @click="clearResults">
+            <AppIcon name="eraser" :size="13" /> 清空结果列表
+          </button>
+        </div>
+      </div>
+
+      <div v-if="currentResult" class="card card-pad result-card current">
+        <div class="rc-head">
+          <div class="rc-icon"><AppIcon name="check" :size="17" :stroke-width="2.4" /></div>
+          <div class="rc-info">
+            <div class="rc-title-row">
+              <span class="rc-title">本次转换完成</span>
+              <span class="badge badge-ok">新文件</span>
+              <span v-if="currentResult.duration" class="badge badge-neutral">{{ formatDuration(currentResult.duration) }}</span>
+            </div>
+            <div class="rc-label">{{ currentResult.label || fileNameOf(currentResult.path) }}</div>
+          </div>
+          <div class="rc-actions">
+            <button
+              type="button"
+              class="btn btn-sm"
+              :class="{ 'btn-primary': filePlaying(currentResult.path) }"
+              :aria-label="`${filePlaying(currentResult.path) ? '暂停' : '试听'}转换结果`"
+              @click="playFileResult(currentResult.path, currentResult.label)"
+            >
+              <span v-if="fileLoading(currentResult.path)" class="spinner" />
+              <AppIcon v-else :name="filePlaying(currentResult.path) ? 'pause' : 'play'" :size="12" />
+              {{ fileLoading(currentResult.path) ? '加载中' : filePlaying(currentResult.path) ? '暂停' : filePaused(currentResult.path) ? '继续' : '试听' }}
+            </button>
+            <button type="button" class="btn btn-sm btn-primary" @click="revealPath(currentResult.path)">
+              <AppIcon name="folderOpen" :size="13" /> 在 Finder 显示
+            </button>
+          </div>
+        </div>
+        <div class="path-box">
+          <div class="path-text">{{ currentResult.path }}</div>
+          <button type="button" class="icon-btn btn-sm" aria-label="复制结果路径" title="复制路径" @click="copyResultPath(currentResult.path)">
+            <AppIcon name="copy" :size="12" />
+          </button>
+        </div>
+        <div class="rc-actions" style="margin-top: 6px">
+          <button type="button" class="btn btn-sm" @click="onSubmit">
+            <AppIcon name="refresh" :size="12" /> 再转换一份（覆盖同路径）
+          </button>
+          <button type="button" class="btn btn-sm btn-ghost" @click="currentResult = null">收起</button>
+        </div>
+      </div>
+
+      <div v-if="results.length" class="card card-pad">
+        <div class="rc-list">
+          <div v-for="r in results" :key="r.path" class="rc-row" :class="{ active: currentResult?.path === r.path }">
+            <div class="rc-row-icon"><AppIcon name="fileAudio" :size="15" /></div>
+            <div class="rc-row-main">
+              <div class="rc-row-title">
+                <span class="rc-row-name">{{ r.label || fileNameOf(r.path) }}</span>
+                <span v-if="r.duration" class="badge badge-neutral">{{ formatDuration(r.duration) }}</span>
+                <span v-if="currentResult?.path === r.path" class="badge badge-ok">最新</span>
+              </div>
+              <div class="rc-row-path mono" :title="r.path">{{ r.path }}</div>
+            </div>
+            <div class="rc-row-actions">
+              <button
+                type="button"
+                class="icon-btn btn-sm"
+                :class="{ accent: filePlaying(r.path) }"
+                :aria-label="`${filePlaying(r.path) ? '暂停' : '试听'} ${r.label || fileNameOf(r.path)}`"
+                :title="filePlaying(r.path) ? '暂停' : '试听'"
+                @click="playFileResult(r.path, r.label)"
+              >
+                <span v-if="fileLoading(r.path)" class="spinner" style="width: 11px; height: 11px" />
+                <AppIcon v-else :name="filePlaying(r.path) ? 'pause' : 'play'" :size="12" />
+              </button>
+              <button type="button" class="icon-btn btn-sm" aria-label="在 Finder 显示" title="在 Finder 显示" @click="revealPath(r.path)">
+                <AppIcon name="folderOpen" :size="13" />
+              </button>
+              <button type="button" class="icon-btn danger btn-sm" aria-label="从列表移除" title="从列表移除（不删除文件）" @click="removeResult(r.path)">
+                <AppIcon name="x" :size="12" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div v-else-if="!currentResult" class="card">
+        <div class="empty">
+          <div class="empty-icon"><AppIcon name="wand" :size="24" /></div>
+          <div class="empty-title">转换结果会出现在这里</div>
+          <div class="empty-desc">
+            上传人声、选择模型与保存点后点击「转换为新文件」，结果会保存为新的 WAV 文件，可在此试听、在 Finder 显示。
+            历史结果保存在本机，切换页面后返回仍可看到。
+          </div>
+        </div>
+      </div>
+      <div v-if="results.length" class="wb-foot-note">
+        <AppIcon name="info" :size="12" /> 结果文件位于工作区 <code class="inline-code">tools/convert/</code>；清理请到设置页打开工作区手动管理（不会自动删除）。
+      </div>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.voice-wb {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.voice-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.voice-left,
+.voice-right {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.voice-left .card,
+.voice-right .card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.voice-left .page-section-head,
+.voice-right .page-section-head,
+.results-section .page-section-head {
+  margin-bottom: 0;
+}
+
+.voice-left .eyebrow,
+.voice-right .eyebrow,
+.results-section .eyebrow {
+  margin-bottom: 3px;
+}
+
+.row-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.wb-foot-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--faint);
+  line-height: 1.55;
+}
+
+.wb-foot-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.inline-code {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(77, 163, 255, 0.14);
+  color: #9ecbff;
+  border: 1px solid rgba(77, 163, 255, 0.24);
+}
+
+/* sources */
+.source-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.source-card {
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #1c1c1e;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.source-card:hover {
+  border-color: var(--border-strong);
+}
+
+.source-card.selected {
+  border-color: rgba(77, 163, 255, 0.52);
+  background: #2f3034;
+  box-shadow: none;
+}
+
+.source-card.busy {
+  cursor: default;
+}
+
+.src-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.src-check {
+  accent-color: #4da3ff;
+  width: 15px;
+  height: 15px;
+  flex: none;
+  cursor: pointer;
+  margin: 0;
+}
+
+.src-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  flex: 1;
+}
+
+.source-card.selected .src-label {
+  color: #fff;
+}
+
+.src-dur {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+
+.play-btn {
+  color: #6ab4ff;
+  border-color: rgba(77, 163, 255, 0.32);
+  background: var(--accent-soft);
+  width: 28px;
+  height: 28px;
+}
+
+.src-wave {
+  padding-left: 22px;
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+}
+
+.src-wave-err {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: #ff7a72;
+}
+
+.src-converted {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-left: 22px;
+  font-size: 11px;
+  color: #6ab4ff;
+}
+
+.conv-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: rgba(77, 163, 255, 0.1);
+  border: 1px solid rgba(77, 163, 255, 0.28);
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 11px;
+}
+
+/* file upload */
+.picked-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(77, 163, 255, 0.36);
+  background: #2f3034;
+  flex-wrap: wrap;
+}
+
+.card-inner {
+  background: #1c1c1e;
+}
+
+.pf-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--accent-soft);
+  border: 1px solid rgba(77, 163, 255, 0.32);
+  color: #9ecbff;
+}
+
+.pf-body {
+  flex: 1;
+  min-width: 160px;
+}
+
+.pf-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pf-path {
+  font-size: 11px;
+  color: var(--faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 1px;
+}
+
+.pf-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+
+/* params */
+.params-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px 14px;
+}
+
+.param-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.param-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.param-value {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: #9ecbff;
+}
+
+.param-quick {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
+.chip-btn {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.chip-btn:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: rgba(77, 163, 255, 0.4);
+  color: #9ecbff;
+}
+
+.chip-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.wb-selection {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px solid rgba(76, 217, 100, 0.28);
+  background: rgba(76, 217, 100, 0.07);
+  font-size: 11.5px;
+  color: #8bea95;
+  line-height: 1.5;
+}
+
+.wb-selection b {
+  color: #fff;
+  font-weight: 700;
+}
+
+.wb-selection.warn {
+  border-color: rgba(77, 163, 255, 0.32);
+  background: rgba(77, 163, 255, 0.08);
+  color: #9ecbff;
+}
+
+.blocker-line {
+  font-size: 12px;
+  line-height: 1.65;
+}
+
+.blocker-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.start-area {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 2px;
+}
+
+.start-hint {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  justify-content: center;
+  font-size: 11.5px;
+  color: var(--faint);
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* results */
+.results-section .page-section-head {
+  margin-bottom: 10px;
+}
+
+.conv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 11px;
+}
+
+.conv-card {
+  padding: 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.conv-card.highlighted {
+  border-color: rgba(76, 217, 100, 0.5);
+  box-shadow: none;
+}
+
+.conv-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.conv-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.conv-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.conv-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.conv-rel {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #6ab4ff;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.conv-dur {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+
+.result-card.current {
+  border-color: rgba(76, 217, 100, 0.42);
+  background: rgba(76, 217, 100, 0.08);
+  margin-bottom: 10px;
+}
+
+.rc-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.rc-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--ok-soft);
+  color: #7be387;
+}
+
+.rc-info {
+  flex: 1;
+  min-width: 160px;
+}
+
+.rc-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.rc-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.rc-label {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+  word-break: break-word;
+}
+
+.rc-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.rc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rc-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #1c1c1e;
+  transition: border-color 0.15s ease;
+}
+
+.rc-row:hover {
+  border-color: var(--border-strong);
+}
+
+.rc-row.active {
+  border-color: rgba(76, 217, 100, 0.36);
+}
+
+.rc-row-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: var(--accent-soft);
+  color: #9ecbff;
+}
+
+.rc-row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.rc-row-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.rc-row-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+
+.rc-row-path {
+  font-size: 11px;
+  color: var(--faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 1px;
+}
+
+.rc-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.ml-empty-icon {
+  width: 50px;
+  height: 50px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: #9ecbff;
+  background: #2f3237;
+  border: 1px solid rgba(77, 163, 255, 0.28);
+  margin-bottom: 4px;
+}
+
+.ml-empty-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.ml-empty-desc {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.65;
+  max-width: 400px;
+}
+
+.ml-empty-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: 6px;
+}
+
+@media (max-width: 1120px) {
+  .voice-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .params-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .conv-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .src-wave,
+  .src-converted {
+    padding-left: 0;
+  }
+}
+</style>

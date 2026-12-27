@@ -202,18 +202,18 @@ onBeforeUnmount(() => {
 
 .job-progress.jp-running,
 .job-progress.jp-queued {
-  border-color: rgba(96, 165, 250, 0.28);
-  background: linear-gradient(180deg, rgba(96, 165, 250, 0.07), rgba(255, 255, 255, 0.018));
+  border-color: rgba(77, 163, 255, 0.28);
+  background: rgba(77, 163, 255, 0.08);
 }
 
 .job-progress.jp-done {
-  border-color: rgba(52, 211, 153, 0.28);
-  background: linear-gradient(180deg, rgba(52, 211, 153, 0.07), rgba(255, 255, 255, 0.018));
+  border-color: rgba(76, 217, 100, 0.28);
+  background: rgba(76, 217, 100, 0.08);
 }
 
 .job-progress.jp-error {
-  border-color: rgba(251, 113, 133, 0.36);
-  background: linear-gradient(180deg, rgba(251, 113, 133, 0.08), rgba(255, 255, 255, 0.018));
+  border-color: rgba(255, 69, 58, 0.36);
+  background: rgba(255, 69, 58, 0.08);
 }
 
 .jp-head {
@@ -229,18 +229,18 @@ onBeforeUnmount(() => {
   display: grid;
   place-items: center;
   flex: none;
-  background: rgba(96, 165, 250, 0.14);
-  color: #93c5fd;
+  background: rgba(77, 163, 255, 0.14);
+  color: #6ab4ff;
 }
 
 .jp-icon.done {
   background: var(--ok-soft);
-  color: #6ee7b7;
+  color: #7be387;
 }
 
 .jp-icon.error {
   background: var(--danger-soft);
-  color: #fda4af;
+  color: #ff7a72;
 }
 
 .jp-info {
@@ -267,7 +267,7 @@ onBeforeUnmount(() => {
   font-family: var(--mono);
   font-size: 14px;
   font-weight: 700;
-  color: #e0e7ff;
+  color: #ededed;
 }
 
 .jp-stage {
@@ -296,9 +296,9 @@ onBeforeUnmount(() => {
   gap: 8px;
   padding: 9px 11px;
   border-radius: 10px;
-  background: rgba(251, 113, 133, 0.1);
-  border: 1px solid rgba(251, 113, 133, 0.3);
-  color: #fecdd3;
+  background: rgba(255, 69, 58, 0.1);
+  border: 1px solid rgba(255, 69, 58, 0.3);
+  color: #ff9b95;
 }
 
 .jp-error-box > svg {
@@ -309,7 +309,7 @@ onBeforeUnmount(() => {
 .jp-error-title {
   font-size: 12px;
   font-weight: 700;
-  color: #fda4af;
+  color: #ff7a72;
   margin-bottom: 1px;
 }
 
@@ -352,7 +352,7 @@ onBeforeUnmount(() => {
 }
 
 .jp-log-toggle .chev.open {
-  transform: rotate(90deg);
+
 }
 
 .jp-log-count {
@@ -370,7 +370,7 @@ onBeforeUnmount(() => {
 }
 
 .jp-done-hint {
-  color: #6ee7b7;
+  color: #7be387;
 }
 
 .jp-log {
@@ -378,7 +378,7 @@ onBeforeUnmount(() => {
   overflow: auto;
   border-radius: 10px;
   border: 1px solid var(--border);
-  background: rgba(4, 7, 14, 0.72);
+  background: #1c1c1e;
   padding: 9px 11px;
   font-family: var(--mono);
   font-size: 11px;
@@ -400,15 +400,15 @@ onBeforeUnmount(() => {
 }
 
 .jp-log-line.log-error {
-  color: #fda4af;
+  color: #ff7a72;
 }
 
 .jp-log-line.log-warn {
-  color: #fcd34d;
+  color: #ffc94d;
 }
 
 .jp-log-line.log-ok {
-  color: #6ee7b7;
+  color: #7be387;
 }
 
 @media (max-width: 640px) {

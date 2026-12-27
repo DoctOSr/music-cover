@@ -1,0 +1,122 @@
+name: Build Desktop Apps
+
+# 构建 MusicCover Studio 桌面安装包（electron-builder）：
+#   macOS：electron-builder 产 .app + zip；DMG 由 scripts/make_dmg.sh（系统 hdiutil）生成
+#          → release/MusicCover Studio-<ver>-arm64.dmg|.zip（+ x64）
+#   Windows：electron-builder 产 nsis + zip → release/MusicCover Studio-<ver>-x64-setup.exe 与 ...-x64-win.zip
+# 说明：macOS 的 DMG 不走 electron-builder 的 dmg 目标（其 dmgbuild 依赖需从 GitHub 下载，受限网络/无 GUI 会话可能卡住）；
+#       用 electron-builder 先出 .app/zip，再用 hdiutil 打包成含 /Applications 快捷方式的标准 DMG。
+# 未签名构建（无 secrets；CSC_IDENTITY_AUTO_DISCOVERY=false），产物通过 Actions Artifacts 上传。
+#
+# 依赖管理：
+#   - 根目录：npm ci（package-lock.json）
+#   - web/：bun install --frozen-lockfile（web/bun.lock；前端由 bun 管理）
+# 用户只需下载构建产物；源码运行/自行打包才需要 Node 20+ 与 bun（详见 docs/INSTALL.md）。
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-macos:
+    name: macOS (arm64 + x64)
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Setup bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.2'
+
+      - name: Install root dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Install web dependencies (bun)
+        working-directory: web
+        run: bun install --frozen-lockfile
+
+      - name: Build web (production dist)
+        working-directory: web
+        run: bun run build
+
+      - name: Build macOS app + zip (electron-builder)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: node scripts/run_electron_builder.mjs --mac zip --arm64 --x64 --publish never
+
+      - name: Create DMG installers (hdiutil)
+        run: bash scripts/make_dmg.sh --all
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: musiccover-macos
+          path: |
+            release/*.dmg
+            release/*.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  build-windows:
+    name: Windows (x64)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Setup bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.2'
+
+      - name: Install root dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Install web dependencies (bun)
+        working-directory: web
+        run: bun install --frozen-lockfile
+
+      - name: Build web (production dist)
+        working-directory: web
+        run: bun run build
+
+      - name: Build Windows installers (electron-builder nsis + zip)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: node scripts/run_electron_builder.mjs --win --x64 --publish never
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: musiccover-windows
+          path: |
+            release/*.exe
+            release/*.zip
+          if-no-files-found: error
+          retention-days: 14

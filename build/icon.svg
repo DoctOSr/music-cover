@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" role="img" aria-label="MusicCover Studio">
+  <defs>
+    <!-- 石墨色底：Logic Pro 风格中性深灰，轻微上下层次（不使用紫青渐变/发光） -->
+    <linearGradient id="graphite" x1="160" y1="90" x2="880" y2="960" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3A3A40"/>
+      <stop offset="0.36" stop-color="#2A2A2E"/>
+      <stop offset="0.72" stop-color="#202023"/>
+      <stop offset="1" stop-color="#161618"/>
+    </linearGradient>
+    <linearGradient id="topSheen" x1="512" y1="100" x2="512" y2="470" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.12"/>
+      <stop offset="0.55" stop-color="#FFFFFF" stop-opacity="0.03"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="floorShade" x1="512" y1="640" x2="512" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.30"/>
+    </linearGradient>
+    <!-- 银白声波：白 → 银灰金属感 -->
+    <linearGradient id="silver" x1="512" y1="272" x2="512" y2="752" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.42" stop-color="#F1F2F4"/>
+      <stop offset="0.76" stop-color="#D2D5DA"/>
+      <stop offset="1" stop-color="#B4B9C1"/>
+    </linearGradient>
+    <linearGradient id="silverEdge" x1="512" y1="272" x2="512" y2="752" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.65"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="barShadow" x="-25%" y="-25%" width="150%" height="160%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000000" flood-opacity="0.46"/>
+    </filter>
+    <clipPath id="squircleClip">
+      <path d="M290 100 H734 C839 100 924 185 924 290 V734 C924 839 839 924 734 924 H290 C185 924 100 839 100 734 V290 C100 185 185 100 290 100 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- macOS 图标网格：1024 画布，100px 留白，连续圆角（squircle 视觉），透明外缘 -->
+  <path d="M290 100 H734 C839 100 924 185 924 290 V734 C924 839 839 924 734 924 H290 C185 924 100 839 100 734 V290 C100 185 185 100 290 100 Z" fill="url(#graphite)"/>
+
+  <g clip-path="url(#squircleClip)">
+    <rect x="100" y="100" width="824" height="824" fill="url(#topSheen)"/>
+    <rect x="100" y="640" width="824" height="284" fill="url(#floorShade)"/>
+
+    <!-- 细环：中性灰环 + 一段 Logic 蓝弧线作强调（如专业音频设备的电平/刻度环） -->
+    <circle cx="512" cy="512" r="406" fill="none" stroke="#EDEDED" stroke-opacity="0.07" stroke-width="5"/>
+    <circle cx="512" cy="512" r="338" fill="none" stroke="#EDEDED" stroke-opacity="0.17" stroke-width="7"/>
+    <path d="M 570.7 179.1 A 338 338 0 0 1 846.3 464.6" fill="none" stroke="#4DA3FF" stroke-width="10" stroke-linecap="round"/>
+
+    <!-- 5 栏银白声波（与 web/public/brand-icon.svg 同源，保持品牌辨识） -->
+    <g fill="url(#silver)" filter="url(#barShadow)">
+      <rect x="228" y="437" width="72" height="150" rx="36"/>
+      <rect x="352" y="342" width="72" height="340" rx="36"/>
+      <rect x="476" y="282" width="72" height="460" rx="36"/>
+      <rect x="600" y="362" width="72" height="300" rx="36"/>
+      <rect x="724" y="432" width="72" height="160" rx="36"/>
+    </g>
+    <!-- 极细顶部高光，增强银白质感（非发光） -->
+    <g fill="url(#silverEdge)">
+      <rect x="234" y="440" width="60" height="34" rx="17"/>
+      <rect x="358" y="345" width="60" height="40" rx="20"/>
+      <rect x="482" y="285" width="60" height="44" rx="22"/>
+      <rect x="606" y="365" width="60" height="40" rx="20"/>
+      <rect x="730" y="435" width="60" height="34" rx="17"/>
+    </g>
+  </g>
+
+  <!-- 内描边（发丝级亮边 + 底部暗边），保持克制 -->
+  <path d="M290 100 H734 C839 100 924 185 924 290 V734 C924 839 839 924 734 924 H290 C185 924 100 839 100 734 V290 C100 185 185 100 290 100 Z" fill="none" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="5"/>
+</svg>

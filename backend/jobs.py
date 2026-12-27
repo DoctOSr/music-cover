@@ -13,7 +13,7 @@ from . import store
 MAX_LOG_LINES = 1200
 # Heavy GPU/CPU jobs (UVR separation, RVC convert/train, checkpoint previews) are
 # serialized by default so an 8/16 GB machine does not thrash or OOM.
-HEAVY_TASKS = {"separate", "convert", "train", "preview_checkpoints"}
+HEAVY_TASKS = {"separate", "convert", "convert_file", "train", "preview_checkpoints", "import_model"}
 
 
 def _now() -> str:
@@ -171,7 +171,7 @@ class JobManager:
                 if job.status not in ("queued", "running"):
                     continue
                 params = job.params or {}
-                if job.task in ("train",) and params.get("name") == model_id:
+                if job.task in ("train", "import_model") and params.get("name") == model_id:
                     hits.append(job.id)
                 elif params.get("model_id") == model_id:
                     hits.append(job.id)

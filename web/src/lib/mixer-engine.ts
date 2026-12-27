@@ -1,30 +1,47 @@
 /**
- * Multi-track Web Audio preview engine for 混音台.
+ * Multi-track Web Audio preview engine (track-source agnostic).
  *
- * - Each track: AudioBufferSourceNode → GainNode (dB) → StereoPannerNode (pan) → master GainNode → destination.
- * - All sources are scheduled to start at the same AudioContext timestamp for sync playback.
+ * Used by both the embedded project mixer (stems via `audio(pid, sid)`) and the standalone mixer
+ * tool (workspace audio files via `audio_file(path)`). Each track:
+ *   AudioBufferSourceNode → GainNode(dB) → StereoPannerNode(pan) → master GainNode → destination.
+ *
+ * - Sources are scheduled at the same AudioContext timestamp for sync playback.
  * - Gain / pan / mute / solo / master changes apply live via AudioParam.setTargetAtTime.
  * - Effective audible gain = (muted || (anySolo && !solo)) ? 0 : 10^(gainDb/20).
- * - On unmount / project switch: sources stop & disconnect, buffers and cached payloads are released.
+ * - On unmount / context change: sources stop & disconnect, buffers are released.
  */
-import { computed, onBeforeUnmount, ref, watch, type ComputedRef } from 'vue'
-import {
-  clearProjectAudio,
-  decodePayload,
-  dropStemPayload,
-  ensureAudioContextRunning,
-  getAudioContext,
-  loadStemPayload,
-} from './audio'
-import { convertedSourceIds, mixableStems } from './derived'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { decodePayload, ensureAudioContextRunning, getAudioContext } from './audio'
 import { humanizeError } from './errors'
-import { clamp, dbToGain, sortStems } from './format'
+import { clamp, dbToGain } from './format'
 import { toast } from './toast'
-import type { Project, Stem } from './types'
+import type { AudioPayload } from './types'
+
+export type MixerTrackKind = 'instrumental' | 'vocals' | 'speaker' | 'chorus' | 'converted' | 'file'
+
+export interface MixerTrackInput {
+  id: string
+  label: string
+  kind: MixerTrackKind
+  /** Short relation / source line shown on the right of the track header. */
+  subtitle?: string
+  /** Optional extra note (e.g. "与转换版本叠加"). */
+  note?: string
+  duration?: number
+  defaultMuted?: boolean
+  hasConverted?: boolean
+  /** Fetch a compressed audio payload (workspace / bridge); engine decodes it. */
+  load: () => Promise<AudioPayload>
+  /** Called after successful decode so callers can release compressed payload caches. */
+  onLoaded?: () => void
+}
 
 export interface MixerTrack {
   id: string
-  stem: Stem
+  label: string
+  kind: MixerTrackKind
+  subtitle: string
+  note: string
   loading: boolean
   error: string
   buffer: AudioBuffer | null
@@ -34,14 +51,12 @@ export interface MixerTrack {
   pan: number
   muted: boolean
   solo: boolean
-  /** True when the track was muted by default because a converted version of it exists. */
   defaultMuted: boolean
-  /** True when a source stem has converted versions in this project. */
   hasConverted: boolean
 }
 
 export interface MixerExportTrack {
-  stem_id: string
+  id: string
   gain_db: number
   pan: number
   muted: boolean
@@ -54,12 +69,12 @@ interface LiveNode {
 }
 
 const SMOOTH = 0.012
-const TRACK_LOAD_CONCURRENCY = 3
+const LOAD_CONCURRENCY = 3
 const SLOW_LOAD_MS = 7000
 const GAIN_MIN = -60
 const GAIN_MAX = 6
 
-export function useMixerEngine(projectRef: ComputedRef<Project | null>) {
+export function useMixerEngine() {
   const tracks = ref<MixerTrack[]>([])
   const playing = ref(false)
   const position = ref(0)
@@ -69,18 +84,18 @@ export function useMixerEngine(projectRef: ComputedRef<Project | null>) {
   let ctx: AudioContext | null = null
   let masterNode: GainNode | null = null
   const liveNodes = new Map<string, LiveNode>()
+  const inputsById = new Map<string, MixerTrackInput>()
   let rafId = 0
   let startedAt = 0
   let startOffset = 0
   let loadSeq = 0
   let slowTimer = 0
-  let loadedProjectId: string | null = null
   let disposed = false
 
   const duration = computed(() => {
     let d = 0
     for (const t of tracks.value) {
-      const x = t.buffer?.duration ?? t.stem.duration ?? 0
+      const x = t.buffer?.duration ?? t.duration ?? 0
       if (Number.isFinite(x) && x > d) d = x
     }
     return d
@@ -90,10 +105,7 @@ export function useMixerEngine(projectRef: ComputedRef<Project | null>) {
   const playableCount = computed(() => tracks.value.filter((t) => !!t.buffer).length)
   const loadingAny = computed(() => loadingCount.value > 0)
   const soloActive = computed(() => tracks.value.some((t) => t.solo))
-  const hasConverted = computed(() => tracks.value.some((t) => t.stem.kind === 'converted'))
-  const defaultMutedNames = computed(() =>
-    tracks.value.filter((t) => t.defaultMuted).map((t) => t.stem.label),
-  )
+  const audioReady = computed(() => tracks.value.length > 0 && !loadingAny.value && playableCount.value > 0)
 
   function isEffectivelyMuted(t: MixerTrack): boolean {
     return t.muted || (soloActive.value && !t.solo)
@@ -206,7 +218,6 @@ export function useMixerEngine(projectRef: ComputedRef<Project | null>) {
       try {
         src.start(startTime, offset)
       } catch {
-        // A track that fails to schedule should never break the others.
         try {
           src.disconnect()
           gain.disconnect()
@@ -289,7 +300,7 @@ export function useMixerEngine(projectRef: ComputedRef<Project | null>) {
     else await play()
   }
 
-  /* ------------------------------------------------------------ track loading */
+  /* ------------------------------------------------------------ loading */
 
   function clearSlowTimer(): void {
     if (slowTimer) {
@@ -308,108 +319,133 @@ export function useMixerEngine(projectRef: ComputedRef<Project | null>) {
     }
   })
 
-  async function loadProject(project: Project | null): Promise<void> {
-    const seq = ++loadSeq
-    stop()
-    tracks.value = []
-    clearSlowTimer()
-    if (!project) return
-    const stems = sortStems(mixableStems(project))
-    if (!stems.length) return
-    const sources = convertedSourceIds(project)
-    // Only the newest converted version per source is enabled by default; older conversions are muted.
-    const newestBySource = new Map<string, string>()
-    const convertedStems = stems
-      .filter((s) => s.kind === 'converted' && s.source_stem_id)
-      .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))
-    for (const c of convertedStems) {
-      const srcId = c.source_stem_id as string
-      if (!newestBySource.has(srcId)) newestBySource.set(srcId, c.id)
+  function makeTrack(input: MixerTrackInput): MixerTrack {
+    return {
+      id: input.id,
+      label: input.label,
+      kind: input.kind,
+      subtitle: input.subtitle || '',
+      note: input.note || '',
+      loading: true,
+      error: '',
+      buffer: null,
+      peaks: [],
+      duration: input.duration || 0,
+      gainDb: 0,
+      pan: 0,
+      muted: !!input.defaultMuted,
+      solo: false,
+      defaultMuted: !!input.defaultMuted,
+      hasConverted: !!input.hasConverted,
     }
-    const initial: MixerTrack[] = stems.map((s) => {
-      const hasConv = sources.has(s.id)
-      const olderConverted = s.kind === 'converted' && !!s.source_stem_id && newestBySource.get(s.source_stem_id) !== s.id
-      const mutedByDefault = hasConv || olderConverted
-      return {
-        id: s.id,
-        stem: s,
-        loading: true,
-        error: '',
-        buffer: null,
-        peaks: [],
-        duration: s.duration || 0,
-        gainDb: 0,
-        pan: 0,
-        muted: mutedByDefault,
-        solo: false,
-        defaultMuted: mutedByDefault,
-        hasConverted: hasConv,
+  }
+
+  async function loadTrack(id: string, seq: number): Promise<void> {
+    if (seq !== loadSeq || disposed) return
+    const target = findTrack(id)
+    const input = inputsById.get(id)
+    if (!target) return
+    if (!input) {
+      target.loading = false
+      target.error = '音轨源已失效，请重新添加'
+      return
+    }
+    try {
+      const payload = await input.load()
+      if (seq !== loadSeq || disposed) return
+      const buffer = await decodePayload(payload)
+      if (seq !== loadSeq || disposed) return
+      target.peaks = payload.peaks || []
+      target.buffer = buffer
+      target.duration = buffer.duration || input.duration || target.duration || 0
+      target.error = ''
+      target.loading = false
+      try {
+        input.onLoaded?.()
+      } catch {
+        /* ignore release errors */
       }
-    })
-    tracks.value = initial
-    const queue = [...initial]
+    } catch (err) {
+      if (seq !== loadSeq || disposed) return
+      target.loading = false
+      target.error = humanizeError(err)
+    }
+  }
+
+  async function runLoadQueue(ids: string[], seq: number): Promise<void> {
+    const queue = [...ids]
     const worker = async (): Promise<void> => {
       while (queue.length) {
         if (seq !== loadSeq || disposed) return
-        const item = queue.shift()
-        if (!item) return
-        const target = findTrack(item.id)
-        if (!target || !target.loading) continue
-        try {
-          const payload = await loadStemPayload(project.id, item.stem.id)
-          const buffer = await decodePayload(payload)
-          if (seq !== loadSeq || disposed) return
-          target.peaks = payload.peaks || []
-          target.buffer = buffer
-          target.duration = buffer.duration || item.stem.duration || 0
-          target.error = ''
-          target.loading = false
-          // Compressed payload is no longer needed once decoded; release it early.
-          dropStemPayload(project.id, item.stem.id)
-        } catch (err) {
-          if (seq !== loadSeq || disposed) return
-          target.loading = false
-          target.error = humanizeError(err)
-        }
+        const id = queue.shift()
+        if (!id) return
+        await loadTrack(id, seq)
       }
     }
-    await Promise.all(Array.from({ length: Math.min(TRACK_LOAD_CONCURRENCY, queue.length) }, () => worker()))
+    const n = Math.min(LOAD_CONCURRENCY, queue.length)
+    if (n > 0) await Promise.all(Array.from({ length: n }, () => worker()))
+  }
+
+  /** Replace all tracks and load their audio (stops playback first). */
+  async function loadInputs(inputs: MixerTrackInput[]): Promise<void> {
+    const seq = ++loadSeq
+    stop()
+    clearSlowTimer()
+    tracks.value = []
+    inputsById.clear()
+    if (!inputs.length) return
+    for (const input of inputs) inputsById.set(input.id, input)
+    tracks.value = inputs.map(makeTrack)
+    await runLoadQueue(inputs.map((i) => i.id), seq)
     if (seq !== loadSeq || disposed) return
     clearSlowTimer()
     const failed = tracks.value.filter((t) => t.error)
     if (failed.length) {
       toast.warning(
         `${failed.length} 条音轨加载失败，其余音轨可正常播放与导出`,
-        failed.map((t) => `「${t.stem.label}」：${t.error}`).join('；'),
+        failed.map((t) => `「${t.label}」：${t.error}`).join('；'),
+      )
+    }
+  }
+
+  /** Append new tracks without touching existing ones (tool mixer: add files). */
+  async function addInputs(inputs: MixerTrackInput[]): Promise<void> {
+    const fresh = inputs.filter((i) => !inputsById.has(i.id))
+    if (!fresh.length) return
+    if (playing.value) {
+      // Keep the combined timeline coherent: adding tracks resets transport to 0.
+      stop()
+    }
+    const seq = loadSeq
+    for (const input of fresh) {
+      inputsById.set(input.id, input)
+      tracks.value = [...tracks.value, makeTrack(input)]
+    }
+    await runLoadQueue(fresh.map((i) => i.id), seq)
+    if (seq !== loadSeq || disposed) return
+    clearSlowTimer()
+    const failed = tracks.value.filter((t) => t.error && fresh.some((f) => f.id === t.id))
+    if (failed.length) {
+      toast.warning(
+        `${failed.length} 条音轨加载失败`,
+        failed.map((t) => `「${t.label}」：${t.error}`).join('；'),
       )
     }
   }
 
   async function retryTrack(id: string): Promise<void> {
     const t = findTrack(id)
-    const project = projectRef.value
-    if (!t || !project || t.loading) return
+    if (!t || t.loading) return
     t.loading = true
     t.error = ''
-    try {
-      const payload = await loadStemPayload(project.id, t.stem.id, { force: true })
-      const buffer = await decodePayload(payload)
-      if (disposed || !findTrack(id)) return
-      t.peaks = payload.peaks || []
-      t.buffer = buffer
-      t.duration = buffer.duration || t.stem.duration || 0
-      t.loading = false
-      t.error = ''
-      dropStemPayload(project.id, t.stem.id)
-      toast.success(`已重新加载「${t.stem.label}」`)
-    } catch (err) {
-      t.loading = false
-      t.error = humanizeError(err)
-      toast.error(`「${t.stem.label}」加载失败：${t.error}`)
-    }
+    await loadTrack(id, loadSeq)
+    if (disposed) return
+    const cur = findTrack(id)
+    if (cur && !cur.error) toast.success(`已重新加载「${cur.label}」`)
+    else if (cur?.error) toast.error(`「${cur.label}」加载失败：${cur.error}`)
   }
 
-  /** Remove a track locally after the backend stem was deleted; keeps playing if possible. */
+  /** Remove a track locally; keeps playing from the same position when possible. */
   async function removeTrack(id: string): Promise<void> {
     const idx = tracks.value.findIndex((t) => t.id === id)
     if (idx < 0) return
@@ -420,6 +456,7 @@ export function useMixerEngine(projectRef: ComputedRef<Project | null>) {
       stopNodes()
       playing.value = false
     }
+    inputsById.delete(id)
     tracks.value = tracks.value.filter((t) => t.id !== id)
     const total = duration.value
     if (wasPlaying && playableCount.value > 0 && resumeAt < total - 0.05) {
@@ -465,7 +502,7 @@ export function useMixerEngine(projectRef: ComputedRef<Project | null>) {
   /** Per-track play button: solo just this track and start/resume playback. */
   async function toggleTrackPlay(id: string): Promise<void> {
     const t = findTrack(id)
-    if (!t) return
+    if (!t || t.loading || t.error) return
     if (playing.value && t.solo && tracks.value.filter((x) => x.solo).length === 1) {
       pause()
       return
@@ -473,6 +510,10 @@ export function useMixerEngine(projectRef: ComputedRef<Project | null>) {
     for (const x of tracks.value) x.solo = x.id === id
     if (playing.value) {
       applyLive()
+      // If this track is shorter than the current position, restart from 0.
+      const total = duration.value
+      const trackDur = t.buffer?.duration || t.duration || total
+      if (position.value >= trackDur - 0.05) await seekTo(0)
     } else {
       await play()
     }
@@ -491,7 +532,7 @@ export function useMixerEngine(projectRef: ComputedRef<Project | null>) {
 
   function exportTracks(): MixerExportTrack[] {
     return tracks.value.map((t) => ({
-      stem_id: t.stem.id,
+      id: t.id,
       gain_db: Math.round(t.gainDb * 10) / 10,
       pan: Math.round(t.pan * 100) / 100,
       // Solo is honoured on export: non-solo tracks are exported muted (what you hear is what you get).
@@ -504,6 +545,7 @@ export function useMixerEngine(projectRef: ComputedRef<Project | null>) {
     stop()
     clearSlowTimer()
     tracks.value = []
+    inputsById.clear()
     if (masterNode) {
       try {
         masterNode.disconnect()
@@ -534,18 +576,6 @@ export function useMixerEngine(projectRef: ComputedRef<Project | null>) {
     }
   })
 
-  watch(
-    () => projectRef.value?.id ?? null,
-    async (id) => {
-      if (loadedProjectId && loadedProjectId !== id) {
-        clearProjectAudio(loadedProjectId)
-      }
-      loadedProjectId = id
-      await loadProject(projectRef.value)
-    },
-    { immediate: true },
-  )
-
   function handleBeforeUnload(): void {
     stop()
   }
@@ -554,12 +584,10 @@ export function useMixerEngine(projectRef: ComputedRef<Project | null>) {
   onBeforeUnmount(() => {
     disposed = true
     window.removeEventListener('beforeunload', handleBeforeUnload)
-    clearProjectAudio(loadedProjectId)
     release()
   })
 
   return {
-    // state
     tracks,
     playing,
     position,
@@ -572,12 +600,11 @@ export function useMixerEngine(projectRef: ComputedRef<Project | null>) {
     playableCount,
     audibleCount,
     soloActive,
-    hasConverted,
-    defaultMutedNames,
-    // helpers
+    audioReady,
     isEffectivelyMuted,
     effectiveGain,
-    // actions
+    loadInputs,
+    addInputs,
     play,
     pause,
     stop,
@@ -595,7 +622,6 @@ export function useMixerEngine(projectRef: ComputedRef<Project | null>) {
     removeTrack,
     exportTracks,
     release,
-    // constants
     GAIN_MIN,
     GAIN_MAX,
   }

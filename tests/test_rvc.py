@@ -43,8 +43,38 @@ What is covered
 8. Train validation errors, Applio soft-failure detection (exit 0 but "failed" in
    output), retention of save points on mid-training/preview failure (PRODUCT:
    保留已生成保存点, ``incomplete`` + same-name retry), and ``rvc.deps()`` URLs.
+9. v0.2 CONTRACT_V2 §5 ``convert_file`` (standalone tool): active-checkpoint
+   default, workspace-relative input, 44.1 kHz mono WAV under
+   ``tools/convert/convert_<ts>_<slug>.wav``, atomic output/no temp leak, no
+   project/stem created, no overwrite between runs; path confinement (outside
+   workspace, ``..`` traversal, symlink escape, directory, missing → "路径无效"),
+   bad model/checkpoint/f0/pitch, non-audio file.
+10. v0.2 CONTRACT_V2 §5 training ``files`` sources: mixed with ``sources`` in a
+    real short run (2 epochs, save every epoch) → 2 save points + previews +
+    index + reference.wav, both materials converted to 44.1 kHz mono in the
+    dataset, longest-file preview reference recorded in state; ``files`` path
+    confinement/validation errors; ``convert_file`` with a Chinese-named model
+    (ASCII-safe slug).
+11. v0.2 CONTRACT_V2 §5 / §6.5 ``import_model`` (lead ruling A): importing cloned
+    ``test01`` pths + index + reference into a custom-named model → reference given
+    ⇒ auto previews for every checkpoint (playable via ``checkpoint_audio``), then
+    the frontend's chained ``preview_checkpoints {model_id, path}`` reuses them
+    without regenerating; ``set_active_checkpoint``; usable by ``convert_file`` and
+    project ``convert``; ``auto_preview:false`` keeps the import lightweight (only
+    reference.wav saved) and a later preview falls back to reference.wav;
+    arbitrary-named pth (``myvoice.pth``) → default name, label = file stem, no
+    epoch/step, no reference ⇒ no previews, ``preview_checkpoints`` with workspace
+    ``path`` (bad/missing/non-audio rejected, path wins over project/stem, caches
+    reference.wav); duplicate pth names get ``_2`` suffix; same-name / G_/D_
+    (case-insensitive) / truncated / tiny / non-.pth / outside-workspace / bad
+    index / bad reference / empty / >10 files / reserved & G_-prefixed names / name
+    traversal rejected readably with no leftovers or staging dirs; V2-20 legacy-state
+    migration (non-empty entry without ``source`` → trained & retrainable; bare dir
+    → imported).
 
 Run with real engines; timings are recorded in ``<TEST_ROOT>/evidence/timings.json``.
+Note: the full suite now takes ~9 minutes (two short real trainings: 10 epochs +
+2 epochs, plus real previews/conversions for import/convert_file).
 
 IMPORTANT (R-35): never run two MPS trainings at the same time (e.g. this test
 and QA's ``test_training``): two concurrent Applio MPS workers can both hang on
@@ -153,16 +183,17 @@ def wav_stats(path: Path) -> dict:
     import numpy as np
 
     with wave.open(str(path), "rb") as w:
-        sr, ch, n = w.getframerate(), w.getnchannels(), w.getnframes()
+        sr, ch, n, width = w.getframerate(), w.getnchannels(), w.getnframes(), w.getsampwidth()
         raw = w.readframes(n)
     data = np.frombuffer(raw, dtype="<i2").astype("float32") / 32768.0
     if ch > 1:
         data = data.reshape(-1, ch).mean(axis=1)
     if data.size == 0:
-        return {"sr": sr, "channels": ch, "duration": 0.0, "rms": 0.0, "peak": 0.0}
+        return {"sr": sr, "channels": ch, "width": width, "duration": 0.0, "rms": 0.0, "peak": 0.0}
     return {
         "sr": sr,
         "channels": ch,
+        "width": width,
         "duration": round(data.size / float(sr), 3),
         "rms": float(np.sqrt(float(np.mean(data * data)))),
         "peak": float(np.max(np.abs(data))),
@@ -261,6 +292,19 @@ class RvcSelfTest(unittest.TestCase):
         cp = _run(["cp", "-Rc", str(test01_src), str(dst_test01)], timeout=300)
         if cp.returncode != 0:
             shutil.copytree(test01_src, dst_test01)
+        # The real test01 dir may have been used by the app (previews/reference.wav);
+        # strip them from the clone so this suite always starts from a fresh model
+        # (test_01 expects null previews, test_02 generates them from a passed stem).
+        for p in sorted((dst_test01 / "previews").glob("*")) if (dst_test01 / "previews").is_dir() else []:
+            try:
+                if p.is_file():
+                    p.unlink()
+            except OSError:
+                pass
+        try:
+            (dst_test01 / "reference.wav").unlink(missing_ok=True)
+        except OSError:
+            pass
 
         diar_dst = WORKSPACE / "models" / "diarization"
         diar_src = next((p for p in REAL_DIAR_MODELS if (p / "segmentation").is_dir()), None)
@@ -310,6 +354,17 @@ class RvcSelfTest(unittest.TestCase):
         concat_wavs([a15, b15], cls.media["two_singers"])
         concat_wavs([a20, b20, a15b, b15b], cls.media["alt_70"])
         cls.vocals_src = {"a": vocals_a, "b": vocals_b}
+
+        # v0.2 CONTRACT_V2 §5: standalone tool files must live inside WORKSPACE
+        uploads = WORKSPACE / "uploads"
+        uploads.mkdir(parents=True, exist_ok=True)
+        cls.ws_files = {
+            "tool_12": uploads / "tool_vocal_12s.wav",
+            "extra_30": uploads / "extra_train_30s.wav",
+        }
+        shutil.copyfile(cls.media["ref_12"], cls.ws_files["tool_12"])
+        extra = make_clip(vocals_a, MEDIA / "extra_train_30s.wav", 70, 30)
+        shutil.copyfile(extra, cls.ws_files["extra_30"])
 
         # --- project with 3 vocal stems
         pdir = store.project_dir(cls.pid)
@@ -481,6 +536,8 @@ class RvcSelfTest(unittest.TestCase):
         self.assertIsNotNone(st_m)
         self.assertEqual(st_m["active_checkpoint_id"], m["active_checkpoint_id"])
         self.assertIn("convert", st["tasks"])
+        self.assertIn("convert_file", st["tasks"], "v0.2 CONTRACT_V2 §5 convert_file task missing")
+        self.assertIn("import_model", st["tasks"], "v0.2 CONTRACT_V2 §5 import_model task missing")
         self.assertIn("preview_checkpoints", st["tasks"])
         self.assertIn("train", st["tasks"])
 
@@ -805,8 +862,13 @@ class RvcSelfTest(unittest.TestCase):
             self.assertEqual(state["test01"]["active_checkpoint_id"], c1["id"])
             self.assertEqual(next(x for x in self.state()["models"] if x["id"] == "test01")["active_checkpoint_id"], c1["id"])
             # set_active_checkpoint is a synchronous bridge call, NOT a submit task
-            self.assertNotIn("set_active_checkpoint", self.state().get("tasks", []), "TASKS must stay convert/preview_checkpoints only")
-            self.assertEqual(set(rvc.TASKS), {"convert", "preview_checkpoints"})
+            self.assertNotIn("set_active_checkpoint", self.state().get("tasks", []), "TASKS are only the contract tasks")
+            self.assertEqual(
+                set(rvc.TASKS), {"convert", "convert_file", "import_model", "preview_checkpoints"}
+            )
+            self.assertNotIn("set_active_checkpoint", rvc.TASKS)
+            for task in ("convert", "convert_file", "import_model", "preview_checkpoints"):
+                self.assertIn(task, self.state().get("tasks", []), f"{task} not exposed via bridge tasks")
             # switching again persists as well
             self.assertTrue(self.api.set_active_checkpoint("test01", c2["id"]))
             self.assertEqual(rvc.get_model("test01")["active_checkpoint_id"], c2["id"])
@@ -1445,6 +1507,718 @@ class RvcSelfTest(unittest.TestCase):
             rvc.rvc_settings = real_settings  # type: ignore[assignment]
         self.assertEqual(rvc.deps(), [])
         self.results["validation"] = {"soft_failure_detected": True, "missing_dep_ids": [d["id"] for d in missing]}
+
+    # ------------------------------------------------------------------ 9. v0.2 convert_file
+    def test_09_convert_file_tool(self):
+        """CONTRACT_V2 §5: standalone file conversion with workspace-confined paths."""
+        model = rvc.get_model("test01")
+        active_id = model["active_checkpoint_id"]
+        ws = WORKSPACE.resolve()
+        src = self.ws_files["tool_12"]
+        src_dur = wav_stats(src)["duration"]
+        out_dir = WORKSPACE / "tools" / "convert"
+        before_files = set(p.name for p in out_dir.glob("*")) if out_dir.is_dir() else set()
+        projects_before = len(self.state()["projects"])
+        project_dirs_before = len([p for p in config.PROJECTS_DIR.iterdir() if p.is_dir()]) if config.PROJECTS_DIR.is_dir() else 0
+        stems_before = len(self.project()["stems"])
+        src_stat_before = (src.stat().st_size, src.stat().st_mtime_ns)
+
+        # --- success (no checkpoint_id -> model's active checkpoint)
+        job = self.submit(
+            "convert_file",
+            {"path": str(src), "model_id": "test01", "pitch": 0, "index_rate": 0.75, "protect": 0.33, "f0_method": "rmvpe"},
+            timeout=420,
+            label="convert_file_test01_12s",
+        )
+        res = self.assert_done(job, "convert_file")
+        print(f"\n[job] convert_file elapsed={job['_elapsed']}s res={res}", flush=True)
+        for key in ("path", "rel", "duration", "label"):
+            self.assertIn(key, res, f"convert_file result missing {key}")
+        out_path = Path(res["path"])
+        self.assertTrue(out_path.is_absolute(), "path must be absolute")
+        self.assertTrue(out_path.is_file(), f"output missing: {out_path}")
+        self.assertEqual(out_path.resolve().parent, ws / "tools" / "convert")
+        self.assertEqual(res["rel"], out_path.resolve().relative_to(ws).as_posix())
+        self.assertRegex(res["rel"], r"^tools/convert/convert_\d{8}_\d{6}_test01(_\d+)?\.wav$")
+        self.assertRegex(res["rel"], r"^[ -~]+$", "convert_file output name must be ASCII-safe")
+        self.assertEqual(res["checkpoint_id"], active_id, "omitted checkpoint_id must fall back to active checkpoint")
+        self.assertEqual(res["model_id"], "test01")
+        self.assertEqual(res["model_label"], "test01")
+        self.assertIn("→", res["label"])
+        self.assertIn("test01", res["label"])
+        stats = wav_stats(out_path)
+        self.assertEqual(stats["sr"], 44100)
+        self.assertEqual(stats["channels"], 1)
+        self.assertEqual(stats["width"], 2, "convert_file output must be 16-bit PCM")
+        self.assertAlmostEqual(stats["duration"], src_dur, delta=0.25)
+        self.assertAlmostEqual(res["duration"], stats["duration"], delta=0.01)
+        self.assertGreater(stats["rms"], 0.002, f"converted file is silent: {stats}")
+        # the input file is never modified
+        self.assertEqual((src.stat().st_size, src.stat().st_mtime_ns), src_stat_before, "convert_file must not modify its input")
+        # standalone: no project / stem created; nothing else changed
+        self.assertEqual(len(self.state()["projects"]), projects_before, "convert_file must not create projects")
+        self.assertEqual(len([p for p in config.PROJECTS_DIR.iterdir() if p.is_dir()]), project_dirs_before, "convert_file must not create project dirs")
+        self.assertEqual(len(self.project()["stems"]), stems_before, "convert_file must not create stems")
+        self.assertEqual(sorted(p.name for p in out_dir.glob("*")), sorted(before_files | {out_path.name}))
+        self.assertEqual([p.name for p in (WORKSPACE / "logs").glob("convert_file_*")], [], "temp files leaked in logs/")
+
+        # --- second call: explicit checkpoint + workspace-relative input path -> distinct output
+        other = next(c for c in model["checkpoints"] if c["id"] != active_id)
+        job2 = self.submit(
+            "convert_file",
+            {"path": res["rel"], "model_id": "test01", "checkpoint_id": other["id"]},
+            timeout=420,
+            label="convert_file_test01_other_ckpt",
+        )
+        res2 = self.assert_done(job2, "convert_file(other ckpt)")
+        self.assertEqual(res2["checkpoint_id"], other["id"])
+        self.assertNotEqual(res2["path"], res["path"], "separate results must not overwrite each other")
+        self.assertTrue(Path(res2["path"]).is_file() and out_path.is_file())
+        self.assertEqual(wav_stats(Path(res2["path"]))["sr"], 44100)
+        expected_files = before_files | {out_path.name, Path(res2["path"]).name}
+        self.assertEqual(sorted(p.name for p in out_dir.glob("*")), sorted(expected_files))
+
+        # same-second name collision helper -> "_2" suffix instead of overwriting
+        probe_stem = "convert_20260101_000000_test01"
+        probe = out_dir / f"{probe_stem}.wav"
+        probe.write_bytes(b"x")
+        try:
+            self.assertEqual(rvc._unique_output_path(out_dir, probe_stem).name, f"{probe_stem}_2.wav")
+        finally:
+            probe.unlink(missing_ok=True)
+
+        # --- path confinement: outside WORKSPACE, traversal, symlink escape, directory, missing
+        outside_file = TEST_ROOT / "outside_secret.wav"
+        outside_file.write_bytes(src.read_bytes())
+        evil_link = WORKSPACE / "uploads" / "evil_link.wav"
+        try:
+            if evil_link.exists() or evil_link.is_symlink():
+                evil_link.unlink()
+            evil_link.symlink_to(outside_file)
+            bad_paths = [
+                str(outside_file),  # outside workspace
+                str(WORKSPACE / ".." / "outside_secret.wav"),  # traversal
+                "../outside_secret.wav",
+                "/etc/passwd",
+                str(evil_link),  # symlink inside workspace -> outside
+                str(src.parent),  # directory, not an audio file
+                str(WORKSPACE / "uploads" / "missing.wav"),  # missing inside workspace
+                "",
+            ]
+            for bad in bad_paths:
+                j = self.submit("convert_file", {"path": bad, "model_id": "test01"}, timeout=60, label="convert_file_bad_path")
+                self.assert_error(j, "路径无效")
+            # missing path parameter entirely
+            j = self.submit("convert_file", {"model_id": "test01"}, timeout=60, label="convert_file_no_path")
+            self.assert_error(j, "路径无效")
+        finally:
+            try:
+                evil_link.unlink()
+            except OSError:
+                pass
+        self.assertEqual(sorted(p.name for p in out_dir.glob("*")), sorted(expected_files), "rejected paths must not create outputs")
+
+        # --- bad model / checkpoint / params
+        j = self.submit("convert_file", {"path": str(src), "model_id": "no_such_model"}, timeout=60, label="convert_file_bad_model")
+        self.assert_error(j, "模型不存在")
+        j = self.submit("convert_file", {"path": str(src), "model_id": "test01", "checkpoint_id": "c_deadbeef"}, timeout=60, label="convert_file_bad_ckpt")
+        self.assert_error(j, "保存点不存在")
+        j = self.submit("convert_file", {"path": str(src), "model_id": "test01", "f0_method": "pm"}, timeout=60, label="convert_file_bad_f0")
+        self.assert_error(j, "不支持的音高提取算法")
+        j = self.submit("convert_file", {"path": str(src), "model_id": "test01", "pitch": 30}, timeout=60, label="convert_file_bad_pitch")
+        self.assert_error(j, "变调范围")
+        # non-audio file inside workspace -> readable error, no output
+        not_audio = WORKSPACE / "uploads" / "not_audio.wav"
+        not_audio.write_text("this is not audio", "utf-8")
+        try:
+            j = self.submit("convert_file", {"path": str(not_audio), "model_id": "test01"}, timeout=60, label="convert_file_not_audio")
+            self.assert_error(j, "音色转换失败", "音频")
+        finally:
+            not_audio.unlink(missing_ok=True)
+        self.assertEqual(sorted(p.name for p in out_dir.glob("*")), sorted(expected_files))
+
+        self.results["convert_file"] = {
+            "path": res["path"],
+            "rel": res["rel"],
+            "duration": res["duration"],
+            "src_duration": src_dur,
+            "label": res["label"],
+            "elapsed_s": job["_elapsed"],
+            "second_rel": res2["rel"],
+        }
+
+    # ------------------------------------------------------------------ 10. v0.2 training with files
+    def test_10_train_with_files(self):
+        """CONTRACT_V2 §5: training accepts ``files`` (mixed with ``sources``), paths in WORKSPACE."""
+        name = "文件训练小模型"
+        rvc_root = WORKSPACE / "models" / "rvc"
+        model_dir = rvc_root / name
+        dataset_dir = WORKSPACE / "datasets" / name
+        ws_file = self.ws_files["extra_30"]
+        extra_dur = wav_stats(ws_file)["duration"]
+        base = {
+            "name": name,
+            "sources": [{"project_id": self.pid, "stem_id": self.stems["ref_12"]}],
+            "files": [str(ws_file)],
+            "epochs": 2,
+            "batch_size": 4,
+            "save_every_epoch": 1,
+            "sample_rate": 40000,
+            "f0_method": "rmvpe",
+        }
+
+        # --- validation errors (fast; no inference/training starts)
+        outside = TEST_ROOT / "outside_train.wav"
+        outside.write_bytes(ws_file.read_bytes())
+        not_audio = WORKSPACE / "uploads" / "not_audio_train.wav"
+        not_audio.write_text("not audio", "utf-8")
+
+        def expect_bad(params: dict, *needles: str) -> str:
+            j = self.submit("train", params, timeout=60)
+            return self.assert_error(j, *needles)
+
+        try:
+            expect_bad({**base, "name": "校验文件", "files": [str(outside)]}, "路径无效")
+            expect_bad({**base, "name": "校验文件", "files": ["../outside_train.wav"]}, "路径无效")
+            expect_bad({**base, "name": "校验文件", "files": ["/etc/passwd"]}, "路径无效")
+            expect_bad({**base, "name": "校验文件", "files": [str(WORKSPACE / "uploads" / "missing.wav")]}, "路径无效")
+            expect_bad({**base, "name": "校验文件", "sources": [], "files": [str(outside)]}, "路径无效")
+            expect_bad({**base, "name": "校验文件", "files": "not-a-list"}, "files 参数格式错误")
+            expect_bad({**base, "name": "校验文件", "sources": [], "files": []}, "至少 1 条")
+            expect_bad({**base, "name": "校验文件", "sources": [], "files": [str(not_audio)]}, "不是可读取的音频")
+        finally:
+            outside.unlink(missing_ok=True)
+            not_audio.unlink(missing_ok=True)
+        self.assertFalse((rvc_root / "校验文件").exists(), "rejected files requests must not leave a model dir")
+        self.assertFalse((WORKSPACE / "datasets" / "校验文件").exists(), "rejected files requests must not leave a dataset")
+        self.assertNotIn("校验文件", rvc.read_state())
+
+        # --- real short run: files + sources mixed, 2 epochs, save every epoch
+        job = self.submit("train", base, timeout=900, label="train_files_2ep")
+        res = self.assert_done(job, "train(files mixed)")
+        print(f"\n[job] train(files mixed) elapsed={job['_elapsed']}s result_keys={sorted(res.keys())}", flush=True)
+        self.assertEqual(res.get("model_id"), name, f"result: {res}")
+        model = rvc.get_model(name)
+        self.assertIsNotNone(model, "train-files model not discoverable")
+        self.assertEqual(model["source"], "trained")
+        self.assertIs(model.get("incomplete"), False)
+        self.assertEqual([c["epoch"] for c in model["checkpoints"]], [1, 2], f"expected 2 save points: {[c['filename'] for c in model['checkpoints']]}")
+        self.assertRegex(model["checkpoints"][0]["filename"], rf"^{re.escape(name)}_1e_\d+s\.pth$")
+        self.assertRegex(model["checkpoints"][1]["filename"], rf"^{re.escape(name)}_2e_\d+s\.pth$")
+        self.assertTrue((model_dir / f"{name}.index").is_file(), "index missing for files training")
+        self.assertTrue((model_dir / "model_info.json").is_file())
+
+        # dataset: both materials converted to 44.1 kHz mono WAVs
+        ds_wavs = sorted(dataset_dir.glob("*.wav"))
+        self.assertEqual(len(ds_wavs), 2, f"dataset should contain stem+file: {[p.name for p in ds_wavs]}")
+        ds_durs = []
+        for p in ds_wavs:
+            st = wav_stats(p)
+            self.assertEqual(st["sr"], 44100, f"dataset wav not 44.1k: {p.name}")
+            self.assertEqual(st["channels"], 1, f"dataset wav not mono: {p.name}")
+            self.assertEqual(st["width"], 2, f"dataset wav not 16-bit: {p.name}")
+            ds_durs.append(st["duration"])
+        self.assertTrue(any(abs(d - 12.0) < 0.3 for d in ds_durs), f"stem material duration missing: {ds_durs}")
+        self.assertTrue(any(abs(d - extra_dur) < 0.3 for d in ds_durs), f"file material duration missing: {ds_durs}")
+
+        # previews: one per save point; default reference = longest dataset clip (the 30 s file)
+        for c in model["checkpoints"]:
+            self.assertIsNotNone(c.get("preview_rel"), f"{c['filename']} has no preview")
+            pp = model_dir / c["preview_rel"]
+            self.assertTrue(pp.is_file(), f"preview missing: {pp}")
+            self.assertGreater(pp.stat().st_size, 5000)
+            info = ffprobe(pp)
+            self.assertEqual(info["codec"], "mp3")
+            self.assertGreater(info["duration"], 8.0)
+        self.assertTrue((model_dir / "reference.wav").is_file())
+        state = rvc.read_state().get(name) or {}
+        self.assertEqual(state.get("source"), "trained")
+        self.assertIs(state.get("incomplete"), False)
+        self.assertEqual((state.get("params") or {}).get("source_count"), 2)
+        self.assertEqual((state.get("params") or {}).get("source_files"), 1)
+        pv = state.get("preview_source") or {}
+        self.assertEqual(pv.get("mode"), "longest")
+        self.assertEqual(pv.get("source"), "file")
+        self.assertEqual(pv.get("origin_file"), "uploads/extra_train_30s.wav")
+        self.assertEqual(pv.get("label"), "extra_train_30s.wav", "file material label should be the file name")
+        self.assertAlmostEqual(float(pv.get("duration") or 0.0), extra_dur, delta=0.3)
+
+        # progress parsed from epoch lines; both materials logged; intermediates cleaned
+        trace = job["_trace"]
+        self.assertTrue([t for t in trace if "训练中 第" in (t.get("message") or "")], f"no epoch progress: {trace[-8:]}")
+        logs = "\n".join(job["log"])
+        self.assertIn("训练集准备完成：2 条", logs)
+        self.assertIn("已清理训练中间产物", logs)
+        self.assertFalse((model_dir / "sliced_audios").exists())
+        self.assertFalse(any(p.name.startswith(("G_", "D_")) for p in model_dir.glob("*.pth")))
+
+        # --- convert_file with the new Chinese-named model (ASCII-safe slug)
+        cf = self.submit(
+            "convert_file",
+            {"path": str(self.ws_files["tool_12"]), "model_id": name},
+            timeout=420,
+            label="convert_file_new_model",
+        )
+        cf_res = self.assert_done(cf, "convert_file(new model)")
+        self.assertRegex(cf_res["rel"], r"^tools/convert/convert_\d{8}_\d{6}_m[0-9a-f]{6}(_\d+)?\.wav$")
+        self.assertEqual(cf_res["model_id"], name)
+        self.assertIn(name, cf_res["label"])
+        self.assertEqual(cf_res["checkpoint_id"], model["active_checkpoint_id"])
+        cf_stats = wav_stats(Path(cf_res["path"]))
+        self.assertEqual(cf_stats["sr"], 44100)
+        self.assertEqual(cf_stats["width"], 2)
+        self.assertGreater(cf_stats["rms"], 0.002)
+        self.assertAlmostEqual(cf_stats["duration"], wav_stats(self.ws_files["tool_12"])["duration"], delta=0.3)
+
+        self.results["train_files"] = {
+            "model_id": name,
+            "elapsed_s": job["_elapsed"],
+            "checkpoints": [c["filename"] for c in model["checkpoints"]],
+            "previews": {c["filename"]: c["preview_rel"] for c in model["checkpoints"]},
+            "dataset_wavs": [(p.name, round(wav_stats(p)["duration"], 2)) for p in ds_wavs],
+            "preview_source": pv,
+            "convert_file_rel": cf_res["rel"],
+            "convert_file_s": cf["_elapsed"],
+        }
+
+    # ------------------------------------------------------------------ 11. v0.2 import_model
+    def test_11_import_model(self):
+        """CONTRACT_V2 §5 / §6.5: import user RVC models, arbitrary pth scan, preview via path."""
+        rvc_root = WORKSPACE / "models" / "rvc"
+        src_model = rvc_root / "test01"
+        imp_src = WORKSPACE / "uploads" / "import_src"
+        imp_src.mkdir(parents=True, exist_ok=True)
+        for fn in ("test01_1e_6s.pth", "test01_2e_12s.pth", "test01.index"):
+            shutil.copyfile(src_model / fn, imp_src / fn)
+        # arbitrary-named inference pth (valid RVC pth, non-epoch filename) -> default name "myvoice"
+        shutil.copyfile(src_model / "test01_2e_12s.pth", imp_src / "myvoice.pth")
+        ref = self.ws_files["tool_12"]
+        ref_dur = wav_stats(ref)["duration"]
+
+        def staging_leftovers() -> list[str]:
+            return sorted(p.name for p in rvc_root.iterdir() if p.name.startswith(".import_"))
+
+        def snapshot_files(d: Path) -> list[tuple[str, int]]:
+            return sorted((p.name, p.stat().st_size) for p in d.iterdir() if p.is_file()) if d.is_dir() else []
+
+        # ============ A. import cloned test01 (2 pths + index + reference) under a custom name
+        name1 = "导入音色A"
+        job = self.submit(
+            "import_model",
+            {
+                "paths": [str(imp_src / "test01_1e_6s.pth"), str(imp_src / "test01_2e_12s.pth")],
+                "index_path": str(imp_src / "test01.index"),
+                "name": name1,
+                "reference_path": str(ref),
+            },
+            timeout=300,
+            label="import_model_test01_clone",
+        )
+        res = self.assert_done(job, "import_model(test01 clone)")
+        print(
+            f"\n[job] import_model elapsed={job['_elapsed']}s model={res.get('model_id')} "
+            f"cks={[c['filename'] for c in res.get('checkpoints', [])]} previews={len(res.get('previews') or [])}",
+            flush=True,
+        )
+        self.assertEqual(res.get("model_id"), name1)
+        self.assertEqual(res.get("name"), name1)
+        self.assertEqual(res.get("source"), "imported")
+        self.assertEqual(res.get("index_rel"), "test01.index")
+        # Lead ruling A: reference_path supplied -> auto previews generated by import_model
+        self.assertEqual(
+            len(res.get("previews") or []), 2, f"import with reference should auto-generate previews: {res.get('previews')}"
+        )
+        self.assertNotIn("preview_error", res)
+        cks = res.get("checkpoints") or []
+        self.assertEqual(len(cks), 2)
+        self.assertEqual([c["filename"] for c in cks], ["test01_1e_6s.pth", "test01_2e_12s.pth"])
+        self.assertEqual([c["label"] for c in cks], ["第 1 轮 · step 6", "第 2 轮 · step 12"], "v0.1 *_e_*s.pth label rule kept")
+        self.assertTrue(all(c["preview_rel"] for c in cks), f"auto previews should be attached to checkpoints: {cks}")
+        imp_dir = rvc_root / name1
+        self.assertTrue(imp_dir.is_dir())
+        self.assertEqual(imp_dir.resolve().parent, rvc_root.resolve())
+        for fn in ("test01_1e_6s.pth", "test01_2e_12s.pth", "test01.index", "reference.wav"):
+            self.assertTrue((imp_dir / fn).is_file(), f"imported file missing: {fn}")
+        self.assertEqual((imp_dir / "test01_2e_12s.pth").stat().st_size, (src_model / "test01_2e_12s.pth").stat().st_size)
+        self.assertLessEqual(wav_stats(imp_dir / "reference.wav")["duration"], 12.2)
+        auto_mp3s = sorted(p.name for p in (imp_dir / "previews").glob("*.mp3")) if (imp_dir / "previews").is_dir() else []
+        self.assertEqual(auto_mp3s, ["test01_1e_6s.mp3", "test01_2e_12s.mp3"], "auto preview mp3s missing")
+        self.assertEqual(staging_leftovers(), [], "no staging dirs left after import")
+        # state + discovery
+        state = rvc.read_state()[name1]
+        self.assertEqual(state.get("source"), "imported")
+        self.assertEqual(state.get("index_rel"), "test01.index")
+        self.assertIs(state.get("incomplete"), False)
+        self.assertEqual(state.get("active_checkpoint_id"), cks[-1]["id"])
+        self.assertEqual(
+            state.get("imported_from"),
+            ["uploads/import_src/test01_1e_6s.pth", "uploads/import_src/test01_2e_12s.pth", "uploads/import_src/test01.index"],
+        )
+        model = rvc.get_model(name1)
+        self.assertIsNotNone(model)
+        self.assertEqual(model["source"], "imported")
+        self.assertEqual(model["index_rel"], "test01.index")
+        self.assertEqual(model["active_checkpoint_id"], cks[-1]["id"])
+        self.assertEqual(len(model["checkpoints"]), 2)
+        self.assertEqual([c["id"] for c in model["checkpoints"]], [c["id"] for c in cks], "checkpoint ids must be stable across scans")
+        self.assertIn(name1, [m["id"] for m in rvc.list_models()])
+        # set active works; auto previews are playable immediately
+        self.assertTrue(self.api.set_active_checkpoint(name1, cks[0]["id"]))
+        self.assertEqual(rvc.get_model(name1)["active_checkpoint_id"], cks[0]["id"])
+        payload_auto = self.api.checkpoint_audio(name1, cks[0]["id"])
+        self.assertIsNotNone(payload_auto, "auto preview should be playable right after import")
+        self.assertGreater(len(payload_auto.get("b64") or ""), 1000)
+
+        # frontend chain: preview_checkpoints {model_id, path} reuses existing previews (fast, no regen)
+        snap_prev = {p.name: p.stat().st_mtime_ns for p in (imp_dir / "previews").glob("*.mp3")}
+        pj = self.submit("preview_checkpoints", {"model_id": name1, "path": str(ref)}, timeout=420, label="preview_imported_path")
+        pres = self.assert_done(pj, "preview_checkpoints(path)")
+        self.assertEqual(len(pres.get("previews") or []), 2)
+        self.assertLess(pj["_elapsed"], 15.0, f"chained preview should reuse auto previews, took {pj['_elapsed']}s")
+        self.assertEqual(
+            {p.name: p.stat().st_mtime_ns for p in (imp_dir / "previews").glob("*.mp3")}, snap_prev,
+            "existing auto previews must not be regenerated by the chained call",
+        )
+        model = rvc.get_model(name1)
+        for c in model["checkpoints"]:
+            self.assertIsNotNone(c["preview_rel"], f"{c['filename']} missing preview")
+            pp = imp_dir / c["preview_rel"]
+            self.assertTrue(pp.is_file())
+            self.assertEqual(ffprobe(pp)["codec"], "mp3")
+            self.assertGreater(ffprobe(pp)["duration"], 8.0)
+            payload = self.api.checkpoint_audio(name1, c["id"])
+            self.assertIsNotNone(payload, "checkpoint_audio should work for imported model preview")
+            self.assertGreater(len(payload.get("b64") or ""), 1000)
+
+        # even with all previews present, an invalid explicit `path` must still be
+        # rejected before the no-op return (V2-19 follow-up / CONTRACT_V2 §5)
+        outside_after = TEST_ROOT / "outside_ref_after_previews.wav"
+        outside_after.write_bytes(ref.read_bytes())
+        try:
+            j = self.submit("preview_checkpoints", {"model_id": name1, "path": str(outside_after)}, timeout=60, label="preview_existing_bad_path")
+            self.assert_error(j, "路径无效")
+            j = self.submit("preview_checkpoints", {"model_id": name1, "path": "../outside_ref_after_previews.wav"}, timeout=60, label="preview_existing_bad_path2")
+            self.assert_error(j, "路径无效")
+            j = self.submit("preview_checkpoints", {"model_id": name1, "stem_id": self.stems["ref_12"]}, timeout=60, label="preview_existing_bad_pair")
+            self.assert_error(j, "预览参数不完整")
+        finally:
+            outside_after.unlink(missing_ok=True)
+        # no reference params at all + previews already exist -> fast no-op done
+        noop = self.submit("preview_checkpoints", {"model_id": name1}, timeout=60, label="preview_existing_noop")
+        noop_res = self.assert_done(noop, "preview_checkpoints(no-op)")
+        self.assertEqual(len(noop_res.get("previews") or []), 2)
+        self.assertLess(noop["_elapsed"], 10.0, f"no-op preview should be fast, took {noop['_elapsed']}s")
+
+        # usable by convert_file and by project convert (active = 1e checkpoint)
+        cj = self.submit("convert_file", {"path": str(self.ws_files["tool_12"]), "model_id": name1}, timeout=420, label="convert_file_imported")
+        cres = self.assert_done(cj, "convert_file(imported)")
+        self.assertEqual(cres["checkpoint_id"], cks[0]["id"])
+        self.assertIn(name1, cres["label"])
+        self.assertEqual(wav_stats(Path(cres["path"]))["sr"], 44100)
+        self.assertAlmostEqual(wav_stats(Path(cres["path"]))["duration"], ref_dur, delta=0.3)
+        cvj = self.submit(
+            "convert",
+            {"project_id": self.pid, "stem_ids": [self.stems["ref_12"]], "model_id": name1, "checkpoint_id": cks[1]["id"]},
+            timeout=420,
+            label="convert_imported",
+        )
+        cvres = self.assert_done(cvj, "convert(imported)")
+        conv_ids = cvres.get("converted_stem_ids") or []
+        self.assertEqual(len(conv_ids), 1)
+        conv_stem = store.get_stem(self.project(), conv_ids[0])
+        self.assertEqual(conv_stem["model_id"], name1)
+        self.assertEqual(conv_stem["checkpoint_id"], cks[1]["id"])
+        self.assertTrue(store.stem_path(self.project(), conv_stem).is_file())
+        self.assertIn(name1, conv_stem["label"])
+
+        # ============ B. arbitrary pth -> default name from file stem (myvoice); preview via path
+        job2 = self.submit("import_model", {"paths": [str(imp_src / "myvoice.pth")]}, timeout=120, label="import_model_myvoice")
+        res2 = self.assert_done(job2, "import_model(arbitrary pth)")
+        self.assertEqual(res2["model_id"], "myvoice", "default name should be the pth stem")
+        self.assertEqual(res2["name"], "myvoice")
+        self.assertEqual(res2["previews"], [])
+        self.assertEqual(len(res2["checkpoints"]), 1)
+        ck2 = res2["checkpoints"][0]
+        self.assertEqual(ck2["filename"], "myvoice.pth")
+        self.assertEqual(ck2["label"], "myvoice", "arbitrary pth label = filename stem")
+        self.assertIsNone(ck2["epoch"])
+        self.assertIsNone(ck2["step"])
+        self.assertIsNone(ck2["preview_rel"])
+        my_dir = rvc_root / "myvoice"
+        self.assertTrue((my_dir / "myvoice.pth").is_file())
+        self.assertFalse((my_dir / "reference.wav").exists())
+        self.assertEqual(rvc.read_state()["myvoice"]["source"], "imported")
+        self.assertIsNone(rvc.get_model("myvoice")["index_rel"])
+        # no reference at all -> readable "缺少预览参考音频"
+        j = self.submit("preview_checkpoints", {"model_id": "myvoice"}, timeout=60, label="preview_myvoice_noref")
+        self.assert_error(j, "缺少预览参考音频")
+        # preview_checkpoints path must be workspace-confined and decodable audio
+        outside_audio = TEST_ROOT / "outside_ref.wav"
+        outside_audio.write_bytes(ref.read_bytes())
+        not_audio = WORKSPACE / "uploads" / "not_audio_ref.wav"
+        not_audio.write_text("not audio", "utf-8")
+        try:
+            j = self.submit("preview_checkpoints", {"model_id": "myvoice", "path": str(outside_audio)}, timeout=60, label="preview_bad_path")
+            self.assert_error(j, "路径无效")
+            j = self.submit("preview_checkpoints", {"model_id": "myvoice", "path": "../outside_ref.wav"}, timeout=60, label="preview_bad_path2")
+            self.assert_error(j, "路径无效")
+            j = self.submit("preview_checkpoints", {"model_id": "myvoice", "path": str(WORKSPACE / "uploads" / "missing_ref.wav")}, timeout=60, label="preview_missing_path")
+            self.assert_error(j, "路径无效")
+            j = self.submit("preview_checkpoints", {"model_id": "myvoice", "path": str(not_audio)}, timeout=60, label="preview_not_audio")
+            self.assert_error(j, "不是可读取的音频")
+        finally:
+            outside_audio.unlink(missing_ok=True)
+            not_audio.unlink(missing_ok=True)
+        self.assertFalse((my_dir / "reference.wav").exists(), "rejected preview refs must not cache reference.wav")
+        # good path via preview_checkpoints -> preview + cached reference.wav
+        pj2 = self.submit("preview_checkpoints", {"model_id": "myvoice", "path": str(ref)}, timeout=420, label="preview_myvoice_path")
+        pres2 = self.assert_done(pj2, "preview_checkpoints(myvoice, path)")
+        self.assertEqual(len(pres2.get("previews") or []), 1)
+        self.assertTrue((my_dir / "reference.wav").is_file(), "path reference should be cached as reference.wav")
+        self.assertLessEqual(wav_stats(my_dir / "reference.wav")["duration"], 12.2)
+        m2 = rvc.get_model("myvoice")
+        self.assertIsNotNone(m2["checkpoints"][0]["preview_rel"])
+        self.assertTrue((my_dir / m2["checkpoints"][0]["preview_rel"]).is_file())
+        # path takes priority over project/stem when both are passed
+        resolved_ref, ref_kind = rvc.resolve_preview_reference(
+            m2, {"path": str(ref), "project_id": self.pid, "stem_id": self.stems["ref_12"]}
+        )
+        self.assertEqual(ref_kind, "path")
+        self.assertEqual(Path(resolved_ref).resolve(), ref.resolve())
+        # arbitrary pth usable by convert_file
+        cj2 = self.submit("convert_file", {"path": str(ref), "model_id": "myvoice"}, timeout=420, label="convert_file_myvoice")
+        cres2 = self.assert_done(cj2, "convert_file(myvoice)")
+        self.assertEqual(cres2["model_id"], "myvoice")
+        self.assertRegex(cres2["rel"], r"^tools/convert/convert_\d{8}_\d{6}_myvoice(_\d+)?\.wav$")
+        self.assertEqual(wav_stats(Path(cres2["path"]))["sr"], 44100)
+        self.assertGreater(wav_stats(Path(cres2["path"]))["rms"], 0.002)
+
+        # ============ C. opt-in auto_preview=true (default is lightweight / false)
+        job3 = self.submit(
+            "import_model",
+            {"paths": [str(imp_src / "myvoice.pth")], "name": "自动试听导入", "reference_path": str(ref), "auto_preview": True},
+            timeout=420,
+            label="import_model_auto_preview",
+        )
+        res3 = self.assert_done(job3, "import_model(auto_preview=true)")
+        self.assertEqual(res3["model_id"], "自动试听导入")
+        self.assertEqual(len(res3.get("previews") or []), 1, "auto_preview=true should generate previews")
+        auto_dir = rvc_root / "自动试听导入"
+        self.assertTrue((auto_dir / "reference.wav").is_file())
+        self.assertIsNotNone(rvc.get_model("自动试听导入")["checkpoints"][0]["preview_rel"])
+        self.assertTrue((auto_dir / rvc.get_model("自动试听导入")["checkpoints"][0]["preview_rel"]).is_file())
+
+        # ============ C2. explicit auto_preview=false with reference -> lightweight import;
+        # reference.wav is still saved and preview_checkpoints falls back to it.
+        job_c2 = self.submit(
+            "import_model",
+            {"paths": [str(imp_src / "myvoice.pth")], "name": "手动试听导入", "reference_path": str(ref), "auto_preview": False},
+            timeout=120,
+            label="import_model_auto_off",
+        )
+        res_c2 = self.assert_done(job_c2, "import_model(auto_preview=false)")
+        self.assertEqual(res_c2["previews"], [], "auto_preview=false must skip inference")
+        c2_dir = rvc_root / "手动试听导入"
+        self.assertTrue((c2_dir / "reference.wav").is_file(), "reference.wav should still be saved")
+        self.assertIsNone(rvc.get_model("手动试听导入")["checkpoints"][0]["preview_rel"])
+        self.assertFalse((c2_dir / "previews").is_dir() and any((c2_dir / "previews").glob("*.mp3")), "auto_preview=false wrote preview mp3s")
+        pj_c2 = self.submit("preview_checkpoints", {"model_id": "手动试听导入"}, timeout=420, label="preview_manual_after_off")
+        pres_c2 = self.assert_done(pj_c2, "preview_checkpoints(reference.wav fallback)")
+        self.assertEqual(len(pres_c2.get("previews") or []), 1, "preview should use the copied reference.wav")
+        self.assertIsNotNone(rvc.get_model("手动试听导入")["checkpoints"][0]["preview_rel"])
+        self.assertTrue(self.api.delete_model("手动试听导入"))
+
+        # ============ D. duplicate pth names -> "_2" suffix; no reference -> no previews
+        d1 = WORKSPACE / "uploads" / "import_dup1"
+        d2 = WORKSPACE / "uploads" / "import_dup2"
+        d1.mkdir(parents=True, exist_ok=True)
+        d2.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src_model / "test01_2e_12s.pth", d1 / "dup.pth")
+        shutil.copyfile(src_model / "test01_1e_6s.pth", d2 / "dup.pth")
+        job4 = self.submit(
+            "import_model",
+            {"paths": [str(d1 / "dup.pth"), str(d2 / "dup.pth")], "name": "重名导入"},
+            timeout=120,
+            label="import_model_dup_names",
+        )
+        res4 = self.assert_done(job4, "import_model(duplicate names)")
+        self.assertEqual([c["filename"] for c in res4["checkpoints"]], ["dup.pth", "dup_2.pth"])
+        self.assertEqual([c["label"] for c in res4["checkpoints"]], ["dup", "dup_2"])
+        self.assertEqual(res4["previews"], [])
+        dup_dir = rvc_root / "重名导入"
+        self.assertTrue((dup_dir / "dup.pth").is_file() and (dup_dir / "dup_2.pth").is_file())
+        self.assertFalse((dup_dir / "reference.wav").exists())
+
+        # ============ E. errors: same name / bad pth / G_/D_ / outside / bad index/ref / empty / >10 / names
+        snap = snapshot_files(imp_dir)
+        j = self.submit("import_model", {"paths": [str(imp_src / "myvoice.pth")], "name": name1}, timeout=60, label="import_same_name")
+        self.assert_error(j, "模型已存在")
+        self.assertEqual(snapshot_files(imp_dir), snap, "failed same-name import must not touch the existing model")
+        self.assertIn(name1, [m["id"] for m in rvc.list_models()])
+        j = self.submit("import_model", {"paths": [str(imp_src / "myvoice.pth")]}, timeout=60, label="import_default_name_conflict")
+        self.assert_error(j, "模型已存在")
+        # G_/D_ resume files rejected explicitly (never copied silently)
+        g_src = imp_src / "G_2333333.pth"
+        shutil.copyfile(src_model / "test01_2e_12s.pth", g_src)
+        try:
+            j = self.submit("import_model", {"paths": [str(g_src)]}, timeout=60, label="import_G_resume")
+            self.assert_error(j, "训练断点", "不是推理模型")
+            self.assertFalse((rvc_root / "G_2333333").exists())
+        finally:
+            g_src.unlink(missing_ok=True)
+        # bad pth: truncated (6 MB, not a zip), tiny file, non-.pth
+        trunc = imp_src / "broken_2e_12s.pth"
+        with open(src_model / "test01_2e_12s.pth", "rb") as fh, open(trunc, "wb") as out:
+            out.write(fh.read(6 * 1024 * 1024))
+        tiny = imp_src / "tiny.pth"
+        tiny.write_bytes(b"P" * 4096)
+        nonpth = imp_src / "model.bin"
+        nonpth.write_bytes(b"not a model")
+        try:
+            j = self.submit("import_model", {"paths": [str(trunc)]}, timeout=60, label="import_truncated")
+            self.assert_error(j, "不是有效的 RVC 模型文件")
+            j = self.submit("import_model", {"paths": [str(tiny)]}, timeout=60, label="import_tiny")
+            self.assert_error(j, "不是有效的 RVC 模型文件")
+            j = self.submit("import_model", {"paths": [str(nonpth)]}, timeout=60, label="import_nonpth")
+            self.assert_error(j, ".pth 格式")
+            for nm in ("broken_2e_12s", "tiny", "model"):
+                self.assertFalse((rvc_root / nm).exists(), f"bad pth import left a model dir: {nm}")
+        finally:
+            trunc.unlink(missing_ok=True)
+            tiny.unlink(missing_ok=True)
+            nonpth.unlink(missing_ok=True)
+        # workspace confinement for pth / index / reference
+        out_pth = TEST_ROOT / "outside_model.pth"
+        shutil.copyfile(src_model / "test01_2e_12s.pth", out_pth)
+        out_idx = TEST_ROOT / "outside.index"
+        shutil.copyfile(src_model / "test01.index", out_idx)
+        out_ref = TEST_ROOT / "outside_ref2.wav"
+        out_ref.write_bytes(ref.read_bytes())
+        bad_idx = imp_src / "fake.txt"
+        bad_idx.write_text("not an index", "utf-8")
+        not_audio2 = WORKSPACE / "uploads" / "not_audio_ref2.wav"
+        not_audio2.write_text("not audio", "utf-8")
+        expected_bad = ["越界导入", "越界索引", "坏索引", "越界参考", "坏参考"]
+        try:
+            j = self.submit("import_model", {"paths": [str(out_pth)], "name": "越界导入"}, timeout=60, label="import_outside_pth")
+            self.assert_error(j, "路径无效")
+            j = self.submit("import_model", {"paths": ["../outside_model.pth"], "name": "越界导入"}, timeout=60, label="import_traversal")
+            self.assert_error(j, "路径无效")
+            j = self.submit("import_model", {"paths": [str(imp_src / "missing.pth")], "name": "越界导入"}, timeout=60, label="import_missing_pth")
+            self.assert_error(j, "路径无效")
+            j = self.submit("import_model", {"paths": [str(imp_src / "myvoice.pth")], "index_path": str(out_idx), "name": "越界索引"}, timeout=60, label="import_outside_index")
+            self.assert_error(j, "路径无效")
+            j = self.submit("import_model", {"paths": [str(imp_src / "myvoice.pth")], "index_path": str(bad_idx), "name": "坏索引"}, timeout=60, label="import_bad_index")
+            self.assert_error(j, ".index 格式")
+            j = self.submit("import_model", {"paths": [str(imp_src / "myvoice.pth")], "reference_path": str(out_ref), "name": "越界参考"}, timeout=60, label="import_outside_ref")
+            self.assert_error(j, "路径无效")
+            j = self.submit("import_model", {"paths": [str(imp_src / "myvoice.pth")], "reference_path": str(not_audio2), "name": "坏参考"}, timeout=60, label="import_bad_ref")
+            self.assert_error(j, "不是可读取的音频")
+            j = self.submit("import_model", {"paths": []}, timeout=60, label="import_empty")
+            self.assert_error(j, "至少 1 个")
+            j = self.submit("import_model", {"paths": [str(imp_src / "myvoice.pth")] * 11}, timeout=60, label="import_too_many")
+            self.assert_error(j, "最多导入 10 个")
+            j = self.submit("import_model", {"paths": [str(imp_src / "myvoice.pth")], "name": "G_导入"}, timeout=60, label="import_name_G")
+            self.assert_error(j, "G_/D_")
+            j = self.submit("import_model", {"paths": [str(imp_src / "myvoice.pth")], "name": "CON"}, timeout=60, label="import_name_reserved")
+            self.assert_error(j, "保留名")
+        finally:
+            out_pth.unlink(missing_ok=True)
+            out_idx.unlink(missing_ok=True)
+            out_ref.unlink(missing_ok=True)
+            bad_idx.unlink(missing_ok=True)
+            not_audio2.unlink(missing_ok=True)
+        for bad_name in expected_bad + ["G_导入", "CON"]:
+            self.assertFalse((rvc_root / bad_name).exists(), f"failed import left a model dir: {bad_name}")
+            self.assertNotIn(bad_name, rvc.read_state(), f"failed import wrote state for: {bad_name}")
+        # unsafe custom names are rejected (never rewritten into something that could
+        # be mistaken for an escaped path) — including "../evil", "..", "a/b", "G_evil", "D_evil"
+        for bad_name in ("../evil", "..", "a/b", "qa/escape", "G_evil", "D_evil", "evil.pth", "x" * 80):
+            j = self.submit("import_model", {"paths": [str(imp_src / "myvoice.pth")], "name": bad_name}, timeout=60, label="import_bad_name")
+            err = self.assert_error(j)
+            self.assertTrue(err.strip(), f"bad name {bad_name!r} must fail readably")
+        for leaked in (WORKSPACE / "evil", TEST_ROOT / "evil", WORKSPACE / "qa", rvc_root / "evil"):
+            self.assertFalse(leaked.exists(), f"unsafe name created {leaked}")
+        self.assertEqual(staging_leftovers(), [], "no staging dirs left after rejected names")
+
+        # ============ F. V2-20 legacy state migration + case-insensitive resume exclusion
+        # A pre-v0.2 state entry (no "source", incomplete) is a trained model and must
+        # stay retrainable with the same name; a bare dir without state is "imported".
+        legacy_name = "旧版未完成模型"
+        legacy_dir = rvc_root / legacy_name
+        legacy_dir.mkdir(parents=True, exist_ok=True)
+        legacy_pth = f"{legacy_name}_5e_70s.pth"
+        shutil.copyfile(src_model / "test01_2e_12s.pth", legacy_dir / legacy_pth)
+        rvc.patch_state(
+            legacy_name,
+            {"name": legacy_name, "incomplete": True, "active_checkpoint_id": rvc.checkpoint_id_for(legacy_name, legacy_pth)},
+        )
+        self.assertNotIn("source", rvc.read_state()[legacy_name], "fixture: legacy entry has no source")
+        lm = rvc.get_model(legacy_name)
+        self.assertIsNotNone(lm)
+        self.assertEqual(lm["source"], "trained", "V2-20: legacy incomplete entry without source => trained")
+        self.assertIs(lm["incomplete"], True)
+        # a preview/active-only legacy entry (bare model like test01) stays "imported"
+        self.assertEqual(rvc.state_source({"checkpoints": {"x.pth": {"preview_rel": "previews/x.mp3"}}}), "imported")
+        self.assertEqual(rvc.state_source({"active_checkpoint_id": "c_x"}), "imported")
+        self.assertEqual(rvc.state_source({"incomplete": True}), "trained")
+        self.assertEqual(rvc.state_source({"params": {"epochs": 60}}), "trained")
+        self.assertEqual(rvc.state_source({}), "imported")
+        self.assertEqual(rvc.state_source(None), "imported")
+        self.assertEqual(rvc.state_source({"source": "imported", "incomplete": True}), "imported")
+        # same-name retrain of the legacy incomplete model is allowed (old incomplete model replaced)
+        model_dir_res, _dataset_res = training._check_new_model(legacy_name, None)
+        self.assertEqual(model_dir_res, legacy_dir)
+        self.assertFalse(legacy_dir.exists(), "V2-20: legacy incomplete model should be cleaned for a same-name retrain")
+        self.assertTrue((rvc_root / name1).is_dir(), "unrelated imported model must not be touched by retrain cleanup")
+        self.assertNotIn(legacy_name, rvc.read_state())
+        # bare model dir without state => imported; arbitrary pth label = stem
+        bare_name = "裸目录模型"
+        bare_dir = rvc_root / bare_name
+        bare_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            shutil.copyfile(src_model / "test01_2e_12s.pth", bare_dir / "bare_voice.pth")
+            bm = rvc.get_model(bare_name)
+            self.assertIsNotNone(bm)
+            self.assertEqual(bm["source"], "imported", "bare model dir without state => imported")
+            self.assertEqual(bm["checkpoints"][0]["label"], "bare_voice")
+        finally:
+            shutil.rmtree(bare_dir, ignore_errors=True)
+        # g_/d_ case variants are training-resume files: never listed as checkpoints, not importable
+        case_dir = rvc_root / "大小写断点"
+        case_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src_model / "test01_2e_12s.pth", case_dir / "g_resume.pth")
+        shutil.copyfile(src_model / "test01_1e_6s.pth", case_dir / "D_resume.pth")
+        shutil.copyfile(src_model / "test01_2e_12s.pth", case_dir / "voice.pth")
+        g_lower = imp_src / "g_resume.pth"
+        shutil.copyfile(src_model / "test01_2e_12s.pth", g_lower)
+        try:
+            case_ck = rvc.scan_checkpoints("大小写断点", case_dir, {})
+            self.assertEqual([c["filename"] for c in case_ck], ["voice.pth"], "g_/D_ case variants must not be listed")
+            j = self.submit("import_model", {"paths": [str(g_lower)], "name": "小写断点导入"}, timeout=60, label="import_g_lower")
+            self.assert_error(j, "训练断点")
+            self.assertFalse((rvc_root / "小写断点导入").exists())
+        finally:
+            g_lower.unlink(missing_ok=True)
+            shutil.rmtree(case_dir, ignore_errors=True)
+
+        self.assertEqual(staging_leftovers(), [], "no staging dirs left after all imports")
+
+        self.results["import_model"] = {
+            "from_test01": {
+                "model_id": name1,
+                "checkpoints": [c["filename"] for c in cks],
+                "previews": [c["preview_rel"] for c in rvc.get_model(name1)["checkpoints"]],
+                "convert_file_rel": cres["rel"],
+                "project_convert_stem_rel": conv_stem["rel"],
+            },
+            "arbitrary_pth": {"model_id": "myvoice", "label": ck2["label"], "convert_file_rel": cres2["rel"]},
+            "auto_preview": {"model_id": res3["model_id"], "previews": res3["previews"]},
+            "dup_names": [c["filename"] for c in res4["checkpoints"]],
+            "unsafe_names_rejected": True,
+            "legacy_state_migration": {"legacy_source": "trained", "bare_dir_source": "imported"},
+            "elapsed_s": job["_elapsed"],
+        }
 
 
 if __name__ == "__main__":

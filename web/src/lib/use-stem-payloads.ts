@@ -98,6 +98,8 @@ export function useStemPayloads(projectId: Ref<string | null>, stems: Ref<Stem[]
   onBeforeUnmount(() => {
     disposed = true
     token++
+    // Release compressed payloads of this project when leaving the stage/page; re-fetched on return.
+    clearProjectAudio(lastPid)
   })
 
   return { entries, retry, sync }

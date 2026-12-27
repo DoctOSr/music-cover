@@ -1,3 +1,6 @@
+> **v0.2 说明（2026-12-27）**：桌面外壳已由 pywebview 切换为 **Electron**，信息架构拆为「项目 / 独立工具」，并新增 `import(ephemeral/name)`、`export_mix(files)`、`convert_file`、`train(files)`、`audio_file`、`get_project`、`cleanup_tool_projects` 等接口。
+> 本文件的 pywebview 相关描述属于 v0.1 历史；**v0.2 以 `docs/CONTRACT_V2.md` 为准**，其余数据模型/任务语义继续沿用本文件。
+
 # MusicCover Studio · 开发契约（前后端 / 各模块共享）
 
 > 所有 agent 必须遵守本文件定义的接口与数据结构。改契约先改本文件并通知全队。

@@ -16,7 +16,7 @@ let audioCtx: AudioContext | null = null
 
 export function getAudioContext(): AudioContext {
   if (!audioCtx) {
-    const Ctor = window.AudioContext || window.webkitAudioContext
+    const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!Ctor) throw new Error('当前环境不支持 Web Audio API，无法试听或混音预览')
     audioCtx = new Ctor()
   }
@@ -41,6 +41,10 @@ function stemKey(pid: string, sid: string): string {
 
 function ckKey(mid: string, cid: string): string {
   return `ck:${mid}:${cid}`
+}
+
+function fileKey(path: string): string {
+  return `file:${path}`
 }
 
 function remember(key: string, payload: AudioPayload): void {
@@ -138,6 +142,39 @@ export function dropStemPayload(pid: string, sid: string): void {
 
 export function dropCheckpointPayload(mid: string, cid: string): void {
   payloads.delete(ckKey(mid, cid))
+}
+
+/**
+ * Fetch (or reuse) a workspace audio file payload via `audio_file(path)` (v0.2; workspace-only).
+ * Rejects with a readable message when the path is outside the workspace or the file is gone.
+ */
+export async function loadFilePayload(path: string, opts: { force?: boolean } = {}): Promise<AudioPayload> {
+  if (!path) throw new Error('缺少音频文件路径')
+  const key = fileKey(path)
+  if (!opts.force) {
+    const hit = peek(key)
+    if (hit) return hit
+  }
+  let raw: unknown
+  try {
+    raw = await callSilent<unknown>('audio_file', [path], { timeoutMs: 120_000 })
+  } catch (err) {
+    throw new Error(err instanceof Error ? err.message : '音频加载失败')
+  }
+  if (!raw) throw new Error('音频文件不存在或已被清理，请重新选择')
+  const payload = normalizePayload(raw)
+  remember(key, payload)
+  return payload
+}
+
+export function dropFilePayload(path: string): void {
+  payloads.delete(fileKey(path))
+}
+
+export function dropToolAudio(): void {
+  for (const key of Array.from(payloads.keys())) {
+    if (key.startsWith('file:') || key.startsWith('ck:')) payloads.delete(key)
+  }
 }
 
 /** Release compressed payloads for one project (used when leaving the mixer / switching projects). */

@@ -37,6 +37,13 @@ MODULES: dict[str, tuple[str, int]] = {
     "mixer": ("test_mixer.py", 900),
     "robustness": ("test_robustness.py", 900),
     "scripts": ("test_scripts.py", 120),
+    # ---- v0.2 (Electron + tool/project split)
+    "v02_rpc": ("test_v02_rpc.py", 900),
+    "v02_backend": ("test_v02_backend.py", 1200),
+    "v02_import_model": ("test_v02_import_model.py", 900),
+    "v02_visual": ("test_v02_visual.py", 180),
+    "ui_electron": ("ui_electron.py", 1200),
+    "packaging": ("test_packaging.py", 420),
 }
 
 
@@ -47,6 +54,8 @@ def main() -> int:
     ap.add_argument("--no-clean", action="store_true", help="reuse module workspace")
     ap.add_argument("--list", action="store_true")
     ap.add_argument("--pattern", default="", help=argparse.SUPPRESS)
+    ap.add_argument("--ui-mode", default="all", choices=["all", "light", "probe", "display", "firstrun", "flow", "desktop", "lock", "packaged", "static", "discover"],
+                    help="mode passed to ui_electron.py when the ui_electron module runs (default: all)")
     args = ap.parse_args()
 
     if args.list:
@@ -78,7 +87,11 @@ def main() -> int:
         env["PYTHONPATH"] = str(TESTS_DIR) + os.pathsep + str(REPO) + os.pathsep + env.get("PYTHONPATH", "")
         env["PYTHONUNBUFFERED"] = "1"
         log_path = logs / f"{name}.log"
-        cmd = [python, "-m", "unittest", "-v", fname] if not args.pattern else [python, "-m", "unittest", "-v", "-k", args.pattern, fname]
+        if fname == "ui_electron.py":
+            # ui_electron.py is a standalone runner (not unittest): drives real Electron modes and prints TEST_JS_RESULT
+            cmd = [python, fname, "--mode", args.ui_mode]
+        else:
+            cmd = [python, "-m", "unittest", "-v", fname] if not args.pattern else [python, "-m", "unittest", "-v", "-k", args.pattern, fname]
         t0 = time.perf_counter()
         print(f"\n{'=' * 78}\n== [{name}] {fname} (timeout {timeout}s) -> {log_path}\n{'=' * 78}", flush=True)
         try:

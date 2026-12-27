@@ -6,11 +6,14 @@
 #   bash scripts/setup_macos.sh --with-models  # 安装依赖并下载缺失模型
 #   bash scripts/setup_macos.sh --help         # 查看全部选项
 #
-# 安装内容（全部位于仓库内，不污染系统 Python / 不写死本机路径）：
-#   engines/app-venv   主程序 / bridge 环境（requirements.txt）
-#   engines/uvr-venv   UVR 人声分离环境（requirements-uvr.txt: audio-separator[cpu]）
-#   engines/Applio     RVC 引擎（git clone + .venv，安装 Applio 的 requirements-engine.txt）
-#   workspace/         用户数据、模型、settings.json（已 gitignore）
+# v0.2：Electron 桌面外壳 + Python stdio JSON-RPC 后端（backend/rpc_server.py）。
+# 安装内容（默认位于仓库内，不污染系统 Python / 不写死本机路径）：
+#   <engines>/app-venv   后端运行环境（requirements.txt：ncmdump/sherpa-onnx/numpy/soundfile/requests/psutil）
+#   <engines>/uvr-venv   UVR 人声分离环境（requirements-uvr.txt: audio-separator[cpu]）
+#   <engines>/Applio     RVC 引擎（git clone + .venv，安装 Applio 的 requirements-engine.txt）
+#   workspace/           用户数据、模型、settings.json（已 gitignore）
+# <engines> 默认 <repo>/engines；可用 --engines-dir 或 MUSIC_COVER_ENGINES_DIR 指定
+# （Electron 打包版调用时传 <userData>/engines；workspace 由 MUSIC_COVER_DATA 指定）。
 #
 # 详细说明与常见问题见 docs/INSTALL.md。
 
@@ -46,7 +49,7 @@ on_error() {
     或换 PyPI 镜像：export UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple
   - uv 下载 Python 3.12 失败：先设置代理；或指定已安装的 Python 3.12：
     MUSIC_COVER_PYTHON_VERSION=/path/to/python3.12 bash scripts/setup_macos.sh
-  - git clone Applio 失败：设置代理后重试；或手动 git clone 到 engines/Applio 再运行本脚本
+  - git clone Applio 失败：设置代理后重试；或手动 git clone 到 engines/Applio（或 --engines-dir 指定目录下）再运行本脚本
   - 本脚本可重复运行：已完成的步骤会自动跳过，不会删除已有引擎和模型。
 HINTS
     exit "$code"
@@ -61,14 +64,16 @@ MusicCover Studio · macOS 一键安装
   bash scripts/setup_macos.sh [选项]
 
 选项:
+  --engines-dir <dir> 引擎安装目录（默认 <repo>/engines；Electron 打包版传 <userData>/engines）
   --with-models      安装完成后立即下载缺失模型（默认不下载，改为应用「设置」页一键下载）
   --update           强制同步已有 venv 的依赖（默认健康则跳过）
-  --update-applio    对已有 engines/Applio 执行 git pull --ff-only 并同步依赖
-  --skip-app         跳过 engines/app-venv（主程序环境）
-  --skip-uvr         跳过 engines/uvr-venv（UVR 人声分离环境）
-  --skip-applio      跳过 engines/Applio（RVC 环境）
+  --update-applio    对已有 <engines>/Applio 执行 git pull --ff-only 并同步依赖
+  --skip-app         跳过 app-venv（主程序/后端环境）
+  --skip-uvr         跳过 uvr-venv（UVR 人声分离环境）
+  --skip-applio      跳过 Applio（RVC 环境）
   --skip-engines     等价于 --skip-uvr --skip-applio（只更新主程序环境和 settings）
   --no-uv-install    找不到 uv 时不自动安装（直接报错）
+  -y, --yes          非交互确认（兼容 Electron/CI 调用；脚本本身不会询问或暂停）
   -h, --help         显示帮助
 
 环境变量（可选）:
@@ -81,11 +86,15 @@ MusicCover Studio · macOS 一键安装
   UV_BIN                      指定 uv 可执行文件路径
   MUSIC_COVER_PYTHON_VERSION  默认 3.12；也可填已安装的 Python 3.12 解释器路径
   MUSIC_COVER_DATA            自定义 workspace 目录（默认 <repo>/workspace）
+  MUSIC_COVER_ENGINES_DIR     引擎安装目录（默认 <repo>/engines；--engines-dir 优先）
   APPLIO_REPO                 Applio 仓库地址（默认 https://github.com/IAHispano/Applio.git）
 
 安装目录:
-  engines/app-venv   engines/uvr-venv   engines/Applio (+ engines/Applio/.venv)
-  workspace/         （用户数据、模型、settings.json，已 gitignore）
+  <engines>/app-venv   <engines>/uvr-venv   <engines>/Applio (+ <engines>/Applio/.venv)
+  workspace/           （用户数据、模型、settings.json，已 gitignore）
+
+Electron 打包版：MUSIC_COVER_ENGINES_DIR=<userData>/engines、MUSIC_COVER_DATA=<userData>/workspace，
+由主进程以 `--engines-dir <dir> --yes` 非交互调用，stdin 关闭；日志写到 <userData>/logs/setup.log。
 
 注意:
   - 本脚本不会自动安装 ffmpeg；检测不到时会提示 brew install ffmpeg（或写入已有路径）。
@@ -104,9 +113,17 @@ SKIP_APP=0
 SKIP_UVR=0
 SKIP_APPLIO=0
 NO_UV_INSTALL=0
+ENGINES_DIR_ARG=""
+ASSUME_YES=0
 
 while [ $# -gt 0 ]; do
     case "$1" in
+        --engines-dir)
+            shift
+            [ $# -gt 0 ] || die "--engines-dir 需要一个目录参数"
+            ENGINES_DIR_ARG="$1"
+            ;;
+        --engines-dir=*)  ENGINES_DIR_ARG="${1#*=}" ;;
         --with-models)    WITH_MODELS=1 ;;
         --update)         FORCE_UPDATE=1 ;;
         --update-applio)  UPDATE_APPLIO=1 ;;
@@ -115,6 +132,7 @@ while [ $# -gt 0 ]; do
         --skip-applio)    SKIP_APPLIO=1 ;;
         --skip-engines)   SKIP_UVR=1; SKIP_APPLIO=1 ;;
         --no-uv-install)  NO_UV_INSTALL=1 ;;
+        -y|--yes)         ASSUME_YES=1 ;;
         -h|--help)        usage; exit 0 ;;
         *)                err "未知参数: $1"; usage; exit 2 ;;
     esac
@@ -124,12 +142,24 @@ done
 # ---------------------------------------------------------------------------
 # 路径与常量
 # ---------------------------------------------------------------------------
-APP_VENV="$ROOT/engines/app-venv"
+ENGINES_DIR="${ENGINES_DIR_ARG:-${MUSIC_COVER_ENGINES_DIR:-$ROOT/engines}}"
+case "$ENGINES_DIR" in
+    "~"/*) ENGINES_DIR="$HOME/${ENGINES_DIR#\~/}" ;;
+esac
+case "$ENGINES_DIR" in
+    /*) ;;
+    *) ENGINES_DIR="$ROOT/$ENGINES_DIR" ;;
+esac
+mkdir -p "$ENGINES_DIR"
+ENGINES_DIR="$(cd "$ENGINES_DIR" && pwd)"
+export MUSIC_COVER_ENGINES_DIR="$ENGINES_DIR"
+
+APP_VENV="$ENGINES_DIR/app-venv"
 APP_PY="$APP_VENV/bin/python"
-UVR_VENV="$ROOT/engines/uvr-venv"
+UVR_VENV="$ENGINES_DIR/uvr-venv"
 UVR_PY="$UVR_VENV/bin/python"
 UVR_BIN="$UVR_VENV/bin/audio-separator"
-RVC_DIR="$ROOT/engines/Applio"
+RVC_DIR="$ENGINES_DIR/Applio"
 RVC_PY="$RVC_DIR/.venv/bin/python"
 APPLIO_REPO="${APPLIO_REPO:-https://github.com/IAHispano/Applio.git}"
 PY_SPEC="${MUSIC_COVER_PYTHON_VERSION:-3.12}"
@@ -153,8 +183,13 @@ if [ "$UNAME_S" != "Darwin" ]; then
     warn "本脚本面向 macOS（当前系统: ${UNAME_S}）；路径与命令基本兼容 Linux，但未做验证。"
 fi
 
-printf '%s\n' "MusicCover Studio · macOS 安装"
+if [ "$ASSUME_YES" = "1" ]; then
+    export MUSIC_COVER_NONINTERACTIVE=1
+fi
+
+printf '%s\n' "MusicCover Studio · macOS 安装（v0.2 Electron 后端环境）"
 printf '  仓库根目录 : %s\n' "$ROOT"
+printf '  引擎目录   : %s\n' "$ENGINES_DIR"
 printf '  工作区目录 : %s\n' "$WORKSPACE"
 printf '  Python 版本: %s（由 uv 准备）\n' "$PY_SPEC"
 if [ -n "${HTTPS_PROXY:-${https_proxy:-}}" ]; then
@@ -169,13 +204,13 @@ if [ "${UV_OFFLINE:-}" = "1" ]; then
     printf '  uv 模式    : 离线（UV_OFFLINE=1）\n'
 fi
 
-mkdir -p "$ROOT/engines" "$WORKSPACE/models/uvr" "$WORKSPACE/models/rvc"
+mkdir -p "$ENGINES_DIR" "$WORKSPACE/models/uvr" "$WORKSPACE/models/rvc"
 
 # ---------------------------------------------------------------------------
 # 健康检查函数
 # ---------------------------------------------------------------------------
 app_healthy() {
-    [ -x "$APP_PY" ] && "$APP_PY" -c "import webview, ncmdump, sherpa_onnx, numpy, soundfile, requests" >/dev/null 2>&1
+    [ -x "$APP_PY" ] && "$APP_PY" -c "import ncmdump, sherpa_onnx, numpy, soundfile, requests, psutil" >/dev/null 2>&1
 }
 
 uvr_healthy() {
@@ -279,25 +314,25 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# 3/7 主程序环境 engines/app-venv
+# 3/7 主程序环境 app-venv（Electron 后端 Python 环境）
 # ---------------------------------------------------------------------------
-step "3/7 主程序环境（engines/app-venv）"
+step "3/7 主程序环境（${APP_VENV}）"
 install_app() {
     if [ ! -x "$APP_PY" ]; then
         if [ -e "$APP_VENV" ]; then
             warn "检测到不完整的 ${APP_VENV}，将重建"
             "$UV" venv --clear "$APP_VENV" --python "$PY_SPEC" || \
-                die "创建 engines/app-venv 失败。检查网络/代理，或指定已有 Python 3.12：MUSIC_COVER_PYTHON_VERSION=/path/to/python3.12"
+                die "创建 ${APP_VENV} 失败。检查网络/代理，或指定已有 Python 3.12：MUSIC_COVER_PYTHON_VERSION=/path/to/python3.12"
         else
             "$UV" venv "$APP_VENV" --python "$PY_SPEC" || \
-                die "创建 engines/app-venv 失败。检查网络/代理，或指定已有 Python 3.12：MUSIC_COVER_PYTHON_VERSION=/path/to/python3.12"
+                die "创建 ${APP_VENV} 失败。检查网络/代理，或指定已有 Python 3.12：MUSIC_COVER_PYTHON_VERSION=/path/to/python3.12"
         fi
     fi
-    info "安装 requirements.txt（pywebview / ncmdump / sherpa-onnx / numpy / soundfile / requests）..."
+    info "安装 requirements.txt（ncmdump / sherpa-onnx / numpy / soundfile / requests / psutil；Electron 后端依赖）..."
     "$UV" pip install --python "$APP_PY" -r "$ROOT/requirements.txt" || \
         die "安装 requirements.txt 失败。检查网络/代理或 PyPI 镜像后重试（脚本可重复运行）。"
     app_healthy || \
-        die "主程序环境自检失败（import webview/ncmdump/sherpa_onnx/... 不通过）。可重新运行本脚本，或检查上面的安装输出。"
+        die "主程序环境自检失败（import ncmdump/sherpa_onnx/numpy/soundfile/requests/psutil 不通过）。可重新运行本脚本，或检查上面的安装输出。"
 }
 
 APP_STATE=""
@@ -305,28 +340,28 @@ if [ "$SKIP_APP" = "1" ]; then
     warn "已跳过主程序环境（--skip-app）"
     if app_healthy; then APP_STATE="跳过（已有可用环境）"; else APP_STATE="已跳过（当前没有可用的 app-venv）"; fi
 elif [ "$FORCE_UPDATE" = "0" ] && app_healthy; then
-    ok "engines/app-venv 已就绪，跳过（加 --update 可强制同步依赖）"
+    ok "${APP_VENV} 已就绪，跳过（加 --update 可强制同步依赖）"
     APP_STATE="就绪（复用已有）"
 else
-    info "创建/更新 engines/app-venv ..."
+    info "创建/更新 ${APP_VENV} ..."
     install_app
-    ok "engines/app-venv 就绪：$APP_PY"
+    ok "${APP_VENV} 就绪：$APP_PY"
     APP_STATE="就绪"
 fi
 
 # ---------------------------------------------------------------------------
-# 4/7 UVR 环境 engines/uvr-venv
+# 4/7 UVR 环境 uvr-venv
 # ---------------------------------------------------------------------------
-step "4/7 UVR 人声分离环境（engines/uvr-venv）"
+step "4/7 UVR 人声分离环境（${UVR_VENV}）"
 install_uvr() {
     if [ ! -x "$UVR_PY" ]; then
         if [ -e "$UVR_VENV" ]; then
             warn "检测到不完整的 ${UVR_VENV}，将重建"
             "$UV" venv --clear "$UVR_VENV" --python "$PY_SPEC" || \
-                die "创建 engines/uvr-venv 失败。检查网络/代理，或指定已有 Python 3.12：MUSIC_COVER_PYTHON_VERSION=/path/to/python3.12"
+                die "创建 ${UVR_VENV} 失败。检查网络/代理，或指定已有 Python 3.12：MUSIC_COVER_PYTHON_VERSION=/path/to/python3.12"
         else
             "$UV" venv "$UVR_VENV" --python "$PY_SPEC" || \
-                die "创建 engines/uvr-venv 失败。检查网络/代理，或指定已有 Python 3.12：MUSIC_COVER_PYTHON_VERSION=/path/to/python3.12"
+                die "创建 ${UVR_VENV} 失败。检查网络/代理，或指定已有 Python 3.12：MUSIC_COVER_PYTHON_VERSION=/path/to/python3.12"
         fi
     fi
     info "安装 requirements-uvr.txt（audio-separator[cpu]，会下载 torch/onnxruntime；首次约 1–2 GB，请耐心等待）..."
@@ -342,19 +377,19 @@ if [ "$SKIP_UVR" = "1" ]; then
     warn "已跳过 UVR 环境（--skip-uvr）"
     if uvr_healthy; then UVR_STATE="跳过（已有可用环境）"; else UVR_STATE="已跳过（当前没有可用的 uvr-venv）"; fi
 elif [ "$FORCE_UPDATE" = "0" ] && uvr_healthy; then
-    ok "engines/uvr-venv 已就绪，跳过（加 --update 可强制同步依赖）"
+    ok "${UVR_VENV} 已就绪，跳过（加 --update 可强制同步依赖）"
     UVR_STATE="就绪（复用已有）"
 else
-    info "创建/更新 engines/uvr-venv ..."
+    info "创建/更新 ${UVR_VENV} ..."
     install_uvr
-    ok "engines/uvr-venv 就绪：$UVR_PY"
+    ok "${UVR_VENV} 就绪：$UVR_PY"
     UVR_STATE="就绪"
 fi
 
 # ---------------------------------------------------------------------------
-# 5/7 RVC 引擎 engines/Applio
+# 5/7 RVC 引擎 Applio
 # ---------------------------------------------------------------------------
-step "5/7 RVC 引擎（engines/Applio）"
+step "5/7 RVC 引擎（${RVC_DIR}）"
 install_applio_deps() {
     info "安装 Applio requirements-engine.txt（只装引擎依赖，不装 Gradio 界面；首次约 2–4 GB）..."
     "$UV" pip install --python "$RVC_PY" -r "$RVC_DIR/requirements-engine.txt" || \
@@ -374,12 +409,12 @@ else
         fi
         command -v git >/dev/null 2>&1 || \
             die "缺少 git。请先运行 xcode-select --install 安装 Xcode Command Line Tools，再重新运行本脚本。"
-        info "克隆 Applio 到 engines/Applio（--depth 1）..."
+        info "克隆 Applio 到 ${RVC_DIR}（--depth 1）..."
         GIT_TERMINAL_PROMPT=0 git clone --depth 1 "$APPLIO_REPO" "$RVC_DIR" || \
-            die "克隆 Applio 失败。可先 export https_proxy=http://127.0.0.1:7897（按实际代理端口）后重试；或手动执行：git clone $APPLIO_REPO engines/Applio"
+            die "克隆 Applio 失败。可先 export https_proxy=http://127.0.0.1:7897（按实际代理端口）后重试；或手动执行：git clone $APPLIO_REPO \"$RVC_DIR\""
         ok "Applio 克隆完成"
     else
-        ok "engines/Applio 已存在（$(git -C "$RVC_DIR" rev-parse --short HEAD 2>/dev/null || echo '非 git 目录')）"
+        ok "${RVC_DIR} 已存在（$(git -C "$RVC_DIR" rev-parse --short HEAD 2>/dev/null || echo '非 git 目录')）"
         if [ "$UPDATE_APPLIO" = "1" ] && [ -d "$RVC_DIR/.git" ]; then
             info "更新 Applio（git pull --ff-only）..."
             if git -C "$RVC_DIR" pull --ff-only; then
@@ -390,24 +425,24 @@ else
         fi
     fi
     [ -f "$RVC_DIR/requirements-engine.txt" ] || \
-        die "找不到 $RVC_DIR/requirements-engine.txt，Applio 仓库结构异常；请删除 engines/Applio 后重试。"
+        die "找不到 $RVC_DIR/requirements-engine.txt，Applio 仓库结构异常；请删除 ${RVC_DIR} 后重试。"
 
     if [ "$FORCE_UPDATE" = "0" ] && [ "$UPDATE_APPLIO" = "0" ] && applio_healthy; then
-        ok "engines/Applio/.venv 已就绪，跳过依赖安装（加 --update 可强制同步）"
+        ok "${RVC_DIR}/.venv 已就绪，跳过依赖安装（加 --update 可强制同步）"
         APPLIO_STATE="就绪（复用已有）"
     else
         if [ ! -x "$RVC_PY" ]; then
             if [ -e "$RVC_DIR/.venv" ]; then
-                warn "检测到不完整的 engines/Applio/.venv，将重建"
+                warn "检测到不完整的 ${RVC_DIR}/.venv，将重建"
                 "$UV" venv --clear "$RVC_DIR/.venv" --python "$PY_SPEC" || \
-                    die "创建 engines/Applio/.venv 失败。检查网络/代理，或指定已有 Python 3.12：MUSIC_COVER_PYTHON_VERSION=/path/to/python3.12"
+                    die "创建 ${RVC_DIR}/.venv 失败。检查网络/代理，或指定已有 Python 3.12：MUSIC_COVER_PYTHON_VERSION=/path/to/python3.12"
             else
                 "$UV" venv "$RVC_DIR/.venv" --python "$PY_SPEC" || \
-                    die "创建 engines/Applio/.venv 失败。检查网络/代理，或指定已有 Python 3.12：MUSIC_COVER_PYTHON_VERSION=/path/to/python3.12"
+                    die "创建 ${RVC_DIR}/.venv 失败。检查网络/代理，或指定已有 Python 3.12：MUSIC_COVER_PYTHON_VERSION=/path/to/python3.12"
             fi
         fi
         install_applio_deps
-        ok "engines/Applio/.venv 就绪：$RVC_PY"
+        ok "${RVC_DIR}/.venv 就绪：$RVC_PY"
         APPLIO_STATE="就绪"
     fi
 fi
@@ -458,6 +493,7 @@ fi
 # 完成汇总
 # ---------------------------------------------------------------------------
 printf '\n%s================ 安装完成 ================%s\n' "$C_GREEN" "$C_RESET"
+printf '  引擎目录   : %s\n' "$ENGINES_DIR"
 printf '  主程序环境 : %s\n' "$APP_STATE"
 printf '  UVR 环境   : %s\n' "$UVR_STATE"
 printf '  RVC 引擎   : %s\n' "$APPLIO_STATE"
@@ -465,7 +501,7 @@ printf '  ffmpeg     : %s\n' "$FFMPEG_STATE"
 printf '  settings   : %s\n' "$SETTINGS_STATE"
 printf '  模型       : %s\n' "$MODELS_STATE"
 printf '\n下一步:\n'
-printf '  1) 启动应用：双击 scripts/start_macos.command\n'
+printf '  1) 启动应用：双击 scripts/start_macos.command（Electron 外壳；需先 npm install 并 npm run build:web）\n'
 printf '     （终端也可：bash scripts/start_macos.command；首次可能需 chmod +x scripts/start_macos.command scripts/setup_macos.sh）\n'
 printf '  2) 首次进入后到「设置」页点击「一键下载缺失依赖」；模型就绪后即可导入歌曲开始使用。\n'
 printf '  3) 详细说明与常见问题：docs/INSTALL.md\n'

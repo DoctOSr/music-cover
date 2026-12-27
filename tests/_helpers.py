@@ -500,3 +500,175 @@ def ensure_clips() -> dict[str, Path]:
     _CLIPS["multi_40"] = make_concat_clip([(xianye, 55, 20), (fangdong, 40, 20)], MEDIA / "two_singers_40s.mp3")
     # 12s speech-ish reference for TTS diarization tests
     return _CLIPS
+
+
+# --------------------------------------------------------------------------- v0.2: RPC / workspace helpers
+class RpcError(RuntimeError):
+    """Error returned by backend/rpc_server.py (ok=false)."""
+
+
+class RpcClient:
+    """Minimal stdio JSON-RPC client for backend/rpc_server.py (Electron<->Python protocol).
+
+    Protocol: one JSON object per line on stdin/stdout:
+      request  {"id": 1, "method": "get_state", "args": []}
+      response {"id": 1, "ok": true, "result": ...} | {"id": 1, "ok": false, "error": "..."}
+    stdout must contain ONLY protocol JSON lines; stray prints are redirected to stderr.
+    """
+
+    def __init__(self, env: dict | None = None, cwd: str | Path | None = None,
+                 stderr_path: str | Path | None = None, timeout: float = 30.0):
+        import threading
+
+        self._lock = threading.Lock()
+        self._next_id = 0
+        self._events: dict[int, "threading.Event"] = {}
+        self._responses: dict[int, dict] = {}
+        self.non_json: list[str] = []
+        self.stderr_path = Path(stderr_path) if stderr_path else (EVIDENCE / "rpc_stderr.log")
+        self.stderr_path.parent.mkdir(parents=True, exist_ok=True)
+        self._stderr_fh = open(self.stderr_path, "w", encoding="utf-8")
+        run_env = env if env is not None else bridge_env()
+        self.proc = subprocess.Popen(
+            [str(BRIDGE_PY), "-u", str(REPO / "backend" / "rpc_server.py")],
+            cwd=str(cwd or REPO), env=run_env,
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self._stderr_fh,
+            text=True, encoding="utf-8", bufsize=1,
+        )
+        self._reader = threading.Thread(target=self._read_loop, daemon=True)
+        self._reader.start()
+        self._ready_timeout = timeout
+
+    def _read_loop(self):
+        import json as _json
+        try:
+            for raw in self.proc.stdout:
+                line = raw.strip()
+                if not line:
+                    continue
+                try:
+                    obj = _json.loads(line)
+                except Exception:
+                    self.non_json.append(line[:500])
+                    continue
+                rid = obj.get("id") if isinstance(obj, dict) else None
+                with self._lock:
+                    ev = self._events.get(rid)
+                    if ev is not None:
+                        self._responses[rid] = obj
+                        ev.set()
+        except Exception:
+            pass
+
+    def send_raw(self, text: str):
+        with self._lock:
+            self.proc.stdin.write(text + "\n")
+            self.proc.stdin.flush()
+
+    def raw_request(self, payload: dict, timeout: float | None = None):
+        """Send an arbitrary JSON object (must contain id/method; args may be anything) and return the raw response."""
+        import threading
+
+        timeout = timeout if timeout is not None else self._ready_timeout
+        rid = payload.get("id")
+        with self._lock:
+            ev = threading.Event()
+            self._events[rid] = ev
+        self.send_raw(json.dumps(payload, ensure_ascii=False))
+        if not ev.wait(timeout):
+            with self._lock:
+                self._events.pop(rid, None)
+            raise TimeoutError(f"rpc {payload.get('method')} timed out after {timeout}s")
+        with self._lock:
+            obj = self._responses.pop(rid, None)
+            self._events.pop(rid, None)
+        if not isinstance(obj, dict):
+            raise RpcError(f"rpc {payload.get('method')}: empty response")
+        return obj
+
+    def request(self, method: str, *args, timeout: float | None = None):
+        with self._lock:
+            self._next_id += 1
+            rid = self._next_id
+        obj = self.raw_request({"id": rid, "method": method, "args": list(args)}, timeout=timeout)
+        if not obj.get("ok"):
+            raise RpcError(str(obj.get("error") or "unknown rpc error"))
+        return obj.get("result")
+
+    def stderr(self) -> str:
+        try:
+            self._stderr_fh.flush()
+            return self.stderr_path.read_text("utf-8", errors="replace")
+        except Exception:
+            return ""
+
+    def close(self) -> None:
+        try:
+            if self.proc.stdin:
+                self.proc.stdin.close()
+        except Exception:
+            pass
+        try:
+            self.proc.wait(timeout=8)
+        except Exception:
+            try:
+                self.proc.kill()
+            except Exception:
+                pass
+        try:
+            self._stderr_fh.close()
+        except Exception:
+            pass
+        try:
+            self._reader.join(timeout=3)
+        except Exception:
+            pass
+
+
+def rpc_wait_job(client: RpcClient, job_id: str, timeout: float = 900.0, poll: float = 0.3,
+                 label: str = "", trace: list | None = None) -> dict:
+    """Poll a job over RPC until done/error or timeout (records _elapsed/_trace like wait_job)."""
+    t0 = time.perf_counter()
+    while True:
+        job = client.request("job", job_id, timeout=30)
+        if not isinstance(job, dict):
+            raise AssertionError(f"rpc job({job_id}) returned {job!r}")
+        now = round(time.perf_counter() - t0, 2)
+        if trace is not None:
+            if not trace or abs(now - trace[-1]["t"]) >= 1.0:
+                trace.append({"t": now, "status": job.get("status"), "progress": job.get("progress"),
+                              "stage": job.get("stage"), "message": job.get("message")})
+        if job.get("status") in ("done", "error"):
+            job["_elapsed"] = round(time.perf_counter() - t0, 2)
+            job["_trace"] = trace or []
+            if label:
+                _TIMINGS[label] = {"elapsed_s": job["_elapsed"], "status": job["status"],
+                                   "task": job.get("task"), "trace": job.get("_trace")}
+            return job
+        if time.perf_counter() - t0 > timeout:
+            job = dict(job)
+            job["_elapsed"] = round(time.perf_counter() - t0, 2)
+            job["_trace"] = trace or []
+            job["timeout"] = True
+            return job
+        time.sleep(poll)
+
+
+def copy_into_workspace(src: str | Path, subdir: str = "uploads", name: str | None = None) -> Path:
+    """Copy a media fixture into the isolated workspace (allowed path for v0.2 file APIs)."""
+    src = Path(src)
+    subdir = subdir.strip("/")
+    dst_dir = WORKSPACE / subdir
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    dst = dst_dir / (name or src.name)
+    if dst.exists():
+        dst.unlink()
+    shutil.copy2(src, dst)
+    return dst
+
+
+def write_text_file_in_workspace(name: str, content: str = "not audio", subdir: str = "uploads") -> Path:
+    dst = WORKSPACE / subdir.strip("/") / name
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.write_text(content, "utf-8")
+    return dst

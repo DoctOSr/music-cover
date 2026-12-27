@@ -1,24 +1,42 @@
-"""export_mix task: hard-mix project stems with numpy and write WAV / MP3.
+"""export_mix task: hard-mix audio tracks / workspace files with numpy; write WAV / MP3.
 
-Parameters (CONTRACT §4)::
+Two input modes (mutually exclusive, CONTRACT_V2 §5) — the two modes differ only in where
+the sources come from and where the mix is written; gain / pan / mute / master / clipping
+logic is shared:
 
-    {"project_id": "p_x",
-     "tracks": [{"stem_id": "s_1", "gain_db": 0.0, "pan": 0.0, "muted": false}, ...],
-     "format": "wav" | "mp3",
-     "master_gain_db": 0.0}
+1. **Project tracks mode** (v0.1, unchanged)::
 
-Behaviour:
-- Tracks are decoded to stereo 44.1 kHz float32 (any source format / sample rate is fine).
-- ``muted`` tracks are skipped entirely (they do not contribute audio nor length).
+       {"project_id": "p_x",
+        "tracks": [{"stem_id": "s_1", "gain_db": 0.0, "pan": 0.0, "muted": false}, ...],
+        "format": "wav" | "mp3",
+        "master_gain_db": 0.0}
+
+   Output: ``<project_dir>/exports/mix_<timestamp>.<ext>``.  The result is
+   ``{"rel": "exports/...", "path": "/abs/...", "duration": seconds}`` where ``rel`` is
+   relative to the project directory.
+
+2. **Files mode** (v0.2 standalone tool mixer)::
+
+       {"files": [{"path": "<audio inside WORKSPACE>", "gain_db": 0.0, "pan": 0.0, "muted": false}, ...],
+        "format": "wav" | "mp3",
+        "master_gain_db": 0.0}
+
+   Every ``path`` is ``resolve()``-d and must stay inside ``config.WORKSPACE`` (symlinks are
+   followed; anything outside is rejected with a readable Chinese error mentioning
+   "路径无效").  Output: ``WORKSPACE/exports/mix_<timestamp>.<ext>``; the result is
+   ``{"rel": "exports/...", "path": "/abs/...", "duration": seconds}`` where ``rel`` is
+   relative to the workspace.  No project is required or written.
+
+Shared behaviour:
+- All sources are decoded to stereo 44.1 kHz float32 (any source format / sample rate).
+- ``muted`` tracks are skipped entirely (they contribute neither audio nor length).
 - ``gain_db`` uses ``10 ** (dB / 20)``; ``pan`` (-1..1) uses an equal-power balance curve
   normalised so ``pan=0`` is unity on both channels, hard left keeps only L (gain 1), hard
   right keeps only R (gain 1).
 - ``master_gain_db`` is applied after summing; the hard sum is clipped to [-1, 1] on write
   (a warning is logged when the peak exceeds 0 dBFS).  No auto-normalisation.
-- Output goes to ``<project_dir>/exports/mix_<timestamp>.<ext>``; the result is
-  ``{"rel": "exports/...", "path": "/abs/...", "duration": seconds}`` where ``rel`` is
-  relative to the project directory.
-- An all-muted or empty track list raises a readable error.
+- An empty or all-muted track list raises a readable error; providing both ``tracks`` and
+  ``files`` raises a readable error.
 
 numpy is imported lazily inside the task so importing this module never blocks the bridge.
 """
@@ -32,7 +50,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from . import media, store
+from . import config, media, store
 
 SR = 44100
 CHANNELS = 2
@@ -80,6 +98,55 @@ def _pan_gains(pan: float) -> tuple[float, float]:
     return gl, gr
 
 
+def _workspace_root() -> Path:
+    return config.WORKSPACE.resolve()
+
+
+def _workspace_relative(path: Path) -> str:
+    """Return ``path`` relative to WORKSPACE (posix separators); raises when outside."""
+    root = _workspace_root()
+    resolved = path.resolve()
+    try:
+        return resolved.relative_to(root).as_posix()
+    except ValueError:
+        # Windows paths are case-insensitive; Path.relative_to compares case-sensitively.
+        if os.name == "nt":
+            rel = os.path.relpath(str(resolved), str(root))
+            if rel != ".." and not rel.startswith(".." + os.sep) and not os.path.isabs(rel):
+                return rel.replace(os.sep, "/")
+        raise RuntimeError(
+            f"路径无效：{path} 不在工作区（workspace）内，无法用于混音。"
+        ) from None
+
+
+def _resolve_workspace_file(value, label: str) -> Path:
+    """Resolve a user-supplied audio path and enforce that it stays inside WORKSPACE.
+
+    Mirrors ``bridge._workspace_path``: the path is ``resolve()``-d (relative paths resolve
+    against the process cwd, symlinks are followed) and must be below
+    ``config.WORKSPACE.resolve()``.  Existence is checked later, only for audible tracks.
+    """
+    raw = str(value or "").strip()
+    if not raw:
+        raise RuntimeError(f"{label}缺少音频路径（path）")
+    try:
+        resolved = Path(raw).expanduser().resolve()
+    except Exception:  # noqa: BLE001 - invalid path string
+        raise RuntimeError(f"路径无效：{raw}") from None
+    root = _workspace_root()
+    try:
+        inside = resolved == root or root in resolved.parents
+    except Exception:  # noqa: BLE001
+        inside = False
+    if not inside:
+        raise RuntimeError(
+            f"路径无效：{raw} 不在工作区（workspace）内，无法用于混音。请使用工作区内的音频文件。"
+        )
+    if resolved.is_dir():
+        raise RuntimeError(f"路径无效：{raw} 是目录，不是音频文件。")
+    return resolved
+
+
 def _ensure_alive(pid: str, project_dir: Path) -> None:
     if not store.project_file(pid).is_file() or not project_dir.is_dir():
         raise RuntimeError("项目已被删除，导出已取消。")
@@ -94,49 +161,122 @@ def _cleanup_ghost(pid: str, project_dir: Path) -> None:
         pass
 
 
+# --------------------------------------------------------------------------- mode / spec parsing
+def _detect_mode(params: dict) -> str:
+    """Return ``"tracks"`` or ``"files"``; enforce the tracks/files exclusivity."""
+    tracks = params.get("tracks")
+    files = params.get("files")
+    if tracks is not None and not isinstance(tracks, (list, tuple)):
+        raise RuntimeError("tracks 参数格式错误（应为列表）")
+    if files is not None and not isinstance(files, (list, tuple)):
+        raise RuntimeError("files 参数格式错误（应为列表）")
+    has_tracks = bool(tracks)
+    has_files = bool(files)
+    if has_tracks and has_files:
+        raise RuntimeError("tracks 与 files 只能二选一，请勿同时提供。")
+    if has_files:
+        return "files"
+    if has_tracks:
+        return "tracks"
+    if files is not None and tracks is None:
+        raise RuntimeError("没有可导出的音轨，请先添加至少一个音频文件（files）。")
+    if files is not None and tracks is not None and not tracks and not files:
+        raise RuntimeError("没有可导出的音轨，请先添加至少一个音频文件（files）。")
+    raise RuntimeError("没有可导出的音轨，请先在混音台添加至少一条音轨。")
+
+
+def _gain_pan_mute(item: dict, index: int) -> tuple[float, float, bool]:
+    gain_db = _clamp(_num(item.get("gain_db", 0.0), f"第 {index} 条音轨 gain_db"), *GAIN_LIMIT_DB)
+    pan = _clamp(_num(item.get("pan", 0.0), f"第 {index} 条音轨 pan"), -1.0, 1.0)
+    muted = _as_bool(item.get("muted", False))
+    return gain_db, pan, muted
+
+
+def _track_specs(project: dict, tracks) -> list[dict]:
+    """Build decode specs for project stems (v0.1 tracks mode)."""
+    specs: list[dict] = []
+    for i, t in enumerate(tracks, start=1):
+        if not isinstance(t, dict):
+            raise RuntimeError(f"第 {i} 条音轨参数格式错误（应为对象）")
+        sid = str(t.get("stem_id") or "").strip()
+        if not sid:
+            raise RuntimeError(f"第 {i} 条音轨缺少 stem_id")
+        stem = store.get_stem(project, sid)
+        if not stem:
+            raise RuntimeError(f"音轨不存在：{sid}（第 {i} 条）")
+        gain_db, pan, muted = _gain_pan_mute(t, i)
+        label = str(stem.get("label") or stem.get("rel") or stem.get("id"))
+        specs.append(
+            {
+                "label": label,
+                "path": store.stem_path(project, stem),
+                "missing": f"音轨文件已丢失：{label}，请重新分离或删除该音轨后再导出。",
+                "gain_db": gain_db,
+                "pan": pan,
+                "muted": muted,
+            }
+        )
+    return specs
+
+
+def _file_specs(files) -> list[dict]:
+    """Build decode specs for workspace audio files (v0.2 files mode)."""
+    specs: list[dict] = []
+    for i, t in enumerate(files, start=1):
+        if not isinstance(t, dict):
+            raise RuntimeError(f"第 {i} 条音轨参数格式错误（应为对象）")
+        resolved = _resolve_workspace_file(t.get("path"), f"第 {i} 条音轨")
+        gain_db, pan, muted = _gain_pan_mute(t, i)
+        specs.append(
+            {
+                "label": resolved.name or f"音轨 {i}",
+                "path": resolved,
+                "missing": f"音频文件不存在：{resolved.name}（路径无效或文件已被删除）",
+                "gain_db": gain_db,
+                "pan": pan,
+                "muted": muted,
+            }
+        )
+    return specs
+
+
 # --------------------------------------------------------------------------- task
 def export_mix_task(job, params: dict) -> dict:
     params = params if isinstance(params, dict) else {}
-    pid = str(params.get("project_id") or "").strip()
-    if not pid:
-        raise RuntimeError("缺少 project_id 参数")
-
     started = time.time()
-    job.report(progress=0, stage="准备音轨", message="读取项目与音轨信息…")
+    job.report(progress=0, stage="准备音轨", message="读取参数与音轨信息…")
 
-    project = store.get_project(pid)
-    if not project or not store.project_file(pid).is_file():
-        raise RuntimeError(f"项目不存在或已被删除：{pid}")
-    project_dir = store.project_dir(pid)
-
+    mode = _detect_mode(params)
     fmt = str(params.get("format") or "wav").strip().lower()
     if fmt not in ("wav", "mp3"):
         raise RuntimeError(f"不支持的导出格式：{fmt}（仅支持 wav 或 mp3）")
-
-    tracks_raw = params.get("tracks")
-    if not isinstance(tracks_raw, (list, tuple)) or len(tracks_raw) == 0:
-        raise RuntimeError("没有可导出的音轨，请先在混音台添加至少一条音轨。")
-
     master_gain_db = _clamp(_num(params.get("master_gain_db", 0.0), "master_gain_db"), *GAIN_LIMIT_DB)
 
-    specs: list[dict] = []
-    for i, t in enumerate(tracks_raw):
-        if not isinstance(t, dict):
-            raise RuntimeError(f"第 {i + 1} 条音轨参数格式错误（应为对象）")
-        sid = str(t.get("stem_id") or "").strip()
-        if not sid:
-            raise RuntimeError(f"第 {i + 1} 条音轨缺少 stem_id")
-        stem = store.get_stem(project, sid)
-        if not stem:
-            raise RuntimeError(f"音轨不存在：{sid}（第 {i + 1} 条）")
-        specs.append(
-            {
-                "stem": stem,
-                "gain_db": _clamp(_num(t.get("gain_db", 0.0), f"第 {i + 1} 条音轨 gain_db"), *GAIN_LIMIT_DB),
-                "pan": _clamp(_num(t.get("pan", 0.0), f"第 {i + 1} 条音轨 pan"), -1.0, 1.0),
-                "muted": _as_bool(t.get("muted", False)),
-            }
-        )
+    # Mode-specific source resolution.
+    project: dict | None = None
+    project_dir: Path | None = None
+    pid = ""
+    if mode == "tracks":
+        pid = str(params.get("project_id") or "").strip()
+        if not pid:
+            raise RuntimeError("缺少 project_id 参数")
+        project = store.get_project(pid)
+        if not project or not store.project_file(pid).is_file():
+            raise RuntimeError(f"项目不存在或已被删除：{pid}")
+        project_dir = store.project_dir(pid)
+        specs = _track_specs(project, params.get("tracks"))
+        exports_dir = project_dir / "exports"
+        mode_desc = f"项目：{project.get('name') or pid}"
+        result_base = "project"  # rel is relative to the project directory
+    else:
+        specs = _file_specs(params.get("files"))
+        exports_dir = _workspace_root() / "exports"
+        mode_desc = "音频文件模式"
+        result_base = "workspace"  # rel is relative to the workspace
+
+    def _guard() -> None:
+        if mode == "tracks" and project_dir is not None:
+            _ensure_alive(pid, project_dir)
 
     audible = [s for s in specs if not s["muted"]]
     muted_count = len(specs) - len(audible)
@@ -149,7 +289,7 @@ def export_mix_task(job, params: dict) -> dict:
         message=f"共 {len(specs)} 条音轨，{len(audible)} 条参与混音" + (f"，跳过 {muted_count} 条静音" if muted_count else ""),
     )
     job.log(
-        f"[混音] 项目：{project.get('name') or pid}；格式：{fmt}；"
+        f"[混音] {mode_desc}；格式：{fmt}；"
         f"音轨 {len(specs)} 条（静音跳过 {muted_count} 条）；主增益 {master_gain_db:+.1f} dB"
     )
 
@@ -160,12 +300,11 @@ def export_mix_task(job, params: dict) -> dict:
     total_len = 0
     n_aud = len(audible)
     for j, spec in enumerate(audible):
-        stem = spec["stem"]
-        label = str(stem.get("label") or stem.get("rel") or stem.get("id"))
-        path = store.stem_path(project, stem)
-        _ensure_alive(pid, project_dir)
+        label = spec["label"]
+        path = spec["path"]
+        _guard()
         if not path.is_file():
-            raise RuntimeError(f"音轨文件已丢失：{label}，请重新分离或删除该音轨后再导出。")
+            raise RuntimeError(spec["missing"])
         lo = 5.0 + 40.0 * j / n_aud
         hi = 5.0 + 40.0 * (j + 1) / n_aud
         job.report(progress=lo, message=f"解码音轨：{label}")
@@ -180,7 +319,7 @@ def export_mix_task(job, params: dict) -> dict:
 
     # ---------------------------------------------------------------- mix
     job.report(progress=48, stage="混音计算", message="混合音轨…")
-    _ensure_alive(pid, project_dir)
+    _guard()
     mix = np.zeros((total_len, CHANNELS), dtype=np.float32)
     for spec, data in decoded:
         n = int(data.shape[0])
@@ -208,13 +347,12 @@ def export_mix_task(job, params: dict) -> dict:
 
     # ---------------------------------------------------------------- encode / write
     job.report(progress=74, stage="导出混音", message="写入导出文件…")
-    _ensure_alive(pid, project_dir)
-    exports_dir = project_dir / "exports"
+    _guard()
     ts = datetime.now().strftime("%Y%m%d_%H%M%S")
     duration = round(total_len / float(SR), 3)
 
     with _EXPORT_LOCK:
-        _ensure_alive(pid, project_dir)
+        _guard()
         exports_dir.mkdir(parents=True, exist_ok=True)
         out_path = exports_dir / f"mix_{ts}.{fmt}"
         suffix = 1
@@ -243,10 +381,11 @@ def export_mix_task(job, params: dict) -> dict:
                     out_path.unlink()
             except OSError:
                 pass
-            _cleanup_ghost(pid, project_dir)
+            if project_dir is not None and pid:
+                _cleanup_ghost(pid, project_dir)
             raise
 
-    if not store.project_file(pid).is_file():
+    if mode == "tracks" and project_dir is not None and not store.project_file(pid).is_file():
         # Project was deleted while encoding: discard the output and any ghost directory.
         try:
             out_path.unlink()
@@ -255,11 +394,21 @@ def export_mix_task(job, params: dict) -> dict:
         _cleanup_ghost(pid, project_dir)
         raise RuntimeError("项目已被删除，导出已取消。")
 
+    if result_base == "workspace":
+        # ``rel`` is relative to the workspace (e.g. "exports/mix_<ts>.wav").
+        try:
+            rel = _workspace_relative(out_path)
+        except RuntimeError:
+            rel = f"exports/{out_path.name}"
+    else:
+        # ``rel`` is relative to the project directory (v0.1 contract, e.g. "exports/mix_...").
+        rel = f"exports/{out_path.name}"
+
     elapsed = time.time() - started
     job.report(progress=100, stage="导出混音", message=f"已导出 {out_path.name}（{elapsed:.1f}s）")
     job.log(f"[混音] 导出完成：{out_path}（时长 {duration:.2f}s，用时 {elapsed:.1f}s）")
     return {
-        "rel": f"exports/{out_path.name}",
+        "rel": rel,
         "path": str(out_path.resolve()),
         "duration": duration,
     }

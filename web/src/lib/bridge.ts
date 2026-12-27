@@ -1,15 +1,16 @@
 /**
- * Thin wrapper around pywebview's `window.pywebview.api`.
+ * Electron bridge wrapper for `window.musicCover` (preload contextBridge → IPC → Python RPC / native).
  *
- * - Every bridge method returns a Promise from pywebview; we normalise sync/async results.
- * - `call(name, ...args)` is the single entry point used by the whole UI.
- * - Timeouts and errors are converted to readable messages and surfaced as toasts (unless silent).
- * - No HTTP calls to a local Python server are ever made.
+ * - All methods return Promises; `call(name, ...args)` is the single entry point used by the UI.
+ * - Timeouts and errors are converted to readable Chinese messages and surfaced as toasts (unless silent).
+ * - No HTTP calls to any local Python server are made.
+ * - `window.musicCover` is injected by Electron's preload before page scripts run; the dev mock
+ *   installs an identically-shaped object. `waitForBridge()` still polls briefly to be resilient.
  */
 import { humanizeError } from './errors'
 import { toast } from './toast'
 
-export type BridgeErrorCode = 'unavailable' | 'unsupported' | 'timeout' | 'failed'
+export type BridgeErrorCode = 'unavailable' | 'unsupported' | 'timeout' | 'failed' | 'backend'
 
 export class BridgeError extends Error {
   code: BridgeErrorCode
@@ -26,9 +27,13 @@ const METHOD_LABELS: Record<string, string> = {
   job: '查询任务进度',
   jobs: '读取任务列表',
   pick_files: '打开文件选择框',
+  pick_folder: '打开文件夹选择框',
   save_upload: '上传音频文件',
   audio: '加载音频波形',
+  audio_file: '加载音频波形',
   checkpoint_audio: '加载试听音频',
+  get_project: '读取项目',
+  cleanup_tool_projects: '清理临时工具项目',
   delete_project: '删除项目',
   delete_stem: '删除音轨',
   set_active_project: '切换当前项目',
@@ -37,88 +42,111 @@ const METHOD_LABELS: Record<string, string> = {
   reveal: '在文件夹中显示',
   save_settings: '保存设置',
   open_workspace: '打开工作目录',
-  ping: '连接桌面桥接',
+  ping: '连接桌面后端',
+  window_minimize: '最小化窗口',
+  window_toggle_maximize: '切换窗口大小',
+  window_close: '关闭窗口',
+  window_is_maximized: '读取窗口状态',
+  runtime_info: '读取运行环境信息',
+  run_setup: '启动运行环境安装',
+  setup_status: '读取安装进度',
 }
 
 const METHOD_TIMEOUTS: Record<string, number> = {
-  get_state: 90_000,
-  ping: 8_000,
-  job: 15_000,
-  jobs: 15_000,
+  get_state: 120_000,
+  ping: 30_000,
+  job: 20_000,
+  jobs: 20_000,
   submit: 30_000,
   audio: 120_000,
+  audio_file: 120_000,
   checkpoint_audio: 120_000,
-  pick_files: 0, // user may take as long as they like in the native dialog
-  save_upload: 240_000,
+  get_project: 20_000,
+  cleanup_tool_projects: 60_000,
+  pick_files: 0, // native dialog: user may take as long as they like
+  pick_folder: 0,
+  save_upload: 300_000,
+  reveal: 15_000,
+  open_workspace: 15_000,
+  save_settings: 30_000,
+  window_minimize: 8_000,
+  window_toggle_maximize: 8_000,
+  window_close: 8_000,
+  window_is_maximized: 8_000,
+  runtime_info: 20_000,
+  run_setup: 30_000,
+  setup_status: 15_000,
   delete_project: 30_000,
   delete_stem: 30_000,
   set_active_project: 20_000,
   set_active_checkpoint: 20_000,
   delete_model: 30_000,
-  reveal: 15_000,
-  save_settings: 30_000,
-  open_workspace: 15_000,
 }
 
 const DEFAULT_TIMEOUT = 30_000
 
-export function bridgeApi(): PywebviewApi | undefined {
+export function bridgeRoot(): MusicCoverRoot | undefined {
   if (typeof window === 'undefined') return undefined
-  return window.pywebview?.api
+  return window.musicCover
 }
 
-/**
- * pywebview (api.js + finish.js) creates an EMPTY `window.pywebview = { api: {} }` at document start
- * and only populates the real methods in `finish.js` (didFinishNavigation), right before dispatching
- * `pywebviewready`. Checking `!!window.pywebview.api` therefore races and can resolve before any
- * method exists — so readiness means "the API methods are actually callable".
- */
-export function hasBridgeApi(api: PywebviewApi | null | undefined): boolean {
+export function bridgeApi(): Record<string, (...args: unknown[]) => unknown> | undefined {
+  return bridgeRoot()?.api
+}
+
+export function bridgePlatform(): string {
+  const p = bridgeRoot()?.platform
+  if (typeof p === 'string' && p) return p
+  return 'darwin'
+}
+
+export function isMac(): boolean {
+  return bridgePlatform().toLowerCase().startsWith('darwin')
+}
+
+export function bridgeVersions(): Record<string, string> {
+  return bridgeRoot()?.versions || {}
+}
+
+export function hasBridgeApi(api: Record<string, (...args: unknown[]) => unknown> | undefined): boolean {
   if (!api || typeof api !== 'object') return false
-  const a = api as Record<string, unknown>
-  return typeof a.get_state === 'function' && typeof a.submit === 'function' && typeof a.job === 'function'
+  return (
+    typeof api.get_state === 'function' &&
+    typeof api.submit === 'function' &&
+    typeof api.job === 'function'
+  )
 }
 
 export function isBridgeReady(): boolean {
   return hasBridgeApi(bridgeApi())
 }
 
+export function isBridgePresent(): boolean {
+  return !!bridgeRoot()
+}
+
+/** `__MOCK_MODE__` is false in production builds → the whole expression is stripped from web/dist. */
 export function isMockMode(): boolean {
-  // `__MOCK_MODE__` is a compile-time constant: `false` in the production build, so the whole
-  // expression (and the window flag string) is stripped from web/dist.
   return __MOCK_MODE__ && typeof window !== 'undefined' && !!window.__MUSICCOVER_MOCK__
 }
 
 /**
- * Wait for pywebview to inject `window.pywebview.api` and fire `pywebviewready`.
- * Keeps listening for `pywebviewready` AND polling until the API methods are callable (an empty
- * `window.pywebview.api` placeholder does not count). Resolves false after `timeoutMs` if the page
- * was opened in a plain browser.
+ * Wait for `window.musicCover.api` to expose callable methods. Electron preload injects it
+ * synchronously before page scripts; polling covers dev setups and slow preloads.
  */
-export function waitForBridge(timeoutMs = 20_000): Promise<boolean> {
+export function waitForBridge(timeoutMs = 12_000): Promise<boolean> {
   if (isBridgeReady()) return Promise.resolve(true)
   return new Promise<boolean>((resolve) => {
-    let settled = false
-    let timer = 0
-    let poll = 0
-    const finish = (ok: boolean) => {
-      if (settled) return
-      settled = true
-      window.clearTimeout(timer)
-      window.clearInterval(poll)
-      window.removeEventListener('pywebviewready', onReady)
-      document.removeEventListener('pywebviewready', onReady as EventListener)
-      resolve(ok)
-    }
-    const onReady = () => {
-      if (isBridgeReady()) finish(true)
-    }
-    window.addEventListener('pywebviewready', onReady)
-    document.addEventListener('pywebviewready', onReady as EventListener)
-    // pywebview usually fires the event, but polling covers older / race-prone injections.
-    poll = window.setInterval(onReady, 120)
-    timer = window.setTimeout(() => finish(isBridgeReady()), timeoutMs)
-    onReady()
+    const started = Date.now()
+    const poll = window.setInterval(() => {
+      if (isBridgeReady()) {
+        window.clearInterval(poll)
+        resolve(true)
+      } else if (Date.now() - started >= timeoutMs) {
+        window.clearInterval(poll)
+        resolve(isBridgeReady())
+      }
+    }, 80)
   })
 }
 
@@ -126,7 +154,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
   if (!ms || ms <= 0) return promise
   return new Promise<T>((resolve, reject) => {
     const timer = window.setTimeout(() => {
-      reject(new BridgeError(`「${label}」超时（${Math.round(ms / 1000)} 秒），请检查本地引擎是否卡住后重试`, 'timeout'))
+      reject(new BridgeError(`「${label}」超时（${Math.round(ms / 1000)} 秒），请检查本地后端是否卡住后重试`, 'timeout'))
     }, ms)
     promise.then(
       (value) => {
@@ -153,22 +181,20 @@ export async function callOpts<T = unknown>(name: string, args: unknown[], opts:
   const notify = (message: string) => {
     if (!opts.silent) toast.error(message)
   }
-  const bridge = bridgeApi()
-  let api = bridge
+  let api = bridgeApi()
   if (!hasBridgeApi(api)) {
-    // Late injection (pywebview finish.js / slow machines): give the bridge a short grace period.
+    // Electron preload is normally ready at document start; give a short grace period for dev setups.
     await waitForBridge(3000)
     api = bridgeApi()
   }
   if (!api) {
-    const err = new BridgeError('尚未连接到本地桌面桥接，请通过 MusicCover Studio 应用启动', 'unavailable')
+    const err = new BridgeError('未连接到 MusicCover 桌面应用，请通过 Electron 客户端启动', 'unavailable')
     notify(err.message)
     throw err
   }
   let fn: ((...args: unknown[]) => unknown) | undefined = api[name]
   if (typeof fn !== 'function') {
-    // The API object exists but methods are still being populated — wait once, then re-check.
-    await waitForBridge(3000)
+    await waitForBridge(2000)
     api = bridgeApi()
     fn = api?.[name]
   }
@@ -179,7 +205,6 @@ export async function callOpts<T = unknown>(name: string, args: unknown[], opts:
   }
   const ms = opts.timeoutMs ?? METHOD_TIMEOUTS[name] ?? DEFAULT_TIMEOUT
   try {
-    // Never assume pywebview always returns a Promise: wrap whatever it returns.
     const raw = fn.apply(api, args)
     const result = await withTimeout(Promise.resolve(raw), ms, label)
     return result as T
@@ -214,6 +239,5 @@ export function jobIdFromSubmit(res: unknown): string {
     if (typeof anyRes.id === 'string' && anyRes.id.trim()) return anyRes.id.trim()
     if (typeof anyRes.job_id === 'string' && anyRes.job_id.trim()) return anyRes.job_id.trim()
   }
-  // Plain Error: the caller (`useTaskRunner`) decides how to surface this one.
   throw new Error('任务提交失败：后端没有返回任务 ID')
 }

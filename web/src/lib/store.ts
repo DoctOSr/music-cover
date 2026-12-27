@@ -1,118 +1,223 @@
-/** Global reactive application state, hash router and state refresh helpers. */
-import { computed, reactive } from 'vue'
-import { call, callSilent, isMockMode, waitForBridge } from './bridge'
+/** Global reactive application state, v0.2 hash router and backend/runtime lifecycle helpers. */
+import { computed, reactive, ref } from 'vue'
+import {
+  BridgeError,
+  bridgeApi,
+  bridgePlatform,
+  bridgeVersions,
+  call,
+  callSilent,
+  isBridgeReady,
+  isMockMode,
+  waitForBridge,
+} from './bridge'
 import { humanizeError } from './errors'
+import {
+  hashOf,
+  parseHash,
+  routePath,
+  stageLabel,
+  type RouteName,
+  type RouteState,
+  type StageKey,
+} from './router'
+import { loadExportedIds, saveExportedIds } from './tool-session'
 import { toast } from './toast'
-import type { AppState, PageKey, Project } from './types'
+import type { AppState, Model, Project, RuntimeInfo, SetupStatus } from './types'
 
-export interface PageMeta {
-  key: PageKey
-  label: string
-  icon: string
-  title: string
-  subtitle: string
-  step?: string
-}
+/* ------------------------------------------------------------ navigation metadata */
 
-export const PAGES: PageMeta[] = [
-  {
-    key: 'library',
-    label: '素材库',
-    icon: 'library',
-    title: '素材库',
-    subtitle: '导入并管理歌曲项目，这是整条翻唱流水线的起点。',
-    step: '01',
-  },
-  {
-    key: 'separate',
-    label: '分离台',
-    icon: 'separate',
-    title: '分离台',
-    subtitle: '一键拆出伴奏与干净人声，可选去混响、降噪与多人声分轨。',
-    step: '02',
-  },
-  {
-    key: 'rvc',
-    label: 'RVC 音色',
-    icon: 'rvc',
-    title: 'RVC 音色',
-    subtitle: '挑选目标音色与保存点，把当前项目的人声批量换成目标音色。',
-    step: '03',
-  },
-  {
-    key: 'train',
-    label: '人声训练',
-    icon: 'train',
-    title: '人声训练',
-    subtitle: '用干净人声素材训练专属音色；每个保存点自动生成试听，挑一个设为当前。',
-    step: '04',
-  },
-  {
-    key: 'mixer',
-    label: '混音台',
-    icon: 'mixer',
-    title: '混音台',
-    subtitle: '多轨实时预览：音量、声像、静音、独奏；调好后导出 WAV / MP3。',
-    step: '05',
-  },
-  {
-    key: 'settings',
-    label: '设置',
-    icon: 'settings',
-    title: '设置',
-    subtitle: '查看引擎状态、一键补齐缺失依赖、查看或修改路径与工作目录。',
-    step: '06',
-  },
+export const NAV_ITEMS: Array<{ key: string; label: string; icon: string; route: RouteName; desc: string }> = [
+  { key: 'home', label: '首页', icon: 'home', route: 'home', desc: '工作台概览与最近动态' },
+  { key: 'projects', label: '项目', icon: 'projects', route: 'projects', desc: '歌曲项目与制作进度' },
 ]
 
-const PAGE_KEYS = PAGES.map((p) => p.key)
+export const TOOL_NAV: Array<{ key: string; label: string; icon: string; route: RouteName; desc: string }> = [
+  { key: 'separate', label: '分离台', icon: 'separate', route: 'tool-separate', desc: '快速分离任意歌曲的人声与伴奏' },
+  { key: 'voice', label: '音色转换', icon: 'wand', route: 'tool-voice', desc: '用任意人声文件直接转换音色' },
+  { key: 'train', label: '人声训练', icon: 'train', route: 'tool-train', desc: '训练专属 RVC 音色模型' },
+  { key: 'mixer', label: '混音台', icon: 'mixer', route: 'tool-mixer', desc: '多轨混音预览与导出' },
+]
 
-export function pageFromHash(): PageKey {
-  const raw = (typeof location !== 'undefined' ? location.hash : '').replace(/^#\/?/, '').split('?')[0]
-  const key = raw.toLowerCase()
-  return (PAGE_KEYS as string[]).includes(key) ? (key as PageKey) : 'library'
+export const TOOL_TITLES: Record<string, string> = {
+  'tool-separate': '分离台',
+  'tool-voice': '音色转换',
+  'tool-train': '人声训练',
+  'tool-mixer': '混音台',
 }
 
+const EMPTY_STATE: AppState = {
+  version: '0.2.0',
+  platform: bridgePlatform(),
+  workspace: '',
+  engines: {
+    uvr: { ok: false, message: '后端未就绪' },
+    rvc: { ok: false, message: '后端未就绪' },
+    diarization: { ok: false, message: '后端未就绪' },
+  },
+  deps: [],
+  models: [],
+  projects: [],
+  active_project_id: null,
+  settings: {},
+  recent_jobs: [],
+  task_errors: {},
+  tasks: [],
+}
+
+/* ------------------------------------------------------------ reactive app state */
+
 export const app = reactive({
-  /** connecting: waiting for pywebview; ready: shell usable; no-bridge: opened in a plain browser. */
+  /** connecting: waiting for Electron bridge; ready: shell usable; no-bridge: opened outside Electron. */
   phase: 'connecting' as 'connecting' | 'ready' | 'no-bridge',
   booting: true,
   state: null as AppState | null,
-  page: pageFromHash() as PageKey,
+  route: parseHash(typeof location !== 'undefined' ? location.hash : '') as RouteState,
   refreshing: false,
   refreshError: '',
   bootError: '',
+  backendError: '',
   mock: isMockMode(),
+  platform: bridgePlatform(),
+  versions: bridgeVersions() as Record<string, string>,
+  runtime: null as RuntimeInfo | null,
+  runtimeError: '',
+  runtimeLoading: false,
   lastRefreshAt: 0,
 })
 
-/** UI preferences shared across pages (not persisted). */
-export const ui = reactive({
-  preferredModelId: null as string | null,
-  preferredRvcStemId: null as string | null,
-  libraryHighlightProjectId: null as string | null,
+/** Runtime setup (Electron native `run_setup` / `setup_status`), shared by Home onboarding + Settings. */
+export const setup = reactive({
+  active: false,
+  state: 'idle' as SetupStatus['state'],
+  tail: '',
+  error: '',
+  startedAt: 0,
 })
 
-export const pages = PAGES
+const exportedIds = ref<string[]>(loadExportedIds())
 
-export function currentPageMeta(): PageMeta {
-  return PAGES.find((p) => p.key === app.page) ?? PAGES[0]
+/* ------------------------------------------------------------ derived getters */
+
+const fallbackState = (): AppState => ({
+  ...EMPTY_STATE,
+  platform: app.platform,
+  engines: {
+    uvr: { ok: false, message: app.runtime ? '运行环境未就绪' : '后端未就绪' },
+    rvc: { ok: false, message: app.runtime ? '运行环境未就绪' : '后端未就绪' },
+    diarization: { ok: false, message: app.runtime ? '运行环境未就绪' : '后端未就绪' },
+  },
+})
+
+/** Always safe to read; falls back to an empty snapshot when the Python backend is not up yet. */
+export const state = computed<AppState>(() => app.state ?? fallbackState())
+export const hasBackend = computed(() => app.state !== null)
+export const needsSetup = computed(() => app.runtime !== null && app.runtime.python_found === false)
+export const realProjects = computed<Project[]>(() => state.value.projects.filter((p) => !p.ephemeral))
+export const ephemeralProjects = computed<Project[]>(() => state.value.projects.filter((p) => !!p.ephemeral))
+export const models = computed<Model[]>(() => state.value.models)
+export const deps = computed(() => state.value.deps)
+export const engines = computed(() => state.value.engines)
+export const layoutReady = computed(() => app.phase === 'ready')
+
+export function projectById(id: string | null | undefined): Project | null {
+  if (!id) return null
+  return state.value.projects.find((p) => p.id === id) ?? null
 }
 
-export function navigate(page: PageKey): void {
-  if (!PAGE_KEYS.includes(page)) page = 'library'
-  if (app.page !== page) app.page = page
-  const target = `#/${page}`
-  if (typeof location !== 'undefined' && location.hash !== target) {
-    // Setting hash pushes a history entry; hashchange listener also syncs state.
-    location.hash = target
+export function isExported(projectId: string | null | undefined): boolean {
+  return !!projectId && exportedIds.value.includes(projectId)
+}
+
+export function markExported(projectId: string | null | undefined): void {
+  if (!projectId) return
+  if (exportedIds.value.includes(projectId)) return
+  exportedIds.value = [...exportedIds.value, projectId].slice(-80)
+  saveExportedIds(exportedIds.value)
+}
+
+/* ------------------------------------------------------------ routing */
+
+export function applyRoute(route: RouteState): void {
+  app.route = route
+}
+
+export function syncRouteFromHash(): void {
+  const next = parseHash(typeof location !== 'undefined' ? location.hash : '')
+  const cur = app.route
+  if (next.name !== cur.name || next.projectId !== cur.projectId || next.stage !== cur.stage || JSON.stringify(next.query) !== JSON.stringify(cur.query)) {
+    app.route = next
   }
 }
 
-export function syncPageFromHash(): void {
-  const page = pageFromHash()
-  if (app.page !== page) app.page = page
+/** Navigate to a hash path like `/projects/p_x?stage=voice` (or a full `#/...` hash). */
+export function navigate(target: string, opts: { replace?: boolean } = {}): void {
+  const raw = String(target || '/')
+  const path = raw.startsWith('#') ? raw.slice(1) : raw
+  const hash = hashOf(path)
+  try {
+    if (opts.replace) {
+      history.replaceState(null, '', hash)
+    } else if (typeof location !== 'undefined' && location.hash !== hash) {
+      location.hash = hash
+    }
+  } catch {
+    /* ignore history restrictions */
+  }
+  app.route = parseHash(hash)
 }
+
+export function navigateTo(name: RouteName, opts: Parameters<typeof routePath>[1] = {}, navOpts: { replace?: boolean } = {}): void {
+  navigate(routePath(name, opts), navOpts)
+}
+
+export function setStage(stage: StageKey): void {
+  const r = app.route
+  if (r.name !== 'project-detail' || !r.projectId) return
+  navigate(routePath('project-detail', { id: r.projectId, stage }))
+}
+
+export const routeTitle = computed(() => {
+  const r = app.route
+  switch (r.name) {
+    case 'home':
+      return '首页'
+    case 'projects':
+      return '项目'
+    case 'project-new':
+      return '新建项目'
+    case 'project-detail': {
+      const p = projectById(r.projectId)
+      return `${p?.name || '项目'} · ${stageLabel(r.stage)}`
+    }
+    case 'tool-separate':
+    case 'tool-voice':
+    case 'tool-train':
+    case 'tool-mixer':
+      return TOOL_TITLES[r.name] || '工具'
+    case 'settings':
+      return '设置'
+    default:
+      return '页面不存在'
+  }
+})
+
+export function setDocumentTitle(): void {
+  if (typeof document !== 'undefined') document.title = `${routeTitle.value} · MusicCover Studio`
+}
+
+/** Reset scroll of the main content area on route changes. */
+export function scrollMainToTop(): void {
+  try {
+    const el = document.getElementById('app-main')
+    if (el) el.scrollTop = 0
+    else window.scrollTo(0, 0)
+  } catch {
+    /* ignore */
+  }
+}
+
+/* ------------------------------------------------------------ state refresh */
 
 function normalizeState(raw: AppState): AppState {
   const s: AppState = { ...raw }
@@ -141,8 +246,6 @@ export async function refreshState(
 ): Promise<AppState | null> {
   if (refreshPromise) {
     if (!opts.force) return refreshPromise
-    // A newer state is required (e.g. right after a job finished): wait for the in-flight
-    // snapshot, then fetch again so we never show a pre-completion state.
     try {
       await refreshPromise
     } catch {
@@ -152,12 +255,13 @@ export async function refreshState(
   app.refreshing = true
   refreshPromise = (async () => {
     try {
-      const raw = await callSilent<AppState>('get_state', [], { timeoutMs: 90_000 })
+      const raw = await callSilent<AppState>('get_state', [], { timeoutMs: 120_000 })
       if (!raw || typeof raw !== 'object' || !Array.isArray(raw.projects)) {
         throw new Error('工作区状态数据格式异常')
       }
       app.state = normalizeState(raw)
       app.refreshError = ''
+      app.backendError = ''
       app.bootError = ''
       app.lastRefreshAt = Date.now()
       return app.state
@@ -175,71 +279,223 @@ export async function refreshState(
   return refreshPromise
 }
 
+/* ------------------------------------------------------------ runtime / setup */
+
+export async function loadRuntime(): Promise<RuntimeInfo | null> {
+  app.runtimeLoading = true
+  try {
+    const res = await callSilent<RuntimeInfo | null>('runtime_info', [], { timeoutMs: 15_000 })
+    if (res && typeof res === 'object') {
+      const info: RuntimeInfo = { ...res, python_found: !!res.python_found }
+      app.runtime = info
+      app.runtimeError = ''
+      if (info.platform && typeof info.platform === 'string' && !app.platform) app.platform = info.platform
+      return info
+    }
+    app.runtime = null
+    app.runtimeError = ''
+    return null
+  } catch (err) {
+    if (err instanceof BridgeError && err.code === 'unsupported') {
+      // Older / minimal bridge without runtime_info: treat as "no runtime info available".
+      app.runtime = null
+      app.runtimeError = ''
+      return null
+    }
+    app.runtimeError = humanizeError(err)
+    return null
+  } finally {
+    app.runtimeLoading = false
+  }
+}
+
+/**
+ * Re-check runtime + refresh state. Used after `run_setup` / "重新检测" / retry buttons.
+ * Returns true when the backend state is available.
+ */
+export async function reloadBackend(opts: { silent?: boolean } = {}): Promise<boolean> {
+  app.bootError = ''
+  await loadRuntime()
+  if (app.runtime && app.runtime.python_found === false) {
+    app.state = null
+    app.backendError = ''
+    return false
+  }
+  const s = await refreshState({ silent: true, force: true })
+  if (!s) {
+    app.backendError = app.refreshError || '后端未启动或未返回状态'
+    if (!opts.silent) toast.error(`后端未就绪：${app.backendError}`)
+    return false
+  }
+  app.backendError = ''
+  return true
+}
+
 export async function bootApp(): Promise<void> {
   app.phase = 'connecting'
   app.booting = true
+  app.bootError = ''
   app.mock = isMockMode()
-  const ok = await waitForBridge(20_000)
+  app.platform = bridgePlatform()
+  app.versions = bridgeVersions()
+  const ok = await waitForBridge(12_000)
   if (!ok) {
     app.phase = 'no-bridge'
     app.booting = false
     return
   }
-  // ping() is optional (newer bridges expose it); ignore failures so older bridges still work.
+  // 1) Runtime info first (Electron native, always available even without Python).
+  await loadRuntime()
+  // 2) Python missing → enter the shell in "needs setup" mode; setup onboarding handles recovery.
+  if (app.runtime && app.runtime.python_found === false) {
+    app.state = null
+    app.backendError = ''
+    app.phase = 'ready'
+    app.booting = false
+    return
+  }
+  // 3) Python present → ping (best effort) then load state.
   try {
-    await callSilent('ping', [], { timeoutMs: 5000 })
+    await callSilent('ping', [], { timeoutMs: 8000 })
   } catch {
-    /* ignore */
+    /* get_state below will surface a readable backend error if RPC is down */
+  }
+  const s = await refreshState({ silent: true, force: true })
+  if (!s) {
+    app.backendError = app.refreshError || '后端未启动或未返回状态'
   }
   app.phase = 'ready'
-  await refreshState({ silent: true })
   app.booting = false
 }
 
-export async function retryBoot(): Promise<void> {
-  app.bootError = ''
-  await refreshState({ silent: true })
+/** Reconnect from the no-bridge screen. */
+export async function retryConnect(): Promise<void> {
+  await bootApp()
 }
 
-/* ------------------------------------------------------------------ computed getters */
+/** Retry from backend-error / setup states. */
+export async function retryBackend(): Promise<void> {
+  const ok = await reloadBackend({ silent: true })
+  if (ok) toast.success('已连接本地后端')
+  else toast.error(`后端仍未就绪：${app.backendError || app.runtimeError || '请检查运行环境'}`)
+}
 
-export const state = computed(() => app.state)
-export const projects = computed<Project[]>(() => app.state?.projects ?? [])
-export const currentProject = computed<Project | null>(() => {
-  const s = app.state
-  if (!s || !s.active_project_id) return null
-  return s.projects.find((p) => p.id === s.active_project_id) ?? null
+export const setupManualCommand = computed(() => {
+  const rt = app.runtime
+  const script = rt?.setup_script || (app.platform.startsWith('win') ? 'scripts\\setup_windows.ps1' : 'scripts/setup_macos.sh')
+  const engines = rt?.engines_dir || 'engines'
+  if (/\.ps1$/i.test(script)) {
+    return `powershell -ExecutionPolicy Bypass -File "${script}" --engines-dir "${engines}"`
+  }
+  return `bash "${script}" --engines-dir "${engines}"`
 })
-export const deps = computed(() => app.state?.deps ?? [])
-export const models = computed(() => app.state?.models ?? [])
-export const engines = computed(() => app.state?.engines ?? null)
 
-export function getProject(projectId: string | null | undefined): Project | null {
-  if (!projectId || !app.state) return null
-  return app.state.projects.find((p) => p.id === projectId) ?? null
+let setupPollTimer = 0
+
+/** Run Electron native setup (install / repair runtime) and poll `setup_status` until finished. */
+export async function runSetup(): Promise<void> {
+  if (setup.active) return
+  setup.active = true
+  setup.state = 'running'
+  setup.tail = ''
+  setup.error = ''
+  setup.startedAt = Date.now()
+  let started = false
+  try {
+    const res = await call<{ started?: boolean; message?: string }>('run_setup')
+    started = !!res?.started
+    if (!started && res?.message) {
+      setup.error = res.message
+      setup.state = 'error'
+      setup.active = false
+      toast.error(`无法启动运行环境安装：${res.message}`)
+      return
+    }
+  } catch (err) {
+    setup.error = humanizeError(err)
+    setup.state = 'error'
+    setup.active = false
+    return
+  }
+  const poll = async (): Promise<void> => {
+    if (!setup.active) return
+    try {
+      const st = await callSilent<SetupStatus>('setup_status', [], { timeoutMs: 15_000 })
+      if (st && typeof st === 'object') {
+        if (st.state) setup.state = st.state
+        if (typeof st.tail === 'string') setup.tail = st.tail
+        if (st.state === 'done') {
+          setup.active = false
+          window.clearTimeout(setupPollTimer)
+          await loadRuntime()
+          if (app.runtime && app.runtime.python_found !== false) {
+            await refreshState({ silent: true, force: true })
+          }
+          toast.success('运行环境安装完成', '已重新检测 Python 与引擎状态')
+          return
+        }
+        if (st.state === 'error') {
+          setup.active = false
+          setup.error = '安装脚本执行失败，请查看日志并重试，或按手动命令在终端运行'
+          window.clearTimeout(setupPollTimer)
+          toast.error('运行环境安装失败', '可展开日志查看原因，或按下方手动命令在终端执行')
+          return
+        }
+      }
+      const elapsed = Date.now() - setup.startedAt
+      if (elapsed > 45 * 60 * 1000) {
+        setup.active = false
+        setup.error = '安装超时（45 分钟），请查看日志或手动执行安装脚本'
+        toast.error('运行环境安装超时')
+        return
+      }
+      setupPollTimer = window.setTimeout(() => void poll(), 1200)
+    } catch {
+      setupPollTimer = window.setTimeout(() => void poll(), 2000)
+    }
+  }
+  setupPollTimer = window.setTimeout(() => void poll(), 600)
 }
 
-/* ------------------------------------------------------------------ mutations */
+export function stopSetupPolling(): void {
+  window.clearTimeout(setupPollTimer)
+  setupPollTimer = 0
+}
+
+/* ------------------------------------------------------------ mutations */
 
 export async function setActiveProject(projectId: string, opts: { silent?: boolean } = {}): Promise<boolean> {
   try {
     await call('set_active_project', projectId)
-    await refreshState({ silent: true })
-    if (!opts.silent) {
-      const p = getProject(projectId)
-      toast.success(`已切换当前项目：${p?.name || projectId}`)
-    }
+    await refreshState({ silent: true, force: true })
     return true
   } catch {
+    if (!opts.silent) toast.error('切换当前项目失败')
     return false
   }
 }
 
-export function setPageMeta(page: PageKey) {
-  const meta = PAGES.find((p) => p.key === page)
-  document.title = meta ? `${meta.label} · MusicCover Studio` : 'MusicCover Studio'
+/** Best-effort active project sync when opening a real project detail page. */
+export async function syncActiveProject(projectId: string): Promise<void> {
+  if (!projectId || !hasBackend.value) return
+  // Ephemeral tool projects must never become the active project (CONTRACT_V2 §5); unknown ids are skipped too.
+  const p = state.value.projects.find((x) => x.id === projectId)
+  if (!p || p.ephemeral) return
+  try {
+    await callSilent('set_active_project', [projectId], { timeoutMs: 8000 })
+  } catch {
+    /* non-critical */
+  }
 }
 
-export function openSettings(): void {
-  navigate('settings')
+export function goSettings(): void {
+  navigateTo('settings')
 }
+
+/** Called by App when hash changes. */
+export function onHashChange(): void {
+  syncRouteFromHash()
+}
+
+export { stageLabel }
+export type { RouteName, RouteState, StageKey }

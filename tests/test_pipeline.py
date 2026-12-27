@@ -22,6 +22,10 @@ Real runs use:
   * ~15 s clips -> quick pipeline, re-separation with kim, fake multi-singer mapping
   * ~10 s clips -> diarization fallback + concurrent project deletion
   * synthetic 2 s sine stems -> exact gain/pan/muted/master/clipping math
+
+v0.2 coverage (CONTRACT_V2 §5): ephemeral import + custom project name, and
+``export_mix`` files mode (workspace-confined paths, WORKSPACE/exports output, mp3).
+Both run without UVR (``--skip-uvr``).
 """
 from __future__ import annotations
 
@@ -509,6 +513,167 @@ def test_import() -> dict:
     after_dirs = {d.name for d in config.PROJECTS_DIR.iterdir() if d.is_dir()}
     check("invalid imports created no projects or orphan dirs", after_projects == before_projects and after_dirs == before_dirs, f"projects delta={after_projects - before_projects} dirs delta={after_dirs - before_dirs}")
     return out
+
+
+def test_ephemeral_import() -> None:
+    """v0.2 CONTRACT_V2 §5: import ephemeral projects + custom project name."""
+    section("3b. import — ephemeral 临时项目 + 自定义项目名 name（v0.2）")
+    if not MP3_SONG.is_file():
+        skip("ephemeral import tests", f"missing {MP3_SONG}")
+        return
+    clip_a = _ffmpeg_cut(MP3_SONG, _MEDIA / "eph_clip_a.mp3", 40.0, 3.0)
+    clip_b = _ffmpeg_cut(MP3_SONG, _MEDIA / "eph_clip_b.mp3", 45.0, 3.0)
+    active_ref = store.get_app_state().get("active_project_id")
+    check("precondition: a real project is active before ephemeral tests", bool(active_ref), str(active_ref))
+
+    # a) ephemeral mp3: flag + prefixed name
+    job, res, err = run_task("import", {"paths": [str(clip_a)], "ephemeral": True})
+    check("ephemeral mp3 import succeeds", err is None and res is not None, f"err={err}")
+    if err is None and res:
+        pid = res["project_ids"][0]
+        p = store.get_project(pid)
+        check("ephemeral: project['ephemeral'] is True", p.get("ephemeral") is True, repr(p.get("ephemeral")))
+        check('ephemeral: name is "临时 · eph_clip_a"', p["name"] == "临时 · eph_clip_a", repr(p["name"]))
+        check("ephemeral: source.filename stays original", p["source"]["filename"] == "eph_clip_a.mp3", p["source"]["filename"])
+        check("ephemeral: still a full project (state=imported, original audio on disk)", p["state"] == "imported" and (store.project_dir(pid) / p["source"]["rel"]).is_file(), p["source"]["rel"])
+        check("ephemeral: listed by store.list_projects (frontend filters)", any(x["id"] == pid for x in store.list_projects()))
+        check("ephemeral: does NOT change active_project_id (result + app_state)", res["active_project_id"] == active_ref and store.get_app_state().get("active_project_id") == active_ref and pid != active_ref, f"result={res['active_project_id']} app={store.get_app_state().get('active_project_id')} ref={active_ref}")
+        check("ephemeral: log mentions 临时项目", any("临时项目" in l for l in job.logs), "")
+
+    # b) non-ephemeral unchanged: no ephemeral key, plain filename name
+    job, res, err = run_task("import", {"paths": [str(clip_b)]})
+    check("non-ephemeral import still succeeds", err is None and res is not None, f"err={err}")
+    if err is None and res:
+        p = store.get_project(res["project_ids"][0])
+        check("non-ephemeral: 'ephemeral' key absent (v0.1 unchanged)", "ephemeral" not in p, str(sorted(p.keys())))
+        check("non-ephemeral: name is plain filename stem", p["name"] == "eph_clip_b", repr(p["name"]))
+        check("non-ephemeral: active_project_id set to imported project (v0.1 unchanged)", res["active_project_id"] == p["id"] and store.get_app_state().get("active_project_id") == p["id"], f"{res['active_project_id']} vs {p['id']}")
+        active_ref = p["id"]
+
+    # c) ephemeral NCM: metadata title kept as the base name
+    if NCM_SONG.is_file():
+        job, res, err = run_task("import", {"paths": [str(NCM_SONG)], "ephemeral": True})
+        check("ephemeral NCM import succeeds", err is None and res is not None, f"err={err}")
+        if err is None and res:
+            p = store.get_project(res["project_ids"][0])
+            check('ephemeral NCM: name "临时 · 夏夜最后的烟火" (metadata base kept)', p["name"] == "临时 · 夏夜最后的烟火", repr(p["name"]))
+            check("ephemeral NCM: ephemeral=True & format=mp3", p.get("ephemeral") is True and p["source"]["format"] == "mp3", str(p.get("ephemeral")))
+            check("ephemeral NCM: active_project_id unchanged", res["active_project_id"] == active_ref and store.get_app_state().get("active_project_id") == active_ref, f"{res['active_project_id']} vs {active_ref}")
+    else:
+        skip("ephemeral NCM import", f"missing {NCM_SONG}")
+
+    # d) custom name on single path: overrides filename; trims whitespace
+    job, res, err = run_task("import", {"paths": [str(clip_a)], "name": "  我的翻唱练习  "})
+    check("custom name import succeeds", err is None and res is not None, f"err={err}")
+    if err is None and res:
+        p = store.get_project(res["project_ids"][0])
+        check("custom name: single path -> project name = trimmed custom name", p["name"] == "我的翻唱练习", repr(p["name"]))
+        check("custom name: 'ephemeral' key absent", "ephemeral" not in p, str(p.get("ephemeral")))
+        check("custom name: source.filename unaffected", p["source"]["filename"] == "eph_clip_a.mp3", p["source"]["filename"])
+        active_ref = p["id"]
+
+    # e) custom name overrides NCM metadata title
+    if NCM_SONG.is_file():
+        job, res, err = run_task("import", {"paths": [str(NCM_SONG)], "name": "翻唱练习 01"})
+        if err is None and res:
+            p = store.get_project(res["project_ids"][0])
+            check("custom name overrides NCM metadata name", p["name"] == "翻唱练习 01", repr(p["name"]))
+            check("custom name NCM: active_project_id updated", store.get_app_state().get("active_project_id") == p["id"])
+            active_ref = p["id"]
+        else:
+            check("custom name overrides NCM metadata name", False, f"err={err}")
+
+    # f) ephemeral + custom name -> "临时 · <custom>"
+    job, res, err = run_task("import", {"paths": [str(clip_a)], "ephemeral": True, "name": "我的临时混音"})
+    if err is None and res:
+        p = store.get_project(res["project_ids"][0])
+        check('ephemeral + custom name -> "临时 · 我的临时混音"', p["name"] == "临时 · 我的临时混音" and p.get("ephemeral") is True, repr(p["name"]))
+        check("ephemeral + custom name: active_project_id unchanged", res["active_project_id"] == active_ref and store.get_app_state().get("active_project_id") == active_ref, f"{res['active_project_id']} vs {active_ref}")
+    else:
+        check('ephemeral + custom name -> "临时 · 我的临时混音"', False, f"err={err}")
+
+    # g) empty / whitespace name falls back to default
+    job, res, err = run_task("import", {"paths": [str(clip_b)], "name": "   "})
+    if err is None and res:
+        p = store.get_project(res["project_ids"][0])
+        check("whitespace-only name falls back to filename stem", p["name"] == "eph_clip_b", repr(p["name"]))
+        active_ref = p["id"]
+    else:
+        check("whitespace-only name falls back to filename stem", False, f"err={err}")
+    if NCM_SONG.is_file():
+        job, res, err = run_task("import", {"paths": [str(NCM_SONG)], "name": ""})
+        if err is None and res:
+            p = store.get_project(res["project_ids"][0])
+            check("empty name falls back to NCM metadata title", p["name"] == "夏夜最后的烟火", repr(p["name"]))
+            active_ref = p["id"]
+        else:
+            check("empty name falls back to NCM metadata title", False, f"err={err}")
+
+    # h) multi-path: name ignored; ephemeral applies to all
+    job, res, err = run_task("import", {"paths": [str(clip_a), str(clip_b)], "name": "不应生效的名字"})
+    check("multi-path import with name succeeds", err is None and res is not None, f"err={err}")
+    if err is None and res and len(res["project_ids"]) == 2:
+        p1, p2 = (store.get_project(pid) for pid in res["project_ids"])
+        check("multi-path: name ignored (default names used)", [p1["name"], p2["name"]] == ["eph_clip_a", "eph_clip_b"], f"{p1['name']!r}, {p2['name']!r}")
+        check("multi-path: no ephemeral key", "ephemeral" not in p1 and "ephemeral" not in p2)
+        check("multi-path: log explains name is ignored", any("忽略自定义项目名" in l for l in job.logs), "")
+        check("multi-path non-ephemeral: active = last imported", res["active_project_id"] == res["project_ids"][-1] and store.get_app_state().get("active_project_id") == res["project_ids"][-1])
+        active_ref = res["project_ids"][-1]
+    job, res, err = run_task("import", {"paths": [str(clip_a), str(clip_b)], "ephemeral": True, "name": "也不应生效"})
+    if err is None and res and len(res["project_ids"]) == 2:
+        p1, p2 = (store.get_project(pid) for pid in res["project_ids"])
+        check("ephemeral multi-path: both prefixed & flagged; name ignored", [p1["name"], p2["name"]] == ["临时 · eph_clip_a", "临时 · eph_clip_b"] and p1.get("ephemeral") is True and p2.get("ephemeral") is True, f"{p1['name']!r}, {p2['name']!r}")
+        check("ephemeral multi-path: active_project_id unchanged", res["active_project_id"] == active_ref and store.get_app_state().get("active_project_id") == active_ref, f"{res['active_project_id']} vs {active_ref}")
+    else:
+        check("ephemeral multi-path: both prefixed & flagged; name ignored", False, f"err={err}")
+
+    # i) truthy/falsy spellings for ephemeral (string / int)
+    job, res, err = run_task("import", {"paths": [str(clip_a)], "ephemeral": "true"})
+    if err is None and res:
+        p = store.get_project(res["project_ids"][0])
+        check('ephemeral="true" string accepted', p.get("ephemeral") is True and p["name"].startswith("临时 · "), repr(p.get("ephemeral")))
+        check('ephemeral="true": active_project_id unchanged', store.get_app_state().get("active_project_id") == active_ref)
+    job, res, err = run_task("import", {"paths": [str(clip_b)], "ephemeral": "false"})
+    if err is None and res:
+        p = store.get_project(res["project_ids"][0])
+        check('ephemeral="false" treated as non-ephemeral', "ephemeral" not in p and p["name"] == "eph_clip_b", repr(p.get("ephemeral")))
+        active_ref = p["id"]
+
+    # j) invalid input with ephemeral still fails cleanly & creates nothing
+    before = {p["id"] for p in store.list_projects()}
+    job, res, err = run_task("import", {"paths": [str(_MEDIA / "nope_eph.mp3")], "ephemeral": True, "name": "坏文件"})
+    after = {p["id"] for p in store.list_projects()}
+    check("ephemeral + invalid path -> readable error, no project created", err is not None and "不存在" in str(err) and before == after, str(err)[:100] if err else "no error")
+    check("ephemeral + invalid path: active_project_id unchanged", store.get_app_state().get("active_project_id") == active_ref)
+
+    # j-2) even if app_state.active points at an ephemeral project (legacy/stale data), an
+    # ephemeral import must neither mutate it nor echo it back as active_project_id.
+    stale_id = next(p["id"] for p in store.list_projects() if p.get("ephemeral"))
+    store.set_active_project(stale_id)
+    job, res, err = run_task("import", {"paths": [str(clip_a)], "ephemeral": True})
+    if err is None and res:
+        check("stale active=ephemeral: import returns active_project_id=None (real active or None)", res["active_project_id"] is None, repr(res.get("active_project_id")))
+        check("stale active=ephemeral: import did NOT call set_active_project (app_state untouched)", store.get_app_state().get("active_project_id") == stale_id, str(store.get_app_state().get("active_project_id")))
+        check("stale active=ephemeral: project still created with ephemeral=True", store.get_project(res["project_ids"][0]).get("ephemeral") is True)
+    else:
+        check("stale active=ephemeral: ephemeral import succeeds", False, f"err={err}")
+    store.set_active_project(active_ref)  # restore the real active project for later checks
+    check("real active_project_id restored for subsequent checks", store.get_app_state().get("active_project_id") == active_ref)
+
+    # k) get_state includes ephemeral projects; cleanup_tool_projects removes only them
+    api = Api()
+    st = api.get_state()
+    eph_ids = {p["id"] for p in st["projects"] if p.get("ephemeral")}
+    normal_ids = {p["id"] for p in st["projects"] if not p.get("ephemeral")}
+    check("get_state() returns ephemeral projects too (frontend filters)", len(eph_ids) >= 5 and active_ref in normal_ids, f"ephemeral={len(eph_ids)} normal={len(normal_ids)}")
+    check("get_state(): ephemeral flag present only on ephemeral projects", all(p.get("ephemeral") is True for p in st["projects"] if p["id"] in eph_ids) and all("ephemeral" not in p for p in st["projects"] if p["id"] in normal_ids))
+    check("get_state(): active_project_id still the real project", st["active_project_id"] == active_ref, f"{st['active_project_id']} vs {active_ref}")
+    cleanup = api.cleanup_tool_projects()
+    remaining = {p["id"] for p in store.list_projects()}
+    check("cleanup_tool_projects() returns deleted count and removes all ephemeral", isinstance(cleanup, dict) and cleanup.get("deleted") == len(eph_ids) and not (eph_ids & remaining), f"{cleanup}; eph={len(eph_ids)} left={sorted(eph_ids & remaining)}")
+    check("cleanup removed ephemeral dirs (original/stems included); real projects intact", all(not (config.PROJECTS_DIR / pid).exists() for pid in eph_ids) and normal_ids <= remaining, f"missing={sorted(normal_ids - remaining)}")
+    check("cleanup leaves active_project_id untouched (real project)", store.get_app_state().get("active_project_id") == active_ref, str(store.get_app_state().get("active_project_id")))
+    check("get_state() after cleanup has no ephemeral projects", not [p for p in api.get_state()["projects"] if p.get("ephemeral")])
 
 
 def test_media(real_vocal: Path | None) -> None:
@@ -1270,6 +1435,149 @@ def test_mixer_synthetic() -> None:
         check("deleted project -> readable error, no ghost dir", "项目" in str(exc) and not store.project_dir(gone["id"]).exists(), str(exc)[:100])
 
 
+def test_mixer_files() -> None:
+    """v0.2 CONTRACT_V2 §5: export_mix files mode (standalone tool mixer)."""
+    section("11b. export_mix — files 模式（独立工具混音台，v0.2）")
+    import numpy as np
+
+    ws = config.WORKSPACE.resolve()
+    uploads = config.UPLOADS_DIR.resolve()
+    uploads.mkdir(parents=True, exist_ok=True)
+    lead_wav = uploads / "tool_lead.wav"
+    aux_wav = uploads / "tool_aux.wav"
+    mp3_in = uploads / "tool_track.mp3"
+    media.write_wav_pcm16(lead_wav, _sine(440.0, 0.5, 2.0), 44100)
+    media.write_wav_pcm16(aux_wav, _sine(660.0, 0.25, 2.0), 44100)
+    media.encode_mp3(lead_wav, mp3_in, "192k")
+    txt_in = uploads / "tool_not_audio.txt"
+    txt_in.write_text("this is not audio", "utf-8")
+    lead_hash_before = _sha256(lead_wav)
+    mp3_hash_before = _sha256(mp3_in)
+    ws_exports = ws / "exports"
+    projects_before = sorted(d.name for d in config.PROJECTS_DIR.iterdir() if d.is_dir())
+    pre = sorted(x.name for x in ws_exports.iterdir() if x.is_file()) if ws_exports.is_dir() else []
+    check("tracks-mode exports did not leak into workspace/exports", pre == [], str(pre))
+
+    def _run_files(items, fmt="wav", master=0.0, extra=None):
+        job = RecJob("export_mix", {})
+        params = {"files": items, "format": fmt, "master_gain_db": master}
+        if extra:
+            params.update(extra)
+        res = mixer.export_mix_task(job, params)
+        return job, res
+
+    # 1) single wav file, 0 dB, pan 0 -> peak 0.5; output in WORKSPACE/exports; rel relative to workspace
+    job, res = _run_files([{"path": str(lead_wav), "gain_db": 0.0, "pan": 0.0, "muted": False}])
+    out = Path(res["path"])
+    check("files mode: result keys exactly {rel,path,duration}", set(res) == {"rel", "path", "duration"}, str(sorted(res)))
+    check("files mode: output written to WORKSPACE/exports/mix_*", out.parent == ws_exports and out.is_file() and out.name.startswith("mix_") and out.suffix == ".wav", f"{out.parent} / {out.name}")
+    check("files mode: path is absolute; rel is relative to workspace and resolves to it", Path(res["path"]).is_absolute() and res["rel"].startswith("exports/mix_") and (ws / res["rel"]).resolve() == out.resolve(), f"rel={res['rel']} path={res['path']}")
+    data, sr, ch, width = _read_wav(out)
+    pk = _peak(data)
+    check("files mode: WAV 44.1k stereo PCM16, 2.0s", sr == 44100 and ch == 2 and width == 2 and abs(res["duration"] - 2.0) < 0.01 and abs(data.shape[0] / 44100 - 2.0) < 0.01, f"sr={sr} ch={ch} bits={width * 8} dur={res['duration']}")
+    check("files mode: single file 0 dB/pan 0 -> peak ≈ 0.500 both channels", abs(pk[0] - 0.5) < 0.003 and abs(pk[1] - 0.5) < 0.003, f"peak={pk}")
+    check("files mode: progress monotonic 0..100, stages 准备音轨/混音计算/导出混音", _monotonic(job.trace) and job.trace[-1] == 100.0 and {"准备音轨", "混音计算", "导出混音"} <= set(job.stages), f"trace={job.trace[:5]}... stages={list(dict.fromkeys(job.stages))}")
+
+    # 2) multiple files: shared sum logic (same numbers as tracks mode)
+    job, res = _run_files([
+        {"path": str(lead_wav), "gain_db": 0.0, "pan": 0.0},
+        {"path": str(aux_wav), "gain_db": 0.0, "pan": 0.0},
+    ])
+    data, *_ = _read_wav(Path(res["path"]))
+    pk = _peak(data)
+    exp_rms_sum = math.sqrt(0.5 ** 2 + 0.25 ** 2) / math.sqrt(2)
+    check("files mode: two files hard-summed (peak ~0.714, RMS ≈ 0.3953)", 0.6 < pk[0] <= 0.7501 and abs(_rms(data) - exp_rms_sum) < 0.006, f"peak={pk} rms={_rms(data):.4f}")
+
+    # 3) gain / pan / master reuse the exact shared logic (0.5 -> -6dB -6dB, hard left)
+    job, res = _run_files([{"path": str(lead_wav), "gain_db": -6.0, "pan": -1.0}], master=-6.0)
+    data, *_ = _read_wav(Path(res["path"]))
+    pk = _peak(data)
+    exp = 0.5 * 10 ** (-6 / 20) * 10 ** (-6 / 20)
+    check("files mode: gain_db/pan/master_gain shared logic (L≈0.1256, R≈0)", abs(pk[0] - exp) < 0.003 and pk[1] < 0.002, f"peak={pk} expected={exp:.4f}")
+
+    # 4) muted file contributes neither audio nor length (bytes identical to single-track export)
+    job, res_a = _run_files([
+        {"path": str(lead_wav), "gain_db": 0.0, "pan": 0.0},
+        {"path": str(aux_wav), "gain_db": 3.0, "pan": 1.0, "muted": True},
+    ])
+    job, res_b = _run_files([{"path": str(lead_wav), "gain_db": 0.0, "pan": 0.0}])
+    check("files mode: muted file contributes nothing (audio bytes identical)", _sha256(Path(res_a["path"])) == _sha256(Path(res_b["path"])), f"{res_a['rel']} vs {res_b['rel']}")
+
+    # 5) mp3 input -> mp3 output; mp3 input -> wav output; same file twice sums
+    job, res = _run_files([{"path": str(mp3_in), "gain_db": 0.0, "pan": 0.0}], fmt="mp3")
+    p_mp3 = Path(res["path"])
+    info = media.probe(p_mp3)
+    check("files mode: mp3 input + mp3 output (format mp3, duration ≈ 2.0s, rel under exports/)", res["rel"].startswith("exports/mix_") and res["rel"].endswith(".mp3") and p_mp3.parent == ws_exports and info["format"] == "mp3" and abs(info["duration"] - 2.0) < 0.15, f"{res['rel']} {info['format']} {info['duration']}s")
+    check("files mode: mp3 output audible (RMS > 0.3)", _rms(media.decode_audio(p_mp3, sr=44100, channels=2)) > 0.3, f"rms={_rms(media.decode_audio(p_mp3, sr=44100, channels=2)):.3f}")
+    job, res = _run_files([{"path": str(mp3_in), "gain_db": 0.0, "pan": 0.0}, {"path": str(mp3_in), "gain_db": 0.0, "pan": 0.0}])
+    data, *_ = _read_wav(Path(res["path"]))
+    pk = _peak(data)
+    check("files mode: mp3 input decoded to WAV & duplicate file summed (peak ~1.0)", Path(res["path"]).suffix == ".wav" and 0.85 < pk[0] <= 1.0001, f"peak={pk}")
+
+    # 6) repeated export -> distinct names; exports dir clean (only mix_*, no temp wav)
+    job, r1 = _run_files([{"path": str(lead_wav)}])
+    job, r2 = _run_files([{"path": str(lead_wav)}])
+    exports_now = sorted(x.name for x in ws_exports.iterdir())
+    check("files mode: repeated exports get distinct timestamped names", r1["path"] != r2["path"] and Path(r1["path"]).is_file() and Path(r2["path"]).is_file(), f"{Path(r1['path']).name} / {Path(r2['path']).name}")
+    check("files mode: workspace/exports only contains mix_* files, no temp leftovers", all(n.startswith("mix_") and n.endswith((".wav", ".mp3")) for n in exports_now) and len(exports_now) >= 7, str(exports_now))
+    check("files mode: source files untouched", _sha256(lead_wav) == lead_hash_before and _sha256(mp3_in) == mp3_hash_before and lead_wav.is_file())
+
+    # 7) path confinement / validation errors (all readable Chinese, no export written)
+    outside = MP3_SONG  # ~/Downloads/... -> outside WORKSPACE
+    symlink_in = uploads / "escape_link.wav"
+    try:
+        if symlink_in.exists() or symlink_in.is_symlink():
+            symlink_in.unlink()
+        os.symlink(outside, symlink_in)
+    except OSError:
+        symlink_in = None  # type: ignore[assignment]
+    err_cases: list[tuple[str, dict, list[str]]] = [
+        ("neither tracks nor files", {}, ["没有可导出", "音轨"]),
+        ("both lists empty", {"tracks": [], "files": []}, ["没有可导出"]),
+        ("outside absolute path", {"files": [{"path": str(outside)}]}, ["路径无效", "工作区"]),
+        ("relative path resolving outside workspace", {"files": [{"path": os.path.relpath("/etc/hosts", str(Path.cwd()))}]}, ["路径无效", "工作区"]),
+        ("path traversal with ..", {"files": [{"path": str(uploads / ".." / ".." / ".." / "etc" / "passwd")}]}, ["路径无效", "工作区"]),
+        ("directory inside workspace", {"files": [{"path": str(uploads)}]}, ["路径无效", "目录"]),
+        ("missing path", {"files": [{"path": ""}]}, ["缺少音频路径"]),
+        ("nonexistent file inside workspace", {"files": [{"path": str(uploads / "nope.wav")}]}, ["不存在"]),
+        ("non-audio file inside workspace", {"files": [{"path": str(txt_in)}]}, ["音频解码失败"]),
+        ("empty files list", {"files": []}, ["没有可导出"]),
+        ("tracks and files both provided", {"files": [{"path": str(lead_wav)}], "tracks": [{"stem_id": "s_x"}]}, ["二选一"]),
+        ("all files muted", {"files": [{"path": str(lead_wav), "muted": True}]}, ["静音"]),
+        ("invalid format", {"files": [{"path": str(lead_wav)}], "format": "ogg"}, ["不支持", "ogg"]),
+        ("bad entry type", {"files": ["nope"]}, ["格式"]),
+        ("bad gain", {"files": [{"path": str(lead_wav), "gain_db": "loud"}]}, ["gain_db", "数字"]),
+        ("files not a list", {"files": "tool_lead.wav"}, ["files", "列表"]),
+    ]
+    if symlink_in is not None:
+        err_cases.insert(2, ("symlink escaping workspace", {"files": [{"path": str(symlink_in)}]}, ["路径无效", "工作区"]))
+    before_names = {x.name for x in ws_exports.iterdir()}
+    for label, params, keywords in err_cases:
+        try:
+            mixer.export_mix_task(RecJob("export_mix", {}), params)
+            check(f"files mode error ({label}) -> readable error", False)
+        except RuntimeError as exc:
+            check(f"files mode error ({label}) -> readable error", all(k in str(exc) for k in keywords), str(exc)[:130])
+    after_names = {x.name for x in ws_exports.iterdir()}
+    check("files mode: rejected requests wrote no export file", after_names == before_names, f"new={sorted(after_names - before_names)}")
+
+    # 8) files mode is project-independent: bogus project_id ignored; tracks=[] + files works
+    job, res = _run_files([{"path": str(lead_wav)}], extra={"project_id": "p_nope", "tracks": []})
+    check("files mode ignores project_id / empty tracks (no project needed)", Path(res["path"]).parent == ws_exports and Path(res["path"]).is_file(), res["rel"])
+    # relative path that resolves inside WORKSPACE is accepted (plain resolve() semantics, like bridge.audio_file)
+    rel_inside = os.path.relpath(str(lead_wav), str(Path.cwd()))
+    job, res = _run_files([{"path": rel_inside, "gain_db": 0.0, "pan": 0.0}])
+    check("files mode: relative path resolving inside workspace accepted", Path(res["path"]).is_file() and Path(res["path"]).parent == ws_exports, f"{rel_inside} -> {res['rel']}")
+    # files mode never creates or touches project directories
+    projects_after = sorted(d.name for d in config.PROJECTS_DIR.iterdir() if d.is_dir())
+    check("files mode: no project directories created/modified", projects_after == projects_before, f"delta={sorted(set(projects_after) ^ set(projects_before))}")
+    # tracks mode still writes to the project dir (not workspace/exports)
+    synth = _new_synth_project("tracks-vs-files", [("a.wav", "vocals", "人声", _sine(440.0, 0.3, 1.0))])
+    res_tr = mixer.export_mix_task(RecJob("export_mix", {}), {"project_id": synth["id"], "tracks": [{"stem_id": synth["stems"][0]["id"]}], "format": "wav"})
+    tr_path = Path(res_tr["path"])
+    check("tracks mode unchanged: writes to <project>/exports, rel relative to project", tr_path.parent == store.project_dir(synth["id"]) / "exports" and res_tr["rel"] == f"exports/{tr_path.name}" and (store.project_dir(synth["id"]) / res_tr["rel"]).resolve() == tr_path.resolve(), f"{res_tr['rel']} -> {tr_path}")
+
+
 def test_mixer_real(ctx: dict) -> None:
     section("12. export_mix — 真实分离 stems + 桥接 Api 线程调用 + payload")
     main_pid = ctx.get("main_pid")
@@ -1406,6 +1714,7 @@ def main() -> int:
         test_ncm_unit()
         imp = test_import()
         ctx["ncm_pid"] = imp.get("results", {}).get("ncm_pid")
+        test_ephemeral_import()
         test_media(ctx.get("ncm_audio") if isinstance(imp.get("ncm_audio"), Path) else None)
         sep_ctx = test_separate(None)
         ctx.update(sep_ctx)
@@ -1416,6 +1725,7 @@ def main() -> int:
         test_fallback_and_delete()
         test_preflight_errors(ctx.get("main_pid"))
         test_mixer_synthetic()
+        test_mixer_files()
         test_mixer_real(ctx)
         test_final_cleanup(ctx)
     except Exception as exc:  # noqa: BLE001 - a crashed section must still produce a report

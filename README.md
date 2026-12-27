@@ -1,10 +1,10 @@
 # MusicCover Studio
 
-> **你的本地 AI 翻唱工作台**：导入歌曲（含网易云 `.ncm`）→ 分离人声/伴奏 → 去混响/降噪 → 多人声/合唱分轨 → RVC 音色训练与转换 → 混音实时预览与导出。全程本地运行，**音频不上传云端**，普通用户不用碰命令行。
+> **你的本地 AI 翻唱工作台（v0.2 · Electron 桌面应用）**：新建项目（上传原唱，含网易云 `.ncm`）→ 分离人声/伴奏 → 去混响/降噪 → 多人声/合唱分轨 → RVC 音色训练与转换 → 混音实时预览与导出；也可以不建项目，直接用「分离台 / 音色转换 / 人声训练 / 混音台」四个独立工具。全程本地运行，**音频不上传云端**，普通用户不用碰命令行。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**快速导航**：[第一首翻唱](#第一首翻唱6-步速览) · [傻瓜教程](docs/QUICKSTART.md) · [安装指南](docs/INSTALL.md) · [产品说明](docs/PRODUCT.md) · [验收清单](docs/ACCEPTANCE.md) · [测试报告](docs/QA_REPORT.md) · [开发契约](docs/CONTRACT.md)
+**快速导航**：[第一首翻唱](#第一首翻唱7-步速览) · [傻瓜教程](docs/QUICKSTART.md) · [安装指南](docs/INSTALL.md) · [Electron 说明](docs/ELECTRON.md) · [产品说明](docs/PRODUCT.md) · [验收清单](docs/ACCEPTANCE.md) · [测试报告](docs/QA_REPORT.md) · [v0.2 契约](docs/CONTRACT_V2.md)
 
 ---
 
@@ -12,62 +12,67 @@
 
 想做一首 AI 翻唱，通常要拼五六个工具：`.ncm` 解密、UVR 分离、去混响、多人声分离、RVC 训练/推理，最后再到 DAW 里对轨混音——每一步都有独立的安装、路径、参数和报错。
 
-**MusicCover Studio** 把这些能力收进同一个桌面窗口，用一条主流程和六个页签替代工具拼装：
+**MusicCover Studio v0.2** 把这些能力收进一个 **Electron 桌面应用**，并把使用方式分成两条主线：
 
 ```
-素材库 → 分离台 → RVC 音色 → 混音台
-              ↘ 人声训练（可选，先训练自己的音色）↗
+项目线（完整做一首歌，持久保存）
+  首页 → 新建项目（上传原唱）→ 项目详情：分离 → 音色 → 混音 → 导出
+工具线（临时用一下，不建项目）
+  分离台 / 音色转换 / 人声训练 / 混音台
 ```
 
-- **桌面应用**：窗口里内嵌 H5 界面，通过 pywebview 桥接调用本机 Python 引擎；**不需要自建 Python Web 后端、不用打开浏览器、无需配置端口**（桌面框架仅在本机回环地址加载内嵌页面，关闭即释放；同一工作目录同时只开一个实例）。
-- **本地优先**：歌曲、分离结果、模型、导出文件都在你的电脑上；没有账号、没有云上传、没有遥测。依赖下载完成后可离线使用。
-- **跨平台**：macOS 与 Windows 脚本均已提供（本轮在 macOS Apple Silicon 实机验证；Windows 请以 `docs/INSTALL.md` 与 [未验证说明](#已知限制与未验证项) 为准）。
-
-### 六个页签
-
-| 页签 | 你能做什么 |
-|---|---|
-| **素材库** | 导入/管理歌曲（`.ncm`、mp3、wav、flac 等，可多选、可拖拽）；查看时长、状态与结果；设为当前项目 |
-| **分离台** | 选 UVR 模型（HQ3 / Kim / Karaoke），勾选去混响、降噪、多人声分轨；一次跑完、只保留最终成品；试听伴奏/人声/说话人/合唱轨 |
-| **RVC 音色** | 选源人声 + 模型 + 保存点（保存点试听在「人声训练」页模型列表；RVC 页默认选中当前保存点）；调变调/相似度/保护；批量转换；没有模型时引导去训练或放入已有模型 |
-| **人声训练** | 跨项目选多段人声素材 → 一键训练（预处理→提取特征→训练→索引→试听全自动）；每个保存点自动生成 12 秒试听，逐个试听并「设为当前」 |
-| **混音台** | 伴奏 + 人声/合唱/转换轨多轨实时预览：音量（dB）、声像、静音、独奏、主音量、点击波形跳转；一键导出 WAV 或 MP3 |
-| **设置** | 查看引擎/模型就绪状态；缺失依赖一键下载；查看与打开工作目录；高级路径设置；关于与合规 |
+- **Electron 桌面应用**：原生窗口 + 内嵌 H5 界面；H5 通过桥接调用本机 Python 引擎（stdio 通信，**不使用自建 Python Web 后端、无 HTTP API 端口、不用打开浏览器**）。macOS 保留系统红绿灯；Windows/Linux 无边框 + 自绘窗口按钮；**自绘顶栏**统一放品牌、面包屑、任务中心、引擎状态与新建项目。
+- **本地优先**：歌曲、分离结果、模型、导出文件都在你的电脑上；没有账号、没有云上传、没有遥测。运行环境与模型下载完成后可离线使用。
+- **开箱引导**：即使电脑上还没有 Python/引擎，应用也能打开并引导你一键安装运行环境、下载模型（不再启动即报错）。
+- **跨平台**：macOS（Apple Silicon 实机验证；未签名 dmg 首次打开需右键「打开」）与 Windows 10/11 x64（构建配置/脚本/CI 已提供，**本轮未实机验证**）；Linux 源码可运行但未验证、不提供安装包。
 
 ### 界面预览
 
-> 以下为真实应用截图（macOS / 1440×920 窗口，由 QA 通过 WKWebView 快照采集；另有主流程截图 `07-flow-separated.png`、`08-flow-converted.png`、`09-flow-exported.png`、解锁后真实桌面窗口 `00-app-window-desktop.png`、1280×800 适配 `10-flow-mixer-1280x800.png` / `11-settings-1280x800.png`；完整截图与证据见 [docs/screenshots/](docs/screenshots/) 与 [docs/QA_REPORT.md](docs/QA_REPORT.md)）。
+> 以下为 Electron 应用截图（由 QA 通过 Electron 窗口截图采集；**Logic Pro 风格视觉改版后由 QA 重拍**，以 [docs/screenshots/](docs/screenshots/) 实际文件与 [docs/QA_REPORT.md](docs/QA_REPORT.md) §7 为准；旧 v0.1 与早期多彩版截图已归档替换）。
 
-| 素材库 | 分离台 |
+| 首页 | 项目列表 |
 |---|---|
-| ![素材库](docs/screenshots/01-library.png) | ![分离台](docs/screenshots/02-separate.png) |
-| **RVC 音色** | **人声训练** |
-| ![RVC 音色](docs/screenshots/03-rvc.png) | ![人声训练](docs/screenshots/04-train.png) |
-| **混音台** | **设置** |
-| ![混音台](docs/screenshots/05-mixer.png) | ![设置](docs/screenshots/06-settings.png) |
+| ![首页](docs/screenshots/01-home.png) | ![项目列表](docs/screenshots/02-projects.png) |
+| **新建项目（必须上传原唱）** | **项目详情 · 分离** |
+| ![新建项目](docs/screenshots/03-new-project.png) | ![项目详情·分离](docs/screenshots/04-project-separate.png) |
+| **项目详情 · 音色** | **项目详情 · 混音** |
+| ![项目详情·音色](docs/screenshots/05-project-voice.png) | ![项目详情·混音](docs/screenshots/06-project-mixer.png) |
 
-### 流程速览
+| 工具 · 分离台 | 工具 · 音色转换 |
+|---|---|
+| ![工具·分离台](docs/screenshots/07-tool-separate.png) | ![工具·音色转换](docs/screenshots/08-tool-voice.png) |
+| **工具 · 人声训练** | **工具 · 混音台** |
+| ![工具·人声训练](docs/screenshots/09-tool-train.png) | ![工具·混音台](docs/screenshots/10-tool-mixer.png) |
+| **设置** | **导入 RVC 模型（弹窗）** |
+| ![设置](docs/screenshots/11-settings.png) | ![导入RVC模型](docs/screenshots/17-import-model-dialog.png) |
+| **工具 · 音色转换结果** | **任务中心 / 首启引导等** |
+| ![工具·音色转换结果](docs/screenshots/16-tool-voice-result.png) | 见 `docs/screenshots/`：`12-setup-firstrun.png`、`13-window-desktop.png`、`14-1280x800.png`、`15-task-center.png`、`18-import-model-result.png` 等（QA 最终清单） |
 
-| 步骤 | 在哪里做 | 产出 |
+> 截图清单（QA 最终）：`01-home`、`02-projects`、`03-new-project`、`04-project-separate`、`05-project-voice`、`06-project-mixer`、`07-tool-separate`、`08-tool-voice`、`09-tool-train`、`10-tool-mixer`、`11-settings`、`12-setup-firstrun`、`13-window-desktop`、`14-1280x800`、`15-task-center`、`16-tool-voice-result`、`17-import-model-dialog`、`18-import-model-result`；以 `docs/screenshots/` 实际文件与 `docs/QA_REPORT.md` §7 为准。
+
+### 两条主线一览
+
+| | 项目（工作区） | 独立工具 |
 |---|---|---|
-| ① 导入歌曲 | 素材库 | 项目（原曲 + 元数据），自动成为当前项目 |
-| ② 分离 | 分离台 | 伴奏 + 人声（已去混响/降噪）；开启多人声时：人声 A/B… + 可选「合唱/重叠」 |
-| ③ 训练音色（可选） | 人声训练 | 新模型 + 每个保存点的试听（挑一个设为当前） |
-| ④ 换音色 | RVC 音色 | 转换后人声轨（如「人声 → 张三」） |
-| ⑤ 混音导出 | 混音台 | `exports/mix_<时间戳>.wav` 或 `.mp3` |
+| 适合 | 完整做一首翻唱、保留每一步结果 | 临时分离一首歌 / 换一段人声 / 训个模型 / 混几段音频 |
+| 入口 | 首页/项目列表 → 新建项目/打开项目 | 侧边栏「工具」四个页面 |
+| 产出 | 原曲、stems、转换轨、项目导出（`projects/<id>/`） | 临时分离结果（不入项目列表）、转换 wav、模型、混音导出（`exports/`） |
+| 生命周期 | 持久保存，直到你删除 | 会话内保留（切页/重启可恢复）；可在工具页或设置页清理 |
 
----
+### 功能亮点
 
-## 功能亮点
-
-- **`.ncm` 直接导入**：网易云加密音频在应用内自动解密为可播放音频，无需手动转格式（仅限个人合法获得的文件）。
-- **分离一次到位**：UVR 人声/伴奏 → 去混响 → 降噪 → 可选多人声分轨 → 自动清理中间文件，只保留最终成品。
-- **合唱/重叠轨方案**：对唱/多人歌曲按「谁在唱」拆成 A/B 轨；两人同时唱的重叠段单独放进「合唱/重叠」轨，不重复计权（重叠/和声可能漏检，未检出段保持静音——实验性能力）。合唱轨可保留原声，也可整体换成一个音色（同时发声的两人无法拆成两条独立声部，详见下文）。
-- **可引导、一键化的 RVC 训练**：不需要懂预处理/提特征/训练/索引；选素材、起名、点一下，全自动完成并生成试听。
-- **每个保存点可试听选取**：训练每 N 轮自动保存一个可推理的保存点并生成 12 秒试听；逐个试听，把最满意的「设为当前」，转换时即用它。
-- **实时混音预览**：Web Audio 实时叠加多轨，音量/声像/静音/独奏立即生效；导出与监听参数一致（solo 时只导出独奏轨）。
-- **依赖一键下载**：设置页列出缺失的 UVR/RVC/多人声模型与大小，一键下载、自动解压与重检；缺什么、影响什么、怎么修一目了然。
-- **失败可读**：任务失败给「发生了什么 + 怎么办」，技术日志折叠可查，不白屏。
+- **Electron 桌面体验**：自绘顶栏（mac 红绿灯留白 / Windows 自绘最小化·最大化·关闭）、面包屑、任务中心（运行中角标 + 浮层进度/日志）、引擎状态胶囊、新建项目按钮；深石墨 + 银白声波/音符的新应用图标（Logic 蓝细线点缀）贯穿 Dock/任务栏/界面。
+- **Apple Logic Pro 风格界面**（用户要求改版）：中性深灰面板、扁平控件、细发丝分隔、**单一 Logic 蓝 `#4DA3FF`** 强调、系统字体、紧凑专业；**无紫青渐变/毛玻璃/霓虹**；混音台为 Logic 式**通道条**（M/S、声像、竖直推子、电平条、Master 通道条）；正文最小 11px、100% 缩放、1280×800 可用且无横向滚动。
+- **新建项目必须上传原唱**：支持 `.ncm`（自动解密为 mp3、项目名自动取元数据歌名）与 mp3/wav/flac/m4a 等，以及常见视频（mp4/mkv/mov 自动提取音轨）；可改项目名（≤60 字）、预设分离选项、默认创建后自动开始分离并进入项目详情。
+- **项目详情三阶段串联**：分离 → 音色 → 混音，同一页面内切换；项目上下文不丢，任务后台继续。
+- **四个独立工具**：分离台（临时分离，不建项目）、音色转换（上传一段人声直接转换）、人声训练（多文件一键训练 + 保存点试听）、混音台（添加多段音频实时混音导出）。
+- **导入自己的 RVC 模型**：在人声训练模型列表、音色转换工具、项目音色阶段都能点「导入模型」——选 `.pth`（可多个）+ 可选 `.index` + 可选参考音频，导入后即可试听保存点、设为当前、用于转换；同名不可覆盖。
+- **保存点试听/设为当前**：项目「音色」阶段与「音色转换」工具都能试听每个保存点；训练完成的模型自动带 12 秒试听；导入模型可用参考音频/当前人声生成试听；设为当前后全局默认使用。
+- **一键训练**：多段人声素材 → 预处理→提取→训练→索引→每个保存点试听全自动；训练失败保留已生成保存点（标记未完成）。
+- **混音所见即所得**：Web Audio 实时预览；音量/声像/静音/独奏/主音量；默认静音源人声避免与转换轨叠加；导出与监听同口径（WAV 44.1k/16-bit/立体声；MP3 320kbps）。
+- **运行环境引导**：无 Python 也能开窗；设置页一键安装/修复运行环境（`run_setup`，约 10–40 分钟，含日志/进度）与一键下载模型（约 1.5 GB）。
+- **失败可读**：任务失败给「发生了什么 + 怎么办」，日志可查，不白屏；退出/关窗会清理子进程（运行任务时请勿关闭应用）。
+- **临时会话可清理**：设置页「清理临时工具项目」/清理缓存；工具页可清空临时结果；不误删持久项目/模型。
 
 ---
 
@@ -75,190 +80,246 @@
 
 | 项目 | 要求 |
 |---|---|
-| 操作系统 | **macOS**（Apple Silicon 推荐，本轮在 M4/16GB 实机验证）；**Windows 10/11 x64**（提供脚本，未实机验证）；Linux/移动端不支持 |
+| 操作系统 | **macOS 12+**（Apple Silicon 实机验证；Intel 未验证；未签名 dmg 首次需右键「打开」）；**Windows 10/11 x64**（安装包/脚本/CI 已提供，**未实机验证**）；Linux 源码可运行、未验证、无安装包 |
 | 内存 | 建议 **16 GB**（8 GB 可做分离/转换，训练容易内存不足；一次只跑一个重任务） |
-| 磁盘 | 建议预留 **10 GB 以上**（引擎环境 + 模型约 1.5 GB + 每首歌的分离/导出文件数百 MB） |
-| 网络 | 安装依赖与首次下载模型需要网络；之后可离线使用（国内可用 hf-mirror 镜像，详见 `docs/INSTALL.md`） |
-| 其他 | 安装脚本会自动准备 Python 与 uv；`ffmpeg` 与 `git` 由系统提供（macOS 可用 Homebrew 安装 ffmpeg，Windows 可用 winget；缺失时安装脚本会提示） |
+| 磁盘 | 建议预留 **10 GB 以上**（Electron 应用约 200–300 MB + 运行环境/模型约数 GB + 每首歌数百 MB + 训练模型/训练集/工具输出） |
+| 网络 | 首次安装运行环境（约 10–40 分钟）与下载模型（约 1.5 GB）需要联网；之后可离线使用（国内可用 hf-mirror 镜像，见 `docs/INSTALL.md`） |
+| 仅源码运行 | **Node.js ≥ 22.12**（Electron 45 要求）、npm、**bun 1.4.2**（仅构建前端）、git；`ffmpeg`（建议）；首次 `npm install` 会下载 Electron |
+| 安装包用户 | 不需要 Node/Python：应用会引导安装运行环境到用户目录；`ffmpeg` 建议安装（或由运行环境脚本处理，见 INSTALL） |
 
-> Apple Silicon 的 MPS 加速由引擎自动使用；Windows 有 NVIDIA 显卡时可在安装时选择 CUDA 版 Applio（否则 CPU 运行，训练较慢）。
+> Apple Silicon 的 MPS 加速由引擎自动使用；同一时间只建议跑一个重任务（分离/转换/训练/试听生成），两个 RVC 任务并行会互相卡死（见「已知限制」）。Windows 有 NVIDIA 显卡可在安装运行环境时选 CUDA 版 Applio（否则 CPU 运行，训练较慢）。
 
 ---
 
-## 安装
+## 安装与启动
 
-> **零基础用户请直接看 [docs/QUICKSTART.md](docs/QUICKSTART.md)（傻瓜教程，从下载到出第一首翻唱）**；完整安装细节、代理/镜像、Windows 说明、疑难排查见 [docs/INSTALL.md](docs/INSTALL.md)。
+> **零基础用户请直接看 [docs/QUICKSTART.md](docs/QUICKSTART.md)（从下载到出第一首翻唱）**；完整安装/打包/代理/Windows/排错见 [docs/INSTALL.md](docs/INSTALL.md) 与 [docs/ELECTRON.md](docs/ELECTRON.md)。
 
-### 方式一：一键脚本（推荐）
+### 方式一：安装包（推荐普通用户）
 
 **macOS**
 
-```bash
-# 1)（建议）准备 ffmpeg；git 随 Xcode 命令行工具提供
-brew install ffmpeg
+1. 获取构建产物：`release/MusicCover Studio-0.2.0-arm64.dmg`（约 126MB；推荐）或 `...-arm64.zip`（约 113MB）；也可直接运行未打包的 `release/mac-arm64/MusicCover Studio.app`（约 265MB）。构建方式见下「方式三」。**本机已实测 `.app`/zip/dmg（dmg 由 `scripts/make_dmg.sh` + macOS `hdiutil` 生成，并已挂载验证）；frontend 最终 dist 后 infra 会重建产物，最终大小/哈希以 `release/` 与 `docs/ELECTRON.md` §12 为准。**
+2. 双击 dmg → 把 **MusicCover Studio** 拖入「应用程序」→ 推出 dmg。
+3. 首次打开：因当前构建**未签名/未公证**，系统可能提示「无法验证开发者」→ 在「应用程序」里**右键（Control-点击）应用 → 打开 → 再点打开**；或到「系统设置 → 隐私与安全性」点「仍要打开」。
+4. 首次启动后按界面引导安装运行环境并下载模型（见下「首次启动后」）。
 
-# 2) 在仓库根目录运行一键安装（自动装 uv/Python、创建 app/UVR/Applio 环境）
-bash scripts/setup_macos.sh
+**Windows**
 
-# 3) 启动（双击 scripts/start_macos.command，或命令行）
-bash scripts/start_macos.command
-```
+1. 获取 `release/MusicCover Studio-0.2.0-x64-setup.exe`（或 `-x64-win.zip` 免安装版；**本机 mac 不产 Windows 包**，需在 Windows 或 CI 构建）。
+2. 运行安装器（NSIS：可选安装目录、创建桌面/开始菜单快捷方式；可设置是否安装后立即运行）；SmartScreen 可能提示未知发布者 → 选择「更多信息 → 仍要运行」。
+3. 首次启动按引导安装运行环境并下载模型。
+> Windows 实机未验证：窗口自绘按钮、安装运行环境（PowerShell 脚本/Applio CUDA/CPU）、路径与杀软兼容等风险见 `docs/INSTALL.md` 与 `docs/QA_REPORT.md`；如遇问题请保留日志反馈。
 
-- 首次双击 `start_macos.command` 若提示权限不足：`chmod +x scripts/start_macos.command scripts/setup_macos.sh`。
-- 若 macOS 提示「无法验证开发者」：右键（Control-点击）该文件 →「打开」→ 再点「打开」。
-- 安装脚本可重复运行（幂等）；可选 `--with-models` 在安装时顺便下载模型（默认不下载，启动后在设置页一键下载）。
-- 更多参数（`--update`、`--skip-*` 等）见 `scripts/setup_macos.sh --help` 与 `docs/INSTALL.md`。
+### 方式二：源码运行（开发/进阶；macOS 开发机）
 
-**Windows（PowerShell）**
-
-```powershell
-# 1)（建议）安装 ffmpeg
-winget install Gyan.FFmpeg
-
-# 2) 在仓库根目录运行一键安装（可选 -ApplioBackend CUDA/CPU，默认 Auto）
-powershell -ExecutionPolicy Bypass -File scripts\setup_windows.ps1
-
-# 3) 双击 scripts\start_windows.bat 启动
-```
-
-> Windows 脚本逻辑与 macOS 对齐，但**本轮未在 Windows 实机验证**；如遇问题请参考 `docs/INSTALL.md` 的「Windows」与「常见问题」章节并反馈。
-
-### 方式二：使用已有环境 / 手动安装（进阶）
-
-如果你已经有可用的 Python 环境（含 `requirements.txt` 依赖）与 UVR/Applio 引擎，可跳过安装脚本：
+需要 **Node.js ≥ 22.12**（Electron 45 要求）、npm、**bun 1.4.2**（仅构建前端）、git；建议先装 `ffmpeg`。
 
 ```bash
-# 安装桥接/工具依赖（pywebview、ncmdump、sherpa-onnx、numpy、soundfile、requests 等）
-# 并确保 web/dist 已构建（仓库已包含构建产物）
-/path/to/python backend/main.py
+cd music-cover
+# 1) 安装依赖（根 + web）并构建前端
+npm install
+npm run install:web          # = cd web && bun install --frozen-lockfile（需先装 bun 1.4.2）
+npm run build:web
+# 2) 启动 Electron（首次会下载 Electron 运行时）
+npm run electron:dev
+# 或：bash scripts/start_macos.command（会检查 Electron 与 web/dist，缺依赖给指引）
 ```
 
-- 路径可通过 `workspace/settings.json` 或环境变量（`MUSIC_COVER_UVR_PYTHON`、`MUSIC_COVER_RVC_DIR`、`MUSIC_COVER_UVR_MODELS`、`MUSIC_COVER_RVC_MODELS`、`MUSIC_COVER_DATA`）指定；默认会自动探测 `engines/uvr-venv`、`engines/Applio`、`workspace/models/...` 等布局。详见 `docs/INSTALL.md` 与 `docs/CONTRACT.md`。
-- 应用启动后，在「设置」页确认引擎状态为就绪；缺失的模型点「一键下载全部（N 项）」补齐。
+- 开发机若已有本机引擎（`../envs/uvr`、`../rvc/Applio`、`../models/*`），应用会自动探测并复用；也可用 `MUSIC_COVER_DATA` / `MUSIC_COVER_ENGINES_DIR` 或 `workspace/settings.json` 指定（见 `docs/INSTALL.md`、`docs/ELECTRON.md`）。
+- `scripts/dev_run_macos.sh` 为开发机便捷入口（自动以 `../envs/uvr/bin/python` 作后端）；`scripts/setup_macos.sh` 等环境安装脚本仍可用于手动/开发场景（详见 INSTALL）。
+- 不带 Node 的纯用户不需要这一步，直接用安装包即可。
 
-### 首次启动后：下载模型
+### 方式三：自己打包（macOS / Windows）
 
-首次安装默认只装引擎，**模型需在应用内下载**（完整下载约 1.5 GB，视缺失项而定）：
-
-1. 启动应用，顶部会提示「缺少模型/依赖」→ 点「去设置」。
-2. 在「设置」页核对引擎状态 → 点「一键下载全部（N 项）」→ 等待完成（可切走，别关闭应用）。
-3. 下载完成后状态变为就绪，即可开始制作。
-
-> 也可用命令行（用主程序环境，避免系统 Python 缺依赖）：
-> - macOS：`engines/app-venv/bin/python scripts/download_models.py`
-> - Windows：`engines\app-venv\Scripts\python.exe scripts\download_models.py`
-> 或在安装时加 `--with-models`（`bash scripts/setup_macos.sh --with-models` / `... setup_windows.ps1 -WithModels`）。
-
----
-
-## 第一首翻唱（6 步速览）
-
-> 每一步的截图级说明、多人/对唱玩法、参数小抄与 FAQ 见 **[docs/QUICKSTART.md](docs/QUICKSTART.md)**。
-
-1. **导入**：打开应用 → 「素材库」→ 点「选择文件并导入」（已有歌曲后为「选择文件导入」）选一首歌（`.ncm`、mp3、wav、flac 均可；也可直接拖进窗口）→ 导入成功自动设为当前项目，点卡片上的「开始分离」或左侧「分离台」。
-2. **分离**：保持默认（HQ3 + 去混响 + 降噪）→ 点「开始分离」→ 等进度完成 → 试听「伴奏」和「人声（已去混响/降噪）」。对唱/多人歌可先勾选「多人声分轨」。
-3. **训练音色（首次或想换音色时）**：没有可用音色？去「人声训练」→ 勾选 1–2 首已分离的人声素材（正式训练建议 10–30 分钟干净人声）→ 起名 → 点「一键训练」→ 完成后逐个试听保存点 → 选最满意的「设为当前」。
-4. **换音色**：去「RVC 音色」→ 选源人声（如「人声」）→ 选模型与保存点（保存点试听/生成试听在「人声训练」页模型列表；RVC 页默认选中当前保存点）→（可选）调变调等高级参数 → 点「转换为所选音色」→ 完成后试听转换轨。
-5. **混音**：去「混音台」→ 默认保留「伴奏 + 转换轨」并静音源人声（互斥，避免两个声音叠加）→ 调音量/声像，用独奏逐轨检查，点击波形跳转。
-6. **导出**：选 WAV（无损）或 MP3（体积小）→ 点「导出混音（WAV）」或「导出混音（MP3）」→ 完成后点「在 Finder 显示」（Windows 为「在文件夹中显示」）找到 `exports/mix_<时间戳>.<ext>`。
-
-已有 RVC 模型（不想训练）：把模型文件夹放进 RVC 模型目录，刷新/重开应用即可在 RVC 页选用，直接跳到第 4 步。
-
----
-
-## 多人声 / 对唱与「合唱/重叠」轨
-
-开启「多人声分轨」后，系统按时间轴判断「当前谁在唱」：
-
-- 只有 A 在唱 → 进「人声 A」轨；只有 B 在唱 → 进「人声 B」轨；
-- **A、B 同时发声** → 进「合唱/重叠」轨，A/B 轨在该段静音；
-- 所有轨时间轴对齐、长度一致；检测到的独唱段与重叠段互斥、不重复计权；没有重叠段就没有合唱轨。
-- **重叠/和声可能漏检**：未被识别的片段在各轨保持静音（不会重复计入，但可能漏掉部分重叠/和声）；各人声轨的独唱时长可能不均。这是当前实验性能力的边界，建议先试听确认。
-
-**技术边界（请先了解）**：同时发声的两个人声**无法**被完全拆成两条各自独立的干净声部（UVR 分不出人数，说话人分离只能判断「谁在唱」）。所以产品用「合唱/重叠轨」兜底：
-
-- 对唱、轮流唱、主歌各唱各的 → 分轨收益最大；
-- 副歌齐唱/和声很重 → 重叠段会进合唱轨，A/B 轨在副歌静音，这是正常行为；
-- 想把副歌也分别换成两个音色 → v0.1 做不到，需要官方分轨/多轨素材或专业后期；
-- 整首齐唱 → 建议不勾选多人声，直接按单人声处理（整首换一个音色）；
-- 合唱轨可以保留原声不转换，也可以整体转换成一个音色（整段重叠人声变成同一个声音）。
-
-更多限制（分离残留、音质、训练素材、时长/性能、不支持的格式）见 **[docs/PRODUCT.md 第 7 节](docs/PRODUCT.md#7-限制与边界技术事实--产品方案)**。
-
----
-
-## 放入已有的 RVC 模型
-
-v0.1 不提供应用内「导入模型」弹窗；把模型文件夹放进 **RVC 模型目录** 后，刷新/重开应用即可自动扫描出现（`test01` 这类已有模型也一样）。
-
-```
-<RVC 模型目录>/                     # 默认 workspace/models/rvc/（设置页可查看路径）
-└── 模型名/                         # 目录名 = 模型名（如 张三、test01）
-    ├── 张三_20e_123s.pth           # 推理保存点：<名字>_<轮>e_<步>s.pth（必需）
-    ├── 张三_10e_61s.pth            # 其他保存点（可选，多个）
-    ├── 张三.index                  # 检索索引（可选，配合「索引相似度」）
-    ├── model_info.json             # 可选
-    └── previews/                   # 试听（可选；没有可在应用内点「生成试听」）
+```bash
+npm run dist:mac       # macOS arm64：build:web → electron-builder zip → make_dmg.sh(hdiutil) → release/…-arm64.dmg + …-arm64.zip
+npm run dist:mac:zip   # 只出 app + zip（不产 dmg）
+npm run dist:mac:all   # arm64 + x64（x64 未验证）
+npm run dist:win       # Windows x64：release/…-x64-setup.exe + …-x64-win.zip（需在 Windows/CI 构建）
+npm run make:dmg       # 仅把已有 release/mac-arm64/*.app 打成 dmg（hdiutil，约 10 秒）
+npm run dist:mac:dir   # 只出未打包 .app（调试用）
 ```
 
-扫描规则（要点）：
+- 产物输出到 `release/`（不提交仓库）；`build/icon.*` 为图标资源（由 `npm run build:icons` 从 `build/icon.svg` 生成）。**DMG 说明**：electron-builder 原生 dmg 目标在受限网络下会卡在下载 `dmgbuild`，故 `dist:mac` 改为「electron-builder 出 `.app`+zip → `scripts/make_dmg.sh`（`hdiutil`）出 dmg」；`dist:mac:eb-dmg` 保留原生 dmg 作为可选；CI 同样走 zip + `make_dmg.sh`。
+- `.github/workflows/build.yml` 提供 macOS + Windows 的 CI 构建与 artifacts 上传（Windows 首次跑通待确认）。
+- 打包版**不包含** Python 引擎与模型（不打包 `engines/`、`workspace/`、`models/`），首次使用需联网安装运行环境与下载模型。
 
-- 只列出 `<名字>_<轮>e_<步>s.pth`（兼容 `*_e_*s.pth`）这类**可推理保存点**；
-- `G_*.pth` / `D_*.pth` 是训练断点，**不会被列出**，也不能用于推理；
-- 每个保存点按轮次排序展示为「第 N 轮 · step M」；有 `.index` 时支持索引相似度；
-- 模型目录可在「设置」页查看/打开；外部放入的模型在界面显示「外部导入」，训练产出的显示「自训练」。
+### 首次启动后：安装运行环境 + 下载模型
 
-> 模型必须与 Applio 的推理格式兼容（RVC v2 常见 40k 模型）。不同来源模型命名/索引可能有差异，建议先到「人声训练」页为保存点生成试听确认可用后，再整首转换。
+首次启动（尤其安装包/新电脑）需要两步，界面会分别引导：
+
+1. **安装运行环境**：首页/设置显示「运行环境尚未安装」→ 点「安装/修复运行环境」（`run_setup`）。应用会在后台把 Python 依赖、UVR、Applio 安装到引擎目录（约 **10–40 分钟**，视网络；日志在 `userData/logs/setup.log`）。完成后会自动重新探测并连接后端（无需手敲命令；若未刷新可点「刷新/重新检测」或重启应用）。**运行中不要关闭应用**。
+2. **下载模型**：运行环境就绪后，到「设置」→「缺失依赖（N 项）」→ 点「一键下载全部（N 项）」（UVR 五类 + RVC 预训练 + 多人声离线模型，完整约 **1.5 GB**）。完成后引擎胶囊变绿、全部就绪。
+3. 之后即可离线使用（模型下载完成后）。若安装失败/网络受限：查看日志尾部与 `docs/INSTALL.md` 的代理/镜像/手动安装章节；可重试或手动执行安装脚本。
 
 ---
+
+## 第一首翻唱（7 步速览）
+
+> 详细图文步骤、工具页玩法、参数小抄与 25+ FAQ 见 **[docs/QUICKSTART.md](docs/QUICKSTART.md)**。
+
+1. **新建项目**：首页/项目列表点「新建项目」（或顶栏按钮）→ **上传原唱**（`.ncm`/mp3/wav/flac 等；可拖拽或选择文件）→ 可改项目名、展开分离选项；保持「创建后自动开始分离」→ 点「创建项目」。
+2. **项目详情 · 分离**：自动跳到项目详情并显示分离进度 → 完成后试听「伴奏」与「人声（已去混响/降噪）」；对唱/多人歌可在分离前勾选「多人声分轨」。
+3. **项目详情 · 音色**：没有可用模型？点「去人声训练」→ 在「人声训练」上传/使用项目人声素材训练（建议 10–30 分钟干净人声）→ 逐个试听保存点 → 设为当前 → 回项目音色阶段；已有模型则直接选模型/保存点（可试听）→ 点「转换为所选音色」。
+4. （可选）**高级参数**：变调（男→女 +12 / 女→男 -12 起步）、索引相似度、清辅音保护、F0（rmvpe/fcpe）；默认即可用。
+5. **项目详情 · 混音**：默认保留「伴奏 + 转换轨」并静音源人声（互斥提示）→ 调音量/声像，用独奏逐轨检查，点击波形跳转。
+6. **导出**：选 WAV（无损）或 MP3（体积小）→ 点「导出混音（WAV/MP3）」→ 完成后点「在 Finder 显示」（Windows 为资源管理器）拿到 `projects/<项目>/exports/mix_<时间戳>.<ext>`。
+7. **（可选）清理**：不需要的项目在项目列表删除（原曲/结果/导出一并删）；临时工具结果在设置页「清理临时工具项目」清理。
+
+> 只想临时用一下？直接去侧边栏「工具」：分离台（不建项目临时分离）、音色转换（上传一段人声直接转换）、人声训练（多文件训练音色）、混音台（添加多段音频混音导出）。工具页结果不会进入项目列表，详见下文与 QUICKSTART。
+
+---
+
+## 页面与流程
+
+### 顶栏工具栏（全应用固定）
+
+- 左：macOS 红绿灯留白（约 78px，`hiddenInset`） / Windows·Linux 品牌图标；品牌图标 + **MusicCover Studio**（点击回首页）。
+- 中左：**面包屑**——首页 `工作区 / 首页`、项目列表 `工作区 / 项目`、新建项目 `项目 / 新建项目`、项目详情 `项目 / <歌名> / <阶段>`、工具 `工具 / <名称>`、设置 `设置`。
+- 右：**新建项目**（首页/项目列表）、**任务中心**（运行中角标 + 浮层：最近任务/进度/阶段/日志）、**引擎状态胶囊**（全部就绪 / 缺依赖 / 未就绪 → 去设置）、Windows/Linux 的**最小化 / 最大化·还原 / 关闭**（macOS 用系统红绿灯）。
+- 顶栏空白处可拖动窗口；按钮/胶囊/面包屑等可点击；任务运行中顶部可见进度。
+
+### 项目详情 · 三阶段
+
+- **分离**：模型（MDX HQ3 推荐 / Kim Vocal 2 / HP-Karaoke）、去混响、降噪、多人声分轨；进度/阶段/日志；结果卡片（波形/试听/删除）；重新分离需确认（清空旧结果含转换版本）；中间文件自动清理。多人声：对唱/多人→人声 A/B + 合唱/重叠；单人/缺模型自动降级；同时发声的合唱无法拆成两条独立声部（见「合唱/重叠轨」）。
+- **音色**：源人声（人声/人声 A/B/合唱，可多选）→ 模型/保存点（试听/生成试听/设为当前）→ 高级参数 → 转换；同一源+同一模型只保留最新结果（替换），不同模型可并存；无模型空状态引导去「人声训练」；缺引擎/预训练引导设置。
+- **混音**：Logic 通道条——自动载入全部音轨（每轨：轨道名/色点、M/S、声像、竖直推子+电平条、波形、试听/移除/重置）+ Master 输出通道条 + transport bar；有转换轨时默认保留最新转换轨 + 静音源人声（互斥）；导出 WAV/MP3 到项目 `exports/`；导出结果卡可「在 Finder 显示」。
+
+### 四个独立工具
+
+| 工具 | 做什么 | 结果去哪 |
+|---|---|---|
+| **分离台** | 临时分离一首歌（选项同分离）；可重跑/清空；最近临时结果 | 临时项目（`ephemeral`，**不进项目列表**）+ 结果可试听/在 Finder 显示；设置可清理 |
+| **音色转换** | 上传一段人声 + 选模型/保存点（可试听/生成/设为当前）→ 转换为新文件 | `workspace/tools/convert/convert_<时间戳>_<model_slug>.wav`（44.1k 单声道；中文模型名用 `m<hash6>`）；可试听/在 Finder 显示；不建项目 |
+| **人声训练** | 多文件上传（或从项目预载）→ 一键训练 → 保存点试听/设为当前/删除模型 | 模型进入全局模型列表（项目音色阶段/音色转换可用；持久）；训练集在 `workspace/datasets/<模型名>/` |
+| **混音台** | 添加多段音频 → 实时调音 → 导出 | `workspace/exports/mix_<时间戳>.wav/.mp3`；不写项目 |
+
+**工具页临时会话规则**：不显示/不影响项目；工具页列表与参数会记住（切页/重启回来可继续，若临时文件仍在）；分离台临时项目不进项目列表/首页统计；训练模型是持久资产（不随临时清理删除）；设置页可「清理临时工具项目」/清理缓存；输出文件保留至手动删除或按实现清理（文档/页面会说明）。
+
+### 运行环境与首启引导
+
+- 应用启动时检测本机 Python/引擎；**找不到 Python 也能打开窗口**：首页/设置显示「运行环境尚未安装」+ 安装按钮/命令/文档链接；顶部胶囊显示未就绪；分离/转换/训练等不可用时给出原因与下一步。
+- 设置页「运行环境」显示 Python/UVR/RVC/多人声/FFmpeg 状态、`runtime_info`（Python 路径/app_dir/data_dir/engines_dir）；「安装/修复运行环境」→ 后台安装（进度/日志尾部/状态 idle|running|done|error）；完成后自动重新探测/惰性重连；失败可重试/按 INSTALL 手动。
+- 模型缺失（运行环境已装但模型未下）：顶部横幅/胶囊「缺依赖 / N 项待下载」→ 设置「缺失依赖（N 项）」→「一键下载全部（N 项）」；下载完成自动重检。
+- **安装运行环境 ≠ 下载模型**：先装引擎环境，再下载模型，两步都完成才可分离/转换/训练。
+
+---
+
+## 导入自己的 RVC 模型（v0.2 新增）
+
+不需要手动翻目录：应用内提供**「导入模型」**，三个入口都能用——**人声训练 → 模型列表**、**工具·音色转换**、**项目详情 → 音色阶段**。
+
+**导入流程**
+
+1. 在任一入口点「导入模型」→ 弹出导入对话框。
+2. 填写 **模型名**（可选；留空默认取第一个 `.pth` 文件名，自动去掉常见 `_e_...s` 后缀）。
+3. 选择 **`.pth`**（必选，可多选；同一模型的多个保存点可一次导入）。
+4. 选择 **`.index`**（可选；与模型配套的检索索引，影响「索引相似度」）。
+5. 选择 **参考音频**（可选；一段干净人声；**选了会在导入任务里自动给每个保存点生成 12 秒试听**——属重任务，与训练/转换串行；不选则导入不推理、无试听，之后可用「生成试听」+ 当前人声/项目人声生成）。
+6. 提交 → 成功后模型立即出现在模型库/下拉（来源显示「导入模型」），并设为当前；之后可逐个试听保存点、设为当前、用于转换。
+7. 不需要的导入模型可在模型列表删除（确认后删模型目录；不删训练集/项目转换轨/工具输出）。
+
+**文件要求**
+
+- **`.pth`**：RVC 推理用模型权重，通常 50MB+；需与 Applio 推理格式兼容（常见 RVC v2 40k）。训练断点 `G_*.pth`/`D_*.pth` 不是推理模型，不能导入/不会被列出；损坏/截断/非 RVC 的 `.pth` 会被拒绝并提示「不是有效的 RVC 模型」。
+- **`.index`**（可选）：与模型配套的检索索引；保留原文件名；没有索引模型也能用，只是「索引相似度」不起作用。
+- **参考音频**（可选）：任意干净人声（建议 12 秒以上、无伴奏/少混响），用于生成保存点试听；不是模型的一部分，不会改变模型推理效果。
+- **多保存点**：一次导入多个 `.pth` 时，每个 `.pth` 成为一个保存点（`*_e_*s.pth` 显示「第 N 轮 · step M」，其他按文件名主干显示）；同名文件自动加后缀不覆盖。
+- **同名规则**：**不允许覆盖已有模型**——若模型名已存在（自训练或已导入），会提示「模型已存在」，请改个名字或先删除旧模型。
+- **文件暂存**：选择文件后 Electron 会把它们复制到工作目录 `uploads/picked_<id>/` 再导入（后端只接受工作目录内路径）；大文件请等待选择/复制完成。
+- **兼容手动放置**：仍可把模型文件夹手动放进 RVC 模型目录（见下）后刷新/重开应用扫描；但**推荐用应用内导入**。
+
+**版权与授权（重要）**：只能导入**你自己训练的模型**或**已获明确授权**的 RVC 模型；不要导入来源不明或他人未授权的音色模型。导入与使用须遵守 [版权与合规](#版权与合规请务必阅读) 与 Applio 使用条款；因模型来源/授权问题产生的后果由使用者承担。
+
+**手动放入模型目录（备选/进阶）**
+
+- 模型目录：默认 `<workspace>/models/rvc/`（dev：`repo/workspace/models/rvc`；安装包：`~/Library/Application Support/MusicCover Studio/workspace/models/rvc` 或 `%APPDATA%\MusicCover Studio\workspace\models\rvc`；以「设置」页显示/配置的目录为准）。
+- 目录结构：
+
+```
+<RVC 模型目录>/
+└── 模型名/                      # 目录名 = 模型名
+    ├── 模型名_20e_123s.pth      # 推理保存点：<名字>_<轮>e_<步>s.pth（必需）
+    ├── 模型名_10e_61s.pth       # 其他保存点（可选）
+    ├── 模型名.index             # 检索索引（可选）
+    ├── model_info.json          # 可选
+    └── previews/                # 试听（可选；没有可在应用内「生成试听」）
+```
+
+- 扫描规则：列出 `*_e_*s.pth` 与导入模型里的推理 `.pth`；`G_*.pth`/`D_*.pth` 不列出；按轮次/文件名排序；有 `.index` 支持索引相似度；设置页可查看/打开目录。通过「导入模型」或手动放入的模型，来源显示「导入模型」。
 
 ## 文件保存在哪里
 
-所有数据都在本机工作目录（默认仓库下 `workspace/`，设置页可查看路径并一键打开）：
+- **安装包版**：`<userData>/workspace/`、`<userData>/engines/`、`<userData>/logs/`。macOS userData = `~/Library/Application Support/MusicCover Studio/`；Windows = `%APPDATA%\MusicCover Studio\`（以设置页/`docs/ELECTRON.md` 为准）。
+- **源码/dev**：默认 `repo/workspace/`、`repo/engines/`（可用 `MUSIC_COVER_DATA`、`MUSIC_COVER_ENGINES_DIR` 覆盖；本机已有引擎可自动探测）。
 
 ```
-workspace/
-├── projects/<项目>/
-│   ├── project.json          # 项目信息、分离选项、音轨列表
-│   ├── original/             # 原曲（.ncm 解密后的音频）
-│   ├── stems/                # 最终音轨：伴奏/人声/说话人/合唱/转换（只留最终成品）
-│   └── exports/              # 本项目的导出：mix_<时间戳>.wav / .mp3
-├── models/
-│   ├── rvc/<模型名>/         # RVC 模型、保存点、试听
-│   ├── uvr/                  # UVR 分离模型（可能位于设置指定的其他目录）
-│   └── diarization/          # 多人声离线模型
-├── datasets/<模型名>/         # 训练集（按模型名保留，可手动删除；失败但保留保存点时也会保留）
-├── logs/                     # 日志
-└── settings.json             # 路径与设置
+<userData 或 repo>/
+├── workspace/
+│   ├── projects/<项目>/       # 原曲、stems、转换轨、项目导出（exports/）、project.json
+│   │                          # 临时工具项目（ephemeral）也在此，但不进项目列表
+│   ├── tools/convert/         # 工具·音色转换输出
+│   ├── exports/               # 工具·混音台导出
+│   ├── models/{uvr,rvc,diarization}/  # 模型（RVC 预训练在 engines/Applio/rvc/models）
+│   ├── datasets/<模型名>/     # 训练集（可手动清理）
+│   ├── cache/audio/           # 预览缓存（可清理）
+│   ├── uploads/               # 上传/暂存文件
+│   ├── logs/                  # 训练/任务日志
+│   └── settings.json
+├── engines/                   # 运行环境：app-venv / uvr-venv / Applio
+└── logs/                      # setup.log（运行环境安装）、python.log（后端 stderr）
 ```
 
-- 分离完成后，中间文件（UVR 原始输出、去混响/降噪中间文件、临时 wav 等）会自动清理，`stems/` 只保留最终音轨。
-- 导出文件默认在**当前项目**的 `exports/` 下，命名为 `mix_<时间戳>.<扩展名>`；每次导出生成新文件，不覆盖旧文件。
-- 删除项目会删除该项目目录（原曲 + 音轨 + 转换轨 + 项目导出），**不可恢复**；删除模型会删除模型目录（保存点 + 试听），项目里已转换的音轨不受影响；训练集 `datasets/<模型名>/` 需手动清理。
-- 训练失败时若已生成保存点，会保留保存点/索引/试听/训练集，模型标记为未完成（可继续用于试听与转换）；同名重试会覆盖该未完成模型，已完成模型不允许同名覆盖。训练集与模型目录会占用磁盘，建议定期清理不用的模型与训练集。
-- 卸载/重置：删除应用目录与工作目录即可（工作目录若通过 `MUSIC_COVER_DATA` 改过，请删除对应目录）。
+- 分离/训练中间产物自动清理；`stems/` 只保留最终音轨；训练模型目录只保留 pth/index/试听/reference/配置（中间产物与 G_/D_ 清理）；训练集保留可手动清理。
+- **导入模型**存放到 `workspace/models/rvc/<模型名>/`（pth/index/reference.wav/previews）；与手动放入的模型共用模型库；删除模型不删训练集/项目转换轨/工具输出。
+- **项目导出**：`projects/<项目>/exports/mix_<时间戳>.<ext>`；**工具导出**：`workspace/exports/mix_<时间戳>.<ext>`。
+- 删除项目删项目目录（不删模型/训练集/工具输出）；删除模型删模型目录（不删训练集/项目转换轨/工具输出）；设置页可清理临时工具项目/缓存。
+- 卸载：删除应用 + `<userData>`（Windows 安装器默认卸载不删 userData，需手动清理）；保留模型可备份 `workspace/models/rvc`。
 
 ---
 
 ## 常见问题（精选）
 
-> 完整排查步骤见 [docs/QUICKSTART.md](docs/QUICKSTART.md) 与 [docs/INSTALL.md](docs/INSTALL.md)。
+> 完整排查见 [docs/QUICKSTART.md](docs/QUICKSTART.md) 与 [docs/INSTALL.md](docs/INSTALL.md)。
 
-- **`.ncm` 导入失败？** 可能是文件损坏或加密版本暂不兼容。重新下载文件，或在网易云客户端另存为标准格式（mp3/flac）再导入；详情见 QUICKSTART。
-- **设置页显示缺模型 / 分离按钮被拦？** 去「设置」→「缺失依赖」→「一键下载全部（N 项）」；下载受网络影响，失败可重试或按 INSTALL 手动下载。
-- **内存不足 / 训练失败？** 降低 batch（4 → 2 → 1）、减少训练素材或轮数；关闭其他任务与占用内存的程序；一次只跑一个重任务。
-- **训练很久 / 效果不像？** 训练耗时取决于轮数、素材长度与硬件（M4 实测：90s 素材 10 轮约 3′25″，每轮约 16s；60 轮会相应更久，素材越长越慢）；素材建议 10–30 分钟干净人声（无伴奏、无混响、单人），先用少量轮数快速试训，再按需加轮数。每个保存点试听只有 12 秒，最终以整首转换试听为准。
-- **转换出来有电音/破音？** 降低变调幅度（±12 以内逐步试），把索引相似度降到 0.5 左右，清辅音保护调到 0.4 附近；也检查源人声是否干净。
-- **多人声没分开 / 只有一个人声轨？** 可能只检测到 1 位歌手（或模型未安装已降级），也可能整首齐唱/和声太重；确认素材是「轮流/对唱」型，并检查设置页多人声模型是否就绪。详见上文章节。
-- **导出 MP3 失败？** 需要 ffmpeg；先导出 WAV，或按 INSTALL 安装 ffmpeg 后在设置页填好路径。
-- **找不到导出的文件？** 导出完成后点「在 Finder 显示」（Windows 为「在文件夹中显示」）；或打开「设置 → 打开工作目录」→ `projects/<项目>/exports/`。
-- **为什么转换轨（单声道）在混音里比原 wav 小约 3 dB？** 转换轨/说话人轨/合唱轨是单声道，预览与导出都按等功率上混为立体声（每声道 -3 dB）；两者一致，不是导出丢音。觉得人声偏小可把该轨音量调高约 +3 dB。
-- **为什么我点了「设为当前」没反应？** 训练/转换任务还在收尾时按钮会被保护性禁用或提示等待；等任务彻底完成（试听生成完毕）再切换即可。
-- **可以同时做训练和转换吗？** 不建议。分离/转换/训练/试听生成默认全局串行（同时只跑一个，其余排队）；同一项目同时只允许一个任务（会提示等待）。请一次只跑一个重任务；训练期间不要同时分离/转换，也不要同时开多个应用/脚本并行做 RVC 训练或推理（Apple Silicon 的 MPS 并发可能卡死或极慢）。
-- **应用打不开 / 窗口白屏？** 按 `docs/INSTALL.md` 检查 Python 环境、`web/dist` 是否完整、`ffmpeg`/引擎路径；用 `scripts/start_macos.command` 启动时终端会保留日志。
-- **提示「已在运行」/ 打不开第二个窗口？** 同一工作目录同时只允许一个实例；请切回已打开的窗口，或关闭旧实例后再启动（同一时间只开一个应用）。
-- **训练失败后模型还在吗？** 若失败前已生成保存点，会保留（模型数据标记为未完成；当前模型列表暂未显示「未完成」徽标，见 PRODUCT §9 PM-10），可继续试听/转换；同名重试会覆盖该未完成模型；训练集可在 `workspace/datasets/<模型名>/` 手动清理。
-- **数据会被上传吗？** 不会。所有处理在本机完成；只有下载模型/依赖时才会联网。
+- **首次打开提示「无法验证开发者」/ SmartScreen？** 当前构建未签名：macOS 在「应用程序」右键应用 →「打开」→ 再点「打开」（或系统设置 → 隐私与安全性 → 仍要打开；也可 `xattr -dr com.apple.quarantine "/Applications/MusicCover Studio.app"`）；Windows 选「更多信息 → 仍要运行」。
+- **首页显示「运行环境尚未安装」/ Python 未找到？** 到「设置」→「运行环境」→ 点「安装/修复运行环境」（约 10–40 分钟，保持应用开启、不要关窗）；完成后会自动重连；仍不行看 `userData/logs/setup.log` 与 INSTALL。安装运行环境后还需下载模型。
+- **分离/转换按钮不可用 / 缺依赖？** 设置页「缺失依赖（N 项）」→「一键下载全部（N 项）」；下载完成后自动就绪。
+- **重复双击应用没反应？** 默认单实例：第二次启动会聚焦已有窗口，不会开第二个；请切到已打开窗口。
+- **界面字太小/发虚，或想放大界面？** 界面为 Logic Pro 风格：系统字体、正文 12.5–13.5px、最小 11px；为保持清晰，应用固定 **100% 缩放**，`Cmd/Ctrl + +/-/0` 不生效（避免 Electron 缩放导致发虚），请把系统「显示缩放」设为 100% 使用；1280×800 下布局可用且无横向滚动。
+- **运行任务时关闭应用会怎样？** 会直接退出应用并终止引擎子进程、中断运行中的任务（**当前无关闭确认弹窗**）；已完成的结果/保存点保留，训练/分离/转换需重新开始；请等任务完成再关闭。
+- **可以同时训练和转换吗？** 不建议。应用内重任务默认串行（同时只跑一个，其余排队）；同一项目/同源任务有互斥提示；训练期间不要同时分离/转换，也不要在 Apple Silicon 上并行多个 RVC 进程/多开实例（MPS 并发可能卡死）。
+- **工具页提示「路径无效」/ 选择文件后不能用？** 工具页（音色转换/训练/混音）只接受应用工作目录内的文件：选择文件后 Electron 会暂存到工作目录（`uploads/`），拖拽经上传；若你手动改动了工作目录/文件被移走，请重新选择/添加。
+- **工具页的结果会出现在项目列表吗？** 不会。分离台用临时项目（不进入项目/统计）；音色转换输出独立 wav；混音导出在 `workspace/exports/`；模型（训练产出）会出现在模型列表并可被项目/工具使用。临时项目可在工具页清空或设置页「清理临时工具项目」。
+- **训练很久 / 效果不像？** 取决于轮数/素材/硬件（M4：90s 素材 10 轮约 3′25″，每轮约 16s）；建议 10–30 分钟干净人声；先小轮数试训再增加。12 秒试听只用于比较，以整首转换试听为准。
+- **训练失败/模型还在吗？** 若失败前已生成保存点，会保留（模型标记未完成；当前列表可能未显示徽标，见 PRODUCT §9）；同名重试会覆盖未完成模型；训练集在 `workspace/datasets/<模型名>/` 可手动清理。
+- **怎么导入自己的 RVC 模型？** 人声训练模型列表 / 音色转换 / 项目音色阶段 →「导入模型」→ 选 `.pth`（可多个）+ 可选 `.index` + 可选参考音频 → 导入后即可试听保存点、设为当前、用于转换。同名模型不能覆盖（先删或改名）；损坏/非 RVC/`G_*`/`D_*` 会被拒绝。只能导入自己训练或已获授权的模型。
+- **导入模型提示「模型已存在」/「不是有效的 RVC 模型」？** 前者改个模型名或先删除同名模型；后者确认 `.pth` 是完整的 RVC 推理模型（通常 50MB+，非训练断点/非截断文件、非其他框架格式），换文件重试。
+- **转换出来有电音/破音？** 变调幅度小一点（±12 内逐步试）、索引相似度降到 0.5 左右、清辅音保护调 0.4 附近；检查源人声是否干净。
+- **多人声没分开 / 只有一个人声轨？** 可能只检测到 1 位歌手、模型未就绪（已降级）或整首齐唱；重叠/和声可能漏检（实验性能力）。详见下文。
+- **为什么转换轨（单声道）在混音里比原 wav 小约 3 dB？** 转换轨/说话人/合唱轨是单声道，预览与导出都按等功率上混为立体声（每声道 -3 dB）；两者一致。觉得人声偏小可调高约 +3 dB。
+- **导出 MP3 失败？** 需要 FFmpeg；先导 WAV，或按 INSTALL 安装 ffmpeg 并在设置里确认路径。
+- **找不到导出文件？** 项目导出在 `projects/<项目>/exports/`（混音结果卡点「在 Finder 显示」）；工具混音在 `workspace/exports/`；工具转换在 `workspace/tools/convert/`；或「设置 → 打开工作目录」。
+- **数据会被上传吗？** 不会。所有处理在本机完成；只有安装运行环境/下载模型/点击文档链接时联网。
+
+---
+
+## 多人声 / 对唱与「合唱/重叠」轨
+
+开启「多人声分轨」（项目详情·分离 或 工具·分离台）后，系统按时间轴判断「当前谁在唱」：
+
+- 只有 A 在唱 → 「人声 A」；只有 B 在唱 → 「人声 B」；**A、B 同时发声** → 「合唱/重叠」（A/B 该段静音）；
+- 各轨时间轴对齐、长度一致；检测到的独唱段与重叠段互斥、不重复计权；没有重叠段就没有合唱轨；
+- **重叠/和声可能漏检**：未识别片段在各轨保持静音（不会重复计入，但可能漏掉部分重叠/和声）；各人声轨独唱时长可能不均；
+- 缺多人声模型或只检测到 1 人 → 自动退回单人声并提示。
+
+**技术边界**：同时发声的两个人声**无法**拆成两条各自独立的干净声部（UVR 分不出人数，说话人分离只能判断「谁在唱」）。产品用「合唱/重叠轨」兜底：合唱轨可保留原声，也可整体换成一个音色；A/B 可分别换成不同音色。
+
+- 对唱、轮流唱、主歌各唱各的 → 分轨收益最大；
+- 副歌齐唱/和声很重 → 重叠段进合唱轨、A/B 在副歌静音（正常行为）；想分别换两个音色需官方分轨/多轨素材；
+- 整首齐唱 → 建议不勾选多人声，按单人声处理；
+- 说唱快嘴/和声多可能误判；真实对唱质量本机缺素材未验证（合成双人实测 100s：2 speakers + 合唱；30s 重叠检出 9.47s；详见 PRODUCT §8.1）。
 
 ---
 
@@ -267,10 +328,10 @@ workspace/
 - **只处理你合法拥有或已获授权的音频**：自己购买/下载的歌曲、自己录制的素材、已获授权的内容。`.ncm` 解密仅用于你在平台**合法获得**的本地文件，方便个人制作翻唱；不得用于绕过付费/DRM、批量抓取、传播解密文件或商业分发。
 - **AI 音色（RVC/训练）**：只能使用**本人声音或已获明确授权的声音**；严禁用于冒充他人、诈骗、诽谤、骚扰、色情低俗、虚假信息、政治敏感等违法违规用途；遵守《民法典》声音权、《生成式人工智能服务管理暂行办法》《互联网信息服务深度合成管理规定》等适用法规。
 - **翻唱发布**：词曲/录音/表演者权利归权利人所有；公开发布（尤其商业用途）前请确认已获授权或符合平台授权机制；建议显著标注「AI 翻唱 / 音色转换」并遵守平台规则。
-- **开源组件**：Applio（MIT，另需遵守其 `TERMS_OF_USE.md`）、audio-separator（MIT）、sherpa-onnx（Apache-2.0）、ncmdump（MIT）、pywebview（BSD-3-Clause）、Vue（MIT）、FFmpeg（按所安装构建的许可）等；本项目不包含歌曲、音色模型或受版权保护的素材。
+- **开源组件**：Applio（MIT，另需遵守其 `TERMS_OF_USE.md`）、audio-separator（MIT）、sherpa-onnx（Apache-2.0）、ncmdump（MIT）、Electron（MIT）、Vue（MIT）、FFmpeg（按所安装构建的许可）等；本项目不包含歌曲、音色模型或受版权保护的素材。
 - **免责声明**：本软件按「现状」提供，不保证分离/转换/训练效果满足特定用途；因用户违规或不当使用造成的后果由用户自行承担；文档与应用内提示不构成法律意见。
 
-> 应用内同样会在导入区、训练页、设置 → 关于与合规展示上述提示。
+> 应用内同样会在新建项目/工具页/训练页/设置 → 关于与合规展示上述提示。
 
 ---
 
@@ -278,21 +339,27 @@ workspace/
 
 **产品边界（设计如此，不是故障）**
 
-- 同时发声的合唱不能拆成两人各自独立声部 → 用「合唱/重叠」轨方案（见上文）。
-- 只改音色，不改歌词/语言/旋律/节奏/口音；不做自动修音准、作曲作词、MV、多轨录音、专业效果器（EQ/压缩/混响/母带）、多轨剪辑与淡入淡出。
-- 训练不是零样本：需要素材，且效果取决于素材质量；不支持断点续训/训练中途改参数；v1 训练固定 40k 采样率，音高提取仅支持 `rmvpe` / `fcpe`（32k/48k、`swift`/`crepe` 训练列入后续规划）；训练失败会保留已生成保存点（模型标记未完成），同名重试覆盖未完成模型；训练集保留在 `workspace/datasets/<模型名>/` 需手动清理。
-- 混音电平约定：转换轨/说话人轨/合唱轨为单声道，预览与导出都按等功率上混为立体声（每声道 -3 dB）；「0 dB」指上混后的电平，觉得转换人声偏小可把该轨音量加约 3 dB。
-- 同时只能运行一个应用实例（同一工作目录）；重复启动会提示「已在运行」并退出。桌面窗口加载内嵌页面时会在本机回环地址（`127.0.0.1:42001`）起内部静态资源服务，不承载业务 API、不对外；关闭窗口即释放。
-- 不支持网络链接/流媒体链接/其他 DRM 格式/文件夹直接导入；视频文件请先提取音频。
-- 最长建议 3–5 分钟歌曲；超长音频、>8 轨、并发重任务不保证流畅。
+- 同时发声的合唱不能拆成两人各自独立声部 → 用「合唱/重叠」轨方案（重叠召回有限，实验性）。
+- 只改音色，不改歌词/语言/旋律/节奏/口音；不做自动修音准、作曲作词、MV、多轨录音、专业效果器、多轨剪辑与淡入淡出。
+- 训练不是零样本，效果取决于素材；不支持断点续训/训练中途改参数；v0.2 训练/转换采样率固定 40k，F0 仅 rmvpe/fcpe（32k/48k、swift/crepe 训练列入后续规划）；训练失败保留已生成保存点（标记未完成），同名重试覆盖；训练集保留需手动清理。
+- 混音：转换轨/说话人/合唱轨单声道按等功率上混（-3 dB，预览/导出一致）；导出为硬求和裁剪（无自动限幅，过载会削波）；不提供效果器。
+- 工具页临时会话/目录：分离台临时项目不进项目列表；转换/混音输出不写项目；清理范围见文档；输出文件默认保留至手动清理（或设置清理）。
+- 导入 RVC 模型：同名不可覆盖；仅接受工作区内文件（应用已暂存）；需与 Applio 推理格式兼容（不做模型格式转换）；`G_*`/`D_*` 断点不作推理模型；`.index` 需与模型配套；仅可导入本人训练或已获明确授权的模型。
+- 不支持网络链接/流媒体/其他 DRM/文件夹直接导入；常见视频（mp4/mkv/mov）会自动提取音轨；超长歌曲/多轨不保证流畅。
+- 界面固定 100% 缩放（不提供界面缩放/大字体模式）；最小字号 11px、1280×800 可用；视觉为 Logic Pro 风格（无渐变/毛玻璃）；若系统显示缩放非 100% 可能影响观感。
+- Electron 打包版**不内置**运行环境与模型；首次需联网安装与下载（约 10–40 分钟 + 约 1.5 GB）；安装后离线可用。
+- 单实例：重复启动只聚焦已有窗口；不同数据目录多开不推荐（MPS 并发风险）。
+- 运行任务时关闭应用会中断并清理子进程；需要重新开始（已完成产物保留）。
 
 **本轮验证范围**
 
-- ✅ macOS Apple Silicon（M4 / 16GB）实机：QA 独立测试**全部模块 PASS**（A 5/5、B 5/5、C 5/5、D 6/6、E 4/4、F 6/6、G 12/12、I 6/6；UI 52/52 检查 + 19 步驱动主流程 + 12 张截图；未见遗留 P0/P1），PM 实测补充：安装/启动、导入（含 `.ncm`）、分离（4′40″ 全曲 170.6s）、多人声（**合成双人素材**验证机制；真实对唱未验证）、RVC 转换（4′40″ 全曲 96s，test01）、小模型训练（90s 素材/10 轮 ≈ 3′25″ → 2 个保存点 + 2 个 12s 试听 + index）、保存点试听/设为当前、训练→转换→混音闭环、混音实时预览与导出（含转换轨默认互斥/导出数值核对）、重跑确认、依赖检查等——详见 [docs/QA_REPORT.md](docs/QA_REPORT.md) 与 `docs/PRODUCT.md` §9。
-- ⚠️ Windows：脚本与文档已提供，**未实机验证**（路径/CUDA/CPU/WebView2 等风险见 `docs/QA_REPORT.md` 与 `docs/INSTALL.md`）。
-- ⚠️ **真实对唱素材**的多人声/合唱分轨质量（本机无真实对唱素材，机制用合成双人素材验证；重叠段检出可能不全）、超长音频、并发重任务、全新机器从零安装等：按 QA 报告与 `docs/PRODUCT.md` 的边界说明为准。
-- ❌ Linux、Intel Mac、移动端：不支持或未验证。
-- 详细实测数据、性能与问题记录见 [docs/QA_REPORT.md](docs/QA_REPORT.md)、[docs/REVIEW.md](docs/REVIEW.md)、[docs/PRODUCT.md §9](docs/PRODUCT.md#9-问题与建议实测记录)。
+- ✅ macOS Apple Silicon（M4/16GB）实机：打包 `.app`（约 265MB）/zip（约 113MB）/dmg（约 126MB，`scripts/make_dmg.sh`+`hdiutil`，已挂载验证）已产出（frontend 最终 dist 后由 infra 重建；最终大小/哈希见 `docs/ELECTRON.md` §12）；Electron dev/打包产物、新导航/顶栏、新建项目（真实 `.ncm`/mp3）、项目详情三阶段、4 工具页、设置、运行环境/依赖引导、v0.1 核心能力回归等——详见 [docs/QA_REPORT.md](docs/QA_REPORT.md)（v0.2 主体）与 `docs/PRODUCT.md` §9.1。
+- ⚠️ **Windows**：安装包/脚本/CI/自绘窗口按钮均提供并静态审查，**未实机验证**（CI 首次跑通待确认）；CUDA/CPU、路径、杀软/安装器/窗口按钮风险见 INSTALL/QA_REPORT。
+- ⚠️ **打包版从零安装运行环境**（网络/耗时/权限/中文路径）、真实对唱素材质量、长训练/超长音频、多实例 MPS 并发、写入瞬间强杀等：按 QA 报告与 PRODUCT 边界为准，不夸大。
+- ⚠️ **Linux**：源码可运行（自绘按钮）但未验证、无安装包；**Intel Mac**：未验证；**移动端**：不支持。
+- ⚠️ 未签名构建：Gatekeeper/SmartScreen 需手动放行；正式分发建议签名/公证。
+- ⚠️ **视觉改版（Logic Pro 风格）与截图**：逻辑/功能不变，视觉按用户反馈改版（中性深灰、蓝色单强调、通道条混音台、新图标）；最终截图以 QA 重拍 + `docs/screenshots/` 为准；字体清晰度（最小 11px、固定 100% 缩放、无模糊）已纳入验收（ACCEPTANCE N12/N17–N20）。
+- 详细实测数据、性能与问题记录见 [docs/QA_REPORT.md](docs/QA_REPORT.md)、[docs/REVIEW.md](docs/REVIEW.md)、[docs/PRODUCT.md §9](docs/PRODUCT.md#9-实测记录与问题建议)。
 
 ---
 
@@ -300,13 +367,15 @@ workspace/
 
 | 文档 | 内容 | 读者 |
 |---|---|---|
-| [docs/QUICKSTART.md](docs/QUICKSTART.md) | 傻瓜式教程：从下载到出第一首翻唱（macOS/Windows、多人/对唱、FAQ） | 所有用户（先看这个） |
-| [docs/INSTALL.md](docs/INSTALL.md) | 完整安装/卸载、环境要求、代理与镜像、Windows 说明、疑难排查 | 安装遇到问题 / 进阶用户 |
-| [docs/PRODUCT.md](docs/PRODUCT.md) | 产品定位、用户故事、六页签规格、空/错状态、限制边界、版权合规、实测问题 | 用户 / 产品 / 开发 / 测试 |
-| [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) | 可勾选验收清单（原始需求 R1–R15 映射、快速回归集、未验证清单） | 测试经理 / 验收人 |
-| [docs/QA_REPORT.md](docs/QA_REPORT.md) | 独立测试结果、证据、性能实测、缺陷与未验证/风险 | 验收人 / 维护者 |
-| [docs/REVIEW.md](docs/REVIEW.md) | 开发经理架构与质量评审、问题清单与最终结论 | 维护者 |
-| [docs/CONTRACT.md](docs/CONTRACT.md) | 前后端/模块技术契约（接口、数据模型、Bridge API） | 开发者 |
+| [docs/QUICKSTART.md](docs/QUICKSTART.md) | 傻瓜式教程：安装/首启运行环境→新建项目→三阶段→工具页→FAQ | 所有用户（先看这个） |
+| [docs/INSTALL.md](docs/INSTALL.md) | Electron 安装/打包/运行环境安装/数据目录/代理镜像/Windows/排错/卸载（infra 主笔 + PM 用户视角章节） | 安装/打包/排错 |
+| [docs/ELECTRON.md](docs/ELECTRON.md) | Electron 架构、RPC 协议、路径约定、安全基线、自动化参数、已知限制 | 开发者 / 进阶 |
+| [docs/PRODUCT.md](docs/PRODUCT.md) | v0.2 产品定位、页面规格、工具临时会话、首启引导、限制边界、合规、v0.2 实测 + v0.1 历史 | 用户 / 产品 / 开发 / 测试 |
+| [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) | v0.2 可勾选验收清单（Electron/新 IA/两主线/首启/回归/风险） | 测试 / 验收 |
+| [docs/QA_REPORT.md](docs/QA_REPORT.md) | v0.2 独立测试结果、证据、性能、风险（+ v0.1 历史基线） | 验收 / 维护者 |
+| [docs/REVIEW.md](docs/REVIEW.md) | 开发经理评审：第二部分 v0.2 结论与遗留（+ v0.1 历史） | 维护者 |
+| [docs/CONTRACT_V2.md](docs/CONTRACT_V2.md) | v0.2 契约（Electron 桥、路由、新任务、打包、验收） | 开发者 |
+| [docs/CONTRACT.md](docs/CONTRACT.md) | v0.1 后端契约（任务/数据模型/Bridge；v0.2 未变更部分沿用；已归档历史） | 开发者 |
 
 ---
 
@@ -314,57 +383,54 @@ workspace/
 
 ```
 music-cover/
-├── backend/          Python 桥接与引擎编排（pywebview JS API；无自建业务 Web 后端）
-│   ├── main.py       桌面入口（pywebview 窗口）
-│   ├── bridge.py     前端可调用的 API（get_state/submit/job/audio/...）
-│   ├── config.py     路径、设置、引擎自动探测
-│   ├── store.py      项目与模型状态（JSON）、活跃项目
-│   ├── jobs.py       后台任务管理（进度/阶段/日志）
-│   ├── downloads.py  依赖检查与一键下载
-│   ├── separation.py / ncm.py / media.py / mixer.py   导入、分离、音频载荷、混音导出
-│   ├── rvc.py / training.py / diarization.py         RVC 扫描/转换/训练、多人声分轨
-├── web/              H5 前端（Vue 3 + Vite + TypeScript，构建产物 web/dist）
-├── scripts/          一键安装/启动脚本（macOS + Windows）、模型下载 CLI
-├── tests/            自动化测试（后端接口/端到端/健壮性）与测试计划
-├── docs/             产品、验收、安装、测试、评审、教程文档
-├── workspace/        运行时数据（默认，gitignore；可用 MUSIC_COVER_DATA 覆盖）
-├── engines/          安装脚本生成的本地引擎（gitignore；UVR/Applio/venv）
+├── electron/         Electron 主进程 + preload（窗口/顶栏/单实例/子进程/运行环境/安全基线；infra）
+├── backend/          Python 后端（rpc_server.py 为 v0.2 入口；bridge/separation/rvc/training/mixer…；已移除旧版 Python 窗口入口）
+├── web/              H5 前端（Vue 3 + Vite + TS；新导航/项目/工具/顶栏/设置）；web/dist 构建产物
+├── build/            应用图标源与产物（icon.svg → icon.png/icns/ico）
+├── scripts/          启动/安装/模型下载/图标脚本（Electron 启动；环境安装脚本）
+├── tests/            后端 v0.2/v0.1 回归 + Electron UI 自动化（tests/ui_electron*）
+├── docs/             产品/验收/安装/Electron/测试/评审/教程/截图
+├── release/          打包产物（dmg/zip/exe；gitignore，不提交）
+├── workspace/        运行时数据（默认 dev；gitignore；可用 MUSIC_COVER_DATA 覆盖）
+├── engines/          运行环境（dev；gitignore；打包版在 userData/engines）
+├── package.json      Electron/脚本/electron-builder 配置（v0.2.0）
+├── .github/workflows CI（macOS + Windows 构建）
 └── README.md / LICENSE
 ```
 
-- **前端**：Vue 3 + Vite + TypeScript；音频在浏览器内用 Web Audio API 解码/混音/实时预览；波形用 peaks 自绘。
-- **桥接**：pywebview `window.pywebview.api`（cocoa 下经原生 jsBridge 传递，不经 HTTP）；所有任务异步执行，前端轮询进度；不使用自建 Python Web 后端（桌面框架仅以本机回环端口加载内嵌静态页面，单实例）。
-- **引擎**：UVR 通过 audio-separator 子进程；RVC 通过 Applio（`core.py infer/train` 等）子进程；多人声通过 sherpa-onnx 离线模型；音频处理用 ffmpeg。
-- **数据**：JSON 文件 + 本地 wav/mp3（无数据库）；导出 WAV（44.1 kHz / 16-bit / 立体声）与 MP3（320 kbps）。
+- **桌面外壳**：Electron 45（Node 主进程 + preload `contextBridge`，`contextIsolation`/无 `nodeIntegration`，仅暴露白名单 `window.musicCover`）。
+- **桥接**：H5 → preload → IPC → Python 子进程 `backend/rpc_server.py`（stdio 行 JSON-RPC）；无 HTTP 服务/端口；请求并发、大 payload（音频 base64）、错误中文透传。
+- **前端**：Vue 3 + Vite + TS；hash 路由（`#/`、`#/projects`、`#/projects/new`、`#/projects/:id`、`#/tools/*`、`#/settings`）；Web Audio 实时混音；自绘顶栏与面包屑。
+- **后端**：UVR（audio-separator 子进程）、Applio（RVC 训练/推理）、sherpa-onnx（多人声离线）、ncmdump（NCM）、ffmpeg；JSON 文件 + 本地 wav/mp3（无数据库）；9 个任务：`import/separate/convert/convert_file/preview_checkpoints/train/export_mix/download_deps/import_model`。
+- **打包**：electron-builder（`release/`：mac app+zip+dmg[`make_dmg.sh`/hdiutil]；win nsis+zip；GitHub Actions）；`asar:false`；未签名构建。
 
 ### 开发与测试（贡献者）
 
 ```bash
-# 运行自动化测试（隔离工作目录，不污染用户数据；详见 tests/PLAN.md 与 docs/QA_REPORT.md）
-# 用含依赖的 Python（如 engines/app-venv 或本机已配置环境）运行；可按模块：
+# 前端构建 + 启动（见上「方式二」）
+npm run build:web && npm run electron:dev
+
+# 后端自动化测试（用含依赖的 Python；隔离工作目录；详见 tests/PLAN.md 与 docs/QA_REPORT.md）
 engines/app-venv/bin/python tests/run_all.py --only state,import,mixer,scripts
-# 完整套件（含真实 UVR/Applio/训练，耗时较长；建议单独运行，避开并发重任务）：
-engines/app-venv/bin/python tests/run_all.py
+engines/app-venv/bin/python tests/run_all.py            # 全量（真实 UVR/Applio/训练；耗时较长，勿与 RVC 任务并发）
 
-# 构建前端（已提交 web/dist；修改 web/ 后重新构建）
-cd web && bun install && bun run build
-
-# 契约与验收
-# - 接口/数据结构：docs/CONTRACT.md
-# - 验收清单：docs/ACCEPTANCE.md
-# - 测试计划：tests/PLAN.md
+# Electron UI 自动化 / 验收参数（electron/main.js）：--test-js/--test-wait/--test-timeout、--headless、--screenshot DIR、--qa（__musicCoverQA={shot,resize,info,triggerZoom}）、--window-size、--data-dir、--engines-dir、--user-data-dir、--python、--rpc-script、--no-python、--allow-multiple-instances、--print-runtime、--app-version（详见 docs/ELECTRON.md 与 tests/ui_electron*）
+# 注意：MPS 训练/转换/UVR 重任务串行；UI 驱动与训练测试不要并行
+# 打包
+npm run dist:mac
 ```
 
-> 开发机（已有本机引擎）可用 `MUSIC_COVER_DATA=<隔离目录>` + `workspace/settings.json` 指定引擎路径运行；`scripts/dev_run_macos.sh` 为开发机便捷入口（不面向普通用户）。
+- 验收：`docs/ACCEPTANCE.md`（v0.2）；契约：`docs/CONTRACT_V2.md` + `docs/CONTRACT.md`；测试计划：`tests/PLAN.md`。
+- 开发机已有引擎可用 `MUSIC_COVER_ENGINES_DIR` / `workspace/settings.json` / `scripts/dev_run_macos.sh`；`MUSIC_COVER_DATA` 可隔离数据。
 
 ---
 
 ## 致谢与许可
 
 - 本项目代码以 [MIT License](LICENSE) 开源。
-- 感谢以下开源项目与社区：**Applio**（RVC 训练/推理）、**audio-separator / Ultimate Vocal Remover** 模型生态、**sherpa-onnx**（离线说话人分离）、**ncmdump**（NCM 解密）、**pywebview**、**Vue**、**FFmpeg** 等。
+- 感谢以下开源项目与社区：**Electron**、**Vue**、**Applio**（RVC 训练/推理）、**audio-separator / Ultimate Vocal Remover** 模型生态、**sherpa-onnx**（离线说话人分离）、**ncmdump**（NCM 解密）、**FFmpeg** 等。
 - 模型与素材的版权归各自权利人所有；使用前请阅读各项目许可与使用条款（尤其 Applio 的 `TERMS_OF_USE.md`）。
 
 ---
 
-*MusicCover Studio v0.1.0 · 本地优先的 AI 翻唱工作台 · 请合法、合规、尊重版权地使用*
+*MusicCover Studio v0.2.0 · Electron 桌面版 · 本地优先的 AI 翻唱工作台 · 请合法、合规、尊重版权地使用*

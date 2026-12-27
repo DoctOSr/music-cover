@@ -47,6 +47,10 @@ export function vocalStems(project: Project | null | undefined): Stem[] {
   return (project?.stems || []).filter((s) => s.kind === 'vocals' || s.kind === 'speaker' || s.kind === 'chorus')
 }
 
+export function convertedStems(project: Project | null | undefined): Stem[] {
+  return (project?.stems || []).filter((s) => s.kind === 'converted')
+}
+
 /** All stems that can appear in the mixer. */
 export function mixableStems(project: Project | null | undefined): Stem[] {
   return (project?.stems || []).filter((s) =>
@@ -54,11 +58,59 @@ export function mixableStems(project: Project | null | undefined): Stem[] {
   )
 }
 
-/** Default selection for RVC: main vocals + speakers, chorus optional. */
+/** Default selection for RVC: main vocals + speakers (chorus optional). */
 export function defaultConvertSelection(project: Project | null | undefined): string[] {
   return vocalStems(project)
     .filter((s) => s.kind !== 'chorus')
     .map((s) => s.id)
+}
+
+export interface ProjectStageInfo {
+  key: 'imported' | 'separated' | 'converted' | 'exported'
+  label: string
+  cls: string
+  desc: string
+}
+
+/** Primary lifecycle badge for a project card. */
+export function projectStageInfo(project: Project, exported = false): ProjectStageInfo {
+  const stems = project.stems || []
+  const conv = stems.filter((s) => s.kind === 'converted').length
+  if (exported) {
+    return { key: 'exported', label: '已导出', cls: 'badge-info', desc: '已导出混音成品' }
+  }
+  if (conv > 0) {
+    return { key: 'converted', label: '已转换', cls: 'badge-accent', desc: `已生成 ${conv} 条转换轨` }
+  }
+  if (stems.length > 0 || project.state === 'separated') {
+    return { key: 'separated', label: '已分离', cls: 'badge-ok', desc: '已分离出伴奏与人声' }
+  }
+  return { key: 'imported', label: '待分离', cls: 'badge-warn', desc: '已导入，等待分离' }
+}
+
+export interface ProjectProgress {
+  imported: boolean
+  separated: boolean
+  voiced: boolean
+  mixed: boolean
+  /** Next suggested stage. */
+  nextStage: 'separate' | 'voice' | 'mixer'
+  nextLabel: string
+}
+
+/** Phase progress for the project detail header (导入 → 分离 → 音色 → 混音). */
+export function projectProgress(project: Project, exported = false): ProjectProgress {
+  const stems = project.stems || []
+  const separated = stems.length > 0
+  const voiced = stems.some((s) => s.kind === 'converted')
+  return {
+    imported: true,
+    separated,
+    voiced,
+    mixed: exported,
+    nextStage: !separated ? 'separate' : !voiced ? 'voice' : 'mixer',
+    nextLabel: !separated ? '开始分离' : !voiced ? '去转换音色' : exported ? '继续混音' : '去混音导出',
+  }
 }
 
 /* ------------------------------------------------------------------ model helpers */
@@ -86,6 +138,14 @@ export function checkpointLabel(model: Model | null | undefined, checkpointId: s
 
 export function modelHasUsableCheckpoint(model: Model | null | undefined): boolean {
   return !!model && Array.isArray(model.checkpoints) && model.checkpoints.length > 0
+}
+
+export function usableModels(state: AppState | null | undefined): Model[] {
+  return (state?.models || []).filter((m) => modelHasUsableCheckpoint(m))
+}
+
+export function incompleteModels(state: AppState | null | undefined): Model[] {
+  return (state?.models || []).filter((m) => !modelHasUsableCheckpoint(m))
 }
 
 /* ------------------------------------------------------------------ engine / deps readiness */
@@ -313,7 +373,7 @@ export function engineIssues(state: AppState | null | undefined): EngineIssue[] 
   return out
 }
 
-/** Running/queued jobs according to `recent_jobs` (used to guard destructive actions). */
+/** Running/queued jobs according to `recent_jobs` / job center snapshot. */
 export function globalRunningJobs(state: AppState | null | undefined) {
   return (state?.recent_jobs || []).filter((j) => j.status === 'queued' || j.status === 'running')
 }
@@ -326,9 +386,10 @@ export function missingDepTotalMB(deps: DepItem[] | null | undefined): number {
 
 export function taskLabel(task: string): string {
   const map: Record<string, string> = {
-    import: '导入歌曲',
+    import: '导入音频',
     separate: '分离人声',
     convert: '音色转换',
+    convert_file: '音色转换',
     train: '训练音色',
     preview_checkpoints: '生成试听',
     export_mix: '导出混音',
@@ -354,4 +415,8 @@ export function jobStatusLabel(status: string): string {
 
 export function projectDisplayName(project: Project): string {
   return project.name || project.source?.filename || project.id
+}
+
+export function projectVocalStemCount(project: Project): number {
+  return vocalStems(project).length
 }

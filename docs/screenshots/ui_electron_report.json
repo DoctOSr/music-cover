@@ -1,0 +1,244 @@
+{
+  "at": "2026-12-27 21:16:38",
+  "modes": {
+    "flow": {
+      "rc": 0,
+      "elapsed_s": 40.17,
+      "result": {
+        "error": "TypeError: Cannot read properties of undefined (reading 'find')\n    at <anonymous>:276:53",
+        "checks": [
+          [
+            "app ready (fresh workspace)",
+            true,
+            ""
+          ],
+          [
+            "flow: initial window 1440x920 @ zoom 1",
+            true,
+            "{\"innerW\":1440,\"innerH\":920,\"outerW\":1440,\"outerH\":920,\"dpr\":1,\"visualScale\":1,\"qaInfo\":{\"zoomFactor\":1,\"window\":{\"width\":1440,\"height\":920,\"x\":0,\"y\":-64},\"content\":{\"width\":1440,\"height\":920},\"maximized\":false,\"fullScreen\":false,\"displayScaleFactor\":1,\"zoomBlockedCount\":0,\"lastZoomInput\":\"\",\"dpr\":1,\"inner\":{\"width\":1440,\"height\":920},\"outer\":{\"width\":1440,\"height\":920},\"visualScale\":1}}"
+          ],
+          [
+            "fresh workspace: 0 projects, test01 model, deps empty",
+            true,
+            "{\"projects\":0,\"models\":[\"test01\"],\"deps\":[]}"
+          ],
+          [
+            "new-project navigated",
+            true,
+            ""
+          ],
+          [
+            "new-project: original song dropped (upload)",
+            true,
+            ""
+          ],
+          [
+            "new-project: picked state shows selected original",
+            true,
+            "返回项目列表 PROJECT · 新建 新建项目 上传原唱（必填），可选填项目名称与默认分离选项。创建后自动进入项目页，按「分离 → 音色 → 混音」一步步完成翻唱。 STEP 1 · 原唱文件 上传原唱 必填 支持 .ncm 自动解密 v02_short_15.mp3 已选择 353 KB 拖拽文件将在创建项目时上传"
+          ],
+          [
+            "new-project: create button enabled (\"创建项目并开始分离\")",
+            true,
+            "创建项目并开始分离"
+          ],
+          [
+            "new-project: clicked create+auto-separate",
+            true,
+            ""
+          ],
+          [
+            "new-project: redirected to project detail",
+            true,
+            "#/projects/p_362e9264"
+          ],
+          [
+            "project: auto separate completed (stems >= 2, state separated)",
+            true,
+            "{\"state\":\"separated\",\"stems\":[\"instrumental\",\"vocals\"],\"name\":\"夏夜最后的烟火（QA 流程）\"}"
+          ],
+          [
+            "project: custom name applied",
+            true,
+            "夏夜最后的烟火（QA 流程）"
+          ],
+          [
+            "project: original source duration ~15s",
+            true,
+            "15"
+          ],
+          [
+            "project-separate: breadcrumb 项目 / 歌名 / 分离",
+            true,
+            "项目 / 夏夜最后的烟火（QA 流程） / 分离"
+          ],
+          [
+            "project-voice navigated",
+            true,
+            ""
+          ],
+          [
+            "project-voice: 2 checkpoints listed with previews",
+            true,
+            "[[\"第 1 轮 · step 6\",\"previews/test01_1e_6s.mp3\"],[\"第 2 轮 · step 12\",\"previews/test01_2e_12s.mp3\"]]"
+          ],
+          [
+            "project-voice: default selection chosen automatically",
+            true,
+            "selected=1"
+          ],
+          [
+            "project-voice: checkpoint audition starts (试听 -> 暂停/加载中)",
+            true,
+            "button found"
+          ],
+          [
+            "project-voice: 设为当前 switched active checkpoint and persisted",
+            true,
+            "target=第 1 轮 · step 6"
+          ],
+          [
+            "project-voice: selecting a checkpoint updates selection (已选)",
+            true,
+            "selected=1"
+          ],
+          [
+            "project-voice: convert task done",
+            true,
+            ""
+          ]
+        ],
+        "errors": [],
+        "shots": [
+          "/private/tmp/music-cover-qa/ui_electron/flow/shots/03-new-project.png",
+          "/private/tmp/music-cover-qa/ui_electron/flow/shots/04-project-separate.png"
+        ],
+        "shots_expected": [
+          "03-new-project.png",
+          "04-project-separate.png",
+          "05-project-voice.png",
+          "06-project-mixer.png",
+          "07-tool-separate.png",
+          "08-tool-voice.png",
+          "09-tool-train.png",
+          "10-tool-mixer.png",
+          "11-settings.png",
+          "15-task-center.png",
+          "16-tool-voice-result.png",
+          "18-import-model-result.png"
+        ],
+        "artifacts": {
+          "jobs": {
+            "separate": {
+              "id": "j_18f6097c",
+              "status": "done",
+              "elapsed_s": null
+            },
+            "convert": {
+              "id": "j_55d082f1",
+              "status": "done",
+              "elapsed_s": null,
+              "result": {
+                "converted_stem_ids": [
+                  "s_15de5f43"
+                ]
+              },
+              "error": null
+            }
+          },
+          "files": {},
+          "timings": {
+            "separate_s": null
+          },
+          "dpr": 1,
+          "project_id": "p_362e9264"
+        },
+        "progress": [
+          "new-project",
+          "project-voice"
+        ]
+      },
+      "js_error": null,
+      "shots": [
+        "/private/tmp/music-cover-qa/ui_electron/flow/shots/window.png"
+      ],
+      "timed_out": false,
+      "cmd": "/Users/music/tool/music-cover/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron /Users/music/tool/music-cover --data-dir /private/tmp/music-cover-qa/ui_electron/flow/data --user-data-dir /private/tmp/music-cover-qa/ui_electron/flow/userdata --engines-dir /private/tmp/music-cover-qa/ui_electron/flow/engines --qa --screenshot /private/tmp/music-cover-qa/ui_electron/flow/shots --python /Users/music/tool/envs/uvr/bin/python --window-size 1440x920 --headless --test-wait 3 --test-timeout 560 --test-js /private/tmp/music-cover-qa/ui_electron/flow/_gen_electron_flow.js"
+    },
+    "flow_result": {
+      "error": "TypeError: Cannot read properties of undefined (reading 'find')\n    at <anonymous>:276:53",
+      "errors": [],
+      "shots": [
+        "/private/tmp/music-cover-qa/ui_electron/flow/shots/03-new-project.png",
+        "/private/tmp/music-cover-qa/ui_electron/flow/shots/04-project-separate.png"
+      ],
+      "shots_expected": [
+        "03-new-project.png",
+        "04-project-separate.png",
+        "05-project-voice.png",
+        "06-project-mixer.png",
+        "07-tool-separate.png",
+        "08-tool-voice.png",
+        "09-tool-train.png",
+        "10-tool-mixer.png",
+        "11-settings.png",
+        "15-task-center.png",
+        "16-tool-voice-result.png",
+        "18-import-model-result.png"
+      ],
+      "artifacts": {
+        "jobs": {
+          "separate": {
+            "id": "j_18f6097c",
+            "status": "done",
+            "elapsed_s": null
+          },
+          "convert": {
+            "id": "j_55d082f1",
+            "status": "done",
+            "elapsed_s": null,
+            "result": {
+              "converted_stem_ids": [
+                "s_15de5f43"
+              ]
+            },
+            "error": null
+          }
+        },
+        "files": {},
+        "timings": {
+          "separate_s": null
+        },
+        "dpr": 1,
+        "project_id": "p_362e9264"
+      },
+      "progress": [
+        "new-project",
+        "project-voice"
+      ]
+    }
+  },
+  "checks": [
+    {
+      "name": "electron E2E flow ran (rc=0, JS result returned)",
+      "ok": true,
+      "detail": "t-mixer.png\",\"07-tool-separate.png\",\"08-tool-voice.png\",\"09-tool-train.png\",\"10-tool-mixer.png\",\"11-settings.png\",\"15-task-center.png\",\"16-tool-voice-result.png\",\"18-import-model-result.png\"],\"artifacts\":{\"jobs\":{\"separate\":{\"id\":\"j_18f6097c\",\"status\":\"done\",\"elapsed_s\":null},\"convert\":{\"id\":\"j_55d082f1\",\"status\":\"done\",\"elapsed_s\":null,\"result\":{\"converted_stem_ids\":[\"s_15de5f43\"]},\"error\":null}},\"files\":{},\"timings\":{\"separate_s\":null},\"dpr\":1,\"project_id\":\"p_362e9264\"},\"progress\":[\"new-project\",\"project-voice\"]}\nTEST_SCREENSHOT: /private/tmp/music-cover-qa/ui_electron/flow/shots/window.png\n"
+    },
+    {
+      "name": "flow JS step progression completed",
+      "ok": false,
+      "detail": "FATAL at step project-voice: TypeError: Cannot read properties of undefined (reading 'find')\n    at <anonymous>:276:53"
+    }
+  ],
+  "shots": [],
+  "errors": [],
+  "notes": [],
+  "dist": {
+    "index_mtime": "2026-12-27 21:13:06",
+    "assets": [
+      "index-DqFr5D9I.js",
+      "style-Bw2FAmVa.css"
+    ]
+  },
+  "electron": "/Users/music/tool/music-cover/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron"
+}

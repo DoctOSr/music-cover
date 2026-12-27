@@ -1,6 +1,12 @@
-"""RVC training pipeline for MusicCover Studio (CONTRACT §4 ``train``).
+"""RVC training pipeline for MusicCover Studio (CONTRACT §4 ``train`` + CONTRACT_V2 §5).
 
-Flow: validate params/sources → convert source vocals to mono 44.1 kHz WAVs
+Sources: ``sources: [{project_id, stem_id}]`` (v0.1 project stems) and/or
+``files: ["<workspace 内音频路径>"]`` (v0.2 standalone tool uploads) — at least
+one material in total; file paths are resolved inside ``WORKSPACE`` ("路径无效"
+otherwise).  Both kinds are converted to mono 44.1 kHz WAVs under
+``WORKSPACE/datasets/<name>/`` and then share the exact same pipeline.
+
+Flow: validate params/sources+files → convert source vocals to mono 44.1 kHz WAVs
 under ``WORKSPACE/datasets/<name>/`` → Applio ``preprocess`` → ``extract`` →
 ``train`` (``save_every_weights`` is ON by default; the ``--save-every-weights``
 flag must NOT be passed because Applio declares it as a default-True Click flag,
@@ -165,7 +171,9 @@ def _check_new_model(name: str, job=None) -> tuple[Path, Path]:
     if model_dir.exists():
         state = rvc.read_state()
         entry = state.get(name) if isinstance(state.get(name), dict) else {}
-        if model_dir.is_dir() and entry.get("source") == "trained" and entry.get("incomplete"):
+        # V2-20: pre-v0.2 state entries have no "source"; state_source() treats a
+        # non-empty legacy entry as "trained" so old incomplete models stay retrainable.
+        if model_dir.is_dir() and rvc.state_source(entry) == "trained" and entry.get("incomplete"):
             # A previous failed run kept its save points (PRODUCT: 保留已生成保存点).
             # Retrying with the same name explicitly replaces that incomplete model.
             if job is not None:
@@ -179,12 +187,29 @@ def _check_new_model(name: str, job=None) -> tuple[Path, Path]:
 
 
 def _resolve_sources(params: dict, job=None) -> list[dict]:
-    raw = params.get("sources")
-    if not isinstance(raw, list) or not raw:
+    """Resolve training material from project stems (``sources``) and/or files (``files``).
+
+    v0.2 CONTRACT_V2 §5: ``files: ["<workspace 内音频路径>", ...]`` may be mixed with
+    ``sources`` (at least one material in total).  Every file path is resolved and
+    required to lie inside ``WORKSPACE`` (Chinese "路径无效" error otherwise).
+    Each returned item is uniform: ``{"source": "stem"|"file", "label", "path", ...}``.
+    """
+    raw_sources = params.get("sources")
+    raw_files = params.get("files")
+    if raw_sources is None:
+        raw_sources = []
+    if raw_files is None:
+        raw_files = []
+    if not isinstance(raw_sources, list):
+        raise RuntimeError("sources 参数格式错误（应为数组）")
+    if not isinstance(raw_files, list):
+        raise RuntimeError("files 参数格式错误（应为数组）")
+    if not raw_sources and not raw_files:
         raise RuntimeError("请选择至少 1 条人声素材用于训练")
+
     out: list[dict] = []
     seen: set[tuple[str, str]] = set()
-    for i, item in enumerate(raw):
+    for i, item in enumerate(raw_sources):
         if not isinstance(item, dict):
             raise RuntimeError(f"训练素材格式错误（第 {i + 1} 项）")
         pid = str(item.get("project_id") or "").strip()
@@ -210,6 +235,7 @@ def _resolve_sources(params: dict, job=None) -> list[dict]:
             raise RuntimeError(f"训练素材文件已丢失：{stem.get('label') or sid}（请重新分离或重新转换）")
         out.append(
             {
+                "source": "stem",
                 "project_id": pid,
                 "stem_id": sid,
                 "label": str(stem.get("label") or config.KIND_LABELS.get(str(stem.get("kind")), "人声")),
@@ -217,6 +243,32 @@ def _resolve_sources(params: dict, job=None) -> list[dict]:
                 "stem": stem,
             }
         )
+
+    seen_files: set[str] = set()
+    for i, raw_path in enumerate(raw_files):
+        # CONTRACT_V2 §5: paths must resolve inside WORKSPACE, otherwise "路径无效".
+        try:
+            resolved, rel = rvc.resolve_workspace_path(raw_path, label="训练素材")
+        except RuntimeError as exc:
+            raise RuntimeError(f"{exc}（第 {i + 1} 个文件）") from exc
+        key_s = str(resolved)
+        if key_s in seen_files:
+            continue
+        seen_files.add(key_s)
+        info = rvc.media_info(resolved)
+        if float(info.get("duration") or 0.0) <= 0:
+            raise RuntimeError(f"训练素材不是可读取的音频：{resolved.name}（{rel}）")
+        out.append(
+            {
+                "source": "file",
+                "project_id": None,
+                "stem_id": None,
+                "label": resolved.name,  # v0.2: file sources are labelled by file name
+                "path": resolved,
+                "rel": rel,
+            }
+        )
+
     if not out:
         raise RuntimeError("请选择至少 1 条人声素材用于训练")
     return out
@@ -325,7 +377,9 @@ def _prepare_dataset(
     copied: list[dict] = []
     total = len(sources)
     for i, src in enumerate(sources):
-        sid_safe = re.sub(r"[^A-Za-z0-9_-]+", "_", src["stem_id"]).strip("_")[:24] or f"src{i + 1}"
+        # Stems use their stem id; v0.2 file sources fall back to a sanitised filename.
+        raw_id = src.get("stem_id") or f"file_{Path(src['path']).stem}"
+        sid_safe = re.sub(r"[^A-Za-z0-9_-]+", "_", str(raw_id)).strip("_")[:24] or f"src{i + 1}"
         dst = dataset_dir / f"src_{i + 1:02d}_{sid_safe}.wav"
         job.report(
             progress=2 + (i / max(1, total)) * 4,
@@ -674,11 +728,15 @@ def train_task(job, params: dict) -> dict:
             preview_meta = {
                 "mode": "longest",
                 "file": longest["wav"].name,
-                "project_id": longest["project_id"],
-                "stem_id": longest["stem_id"],
+                "source": longest.get("source", "stem"),
+                "project_id": longest.get("project_id"),
+                "stem_id": longest.get("stem_id"),
                 "label": longest["label"],
                 "duration": longest["duration"],
             }
+            if longest.get("source") == "file":
+                # v0.2: remember which workspace upload the longest clip came from.
+                preview_meta["origin_file"] = longest.get("rel")
         rvc.patch_state(
             name,
             {
@@ -698,6 +756,7 @@ def train_task(job, params: dict) -> dict:
                     "save_every_epoch": save_every_epoch,
                     "dataset_seconds": round(total_duration, 1),
                     "source_count": len(copied),
+                    "source_files": sum(1 for s in copied if s.get("source") == "file"),
                     "preview_duration": 12.0,
                 },
             },
@@ -802,6 +861,7 @@ def train_task(job, params: dict) -> dict:
                             "batch_size": batch_size,
                             "save_every_epoch": save_every_epoch,
                             "source_count": len(sources),
+                            "source_files": sum(1 for s in sources if s.get("source") == "file"),
                         },
                         "incomplete": not trained_ok,
                     }

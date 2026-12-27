@@ -1,6 +1,6 @@
-/** Shared data shapes — mirrors docs/CONTRACT.md §3–§5. */
+/** Shared data shapes — mirrors docs/CONTRACT.md §3–§5 and docs/CONTRACT_V2.md §2/§5. */
 
-export type PageKey = 'library' | 'separate' | 'rvc' | 'train' | 'mixer' | 'settings'
+export type PageKey = 'home' | 'projects' | 'project-new' | 'project-detail' | 'tool-separate' | 'tool-voice' | 'tool-train' | 'tool-mixer' | 'settings'
 
 export type StemKind = 'instrumental' | 'vocals' | 'speaker' | 'chorus' | 'converted'
 
@@ -42,6 +42,7 @@ export interface Project {
   created_at?: string
   updated_at?: string
   state: 'imported' | 'separated'
+  ephemeral?: boolean
   source?: SourceInfo | null
   options?: Partial<SeparationOptions> | null
   stems: Stem[]
@@ -171,4 +172,42 @@ export interface ToastItem {
   kind: ToastKind
   message: string
   detail?: string
+}
+
+/* ------------------------------------------------------------ v0.2 additions */
+
+export interface RuntimeInfo {
+  python_found: boolean
+  python?: string
+  app_dir?: string
+  data_dir?: string
+  engines_dir?: string
+  setup_script?: string
+  platform?: string
+  [key: string]: unknown
+}
+
+export interface SetupStatus {
+  state: 'idle' | 'running' | 'done' | 'error'
+  tail?: string
+}
+
+export interface ConvertFileResult {
+  path: string
+  rel?: string
+  duration?: number
+  label?: string
+}
+
+export interface CleanupResult {
+  deleted: number
+}
+
+/** A source file uploaded into the workspace for the standalone mixer tool. */
+export interface ToolMixerFile {
+  id: string
+  path: string
+  name: string
+  size?: number
+  addedAt?: string
 }

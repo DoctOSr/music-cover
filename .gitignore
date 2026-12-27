@@ -3,6 +3,7 @@
 # 原则：只提交源码、依赖声明、脚本、文档与前端构建产物 web/dist；
 #       本机环境（engines/venv）、用户数据（workspace/）、模型与音频素材一律不提交。
 # 注意：web/dist 是前端构建产物，按 docs/CONTRACT.md 必须提交，下面不要忽略它。
+#       根目录 build/icon.png|icns|ico 为应用图标源产物，必须提交（不要忽略 /build/）。
 # ============================================================================
 
 # ---- 用户数据 / 运行时产物（仅仓库根下，避免误伤源码目录） ----
@@ -15,6 +16,13 @@
 /datasets/
 /cache/
 /.cache/
+
+# ---- Electron 打包产物（electron-builder 输出到 release/；build/ 图标需提交） ----
+/release/
+/dist/
+/.electron-builder/
+*.dmg
+*.AppImage
 
 # ---- 本机安装的引擎与虚拟环境（由 scripts/setup_* 创建，禁止提交） ----
 /engines/
@@ -37,7 +45,6 @@ __pycache__/
 .coverage
 .coverage.*
 htmlcov/
-/build/
 
 # ---- 模型 / 权重 / 索引 / 中间产物（应用内下载或训练生成，体积大） ----
 *.pth

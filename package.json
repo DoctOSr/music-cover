@@ -1,0 +1,125 @@
+{
+  "name": "music-cover-studio",
+  "productName": "MusicCover Studio",
+  "version": "0.2.0",
+  "private": true,
+  "description": "MusicCover Studio · 本地一站式 AI 翻唱工作台（Electron 外壳 + Python RPC 后端）",
+  "author": "Naiteiy",
+  "license": "MIT",
+  "main": "electron/main.js",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "postinstall": "node node_modules/electron/install.js",
+    "electron:install": "node node_modules/electron/install.js",
+    "electron:dev": "node scripts/launch_electron.mjs",
+    "electron:dev:debug": "node scripts/launch_electron.mjs --debug",
+    "start": "node scripts/launch_electron.mjs",
+    "build:web": "cd web && bun run build",
+    "build:web:mock": "cd web && bun run build:mock",
+    "install:web": "cd web && bun install --frozen-lockfile",
+    "build:icons": "node scripts/build_icons.mjs",
+    "dist:mac": "npm run build:web && node scripts/run_electron_builder.mjs --mac zip --arm64 --publish never && bash scripts/make_dmg.sh --arch arm64",
+    "dist:mac:zip": "npm run build:web && node scripts/run_electron_builder.mjs --mac zip --arm64 --publish never",
+    "dist:mac:eb-dmg": "npm run build:web && node scripts/run_electron_builder.mjs --mac --arm64 --publish never",
+    "dist:mac:x64": "npm run build:web && node scripts/run_electron_builder.mjs --mac zip --x64 --publish never && bash scripts/make_dmg.sh --arch x64",
+    "dist:mac:all": "npm run build:web && node scripts/run_electron_builder.mjs --mac zip --arm64 --x64 --publish never && bash scripts/make_dmg.sh --all",
+    "dist:mac:dir": "npm run build:web && node scripts/run_electron_builder.mjs --mac --arm64 --dir --publish never",
+    "make:dmg": "bash scripts/make_dmg.sh --arch arm64",
+    "dist:win": "npm run build:web && node scripts/run_electron_builder.mjs --win --x64",
+    "dist:win:dir": "npm run build:web && node scripts/run_electron_builder.mjs --win --x64 --dir"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "sharp": "0.35.6"
+  },
+  "build": {
+    "appId": "com.naiteiy.musiccover",
+    "productName": "MusicCover Studio",
+    "copyright": "Copyright © 2026 Naiteiy",
+    "asar": false,
+    "npmRebuild": false,
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "backend/**/*",
+      "web/dist/**/*",
+      "scripts/setup_macos.sh",
+      "scripts/setup_windows.ps1",
+      "scripts/configure_settings.py",
+      "scripts/download_models.py",
+      "requirements.txt",
+      "requirements-uvr.txt",
+      "build/icon.png",
+      "build/icon.icns",
+      "build/icon.ico",
+      "docs/INSTALL.md",
+      "docs/ELECTRON.md",
+      "LICENSE",
+      "package.json",
+      "!**/__pycache__/**",
+      "!**/*.pyc",
+      "!**/.DS_Store",
+      "!backend/main.py"
+    ],
+    "mac": {
+      "category": "public.app-category.music",
+      "icon": "build/icon.icns",
+      "identity": null,
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "artifactName": "MusicCover Studio-${version}-${arch}.${ext}",
+      "extendInfo": {
+        "LSMinimumSystemVersion": "12.0",
+        "NSHighResolutionCapable": true
+      }
+    },
+    "dmg": {
+      "title": "MusicCover Studio ${version}",
+      "icon": "build/icon.icns",
+      "iconSize": 104,
+      "contents": [
+        {
+          "x": 140,
+          "y": 190,
+          "type": "file"
+        },
+        {
+          "x": 400,
+          "y": 190,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    },
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "nsis",
+        "zip"
+      ],
+      "artifactName": "MusicCover Studio-${version}-${arch}-win.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "MusicCover Studio",
+      "uninstallDisplayName": "MusicCover Studio",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "MusicCover Studio-${version}-${arch}-setup.${ext}"
+    }
+  }
+}

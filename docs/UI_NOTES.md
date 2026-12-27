@@ -3,6 +3,23 @@
 > 归属：frontend（T4）｜对应契约：`docs/CONTRACT.md` §5 / §7（2026-12-27 更新版）
 > 源码：`web/`｜构建产物：`web/dist/`（已构建，随仓库提交；`web/dist-mock/` 为 gitignore 的 Mock 演示构建）
 
+> ## v0.2 更新（2026-12-27，PM 代记；以下 §1–§7 为 v0.1 实现记录，已归档）
+>
+> **v0.2 以 `docs/CONTRACT_V2.md`、`docs/PRODUCT.md` §3/§4、`docs/ACCEPTANCE.md` 与 `web/src/` 源码为准**；本文件旧章节（pywebview 六页签、深色玻璃拟态、旧路由 `#/library` 等）仅作历史参考。v0.2 实现要点：
+>
+> - **技术栈/构建**：Vue 3 + Vite + TypeScript（`web/`，构建由 bun 管理；`npm run install:web`/`build:web`→`web/dist`）；零运行时第三方依赖；hash 路由；Electron preload 暴露 `window.musicCover`（无 pywebview）。
+> - **路由**：`#/`（首页）、`#/projects`、`#/projects/new`、`#/projects/:id?stage=separate|voice|mixer`、`#/tools/{separate,voice,train,mixer}`、`#/settings`；未知路由回退；`#/tools/train?from=<projectId>&stems=...` 预载项目人声（可选）。
+> - **页面/组件**（`web/src/pages`、`components`）：`HomePage`、`ProjectsPage`、`NewProjectPage`、`ProjectDetailPage`（阶段：`ProjectSeparateStage` / `VoiceWorkbench(project)` / `MixWorkbench(project)`）、`ToolSeparatePage`、`ToolVoicePage`、`ToolTrainPage`、`ToolMixerPage`、`SettingsPage`；`TopBar`（自绘控制栏/面包屑/任务中心/引擎胶囊/非 mac 窗口按钮）、`SidebarNav`、`ModelLibrary`（保存点试听/生成/设为当前/删除/导入模型）、`ImportModelModal`（3 入口共用）、`VoiceWorkbench`（项目/工具两种模式）、`MixWorkbench`（通道条）、`RuntimeSetupCard`、`SystemBanner`、`TaskList`、`DropZone`、`ProjectCard`、`PageHeader`、`BrandMark` 等。
+> - **视觉（Logic Pro 风格，用户改版要求）**：`src/styles/` 采用中性深灰（`#1C1C1E`/`#232326`/`#2A2A2D`/`#303034`/`#3A3A3D`）、单一 Logic 蓝 `#4DA3FF`、扁平面板、细发丝分隔；**无渐变主背景/按钮、无 `backdrop-filter`、无发光/霓虹**；系统字体栈、正文 12.5–13.5px、**最小 11px**、`font-smoothing:auto`、`text-rendering:auto`；仅滑块填充用 `linear-gradient`/eq 动画 `scaleY(.45)`（功能性）。详见 `docs/PRODUCT.md` §3.9 与 `CONTRACT_V2.md` §6。
+> - **混音台**：Logic 通道条（每轨：名/色点/M/S/声像/竖直推子+电平条/波形；Master 通道条；transport bar）；波形蓝/灰、背景 `#1F1F21`、播放头白/蓝细线；项目混音（tracks）与工具混音（files）共用 `MixWorkbench`。
+> - **导入模型**：`ModelLibrary` 的「导入模型」→ `ImportModelModal`（模型名可选、`.pth` 必选可多选、`.index` 可选、参考音频可选；同名不覆盖；`G_`/`D_` 忽略；版权提示）→ `import_model` → 刷新 state；三入口（训练模型库/音色转换/项目音色阶段）共用；导入后模型库显示「导入模型」来源、保存点试听/设为当前/转换/删除。
+> - **工具会话**：`localStorage` 记忆（分离台临时项目/音色转换结果/训练素材/混音音轨）；ephemeral 项目仅 `get_state` 返回、前端过滤（项目列表/首页/统计不显示）；设置「清理临时工具项目」。
+> - **缩放/清晰度（V2-24）**：Electron 侧 `zoomFactor:1`、复位、`setVisualZoomLevelLimits(1,1)`、`disable-pinch`、拦截 Cmd/Ctrl `+/-/0`；前端不依赖 `zoom`/`transform: scale()`；100% 下 1280×800 无横向滚动（PM 9 页审计：minFont=11px、overflow=0）。
+> - **自动化/测试**：`tests/ui_electron*`（`--test-js/--headless/--qa/--screenshot/--window-size`；`__musicCoverQA={shot,resize,info,triggerZoom}`）；截图 `docs/screenshots/` 为 QA 重拍的 Logic 风格最终版（01–18）；旧 v0.1 图已归档。
+> - **已知小项**：`.pd-cover-fmt` 曾为 8.5px，frontend 已修（PM 复测 11px）；不存在项目面包屑显示 `项目 / 项目详情 / 分离`（PM-V2-01，P2）；「引擎就绪」title 含 FFmpeg 而 FFmpeg 可选未就绪（PM-V2-02，P2）。
+>
+> ---
+
 ---
 
 ## 1. 技术选型与目录

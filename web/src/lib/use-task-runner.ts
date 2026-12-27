@@ -11,6 +11,7 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { BridgeError, call, callSilent, jobIdFromSubmit } from './bridge'
 import { taskLabel } from './derived'
 import { humanizeError } from './errors'
+import { bumpJobs, claimJob } from './job-center'
 import { refreshState } from './store'
 import { toast } from './toast'
 import type { Job, JobSummary } from './types'
@@ -136,6 +137,7 @@ export function useTaskRunner(opts: TaskRunnerOptions) {
   function handlePollFailure(message: string): void {
     active.value = false
     clearTimers()
+    bumpJobs()
     toast.error(message)
     if (job.value) {
       job.value = { ...job.value, status: 'error', error: message, message }
@@ -147,6 +149,7 @@ export function useTaskRunner(opts: TaskRunnerOptions) {
     active.value = false
     clearTimers()
     job.value = done
+    bumpJobs()
     if (opts.refreshOnDone !== false) {
       await refreshState({ silent: true, force: true })
     }
@@ -162,6 +165,7 @@ export function useTaskRunner(opts: TaskRunnerOptions) {
     active.value = false
     clearTimers()
     job.value = failed
+    bumpJobs()
     const raw = failed.error || failed.message || '任务执行失败'
     const msg = humanizeError(raw)
     const label = taskLabel(opts.task)
@@ -177,6 +181,8 @@ export function useTaskRunner(opts: TaskRunnerOptions) {
 
   function track(id: string, initial?: Partial<Job>): void {
     runToken++
+    claimJob(id)
+    bumpJobs()
     jobId.value = id
     active.value = true
     pollFailures = 0
@@ -233,6 +239,8 @@ export function useTaskRunner(opts: TaskRunnerOptions) {
       const full = await callSilent<Job | null>('job', [hit.id], { timeoutMs: 12_000 })
       if (!full || (full.status !== 'running' && full.status !== 'queued')) return false
       runToken++
+      claimJob(full.id)
+      bumpJobs()
       jobId.value = full.id
       job.value = full
       active.value = true
@@ -261,6 +269,7 @@ export function useTaskRunner(opts: TaskRunnerOptions) {
   function onVisibilityChange(): void {
     if (!active.value || disposed) return
     if (!document.hidden) {
+      bumpJobs()
       // Returning to the page: poll immediately instead of waiting out the slowed interval.
       clearPoll()
       schedule(120)

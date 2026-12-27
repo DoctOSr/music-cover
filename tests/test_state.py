@@ -17,7 +17,7 @@ H.setup_env()
 from backend import config  # noqa: E402
 from backend.bridge import Api  # noqa: E402
 
-EXPECTED_TASKS = {"import", "separate", "convert", "preview_checkpoints", "train", "export_mix", "download_deps"}
+EXPECTED_TASKS = {"import", "separate", "convert", "convert_file", "import_model", "preview_checkpoints", "train", "export_mix", "download_deps"}
 UVR_ALIASES = {"hq3", "kim", "karaoke", "dereverb", "denoise"}
 RVC_PRE = {"contentvec", "rmvpe", "fcpe", "swift", "f0G40k", "f0D40k"}
 SETTINGS_KEYS = {"uvr_python", "rvc_dir", "rvc_python", "uvr_models_dir", "rvc_models_dir", "ffmpeg"}

@@ -1,4 +1,10 @@
-"""pywebview JS bridge: the only Python<->H5 interface (no HTTP server)."""
+"""Python API surface for Electron.
+
+v0.2: the desktop shell (Electron) talks to this module through
+``backend/rpc_server.py`` (stdio JSON lines) and exposes the same methods on
+``window.musicCover.api`` via preload. There is no HTTP server. Native methods
+(file pickers, revealing files, window controls) live in electron/main.js.
+"""
 from __future__ import annotations
 
 import base64
@@ -128,25 +134,6 @@ class Api:
         return _jsonable(self._manager.list(int(limit or 20)))
 
     # ------------------------------------------------------------------ files
-    def pick_files(self) -> list[str]:
-        if self._window is None:
-            return []
-        try:
-            import webview
-
-            result = self._window.create_file_dialog(
-                webview.FileDialog.OPEN,
-                allow_multiple=True,
-                file_types=(
-                    "音频 / 视频 / NCM (*.mp3;*.wav;*.flac;*.m4a;*.aac;*.ogg;*.opus;*.wma;*.mp4;*.mkv;*.ncm)",
-                    "所有文件 (*.*)",
-                ),
-            )
-            return [str(p) for p in (result or [])]
-        except Exception as exc:  # noqa: BLE001
-            self._task_errors["pick_files"] = str(exc)
-            return []
-
     def save_upload(self, filename: str, b64: str) -> dict:
         config.ensure_workspace()
         raw = str(filename or "upload.bin").replace("\\", "/")
@@ -179,6 +166,46 @@ class Api:
         if not path.is_file():
             raise RuntimeError("音频文件已丢失，请重新分离")
         return _jsonable(self._media().get_audio_payload(path))
+
+    @staticmethod
+    def _workspace_path(path: str) -> Path:
+        """Resolve a user-supplied path and make sure it stays inside WORKSPACE."""
+        try:
+            p = Path(str(path)).expanduser().resolve()
+        except Exception:
+            raise RuntimeError("路径无效")
+        base = config.WORKSPACE.resolve()
+        if p != base and base not in p.parents:
+            raise RuntimeError("路径无效：只能访问工作区内的文件")
+        return p
+
+    def audio_file(self, path: str) -> dict | None:
+        if not path:
+            raise RuntimeError("缺少音频路径")
+        p = self._workspace_path(path)
+        if not p.is_file():
+            raise RuntimeError("音频文件不存在")
+        return _jsonable(self._media().get_audio_payload(p))
+
+    def get_project(self, project_id: str) -> dict | None:
+        return _jsonable(store.get_project(project_id))
+
+    def cleanup_tool_projects(self) -> dict:
+        deleted = 0
+        for project in store.list_projects():
+            if not project.get("ephemeral"):
+                continue
+            pid = project.get("id")
+            if not pid:
+                continue
+            if self._manager.active_for_project(pid):
+                continue
+            try:
+                store.delete_project(pid)
+                deleted += 1
+            except Exception:
+                continue
+        return {"deleted": deleted}
 
     def checkpoint_audio(self, model_id: str, checkpoint_id: str) -> dict | None:
         try:

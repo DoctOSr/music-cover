@@ -1,0 +1,209 @@
+# MusicCover Studio · v0.2 契约与设计说明（Electron + 项目/工具分离）
+
+> 本文件是 v0.2 的增量契约；未提到的部分沿用 `docs/CONTRACT.md`（后端任务/数据模型/Job/Stem/Model 结构不变）。
+> 所有 agent 必须遵守本文件；改动先改这里并通知 lead。
+
+## 1. 总体架构变更（v0.1 → v0.2）
+
+| 项 | v0.1 | v0.2 |
+|---|---|---|
+| 桌面外壳 | pywebview（Python 窗口） | **Electron**（Node 主进程），跨平台（macOS / Windows / Linux） |
+| H5↔Python 桥 | pywebview `js_api` | **Electron preload `contextBridge` → IPC → Python 子进程 stdio JSON-RPC**（无 HTTP 服务） |
+| 窗口 | 系统标题栏 | 自绘**顶栏工具栏**（mac 用 hiddenInset 保留红绿灯；win/linux 无边框 + 自绘窗口按钮） |
+| 导航 | 6 个平级页签 | **项目**（首页/项目列表/新建项目/项目详情）+ **独立工具**（分离台/音色转换/人声训练/混音台）+ 设置 |
+| 打包 | 源码运行 | electron-builder：macOS dmg/zip、Windows nsis/zip，GitHub Actions 构建 |
+
+Python 子进程入口：`backend/rpc_server.py`（新，lead 写）。Electron 主进程负责定位 Python 并 spawn：
+`<python> -u backend/rpc_server.py`，cwd=应用根，env 见 §4。
+
+**删除/替换**：`backend/main.py`（pywebview）删除；`requirements.txt` 移除 pywebview；启动脚本改为 Electron。
+（`backend/bridge.py` 保留，RPC server 复用它，测试也可直接 import。）
+
+## 2. Electron 桥 API（window.musicCover）
+
+preload 暴露（只读、冻结）：
+
+```ts
+window.musicCover = {
+  isElectron: true,
+  platform: "darwin" | "win32" | "linux",
+  versions: { electron, chrome, node, app },
+  api: {
+    // —— Python 后端方法（与 v0.1 Api 同名、同参数、同返回；全部返回 Promise，失败 reject(Error(message))）
+    get_state(), ping(), submit(task, params) → {id}, job(id), jobs(limit),
+    audio(project_id, stem_id), checkpoint_audio(model_id, checkpoint_id),
+    delete_project(id), delete_stem(project_id, stem_id),
+    set_active_project(id), set_active_checkpoint(model_id, checkpoint_id),
+    delete_model(model_id), save_upload(filename, b64) → {path},
+    save_settings(patch),
+    // —— v0.2 新增后端方法
+    audio_file(path) → {b64, peaks, duration, format},           // 仅允许 WORKSPACE 内路径；越界/不存在时 reject(Error)
+    get_project(project_id) → Project | null,
+    cleanup_tool_projects() → {deleted: number},
+    // —— Electron 原生方法（主进程实现）
+    pick_files(kind?) → string[],       // kind: "audio"(默认，音频/视频/ncm) | "model"(RVC 模型: pth/index/音频参考) | "any"；原生对话框选中后**复制到 WORKSPACE/uploads/picked_<id>/<原名>**再返回（保证路径在工作区内）
+    pick_folder() → string | null,
+    reveal(path) → boolean,             // Finder/资源管理器显示
+    open_workspace() → boolean,
+    // 自绘标题栏（win/linux 由页面按钮调用；mac 保留红绿灯）
+    window_minimize(), window_toggle_maximize(), window_close(),
+    window_is_maximized() → boolean,
+    // 运行环境（Electron 主进程，用于首启引导/设置页）
+    runtime_info() → { python_found, python, app_dir, data_dir, engines_dir, setup_script, platform },
+    run_setup() → {started: boolean, message?: string},
+    setup_status() → { state: "idle"|"running"|"done"|"error", tail: string },
+  }
+}
+```
+
+- Python 与 Electron 之间协议（**内部**，由 Electron/`rpc_server.py` 实现）：
+  - Electron → Python：每行一个 JSON `{"id": 1, "method": "get_state", "args": []}`。
+  - Python → Electron：`{"id": 1, "ok": true, "result": ...}` 或 `{"id": 1, "ok": false, "error": "中文错误"}`。
+  - stdout 只允许 JSON 行（Python 必须把普通 print 重定向到 stderr）；请求并发处理；大字段（audio b64 ~数 MB）允许。
+- 前端开发期 mock：由 frontend 提供（`window.musicCover` 模拟），生产 dist 不含 mock。
+- 所有 UI 文案中文；平台判断用 `window.musicCover.platform`。
+
+## 3. 信息架构（页面与路由，hash 路由）
+
+侧边栏：
+- 工作区：**首页** `#/`、**项目** `#/projects`
+- 工具：**分离台** `#/tools/separate`、**音色转换** `#/tools/voice`、**人声训练** `#/tools/train`、**混音台** `#/tools/mixer`
+- 底部：**设置** `#/settings` + 运行环境状态
+
+**顶栏工具栏（全应用固定）**：
+- 左：mac 红绿灯留白（约 78px）/ 非 mac 品牌图标；品牌图标+名称（用 `web/public/brand-icon.svg`，与 Electron 应用图标同源）。
+- 中左：面包屑。项目页显示 `项目 / <歌名> / <阶段>`；工具页 `工具 / <名称>`；首页/项目列表 `工作区 / …`。
+- 右：`新建项目` 主按钮（首页/项目列表显示）、任务中心（运行中任务数角标 + 点击弹出最近任务/进度/日志）、引擎状态小胶囊（全部就绪/缺依赖，点击去设置）、非 mac 的最小化/最大化/关闭按钮。
+- 样式：高约 52–56px，深色玻璃质感，`-webkit-app-region: drag`；所有可交互元素 `no-drag`。标题栏下与内容区有清晰分隔。
+- 自绘窗口按钮仅在 `win32`/`linux` 显示；macOS 使用 `titleBarStyle: "hiddenInset"`，内容左侧给红绿灯留空间。
+
+### 3.1 首页 `#/`
+- 欢迎/概览：项目数、模型数、引擎就绪状态（缺失依赖提示条 → 设置）。
+- 主行动：**新建项目**（主按钮）、**快速分离**（去分离台）。
+- 最近项目（最多 6 个卡片，显示阶段状态、时长、更新时间）。
+- 工具快捷入口（4 个工具卡片）。
+- 最近任务（可展开日志）。
+
+### 3.2 项目 `#/projects`
+- 项目卡片网格：封面渐变/图标（按名称生成）、项目名、原曲文件名/格式/时长、阶段状态（已导入/已分离/已转换/已导出）、音轨数、更新时间；操作：打开、删除（确认）。
+- 空状态：引导新建项目。
+- **新建项目**按钮 → `#/projects/new`。
+
+### 3.3 新建项目 `#/projects/new`（必须有「上传原唱」）
+- 表单：
+  1. **上传原唱**（必填）：拖拽区 + 选择文件；支持 `.ncm / mp3 / wav / flac / m4a / aac / ogg`；显示已选文件名/大小；选中后可试听（可选）。
+  2. **项目名称**（可选，默认取文件名；NCM 用元数据歌名，导入后回填）。
+  3. **默认分离选项**（可折叠，默认 hq3 + 去混响 + 降噪，多人声默认关）：与分离台一致。
+  4. `创建后自动开始分离` 复选框（默认开）。
+- 提交：先 `save_upload`（拖拽时）或直接 `import`（所选路径）→ `set_active_project` → 若勾选自动分离则 `submit("separate", ...)` → 跳转 `#/projects/<id>`，项目页显示进度。
+- 未选择原唱时按钮禁用并提示；导入失败显示中文错误。
+- 通过 `/tmp` 拖拽（base64）时注意大文件提示改用「选择文件」。
+
+### 3.4 项目详情 `#/projects/:id`（歌曲上下文串联）
+- 头部：项目封面图标、歌名、原曲信息（文件名/时长/格式）、状态胶囊、操作（去混音台、导出、删除）与阶段进度条（导入 → 分离 → 音色 → 混音）。
+- **阶段导航**（页内步骤/标签，默认显示「概览」或「分离」）：`分离`、`音色`、`混音`。每一步都复用独立工具的核心组件但**限定在当前项目**：
+  - **分离**：选项 + 开始/重新分离（确认清除旧音轨含转换轨）+ 进度/日志 + 分轨卡片（波形/试听/删除/转换关系）。
+  - **音色**：选择源人声（vocals/speaker/chorus，多选）→ 模型选择（旁有「导入自己的模型」入口：.pth 必选可多个 + .index 可选 + 参考音频可选 + 模型名；导入后可生成/试听保存点）→ 保存点选择（**每个保存点可试听**，`checkpoint_audio`；缺试听时可 `preview_checkpoints`；可「设为当前」）→ 参数（pitch/index_rate/protect/f0）→ 转换 → 结果列表（试听、去混音台）。
+  - **混音**：内嵌项目混音台（伴奏/人声/转换轨；默认互斥；音量/声像/静音/独奏/主音量/播放/跳转/导出 WAV/MP3、reveal）。
+  - 无模型时引导 `#/tools/train`（可携带 `?from=<projectId>&stems=s_xxx` 预选当前人声素材）；训练完成回到项目页选择新模型。
+- 页内保留项目上下文（id 不丢）；切换侧边栏工具后再回到项目继续。
+
+### 3.5 独立工具页（普通页面，不依赖当前项目）
+- **分离台 `#/tools/separate`**：上传原曲（选择文件或拖拽；单选即可）→ 分离选项（同项目页）→ 开始 → 结果分轨（波形/试听/在 Finder 显示/清理）。内部用 **ephemeral 项目**（`import` 时 `ephemeral:true`）承载；结果不进入项目列表；支持「重新分离」「清空临时结果」。可给「最近临时结果」列表（ephemeral 项目按时间）。
+- **音色转换 `#/tools/voice`**：上传一段人声 → 模型下拉 + 保存点下拉（**可试听保存点**、可设为当前）→ 参数 → 转换为新文件 → 试听/在 Finder 显示；同时显示模型列表与保存点试听入口（补 v0.1 的 RVC 页无试听）。**提供「导入自己的 RVC 模型」入口**（选择 .pth 可多个 + .index 可选 + 模型名 + 可选参考音频；导入成功后模型出现在列表，可为它生成保存点试听）。仅使用 `convert_file` / `import_model` / `preview_checkpoints` 任务。
+- **人声训练 `#/tools/train`**：上传多个人声素材（或从项目选择？**必须支持多文件上传**）→ 名称、epochs、batch、save_every、f0（rmvpe/fcpe，采样率固定 40000）→ 一键训练（预处理→提取→训练→索引→每个保存点试听）→ 模型列表（保存点试听、设为当前、删除、**导入模型**）；也支持 `?from=<projectId>&stems=...` 预载入项目人声作为素材（可选加分）。
+- **混音台 `#/tools/mixer`**：添加音频文件（多选上传/选择文件）形成音轨 → 每轨波形/音量(dB)/声像/静音/独奏/移除 → 主音量/播放/暂停/停止/点击波形跳转 → Web Audio 实时预览 → 导出 WAV/MP3（`export_mix` 的 `files` 模式）→ reveal 结果。
+- 工具页不显示项目选择器；可用 `localStorage` 记住页面本次会话的临时项目/文件列表；切换页面后回来可继续（ephemeral 项目仍在 workspace；设置页可清理）。
+
+### 3.6 设置 `#/settings`
+- 运行环境：Electron 应用信息、Python/引擎检测（UVR/RVC/多人声）、缺失依赖列表 + 一键下载（`download_deps`）、运行环境安装/修复（`run_setup` + `setup_status`，Electron 原生；若不可用则显示安装命令）。
+- 数据与路径：workspace、engines、UVR/RVC 模型目录、打开工作区、清理临时工具项目（`cleanup_tool_projects`）、清理音频缓存（可选加分）。
+- 高级路径设置（uvr_python/rvc_dir/...）保留。
+- 关于/开源许可/版权提示/单实例与并发风险说明。
+
+## 4. 环境与路径（Electron 打包）
+
+- **dev（仓库内）**：`MUSIC_COVER_DATA` 默认 `repo/workspace`；engines 默认 `repo/engines`（或 dev 布局 `../envs/uvr`、`../rvc/Applio` 自动探测，保持兼容）。
+- **packaged**：Electron 主进程设置：
+  - `MUSIC_COVER_DATA = <app.getPath('userData')>/workspace`
+  - `MUSIC_COVER_ENGINES_DIR = <app.getPath('userData')>/engines`
+  - `MUSIC_COVER_APP_DIR = app.getAppPath()`（代码根，含 backend/、web/dist/、scripts/）
+  - Python 探测顺序：`MUSIC_COVER_PYTHON` → `<engines_dir>/app-venv` → `<engines_dir>/uvr-venv` → `<app_dir>/engines/...` → dev fallback `../envs/uvr`（开发机）。所有候选需能 `import webview`？——**v0.2 不再需要 pywebview**；只需 `import ncmdump, sherpa_onnx, numpy, soundfile, requests`（`audio_separator` 由 UVR venv 单独提供）。探测可用 `import ncmdump`。
+  - `backend/config.py` 需支持 `MUSIC_COVER_ENGINES_DIR` 作为引擎候选根（lead 改）。
+- `scripts/setup_macos.sh` / `scripts/setup_windows.ps1` 增加支持 `--engines-dir <dir>`（或环境变量 `MUSIC_COVER_ENGINES_DIR`），默认仍是 `repo/engines`；供 Electron 的首启安装/修复调用。
+- Electron 主进程 spawn Python：cwd=`app_dir`；env 加 `PYTHONUNBUFFERED=1`、`PYTORCH_ENABLE_MPS_FALLBACK=1`、`OMP_NUM_THREADS=1`、`KMP_DUPLICATE_LIB_OK=TRUE`、`MUSIC_COVER_*`；NO_PROXY 包含 localhost。
+- 打包：`electron-builder`；产物：
+  - macOS：`release/MusicCover Studio-<ver>-arm64.dmg`（+ zip）；本机需实机构建验证。
+  - Windows：nsis + zip（在 macOS 上尽量产出或通过 GH Actions；未实机需声明）。
+  - 应用文件：electron/、backend/、web/dist/、scripts/、package.json、build/（图标）等；**不打包** engines/workspace/models/大文件。
+  - `asar: false`（简化 Python 访问）；图标 `build/icon.icns`/`icon.ico`/`icon.png`（1024）。
+  - GitHub Actions：`.github/workflows/build.yml`（macos-latest + windows-latest，npm ci/build web/electron-builder）。
+- 首启：Electron 即使找不到 Python 也要能打开窗口，`runtime_info()` 返回 `python_found:false`，前端显示引导（安装命令 + 运行环境安装按钮 `run_setup`；`run_setup` 在 Electron 主进程执行 setup 脚本并写日志，`setup_status` 可查）。设置页可见。
+
+## 5. 后端任务增量（输出保持 JSON 可序列化）
+
+- `import`：**ephemeral 项目不得改动 `app_state.active_project_id`**（前端也不应对 ephemeral 调 set_active_project）。params 增加 `ephemeral?: bool`（项目写 `"ephemeral": true`，名称可为 "临时 · <name>"）与 `name?: str`（可选的自定义项目名；只传 1 个路径时生效，多路径时忽略）。get_state 返回所有项目（含 ephemeral，前端自行过滤项目列表）；新增 `get_project(id)`、`cleanup_tool_projects()`。
+- `export_mix`：新增 `files: [{"path","gain_db","pan","muted"}]` 模式（与 `tracks` 二选一）；输出到 `WORKSPACE/exports/mix_<ts>.<ext>`，结果 `{rel(相对 workspace), path, duration}`；`tracks` 模式行为不变。
+- `convert_file`：`{"path": "<workspace 内音频>", "model_id", "checkpoint_id", "pitch", "index_rate", "protect", "f0_method"}` → 输出到 `WORKSPACE/tools/convert/convert_<ts>_<slug>.wav`，结果 `{"path": abs, "rel": 相对 workspace, "duration": s, "label": "..."}`；校验路径在工作区内；复用现有转换校验/原子写入；TASKS 中新增 `convert_file`。
+- `train`：来源增加 `files: ["<workspace 内音频路径>", ...]`（与 `sources` 可混用，至少一个）；其余不变。
+- `import_model`（新增，rvc）：把用户自己的 RVC 模型导入模型库。`{"paths": ["<workspace 内 .pth>", ... 1 个或多个],"index_path": "<workspace 内 .index>" | null | "","name": "自定义模型名" | "","reference_path": "<workspace 内参考音频>" | null, "auto_preview": true|false（可选）}`。
+  **试听策略**：`auto_preview` 省略时 = 是否给了 `reference_path`；为真则导入后用该参考音频为每个 checkpoint 生成 12s 试听（MPS 调用），false 则轻量导入、试听由前端链式 `preview_checkpoints {model_id, path: reference_path}` 生成；`import_model` 属于 HEAVY_TASKS（与训练/转换串行）。规则：仅接受 workspace 内路径；每个 pth 必须通过 `is_valid_checkpoint_file`；name 为空时取第一个 pth 文件名（去扩展名，可去掉常见的 `_e_...s` 后缀；默认名会做安全处理）；**自定义名字非法（含 `/ \ ..`、以 `.` 开头、`G_`/`D_` 前缀、`.pth/.index` 后缀、Windows 保留名、超长 >64）直接拒绝**（中文错误）；若模型目录已存在则报错“模型已存在”；创建 `rvc_models_dir/<id>/`，按原名复制 pth（重名加后缀）、可选复制 index（保留文件名，`index_rel` 识别）、可选 `reference.wav`；模型来源标记 `source="imported"`，写入 rvc_state；**扫描器需支持导入模型里任意推理 pth**（排除 `G_*`/`D_*`；保存点 label 用文件名主干；保持 `*_e_*s.pth` 旧 label 规则）；结果 `{"model_id","name","checkpoints":[{"id","label","filename"}]}`。`TASKS` 增加 `import_model`。
+- `preview_checkpoints`：params 增加可选 `path`（workspace 内音频路径）作为试听参考（与 project_id/stem_id 互斥，优先 path）；供导入模型用任意人声生成保存点试听。
+- `audio_file(path)`（bridge/lead）：只允许解析后位于 WORKSPACE 内的文件；返回 `media.get_audio_payload(path)`。
+- 校验范围：所有接受路径的新增入口必须 `resolve()` 并确认在 WORKSPACE 内，否则中文报错"路径无效"。
+
+## 6. 视觉设计规范（Apple Logic Pro 风格）与应用图标
+
+**总方向（用户明确要求，覆盖 v0.2 旧“玻璃/渐变”方案）**：按 **Apple Logic Pro** 这类专业音频工作站的观感做——中性深灰、扁平面板、细发丝分隔线、克制的单一蓝色强调色、系统字体、紧凑但清晰的桌面软件排版；**不要紫色/青色多彩渐变、不要玻璃拟态/毛玻璃/霓虹光晕/大面积装饰图形**。看起来要像正规专业桌面应用，而不是营销落地页。
+
+### 6.1 颜色与表面
+- 背景：`#1C1C1E`（窗口底）/ `#232326`（面板）/ `#2A2A2D`（次级面板、标题栏）/ `#303034`（悬停）/ `#3A3A3D`（分隔、1px 描边）。
+- 文字：主 `#EDEDED`；次 `#C7C7CC`；弱 `#98989D`；极弱 `#6E6E73`。
+- 强调色：Logic 蓝 `#4DA3FF`（主按钮/选中/焦点/播放头），悬停可用 `#6AB4FF`；成功 `#4CD964`；警告 `#FFB300`；错误 `#FF453A`。**全应用仅此几色，不使用多色渐变按钮**。
+- 选中态用浅灰底或蓝色细描边；卡片 = 扁平深灰 + 1px `#3A3A3D` 边框 + 极小阴影（或无阴影）；圆角 6–10px（按钮 6–8px，面板 8–10px）。
+- 禁止：`linear-gradient`/`radial-gradient` 作为主背景或按钮底色、`backdrop-filter: blur()`、发光 box-shadow、`transform: scale()` 装饰、闪烁/大幅入场动画（可保留 120–160ms 的 opacity/位移微动效）。
+
+### 6.2 字体与清晰度（解决字体模糊）
+- 字体栈：`-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Helvetica Neue", "Segoe UI", "Microsoft YaHei", sans-serif`；数字/时间/波形参数用 `font-variant-numeric: tabular-nums`；等宽信息用 `"SF Mono", ui-monospace, Menlo, Consolas`。
+- 字号：正文 12.5–13.5px（最小 11px，**禁止 10–10.5px 正文/标签**）；面板标题 14–16px；页面标题 22–26px；工具栏标签 12px；按钮 12.5–13px。行高 1.4–1.5。
+- **移除** `-webkit-font-smoothing: antialiased` 与 `text-rendering: optimizeLegibility`（在 Electron 暗底上会让小字发虚/过细）；用默认 `auto`。不要在 `html/body/#app` 或文字祖先上使用 `transform`、`scale`、`zoom`、`filter`、`backdrop-filter`、`will-change`。
+- Electron 侧（infra）：`webPreferences.zoomFactor: 1`，窗口 `did-finish-load` 后 `webContents.setZoomFactor(1)`；拦截 Cmd/Ctrl + `+/-/0` 缩放快捷键（固定 100%，或只允许重置为 1）；保持高 DPI（不要强制 device scale factor）；页面 `<meta name="viewport" content="width=device-width, initial-scale=1">`。
+- 布局：100% 缩放下，1280×800 可用且无横向滚动；内容区不要依赖 `zoom`/`transform: scale()` 适配。
+
+### 6.3 顶栏 / 工具栏（Logic 风格控制栏）
+- 高 44–48px，深灰 `#2A2A2D` 实色（无模糊），底部 1px `#3A3A3D`。
+- 左：mac 红绿灯留白 / 非 mac 品牌小图标；品牌名用 13–14px 中等字重（不做发光渐变字）；面包屑 12px 灰色，当前项白色。
+- 右：`新建项目` 用蓝色小按钮（非渐变）、任务中心图标按钮（运行中显示蓝色小圆点/数字角标）、引擎状态小指示（绿点/黄点 + 一行小字）、非 mac 的最小化/最大化/关闭（细线图标，悬停 `#3A3A3D` 弱或红色关闭）。
+- 可用分隔线把工具栏分成 2–3 个区段（类似 Logic 控制栏的 transport / display 分区），但信息不要堆砌。
+
+### 6.4 混音台（Logic 风格）
+- `MixWorkbench` 做成**通道条**：每条轨道一列——顶部轨道名/颜色点、`M`/`S` 小按钮（Logic 式，M 黄/S 蓝或统一蓝灰）、声像小条、竖直推子（fader）+ 电平条（可用 CSS 或 canvas 显示简化电平）、轨道波形/音频信息区可保留在轨道卡另一区；底部/右侧主输出通道条（Master volume）。不要用大号圆角卡片+紫青渐变。
+- 波形颜色：Logic 蓝/灰，背景 #1F1F21；播放头白色/蓝色细线。
+- 播放控制条（播放/暂停/停止/时间/跳转）放在混音区上方，风格类似 Logic transport bar（黑色/深灰底、圆角小按钮、等宽数字）。
+
+### 6.5 页面通用
+- 首页（仪表盘）不要大号渐变 hero：用简洁的标题 + 新建项目/快速分离按钮 + 状态条 + 最近项目列表/网格 + 工具入口（低调的小卡）。
+- 新建项目、项目详情阶段、工具页用“面板式”布局（左侧/顶部阶段导航 + 右侧工作区）；分隔线、分组标题（11–12px 灰色小标题）清晰；按钮工具栏紧凑。
+- 图标全部用细线风格（1.5px stroke）同色系；不要彩色 emoji 作为主要图标（可少量保留但统一风格）。
+- 动效：悬停 120–180ms 颜色/亮度变化即可；禁止入场 scale/发光。
+
+### 6.6 应用图标（重做）
+- 深石墨色圆角 squircle（如 #1C1C1E → #2A2A2D 轻微层次，或纯石墨），中间为**银白/浅灰声波或音符**，可加一条 Logic 蓝（#4DA3FF）细线/高光作强调；不要紫青大渐变、不要发光星芒。要求 1024×1024 透明外缘、mac 圆角规范、小尺寸（32/64）仍清晰可辨。
+- 生成 build/icon.png（1024）、build/icon.icns、build/icon.ico，以及 web/public/brand-icon.svg（与图标同款声波/音符 mark，供顶栏/侧边栏）。
+
+## 6.5 RVC 模型导入（用户补充需求）
+
+- 入口：人声训练页模型列表、独立音色转换页、项目详情「音色」阶段 → 「导入模型」。
+- 流程：点击导入 → 弹窗填写模型名（可选）→ 选择 `.pth`（必选，可多选）→ 选择 `.index`（可选）→ 选择参考音频（可选，用于生成保存点试听）→ 提交 `submit("import_model", {paths, index_path, name, reference_path})` → 成功刷新 state 并把新模型设为当前；失败显示可读错误（如“模型已存在/不是有效的 RVC 模型”）。
+- 导入的模型立即出现在模型下拉中，保存点可试听（有参考音频则导入后自动生成；否则用 `preview_checkpoints` 配合当前人声/已选 source）；可设为当前；可在 `convert` / `convert_file` 中使用。
+- 导入文件用 `pick_files("model")`（Electron 会复制到 workspace/uploads）；模型名默认取 pth 文件名（去掉 `_e_...s` 后缀）。
+- 可删除导入的模型（现有 delete_model）；同名模型存在时不允许覆盖（提示先删除或改名）。
+
+## 7. 验收（v0.2）
+
+- `npm run electron:dev` / 打包后的 app 能打开；窗口自定义顶栏正常（mac 红绿灯、win 自绘按钮）；图标出现在 Dock/任务栏与窗口。
+- 首页/项目/新建项目/项目详情/4 个独立工具/设置 全部可用；新建项目必须上传原唱；项目详情三阶段串联；独立工具可离线（不含当前项目）完成。
+- 无 Python/依赖时应用能打开并引导安装/下载；有环境时完整主流程跑通。
+- QA：Electron UI 冒烟 + 真实主流程；旧 v0.1 测试更新/删除 pywebview 依赖。
+- 文档（README/QUICKSTART/INSTALL/PRODUCT/ACCEPTANCE/QA_REPORT/REVIEW）更新到 v0.2（Electron、新导航、新项目流程、工具页、打包方法、跨平台声明）。
+- 提交并推送到 GitHub main。

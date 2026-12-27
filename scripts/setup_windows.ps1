@@ -3,13 +3,17 @@
   MusicCover Studio - Windows 一键安装脚本（PowerShell 5.1+，Windows 10/11）
 
 .DESCRIPTION
-  安装内容（全部位于仓库内，不污染系统 Python，不写死本机路径）：
-    engines\app-venv     主程序 / bridge 环境（requirements.txt）
-    engines\uvr-venv     UVR 人声分离环境（requirements-uvr.txt: audio-separator[cpu]）
-    engines\Applio       RVC 引擎（git clone + .venv，安装 Applio requirements-engine.txt）
+  安装内容（v0.2：Electron 桌面外壳 + Python stdio JSON-RPC 后端 backend/rpc_server.py；
+  默认位于仓库内，不污染系统 Python，不写死本机路径）：
+    <engines>\app-venv   后端运行环境（requirements.txt：ncmdump/sherpa-onnx/numpy/soundfile/requests/psutil）
+    <engines>\uvr-venv   UVR 人声分离环境（requirements-uvr.txt: audio-separator[cpu]）
+    <engines>\Applio     RVC 引擎（git clone + .venv，安装 Applio requirements-engine.txt）
     workspace\           用户数据、模型、settings.json（已 gitignore）
 
-  安装后目录：
+  <engines> 默认 <repo>\engines；可用 -EnginesDir 或 MUSIC_COVER_ENGINES_DIR 指定
+  （Electron 打包版调用时传 <userData>\engines；workspace 由 MUSIC_COVER_DATA 指定）。
+
+  安装后目录（默认）：
     engines\app-venv\Scripts\python.exe
     engines\uvr-venv\Scripts\python.exe 与 Scripts\audio-separator.exe
     engines\Applio\.venv\Scripts\python.exe 与 engines\Applio\core.py
@@ -39,6 +43,7 @@
 #>
 [CmdletBinding()]
 param(
+    [string]$EnginesDir = "",
     [switch]$WithModels,
     [switch]$Update,
     [switch]$UpdateApplio,
@@ -49,6 +54,7 @@ param(
     [switch]$NoUvInstall,
     [ValidateSet("Auto", "CUDA", "CPU")]
     [string]$ApplioBackend = "Auto",
+    [switch]$Yes,
     [switch]$Help
 )
 
@@ -63,14 +69,16 @@ MusicCover Studio · Windows 一键安装（PowerShell 5.1+）
   powershell -ExecutionPolicy Bypass -File scripts\setup_windows.ps1 [选项]
 
 选项：
+  -EnginesDir <dir>        引擎安装目录（默认 <repo>\engines；Electron 打包版传 <userData>\engines）
   -WithModels              安装完成后立即下载缺失模型（默认不下载，改为应用「设置」页一键下载）
   -Update                  强制同步已有 venv 的依赖（默认健康则跳过）
-  -UpdateApplio            对已有 engines\Applio 执行 git pull --ff-only 并同步依赖
-  -SkipApp                 跳过 engines\app-venv（主程序环境）
-  -SkipUvr                 跳过 engines\uvr-venv（UVR 人声分离环境）
-  -SkipApplio              跳过 engines\Applio（RVC 环境）
+  -UpdateApplio            对已有 <engines>\Applio 执行 git pull --ff-only 并同步依赖
+  -SkipApp                 跳过 app-venv（主程序/后端环境）
+  -SkipUvr                 跳过 uvr-venv（UVR 人声分离环境）
+  -SkipApplio              跳过 Applio（RVC 环境）
   -SkipEngines             等价于 -SkipUvr -SkipApplio
   -NoUvInstall             找不到 uv 时不自动安装（直接报错）
+  -Yes                     非交互确认（兼容 Electron/CI 调用；脚本本身不会询问或暂停）
   -ApplioBackend Auto|CUDA|CPU
                            Applio 的 PyTorch 后端，默认 Auto（检测到 nvidia-smi 用 CUDA，否则 CPU）；
                            CUDA 走 https://download.pytorch.org/whl/cu128，CPU 走 .../whl/cpu 并去掉
@@ -78,6 +86,7 @@ MusicCover Studio · Windows 一键安装（PowerShell 5.1+）
   -Help                    显示帮助
 
 说明：
+  - 脚本不会询问/暂停（Electron run_setup 以 stdin=ignore 非交互调用）；日志由 Electron 写入 userData\logs\setup.log。
   - 本脚本不会自动安装 ffmpeg；检测不到时会提示 winget install Gyan.FFmpeg（或写入已有路径）。
   - 本脚本不会自动安装 git；请先安装 Git for Windows（https://git-scm.com/download/win）。
   - 模型文件（UVR / RVC 预训练 / 多人声）默认不在安装时下载，见 -WithModels 或应用内设置页。
@@ -112,7 +121,7 @@ trap {
       $env:UV_DEFAULT_INDEX = "https://pypi.tuna.tsinghua.edu.cn/simple"
   - uv 下载 Python 3.12 失败：先设置代理；或指定已安装的 Python 3.12：
       $env:MUSIC_COVER_PYTHON_VERSION = "C:\Path\To\python.exe"; powershell -ExecutionPolicy Bypass -File scripts\setup_windows.ps1
-  - git clone Applio 失败：设置代理后重试；或手动克隆到 engines\Applio 再运行本脚本
+  - git clone Applio 失败：设置代理后重试；或手动克隆到 engines\Applio（或 -EnginesDir 指定目录下）再运行本脚本
   - 本脚本可重复运行：已完成的步骤会自动跳过，不会删除已有引擎和模型。
 '@
     Write-Host ""
@@ -127,7 +136,11 @@ trap {
 $Root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot "..")).Path
 Set-Location -LiteralPath $Root
 
-$Engines  = Join-Path $Root "engines"
+$EnginesRoot = if ($EnginesDir) { $EnginesDir } elseif ($env:MUSIC_COVER_ENGINES_DIR) { $env:MUSIC_COVER_ENGINES_DIR } else { Join-Path $Root "engines" }
+if (-not [System.IO.Path]::IsPathRooted($EnginesRoot)) { $EnginesRoot = Join-Path $Root $EnginesRoot }
+New-Item -ItemType Directory -Force -Path $EnginesRoot | Out-Null
+$Engines  = (Resolve-Path -LiteralPath $EnginesRoot).Path
+$env:MUSIC_COVER_ENGINES_DIR = $Engines
 $AppVenv  = Join-Path $Engines "app-venv"
 $AppPy    = Join-Path $AppVenv "Scripts\python.exe"
 $UvrVenv  = Join-Path $Engines "uvr-venv"
@@ -148,8 +161,10 @@ if ($env:OS -ne "Windows_NT") {
     Warn "本脚本面向 Windows（当前系统环境变量 OS=$($env:OS)）；请仅在 Windows 上运行。"
 }
 
-Write-Host "MusicCover Studio · Windows 安装"
+if ($Yes) { $env:MUSIC_COVER_NONINTERACTIVE = "1" }
+Write-Host "MusicCover Studio · Windows 安装（v0.2 Electron 后端环境）"
 Write-Host "  仓库根目录 : $Root"
+Write-Host "  引擎目录   : $Engines"
 Write-Host "  工作区目录 : $Workspace"
 Write-Host "  Python 版本: ${PySpec}（由 uv 准备）"
 if ($env:HTTPS_PROXY -or $env:https_proxy) {
@@ -193,7 +208,7 @@ function Invoke-NativeQuiet {
 
 function Test-AppHealth {
     if (-not (Test-Path -LiteralPath $AppPy)) { return $false }
-    return (Invoke-NativeQuiet -Exe $AppPy -Arguments @("-c", "import webview, ncmdump, sherpa_onnx, numpy, soundfile, requests"))
+    return (Invoke-NativeQuiet -Exe $AppPy -Arguments @("-c", "import ncmdump, sherpa_onnx, numpy, soundfile, requests, psutil"))
 }
 
 function Test-UvrHealth {
@@ -295,9 +310,9 @@ if ($FfmpegBin) {
 }
 
 # ---------------------------------------------------------------------------
-# 3/7 主程序环境 engines\app-venv
+# 3/7 主程序环境 app-venv（Electron 后端 Python 环境）
 # ---------------------------------------------------------------------------
-Step "3/7 主程序环境（engines\app-venv）"
+Step "3/7 主程序环境（$AppVenv）"
 function Install-App {
     if (-not (Test-Path -LiteralPath $AppPy)) {
         if (Test-Path -LiteralPath $AppVenv) {
@@ -307,10 +322,10 @@ function Install-App {
             Invoke-Uv -UvArgs @("venv", $AppVenv, "--python", $PySpec)
         }
     }
-    Info "安装 requirements.txt（pywebview / ncmdump / sherpa-onnx / numpy / soundfile / requests）..."
+    Info "安装 requirements.txt（ncmdump / sherpa-onnx / numpy / soundfile / requests / psutil；Electron 后端依赖）..."
     Invoke-Uv -UvArgs @("pip", "install", "--python", $AppPy, "-r", (Join-Path $Root "requirements.txt"))
     if (-not (Test-AppHealth)) {
-        throw "主程序环境自检失败（import webview/ncmdump/sherpa_onnx/... 不通过）。可重新运行本脚本，或检查上面的安装输出。"
+        throw "主程序环境自检失败（import ncmdump/sherpa_onnx/numpy/soundfile/requests/psutil 不通过）。可重新运行本脚本，或检查上面的安装输出。"
     }
 }
 
@@ -319,19 +334,19 @@ if ($SkipApp) {
     Warn "已跳过主程序环境（-SkipApp）"
     if (Test-AppHealth) { $AppState = "跳过（已有可用环境）" } else { $AppState = "已跳过（当前没有可用的 app-venv）" }
 } elseif (-not $Update -and (Test-AppHealth)) {
-    Ok "engines\app-venv 已就绪，跳过（加 -Update 可强制同步依赖）"
+    Ok "$AppVenv 已就绪，跳过（加 -Update 可强制同步依赖）"
     $AppState = "就绪（复用已有）"
 } else {
-    Info "创建/更新 engines\app-venv ..."
+    Info "创建/更新 $AppVenv ..."
     Install-App
-    Ok "engines\app-venv 就绪：$AppPy"
+    Ok "$AppVenv 就绪：$AppPy"
     $AppState = "就绪"
 }
 
 # ---------------------------------------------------------------------------
-# 4/7 UVR 环境 engines\uvr-venv
+# 4/7 UVR 环境 uvr-venv
 # ---------------------------------------------------------------------------
-Step "4/7 UVR 人声分离环境（engines\uvr-venv）"
+Step "4/7 UVR 人声分离环境（$UvrVenv）"
 function Install-Uvr {
     if (-not (Test-Path -LiteralPath $UvrPy)) {
         if (Test-Path -LiteralPath $UvrVenv) {
@@ -356,19 +371,19 @@ if ($SkipUvr) {
     Warn "已跳过 UVR 环境（-SkipUvr）"
     if (Test-UvrHealth) { $UvrState = "跳过（已有可用环境）" } else { $UvrState = "已跳过（当前没有可用的 uvr-venv）" }
 } elseif (-not $Update -and (Test-UvrHealth)) {
-    Ok "engines\uvr-venv 已就绪，跳过（加 -Update 可强制同步依赖）"
+    Ok "$UvrVenv 已就绪，跳过（加 -Update 可强制同步依赖）"
     $UvrState = "就绪（复用已有）"
 } else {
-    Info "创建/更新 engines\uvr-venv ..."
+    Info "创建/更新 $UvrVenv ..."
     Install-Uvr
-    Ok "engines\uvr-venv 就绪：$UvrPy"
+    Ok "$UvrVenv 就绪：$UvrPy"
     $UvrState = "就绪"
 }
 
 # ---------------------------------------------------------------------------
-# 5/7 RVC 引擎 engines\Applio
+# 5/7 RVC 引擎 Applio
 # ---------------------------------------------------------------------------
-Step "5/7 RVC 引擎（engines\Applio）"
+Step "5/7 RVC 引擎（$RvcDir）"
 $ApplioState = ""
 $BackendState = ""
 
@@ -417,11 +432,11 @@ if ($SkipApplio) {
         if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
             throw "缺少 git。请先安装 Git for Windows（https://git-scm.com/download/win），重开 PowerShell 后重试。"
         }
-        Info "克隆 Applio 到 engines\Applio（--depth 1）..."
+        Info "克隆 Applio 到 $RvcDir（--depth 1）..."
         $env:GIT_TERMINAL_PROMPT = "0"
         & git clone --depth 1 $ApplioRepo $RvcDir
         if ($LASTEXITCODE -ne 0) {
-            throw "克隆 Applio 失败。可先设置代理 `$env:HTTPS_PROXY='http://127.0.0.1:7897' 后重试；或手动执行：git clone $ApplioRepo engines\Applio"
+            throw "克隆 Applio 失败。可先设置代理 `$env:HTTPS_PROXY='http://127.0.0.1:7897' 后重试；或手动执行：git clone $ApplioRepo `"$RvcDir`""
         }
         Ok "Applio 克隆完成"
     } else {
@@ -438,7 +453,7 @@ if ($SkipApplio) {
             }
         }
         if (-not $short) { $short = "非 git 目录" }
-        Ok "engines\Applio 已存在（${short}）"
+        Ok "$RvcDir 已存在（${short}）"
         if ($UpdateApplio -and (Test-Path -LiteralPath (Join-Path $RvcDir ".git"))) {
             Info "更新 Applio（git pull --ff-only）..."
             & git -C $RvcDir pull --ff-only
@@ -447,11 +462,11 @@ if ($SkipApplio) {
     }
     $ReqEngine = Join-Path $RvcDir "requirements-engine.txt"
     if (-not (Test-Path -LiteralPath $ReqEngine)) {
-        throw "找不到 ${ReqEngine}，Applio 仓库结构异常；请删除 engines\Applio 后重试。"
+        throw "找不到 ${ReqEngine}，Applio 仓库结构异常；请删除 $RvcDir 后重试。"
     }
 
     if (-not $Update -and -not $UpdateApplio -and (Test-ApplioHealth)) {
-        Ok "engines\Applio\.venv 已就绪，跳过依赖安装（加 -Update 可强制同步）"
+        Ok "$RvcDir\.venv 已就绪，跳过依赖安装（加 -Update 可强制同步）"
         $ApplioState = "就绪（复用已有）"
     } else {
         # Decide CUDA vs CPU.
@@ -470,19 +485,19 @@ if ($SkipApplio) {
             Info "CUDA 模式：torch 走 cu128 源，并按 Applio 原样安装 onnxruntime-gpu + nvidia-*（需 NVIDIA 驱动支持 CUDA 12；显存建议 ≥6GB）"
         } else {
             Info "CPU 模式：torch 走 CPU 源；生成 requirements-engine-cpu.txt（去掉 onnxruntime-gpu/nvidia-*，改用 onnxruntime CPU 包）"
-            Info "如之后想启用 CUDA：先删除 engines\Applio\.venv（CPU/CUDA 的 torch 版本号相同，uv 不会自动替换），再运行：powershell -ExecutionPolicy Bypass -File scripts\setup_windows.ps1 -ApplioBackend CUDA"
+            Info "如之后想启用 CUDA：先删除 $RvcDir\.venv（CPU/CUDA 的 torch 版本号相同，uv 不会自动替换），再运行：powershell -ExecutionPolicy Bypass -File scripts\setup_windows.ps1 -ApplioBackend CUDA"
         }
         if (-not (Test-Path -LiteralPath $RvcPy)) {
             $rvcVenv = Join-Path $RvcDir ".venv"
             if (Test-Path -LiteralPath $rvcVenv) {
-                Warn "检测到不完整的 engines\Applio\.venv，将重建"
+                Warn "检测到不完整的 $RvcDir\.venv，将重建"
                 Invoke-Uv -UvArgs @("venv", "--clear", $rvcVenv, "--python", $PySpec)
             } else {
                 Invoke-Uv -UvArgs @("venv", $rvcVenv, "--python", $PySpec)
             }
         }
         Install-ApplioDeps -Backend $backend -ReqEngine $ReqEngine
-        Ok "engines\Applio\.venv 就绪：$RvcPy"
+        Ok "$RvcDir\.venv 就绪：$RvcPy"
         $ApplioState = "就绪（后端 ${backend}）"
     }
 }
@@ -543,6 +558,7 @@ if ($WithModels) {
 # ---------------------------------------------------------------------------
 Write-Host ""
 Write-Host "================ 安装完成 ================" -ForegroundColor Green
+Write-Host "  引擎目录   : $Engines"
 Write-Host "  主程序环境 : $AppState"
 Write-Host "  UVR 环境   : $UvrState"
 Write-Host "  RVC 引擎   : $ApplioState"
@@ -552,7 +568,7 @@ Write-Host "  settings   : $SettingsState"
 Write-Host "  模型       : $ModelsState"
 Write-Host ""
 Write-Host "下一步："
-Write-Host "  1) 启动应用：双击 scripts\start_windows.bat"
+Write-Host "  1) 启动应用：双击 scripts\start_windows.bat（Electron 外壳；需先 npm install 并 npm run build:web）"
 Write-Host "     （或在仓库根执行：scripts\start_windows.bat）"
 Write-Host "  2) 首次进入后到「设置」页点击「一键下载缺失依赖」；模型就绪后即可导入歌曲开始使用。"
 Write-Host "  3) 详细说明与常见问题：docs\INSTALL.md"

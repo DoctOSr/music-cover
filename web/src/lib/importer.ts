@@ -1,31 +1,4 @@
-/** Shared drag-and-drop import plumbing (global window drop → Library page import). */
-import { ref } from 'vue'
-
-export const pendingDropFiles = ref<File[]>([])
-export const dragActive = ref(false)
-
-type DropHandler = (files: File[]) => void
-let handler: DropHandler | null = null
-
-export function registerDropHandler(fn: DropHandler | null): void {
-  handler = fn
-}
-
-export function dispatchDropFiles(files: File[]): boolean {
-  if (!handler) return false
-  handler(files)
-  return true
-}
-
-export function queueDropFiles(files: File[]): void {
-  pendingDropFiles.value = [...pendingDropFiles.value, ...files]
-}
-
-export function takePendingDropFiles(): File[] {
-  const files = pendingDropFiles.value
-  pendingDropFiles.value = []
-  return files
-}
+/** File → base64 helper for `save_upload` (drag & drop uploads). */
 
 /** Read a File as pure base64 (data-URL prefix stripped); what `save_upload` accepts. */
 export function fileToBase64(file: File): Promise<string> {

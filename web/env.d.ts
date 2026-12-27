@@ -9,15 +9,15 @@ declare module '*.vue' {
   export default component
 }
 
-interface PywebviewApi {
-  [method: string]: (...args: unknown[]) => unknown
+/** Electron preload bridge (contextBridge.exposeInMainWorld('musicCover', ...)). */
+interface MusicCoverRoot {
+  isElectron?: boolean
+  platform?: string
+  versions?: Record<string, string>
+  api?: Record<string, (...args: unknown[]) => unknown>
 }
 
 interface Window {
-  pywebview?: {
-    api?: PywebviewApi
-    token?: string
-  }
+  musicCover?: MusicCoverRoot
   __MUSICCOVER_MOCK__?: boolean
-  webkitAudioContext?: typeof AudioContext
 }

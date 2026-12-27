@@ -100,10 +100,13 @@ class SeparateTest(H.QATestCase):
                      if p.is_file() and (p.suffix in (".part", ".tmp") or ".tmp" in p.name)]
         self.assertFalse(leftovers, f"leftover temp files in workspace: {leftovers[:20]}")
         # no stray intermediate wavs/text files under workspace outside projects
+        # v0.2: workspace/exports is a valid location for independent-tool mixer output (files mode);
+        # workspace/tools is the standalone tools output dir. Neither is created by separate itself.
         stray = [str(p.relative_to(H.WORKSPACE)) for p in H.WORKSPACE.rglob("*")
                  if p.is_file() and p.suffix.lower() in (".wav", ".mp3", ".flac")
                  and "projects" not in p.parts and "models" not in p.parts and "datasets" not in p.parts
-                 and "uploads" not in p.parts and "cache" not in p.parts]
+                 and "uploads" not in p.parts and "cache" not in p.parts and "exports" not in p.parts
+                 and "tools" not in p.parts]
         self.assertFalse(stray, f"stray audio files outside projects: {stray[:20]}")
 
     # ------------------------------------------------------------------ C1/C2/C3/C7

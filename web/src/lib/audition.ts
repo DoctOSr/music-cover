@@ -9,6 +9,7 @@ import {
   ensureAudioContextRunning,
   getAudioContext,
   loadCheckpointPayload,
+  loadFilePayload,
   loadStemPayload,
 } from './audio'
 import { humanizeError } from './errors'
@@ -203,6 +204,10 @@ export function checkpointAuditionKey(mid: string, cid: string): string {
   return `ck:${mid}:${cid}`
 }
 
+export function fileAuditionKey(path: string): string {
+  return `file:${path}`
+}
+
 export function toggleStemAudition(pid: string, sid: string, label?: string): Promise<void> {
   const key = stemAuditionKey(pid, sid)
   return toggleAudition(
@@ -222,6 +227,19 @@ export function toggleCheckpointAudition(mid: string, cid: string, label?: strin
     async () => {
       const payload = await loadCheckpointPayload(mid, cid)
       if (!payload) throw new Error('该保存点还没有试听音频，请先点击「生成试听」')
+      return decodePayload(payload)
+    },
+    { label },
+  )
+}
+
+/** Audition a workspace audio file (tool pages: uploaded/picked/convert/export results). */
+export function toggleFileAudition(path: string, label?: string): Promise<void> {
+  const key = fileAuditionKey(path)
+  return toggleAudition(
+    key,
+    async () => {
+      const payload = await loadFilePayload(path)
       return decodePayload(payload)
     },
     { label },

@@ -2,7 +2,7 @@
  * Dev / mock entry (dev.html). NOT referenced by the production index.html:
  * install the in-browser mock bridge first, then boot the normal app.
  *
- * Usage: `bun run dev` → /dev.html?scenario=demo|firstrun|deps|nomodel
+ * Usage: `bun run dev` → /dev.html?scenario=demo|firstrun|deps|nomodel|empty
  */
 import { installMockBridge } from '../mock-bridge'
 
@@ -11,7 +11,7 @@ const scenario = params.get('scenario') || 'demo'
 
 installMockBridge({ scenario })
 
-// Import the app only after the mock pywebview API is in place.
+// Import the app only after the mock bridge API (`window.musicCover`) is in place.
 import('./main').catch((err) => {
   console.error('[mock] failed to boot app', err)
   const el = document.getElementById('app')

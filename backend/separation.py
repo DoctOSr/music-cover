@@ -10,6 +10,16 @@ Each input path becomes a new project (no directories).  ``.ncm`` files are decr
 byte-for-byte.  All paths are validated up-front and a failed file rolls back every project
 created by the same job, so a failed import never leaves half-created projects behind.
 
+v0.2 (CONTRACT_V2 §5) options on ``import``:
+
+- ``ephemeral: true`` -> project gets ``"ephemeral": true`` and its name is prefixed with
+  ``"临时 · "`` (the base name still comes from NCM metadata / the file name).  Ephemeral
+  projects are created by the standalone tool pages and are filtered out of the project
+  list by the frontend (``cleanup_tool_projects`` removes them).
+- ``name: str`` -> custom project name; honoured only when a single path is imported
+  (overrides the NCM metadata title / file name); ignored for multi-path imports and
+  when empty/whitespace.
+
 Separate
 --------
 Pipeline: source -> WAV 44.1k -> UVR vocals/instrumental -> dereverb -> denoise -> optional
@@ -111,6 +121,7 @@ _ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 _TQDM_RE = re.compile(r"(\d{1,3})%\|")
 _LOG_RE = re.compile(r"^\d{4}-\d{2}-\d{2} [0-9:.]+ - ([A-Z]+) - ([\w.]+) - (.*)$")
 _UPLOAD_PREFIX_RE = re.compile(r"^\d{13}_")
+_EPHEMERAL_PREFIX = "临时 · "
 _NOISE_PREFIXES = (
     "Separator version",
     "Operating System:",
@@ -317,8 +328,28 @@ def _validate_input_path(raw: Path) -> None:
         )
 
 
-def _import_one(job, raw: Path, lo: float, hi: float) -> str:
-    """Create one project from a validated input path and return its project id."""
+def _clean_project_name(value) -> str:
+    """Normalise a user-supplied project name; empty/whitespace -> ''."""
+    if not isinstance(value, str):
+        return ""
+    return re.sub(r"\s+", " ", value).strip()
+
+
+def _import_one(
+    job,
+    raw: Path,
+    lo: float,
+    hi: float,
+    *,
+    ephemeral: bool = False,
+    custom_name: str = "",
+) -> str:
+    """Create one project from a validated input path and return its project id.
+
+    ``custom_name`` (already normalised, non-empty) overrides the default project name
+    (NCM metadata title / file name).  ``ephemeral`` marks the project as a tool-page
+    temporary project and prefixes its display name with "临时 · ".
+    """
     config.ensure_workspace()
     pid = store.new_id("p")
     pdir = store.project_dir(pid)
@@ -348,6 +379,10 @@ def _import_one(job, raw: Path, lo: float, hi: float) -> str:
                 audio_path = orig_dir / f"{store.new_id('a')}_{_safe_filename(shown)}"
             shutil.copy2(raw, audio_path)
             name = shown_stem
+        if custom_name:
+            name = custom_name
+        if ephemeral:
+            name = f"{_EPHEMERAL_PREFIX}{name}"
         job.log(f"[导入] 分析音频：{audio_path.name}")
         info = media.probe(audio_path)
         if info["duration"] <= 0:
@@ -371,6 +406,8 @@ def _import_one(job, raw: Path, lo: float, hi: float) -> str:
             "options": {},
             "stems": [],
         }
+        if ephemeral:
+            project["ephemeral"] = True
         store.save_project(project)
         job.log(
             f"[导入] 完成：{name}（{info['duration']:.1f}s，{info['sample_rate']} Hz / "
@@ -395,6 +432,13 @@ def import_task(job, params: dict) -> dict:
 
     raw_items = [Path(str(p)).expanduser() for p in paths]
     total = len(raw_items)
+    ephemeral = _as_bool(params.get("ephemeral"), False)
+    # Custom name only applies to single-path imports; multi-path imports ignore it.
+    custom_name = _clean_project_name(params.get("name")) if total == 1 else ""
+    if total > 1 and params.get("name") not in (None, ""):
+        job.log("[导入] 多文件导入时忽略自定义项目名 name。")
+    if ephemeral:
+        job.log("[导入] 临时项目（ephemeral）：不进入项目列表，可在设置页清理。")
     job.report(progress=0, stage="导入音频", message=f"共 {total} 个文件")
 
     # 1) Validate the whole batch up-front: no projects are created if anything is invalid.
@@ -417,7 +461,14 @@ def import_task(job, params: dict) -> dict:
             lo = i * 100.0 / total
             hi = (i + 1) * 100.0 / total
             try:
-                pid = _import_one(job, raw, lo, hi)
+                pid = _import_one(
+                    job,
+                    raw,
+                    lo,
+                    hi,
+                    ephemeral=ephemeral,
+                    custom_name=custom_name,
+                )
             except Exception as exc:  # noqa: BLE001 - add file context
                 msg = str(exc)
                 shown = _display_name(raw)
@@ -436,13 +487,29 @@ def import_task(job, params: dict) -> dict:
             job.log(f"[导入] 已回滚本次创建的 {len(created)} 个项目。")
         raise
 
-    active = created[-1]
-    try:
-        store.set_active_project(active)
-    except Exception:  # noqa: BLE001 - active project is best-effort
-        pass
+    if ephemeral:
+        # Tool-page temporary projects must never hijack the user's active project.
+        try:
+            active = store.get_app_state().get("active_project_id")
+        except Exception:  # noqa: BLE001
+            active = None
+        if active:
+            # Return the current *real* active project, or None (never an ephemeral/stale id).
+            try:
+                active_project = store.get_project(active)
+            except Exception:  # noqa: BLE001
+                active_project = None
+            if not active_project or active_project.get("ephemeral"):
+                active = None
+        job.log("[导入] 临时项目不改变当前项目（active_project_id 保持不变）。")
+    else:
+        active = created[-1]
+        try:
+            store.set_active_project(active)
+        except Exception:  # noqa: BLE001 - active project is best-effort
+            pass
     job.report(progress=100, stage="导入音频", message=f"完成，导入 {len(created)} 个项目")
-    job.log(f"[导入] 完成，共 {len(created)} 个项目；当前项目：{active}")
+    job.log(f"[导入] 完成，共 {len(created)} 个项目" + ("" if ephemeral else f"；当前项目：{active}"))
     return {"project_ids": created, "active_project_id": active}
 
 

@@ -1,8 +1,16 @@
 <script setup lang="ts">
+/** Stem result card: waveform + audition + metadata + relation + delete/reveal/convert links. */
 import { computed } from 'vue'
 import AppIcon from './AppIcon.vue'
 import Waveform from './Waveform.vue'
-import { isAuditionLoading, isAuditionPaused, isAuditionPlaying, auditionProgress, stemAuditionKey, toggleStemAudition } from '@/lib/audition'
+import {
+  auditionProgress,
+  isAuditionLoading,
+  isAuditionPaused,
+  isAuditionPlaying,
+  stemAuditionKey,
+  toggleStemAudition,
+} from '@/lib/audition'
 import { formatDuration, kindMeta } from '@/lib/format'
 import type { Stem } from '@/lib/types'
 import type { StemPayloadEntry } from '@/lib/use-stem-payloads'
@@ -16,14 +24,25 @@ const props = withDefaults(
     sourceLabel?: string
     modelLabel?: string
     convertedChildren?: Stem[]
+    revealable?: boolean
+    showConvertLink?: boolean
   }>(),
-  { entry: undefined, busy: false, sourceLabel: '', modelLabel: '', convertedChildren: () => [] },
+  {
+    entry: undefined,
+    busy: false,
+    sourceLabel: '',
+    modelLabel: '',
+    convertedChildren: () => [],
+    revealable: false,
+    showConvertLink: true,
+  },
 )
 
 const emit = defineEmits<{
   (e: 'delete', stem: Stem): void
   (e: 'retry', stem: Stem): void
-  (e: 'go-rvc', stem: Stem): void
+  (e: 'go-voice', stem: Stem): void
+  (e: 'reveal', stem: Stem): void
 }>()
 
 const meta = computed(() => kindMeta(props.stem.kind))
@@ -40,16 +59,12 @@ const progress = computed(() => auditionProgress(key.value))
 const waveOk = computed(() => props.entry?.status === 'ok')
 const waveErr = computed(() => props.entry?.status === 'error')
 const duration = computed(() => props.entry?.payload?.duration ?? props.stem.duration)
-const canConvert = computed(() => ['vocals', 'speaker', 'chorus'].includes(props.stem.kind))
 const isVocalKind = computed(() => ['vocals', 'speaker', 'chorus'].includes(props.stem.kind))
+const sourceText = computed(() => props.sourceLabel || '源人声已删除')
 
 function onPlay(): void {
   if (!waveOk.value) return
   void toggleStemAudition(props.projectId, props.stem.id, props.stem.label)
-}
-
-function sourceText(): string {
-  return props.sourceLabel || '源人声已删除'
 }
 </script>
 
@@ -75,14 +90,24 @@ function sourceText(): string {
           {{ decoding ? '解码中' : playing ? '暂停' : paused ? '继续' : '试听' }}
         </button>
         <button
+          v-if="revealable"
           type="button"
-          class="icon-btn danger"
+          class="icon-btn btn-sm"
+          :aria-label="`在文件夹中显示 ${stem.label}`"
+          title="在文件夹中显示"
+          @click="emit('reveal', stem)"
+        >
+          <AppIcon name="folderOpen" :size="14" />
+        </button>
+        <button
+          type="button"
+          class="icon-btn danger btn-sm"
           :disabled="busy"
           :aria-label="`删除 ${stem.label}`"
           :title="busy ? '任务运行中，暂不能删除' : '删除此音频片段'"
           @click="emit('delete', stem)"
         >
-          <AppIcon name="trash" :size="15" />
+          <AppIcon name="trash" :size="14" />
         </button>
       </div>
     </div>
@@ -92,7 +117,7 @@ function sourceText(): string {
         v-if="waveOk"
         :peaks="entry?.peaks || []"
         :progress="progress"
-        :height="50"
+        :height="48"
         :accent="meta.color"
         :accent2="meta.color2"
         :aria-label="`${stem.label} 波形`"
@@ -100,10 +125,10 @@ function sourceText(): string {
       <div v-else-if="waveErr" class="sc-wave-err">
         <AppIcon name="alert" :size="14" />
         <span>波形与试听不可用：{{ entry?.error || '加载失败' }}</span>
-        <button type="button" class="link-btn" @click="emit('retry', stem)">重试</button>
+        <button type="button" class="link-text" @click="emit('retry', stem)">重试</button>
       </div>
       <div v-else class="sc-wave-loading">
-        <div class="skeleton" style="height: 44px; width: 100%" />
+        <div class="skeleton" style="height: 42px; width: 100%" />
       </div>
     </div>
 
@@ -114,17 +139,16 @@ function sourceText(): string {
       <span v-if="stem.kind === 'speaker'" class="sc-meta-item faint">非本人片段已静音，时间轴与原曲对齐</span>
       <span v-if="stem.kind === 'converted'" class="sc-rel">
         <AppIcon name="wand" :size="12" />
-        由「{{ sourceText() }}」转换<span v-if="modelLabel"> · {{ modelLabel }}</span>
+        由「{{ sourceText }}」转换<span v-if="modelLabel"> · {{ modelLabel }}</span>
       </span>
       <span v-else-if="convertedChildren.length" class="sc-rel">
         <AppIcon name="sparkles" :size="12" />
-        已生成 {{ convertedChildren.length }} 个转换版本：
-        {{ convertedChildren.map((c) => c.model_label || c.label).join('、') }}
+        已生成 {{ convertedChildren.length }} 个转换版本：{{ convertedChildren.map((c) => c.model_label || c.label).join('、') }}
       </span>
     </div>
 
-    <div v-if="isVocalKind" class="sc-foot">
-      <button v-if="canConvert" type="button" class="link-btn" @click="emit('go-rvc', stem)">
+    <div v-if="showConvertLink && isVocalKind" class="sc-foot">
+      <button type="button" class="link-text" @click="emit('go-voice', stem)">
         <AppIcon name="rvc" :size="13" /> 用这个声音去转换音色
       </button>
       <span v-if="stem.kind === 'vocals' && convertedChildren.length" class="sc-foot-note">可重新转换为其他音色</span>
@@ -134,25 +158,25 @@ function sourceText(): string {
 
 <style scoped>
 .stem-card {
-  padding: 15px 16px 13px;
+  padding: 14px 15px 12px;
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 10px;
   transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
 }
 
 .stem-card:hover {
   border-color: var(--border-strong);
-  transform: translateY(-1px);
+
 }
 
 .stem-card.playing {
-  border-color: rgba(139, 125, 255, 0.45);
-  box-shadow: 0 20px 46px -28px rgba(124, 108, 255, 0.8), var(--shadow);
+  border-color: rgba(77, 163, 255, 0.45);
+  box-shadow: none;
 }
 
 .stem-card.is-error {
-  border-color: rgba(251, 113, 133, 0.32);
+  border-color: rgba(255, 69, 58, 0.32);
 }
 
 .sc-head {
@@ -171,7 +195,7 @@ function sourceText(): string {
 }
 
 .sc-label {
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 700;
   color: #fff;
   letter-spacing: -0.01em;
@@ -185,12 +209,12 @@ function sourceText(): string {
 .sc-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex: none;
 }
 
 .sc-wave {
-  min-height: 50px;
+  min-height: 48px;
   display: flex;
   align-items: center;
 }
@@ -205,35 +229,14 @@ function sourceText(): string {
   gap: 7px;
   flex-wrap: wrap;
   width: 100%;
-  min-height: 44px;
+  min-height: 42px;
   padding: 8px 10px;
   border-radius: 9px;
-  border: 1px dashed rgba(251, 113, 133, 0.35);
-  background: rgba(251, 113, 133, 0.06);
+  border: 1px dashed rgba(255, 69, 58, 0.35);
+  background: rgba(255, 69, 58, 0.06);
   font-size: 11.5px;
-  color: #fda4af;
+  color: #ff7a72;
   line-height: 1.5;
-}
-
-.link-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  border: none;
-  background: transparent;
-  color: #a5b4fc;
-  font-size: 12px;
-  font-weight: 650;
-  padding: 3px 5px;
-  margin: -3px -5px;
-  border-radius: 7px;
-  cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-.link-btn:hover {
-  background: var(--accent-soft);
-  color: #c4b5fd;
 }
 
 .sc-meta {
@@ -257,7 +260,7 @@ function sourceText(): string {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: #a5b4fc;
+  color: #6ab4ff;
   flex-wrap: wrap;
 }
 
@@ -266,7 +269,7 @@ function sourceText(): string {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-top: 9px;
+  padding-top: 8px;
   border-top: 1px dashed var(--border);
 }
 

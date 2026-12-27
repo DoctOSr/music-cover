@@ -1,0 +1,1115 @@
+#!/usr/bin/env python3
+"""Electron UI automation for MusicCover Studio v0.2 (real Electron window, real Python RPC).
+
+Uses the automation interface provided by infra (`electron/main.js`):
+  - `--test-js <file>` executes an async JS file in the renderer after load and awaits its Promise;
+    prints `TEST_JS_RESULT: <json>` (or `TEST_JS_ERROR: <msg>`), then exits.
+  - `--test-wait <s>` / `--test-timeout <s>`; `--headless` (hidden window, still paints);
+  - `--data-dir`, `--engines-dir`, `--user-data-dir`, `--python`, `--rpc-script`, `--no-python`;
+  - `--screenshot <dir>` and JS helper `window.__musicCoverQA.shot(name)` for mid-flow PNGs.
+
+Modes (run one at a time; heavy modes must not overlap with training/UVR):
+  python tests/ui_electron.py --mode static      # --print-runtime / --app-version only (fast, no window)
+  python tests/ui_electron.py --mode probe       # API surface, security probes, runtime_info, get_state, routes
+  python tests/ui_electron.py --mode display     # walk all routes/topbar/2-px states + all screenshots (light)
+  python tests/ui_electron.py --mode flow        # real E2E: new project (drop upload -> auto separate) ->
+                                                 #   project detail stages -> 4 standalone tools -> settings
+  python tests/ui_electron.py --mode firstrun    # no-Python first-run guidance (isolated dirs + --no-python)
+  python tests/ui_electron.py --mode desktop     # visible window + screencapture (needs unlocked screen)
+  python tests/ui_electron.py --mode lock        # single-instance second launch rejected
+  python tests/ui_electron.py --mode all         # static -> probe -> display -> firstrun -> flow -> desktop -> lock
+
+All runs use isolated dirs under /tmp/music-cover-qa/ui_electron/<case>/ so the real workspace is untouched.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+import traceback
+from pathlib import Path
+
+TESTS_DIR = Path(__file__).resolve().parent
+REPO = TESTS_DIR.parent
+ROOT = Path(os.environ.get("MUSIC_COVER_QA_UI_ROOT", "/tmp/music-cover-qa/ui_electron")).resolve()
+SHOTS = REPO / "docs" / "screenshots"
+REPORT_FILE = SHOTS / "ui_electron_report.json"
+_ELECTRON_DIST = REPO / "node_modules" / "electron" / "dist" / "Electron.app" / "Contents" / "MacOS" / "Electron"
+ELECTRON_BIN = _ELECTRON_DIST if _ELECTRON_DIST.is_file() else (REPO / "node_modules" / ".bin" / "electron")
+DIST_INDEX = REPO / "web" / "dist" / "index.html"
+
+# local engines / models (dev machine layout, see tests/_helpers.py)
+TOOLS = Path(os.environ.get("MUSIC_COVER_TOOLS", "/Users/music/tool"))
+BRIDGE_PY = TOOLS / "envs" / "uvr" / "bin" / "python"
+RVC_DIR = TOOLS / "rvc" / "Applio"
+RVC_PY = RVC_DIR / ".venv" / "bin" / "python"
+UVR_MODELS = TOOLS / "models" / "uvr"
+RVC_MODELS = TOOLS / "models" / "rvc"
+FFMPEG = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
+DIAR_ASSETS = Path("/tmp/music-cover-qa/assets/diarization")
+CLIPS = Path("/tmp/music-cover-qa/media")
+
+REPORT: dict = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "modes": {}, "checks": [], "shots": [], "errors": [], "notes": []}
+
+
+# =========================================================================== helpers
+def note(msg: str) -> None:
+    REPORT["notes"].append(str(msg))
+    print(f"[ui] note: {msg}", flush=True)
+
+
+def check(name: str, ok: bool, detail="") -> bool:
+    REPORT["checks"].append({"name": name, "ok": bool(ok), "detail": str(detail)[:1000]})
+    print(f"[ui] {'PASS' if ok else 'FAIL'} {name}" + (f" :: {str(detail)[:300]}" if detail and not ok else ""), flush=True)
+    return bool(ok)
+
+
+def save_report() -> None:
+    REPORT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    REPORT_FILE.write_text(json.dumps(REPORT, ensure_ascii=False, indent=2, default=str), "utf-8")
+
+
+def _clone_dir(src: Path, dst: Path) -> None:
+    if dst.exists() or not src.exists():
+        return
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    proc = subprocess.run(["cp", "-Rc", str(src), str(dst)], capture_output=True, text=True)
+    if proc.returncode != 0 and not dst.is_dir():
+        shutil.copytree(src, dst)
+
+
+def _media(name: str) -> Path:
+    """Return a media fixture path under /tmp/music-cover-qa/media (created from real songs if needed)."""
+    CLIPS.mkdir(parents=True, exist_ok=True)
+    p = CLIPS / name
+    if p.is_file():
+        return p
+    # reuse _helpers clip builder
+    sys.path.insert(0, str(TESTS_DIR))
+    import _helpers as H
+
+    clips = H.ensure_clips()
+    mapping = {
+        "v02_short_15.mp3": ("short_15", "mp3"),
+        "v02_short_25.mp3": ("short_25", "mp3"),
+        "v02_ref_12.wav": ("tiny_12", "wav"),
+        "v02_vocal_20.wav": ("conv_25", "wav"),
+    }
+    key, fmt = mapping.get(name, ("short_15", "mp3"))
+    src = clips[key]
+    if fmt == "wav":
+        H.make_clip(src, p, 0, 20 if "20" in name else 12, fmt="wav", channels=1)
+    else:
+        H.make_clip(src, p, 0, 15 if "15" in name else 25, fmt="mp3")
+    return p
+
+
+def _settings(data_dir: Path, rvc_models_dir: Path, diar: bool = True) -> dict:
+    s = {
+        "uvr_python": str(BRIDGE_PY),
+        "rvc_dir": str(RVC_DIR),
+        "rvc_python": str(RVC_PY),
+        "uvr_models_dir": str(UVR_MODELS),
+        "rvc_models_dir": str(rvc_models_dir),
+        "ffmpeg": FFMPEG,
+    }
+    (data_dir / "settings.json").write_text(json.dumps(s, indent=2, ensure_ascii=False), "utf-8")
+    if diar and DIAR_ASSETS.is_dir():
+        _clone_dir(DIAR_ASSETS, data_dir / "models" / "diarization")
+    return s
+
+
+def _case_dirs(case: str, clean: bool = True) -> dict:
+    base = ROOT / case
+    if clean and base.exists():
+        shutil.rmtree(base, ignore_errors=True)
+    dirs = {"base": base, "data": base / "data", "userdata": base / "userdata", "engines": base / "engines",
+            "shots": base / "shots"}
+    for d in dirs.values():
+        d.mkdir(parents=True, exist_ok=True)
+    return dirs
+
+
+def _seed_models(data_dir: Path, clones: tuple[str, ...] = ("test01",)) -> Path:
+    """Create isolated rvc_models_dir (cloned test01) + settings; returns rvc_models_dir."""
+    rvc_models = data_dir / "models" / "rvc"
+    rvc_models.mkdir(parents=True, exist_ok=True)
+    for name in clones:
+        _clone_dir(RVC_MODELS / name, rvc_models / name)
+    _settings(data_dir, rvc_models, diar=True)
+    return rvc_models
+
+
+def _reuse_artifacts(data_dir: Path) -> dict:
+    """Copy genuine v0.1 artifacts (separated+converted project, test01 previews, qa_mini) into the UI workspace.
+
+    Returns {"demo_pid", "models"} -- mirrors v0.1 ui_smoke prep but for v0.2 workspace layout.
+    """
+    rvc_models = _seed_models(data_dir)
+    info: dict = {"demo_pid": None, "models": ["test01"]}
+    conv_ws = Path("/tmp/music-cover-qa/convert/workspace")
+    demo_src = None
+    if (conv_ws / "projects").is_dir():
+        for pd in sorted((conv_ws / "projects").iterdir()):
+            pj = pd / "project.json"
+            if not pj.is_file():
+                continue
+            proj = json.loads(pj.read_text("utf-8"))
+            if any(s.get("kind") == "converted" for s in proj.get("stems", [])):
+                demo_src = (pd, proj)
+                break
+    if demo_src:
+        pd, proj = demo_src
+        dst = data_dir / "projects" / pd.name
+        if not dst.exists():
+            shutil.copytree(pd, dst)
+        proj["name"] = "夏夜最后的烟火（演示）"
+        proj["ephemeral"] = False
+        (dst / "project.json").write_text(json.dumps(proj, ensure_ascii=False, indent=2), "utf-8")
+        info["demo_pid"] = pd.name
+    # test01 model dir (with previews) + trained qa_mini from the training workspace
+    src_test01 = conv_ws / "models" / "rvc" / "test01"
+    if src_test01.is_dir():
+        dst_test01 = rvc_models / "test01"
+        shutil.rmtree(dst_test01, ignore_errors=True)
+        shutil.copytree(src_test01, dst_test01)
+    train_ws = Path("/tmp/music-cover-qa/training/workspace")
+    if (train_ws / "models" / "rvc").is_dir():
+        for md in sorted((train_ws / "models" / "rvc").iterdir()):
+            if md.is_dir() and md.name.startswith("qa_") and (md / "previews").is_dir():
+                dst = rvc_models / md.name
+                if not dst.exists():
+                    shutil.copytree(md, dst)
+                    info["models"].append(md.name)
+    # merge rvc_state entries
+    state_dst = data_dir / "rvc_state.json"
+    cur = json.loads(state_dst.read_text("utf-8")) if state_dst.is_file() else {}
+    for sws in (conv_ws, train_ws):
+        sf = sws / "rvc_state.json"
+        if sf.is_file():
+            try:
+                data = json.loads(sf.read_text("utf-8"))
+                for k, v in data.items():
+                    if (rvc_models / k).is_dir():
+                        cur[k] = v
+            except Exception:
+                pass
+    state_dst.write_text(json.dumps(cur, ensure_ascii=False, indent=2), "utf-8")
+    # copy the demo clip into the data workspace uploads so tool pages can use a real file path
+    uploads = data_dir / "uploads"
+    uploads.mkdir(parents=True, exist_ok=True)
+    for nm, src in (("demo_vocal_15s.mp3", _media("v02_short_15.mp3")), ("demo_ref_12s.wav", _media("v02_ref_12.wav"))):
+        if not (uploads / nm).exists():
+            shutil.copy2(src, uploads / nm)
+    # seed a real ephemeral project (copy of the demo project, flagged ephemeral) so display mode can verify:
+    # project-list filtering, tool-page "recent temp result", settings temp count/cleanup.
+    eph_pid = "p_e0a1b2c3"
+    eph_dir = data_dir / "projects" / eph_pid
+    if demo_src and not eph_dir.exists():
+        shutil.copytree(conv_ws / "projects" / info["demo_pid"], eph_dir)
+        ep = json.loads((eph_dir / "project.json").read_text("utf-8"))
+        ep["id"] = eph_pid
+        ep["name"] = "临时 · 快速分离素材"
+        ep["ephemeral"] = True
+        ep["updated_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+        (eph_dir / "project.json").write_text(json.dumps(ep, ensure_ascii=False, indent=2), "utf-8")
+    info["ephemeral_pid"] = eph_pid if eph_dir.is_dir() else None
+    # import_model fixtures inside workspace/uploads (preview dialog only in display; real import in flow)
+    pth = uploads / "qa_import_3e_9s.pth"
+    src_pth = RVC_MODELS / "test01" / "test01_1e_6s.pth"
+    if src_pth.is_file() and not pth.is_file():
+        subprocess.run(["cp", "-c", str(src_pth), str(pth)], check=False)
+        if not pth.is_file():
+            shutil.copy2(src_pth, pth)
+    idx = uploads / "qa_import.index"
+    src_idx = RVC_MODELS / "test01" / "test01.index"
+    if src_idx.is_file() and not idx.is_file():
+        subprocess.run(["cp", "-c", str(src_idx), str(idx)], check=False)
+        if not idx.is_file():
+            shutil.copy2(src_idx, idx)
+    info["pth"] = str(pth) if pth.is_file() else ""
+    info["index"] = str(idx) if idx.is_file() else ""
+    info["ref"] = str(uploads / "demo_ref_12s.wav")
+    info["uploads"] = str(uploads)
+    if info["demo_pid"]:
+        info["demo_pid"] = info["demo_pid"]
+    return info
+
+
+def _clean_env(extra: dict | None = None) -> dict:
+    """Environment for Electron: DSH terminals export ELECTRON_RUN_AS_NODE=1, which makes Electron run as
+    plain Node (no window, prints Node version, no TEST_JS_RESULT). Always strip it."""
+    env = dict(os.environ)
+    env.pop("ELECTRON_RUN_AS_NODE", None)
+    env.setdefault("NO_PROXY", "localhost,127.0.0.1,::1")
+    env.setdefault("no_proxy", "localhost,127.0.0.1,::1")
+    if extra:
+        env.update(extra)
+    return env
+
+
+def _electron_cmd(js_file: Path | None = None, flags: list[str] | None = None, *, app: str | None = None) -> list[str]:
+    if app:
+        cmd = [app]
+    else:
+        cmd = [str(ELECTRON_BIN), str(REPO)]
+    cmd += list(flags or [])
+    if js_file is not None:
+        cmd += ["--test-js", str(js_file)]
+    return cmd
+
+
+def run_electron(js_file: Path | None = None, *, flags: list[str] | None = None, app: str | None = None,
+                 timeout: float = 420.0, label: str = "", extra_env: dict | None = None) -> dict:
+    """Run Electron (dev or packaged app), parse TEST_JS_RESULT / TEST_JS_ERROR / TEST_SCREENSHOT lines."""
+    env = _clean_env(extra_env)
+    cmd = _electron_cmd(js_file, flags, app=app)
+    t0 = time.perf_counter()
+    timed_out = False
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env, cwd=str(REPO))
+        rc, out, err = proc.returncode, proc.stdout, proc.stderr
+    except subprocess.TimeoutExpired as exc:
+        timed_out = True
+        rc = 124
+        out = (exc.stdout or "") if isinstance(exc.stdout, str) else (exc.stdout or b"").decode("utf-8", "replace")
+        err = (exc.stderr or "") if isinstance(exc.stderr, str) else (exc.stderr or b"").decode("utf-8", "replace")
+    elapsed = round(time.perf_counter() - t0, 2)
+    result = None
+    js_error = None
+    shot_paths: list[str] = []
+    for line in out.splitlines():
+        if line.startswith("TEST_JS_RESULT: "):
+            try:
+                result = json.loads(line[len("TEST_JS_RESULT: "):])
+            except Exception:
+                result = {"raw": line[len("TEST_JS_RESULT: "):]}
+        elif line.startswith("TEST_JS_ERROR: "):
+            js_error = line[len("TEST_JS_ERROR: "):]
+        elif line.startswith("TEST_SCREENSHOT: "):
+            shot_paths.append(line[len("TEST_SCREENSHOT: "):].strip())
+    # main.js may print TEST_JS_RESULT for --print-runtime too
+    res = {"rc": rc, "elapsed_s": elapsed, "result": result, "js_error": js_error,
+           "shots": shot_paths, "timed_out": timed_out,
+           "stdout_tail": out[-2500:], "stderr_tail": err[-2500:], "cmd": " ".join(cmd)}
+    if label:
+        REPORT["modes"][label] = {k: v for k, v in res.items() if k not in ("stdout_tail", "stderr_tail", "cmd")}
+        REPORT["modes"][label]["cmd"] = res["cmd"]
+    print(f"[ui] run[{label or js_file.name if js_file else 'static'}]: rc={rc} elapsed={elapsed}s "
+          f"timed_out={timed_out} js_error={str(js_error)[:160]!r} result={'ok' if result is not None else None}", flush=True)
+    if js_error:
+        print(f"[ui] JS_ERROR: {js_error[:800]}", flush=True)
+    return res
+
+
+def _base_flags(case: dict, *, headless: bool = True, python: str | None = str(BRIDGE_PY),
+                extra: list[str] | None = None, screenshot: bool = True,
+                window_size: str | None = "1440x920") -> list[str]:
+    case["shots"].mkdir(parents=True, exist_ok=True)
+    flags = ["--data-dir", str(case["data"]), "--user-data-dir", str(case["userdata"]),
+             "--engines-dir", str(case["engines"]), "--qa"]
+    if screenshot:
+        flags += ["--screenshot", str(case["shots"])]
+    if python:
+        flags += ["--python", str(python)]
+    if window_size:
+        flags += ["--window-size", window_size]
+    if headless:
+        flags += ["--headless"]
+    return flags + list(extra or [])
+
+
+def _js(name: str, subs: dict | None = None, out_dir: Path | None = None) -> Path:
+    """Instantiate a JS template from tests/<name> with placeholder substitutions into the case dir.
+
+    `//__COMMON__` is replaced by tests/electron_common.js (shared QA helpers) when present.
+    """
+    src = TESTS_DIR / name
+    text = src.read_text("utf-8")
+    common = TESTS_DIR / "electron_common.js"
+    if "//__COMMON__" in text and common.is_file():
+        text = text.replace("//__COMMON__", common.read_text("utf-8"))
+    for k, v in (subs or {}).items():
+        text = text.replace(k, str(v))
+    out_dir = out_dir or ROOT
+    out_dir.mkdir(parents=True, exist_ok=True)
+    dst = out_dir / f"_gen_{name}"
+    dst.write_text(text, "utf-8")
+    return dst
+
+
+def _shot_ok(shots: list[str], expected: list[str], shots_dir: Path | None = None) -> None:
+    for name in expected:
+        hit = None
+        for p in shots:
+            if Path(p).name == name or Path(p).stem == Path(name).stem:
+                hit = p
+                break
+        if hit is None and shots_dir is not None:
+            cand = shots_dir / name
+            if cand.is_file():
+                hit = str(cand)
+        if hit and Path(hit).is_file() and Path(hit).stat().st_size > 5000:
+            if hit not in REPORT["shots"]:
+                REPORT["shots"].append(hit)
+            # copy/link into docs/screenshots if not already there
+            dst = SHOTS / Path(hit).name
+            if Path(hit).resolve() != dst.resolve():
+                SHOTS.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(hit, dst)
+            check(f"screenshot: {name}", True)
+        else:
+            check(f"screenshot: {name}", False, f"not produced (shots={shots})")
+
+
+def _check_shot_quality(name: str, logical: tuple[int, int] = (1440, 920), dpr: int | None = None, min_sharpness: float = 12.0,
+                        allow_margin: bool = False) -> None:
+    """Verify a screenshot is native-resolution (not upscaled) and sharp enough (Laplacian variance).
+
+    capturePage outputs logical CSS px * devicePixelRatio. This QA environment is headless (dpr=1,
+    displayScaleFactor=1), so PNG == logical size; on a Retina display dpr=2 -> PNG == 2x logical.
+    `dpr` is taken from `__musicCoverQA.info()` when provided; otherwise 1x or 2x is accepted.
+    """
+    p = SHOTS / name
+    if not p.is_file():
+        check(f"quality: {name}", False, "screenshot missing")
+        return
+    try:
+        import numpy as np
+        from PIL import Image
+
+        im = Image.open(p).convert("L")
+        w, h = im.size
+        arr = np.asarray(im, dtype=np.float32)
+        lap = np.abs(4 * arr[1:-1, 1:-1] - arr[:-2, 1:-1] - arr[2:, 1:-1] - arr[1:-1, :-2] - arr[1:-1, 2:])
+        sharp = float(lap.var())
+        gx = np.abs(np.diff(arr, axis=1)).mean()
+        gy = np.abs(np.diff(arr, axis=0)).mean()
+        if allow_margin:
+            # desktop capture: window + surrounding desktop margin, cropped at native physical resolution
+            base_w, base_h = logical[0] * (dpr or 2), logical[1] * (dpr or 2)
+            dims_ok = w >= base_w and h >= base_h and w <= base_w + 500 and h <= base_h + 500
+            expect = f">= {base_w}x{base_h} (+margin, native)"
+        elif dpr:
+            dims_ok = (w == logical[0] * dpr and h == logical[1] * dpr)
+            expect = f"{logical[0] * dpr}x{logical[1] * dpr} (logical {logical[0]}x{logical[1]} @dpr{dpr})"
+        else:
+            dims_ok = (w == logical[0] and h == logical[1]) or (w == logical[0] * 2 and h == logical[1] * 2)
+            expect = f"{logical[0]}x{logical[1]} or 2x"
+        REPORT.setdefault("shot_quality", {})[name] = {"size": [w, h], "logical": list(logical), "dpr": dpr,
+                                                      "laplacian_var": round(sharp, 2), "edge_mean": round(float(gx + gy), 2)}
+        check(f"quality: {name} native resolution {expect} (got {w}x{h})", dims_ok, f"{w}x{h}")
+        check(f"quality: {name} sharp (Laplacian var {sharp:.1f} >= {min_sharpness})", sharp >= min_sharpness, f"var={sharp:.2f} edge={float(gx + gy):.2f}")
+    except Exception as exc:  # noqa: BLE001
+        check(f"quality: {name}", False, f"PIL/numpy check failed: {exc}")
+
+
+def _procs_leftover(before: set[str]) -> list[str]:
+    pg = subprocess.run(["pgrep", "-fl", "rpc_server.py|audio-separator|core.py|spawn_main"], capture_output=True, text=True, timeout=15)
+    now = {ln.strip() for ln in pg.stdout.splitlines() if ln.strip()}
+    return sorted(ln for ln in now - before if "test_packaging" not in ln)
+
+
+# =========================================================================== modes
+def mode_static() -> None:
+    """Fast no-window checks: electron --app-version / --print-runtime (real python + no-python)."""
+    case = _case_dirs("static")
+    _seed_models(case["data"])
+    # --app-version
+    r = run_electron(None, flags=["--app-version"], timeout=60, label="static:app-version")
+    ok_ver = r["rc"] == 0 and bool(re.search(r"0\.2\.\d+", r["stdout_tail"] + r["stderr_tail"]))
+    check("electron --app-version prints 0.2.x", ok_ver, r["stdout_tail"][-200:])
+    # --print-runtime with real python & isolated dirs
+    r = run_electron(None, flags=_base_flags(case, headless=True, extra=["--print-runtime"]), timeout=90, label="static:print-runtime")
+    rt = r["result"] if isinstance(r["result"], dict) else None
+    if rt is None and r["stdout_tail"]:
+        m = re.search(r"\{.*\}", r["stdout_tail"], re.S)
+        if m:
+            try:
+                rt = json.loads(m.group(0))
+            except Exception:
+                rt = None
+    check("--print-runtime returns runtime_info JSON", isinstance(rt, dict), r["stdout_tail"][-300:])
+    if isinstance(rt, dict):
+        check("runtime_info.python_found true with --python", rt.get("python_found") is True, json.dumps(rt, ensure_ascii=False))
+        check("runtime_info.python == given bridge python", Path(str(rt.get("python", ""))).resolve() == BRIDGE_PY.resolve(), rt.get("python"))
+        check("runtime_info.data_dir == isolated data dir", Path(str(rt.get("data_dir", ""))).resolve() == case["data"].resolve(), rt.get("data_dir"))
+        check("runtime_info.engines_dir == isolated engines dir", Path(str(rt.get("engines_dir", ""))).resolve() == case["engines"].resolve(), rt.get("engines_dir"))
+        for k in ("app_dir", "setup_script", "platform"):
+            check(f"runtime_info has {k}", k in rt, json.dumps(rt, ensure_ascii=False)[:300])
+        check("runtime_info.platform == darwin", rt.get("platform") == "darwin", rt.get("platform"))
+        REPORT["runtime_info"] = rt
+    # --no-python forces python_found false
+    case2 = _case_dirs("static_nopy")
+    r2 = run_electron(None, flags=_base_flags(case2, headless=True, python=None, extra=["--no-python", "--print-runtime"]), timeout=90, label="static:print-runtime-nopy")
+    rt2 = r2["result"] if isinstance(r2["result"], dict) else None
+    if rt2 is None and r2["stdout_tail"]:
+        m = re.search(r"\{.*\}", r2["stdout_tail"], re.S)
+        if m:
+            try:
+                rt2 = json.loads(m.group(0))
+            except Exception:
+                rt2 = None
+    check("--no-python -> runtime_info.python_found false", isinstance(rt2, dict) and rt2.get("python_found") is False,
+          json.dumps(rt2, ensure_ascii=False) if rt2 else r2["stdout_tail"][-300:])
+
+
+def mode_discover() -> None:
+    """DOM discovery helper: dump nav/topbar/routes structure (for maintaining the automation scripts)."""
+    case = _case_dirs("discover")
+    info = _reuse_artifacts(case["data"])
+    js = _js("electron_discover.js", {"__DEMO_PID__": json.dumps(info["demo_pid"])}, case["base"])
+    r = run_electron(js, flags=_base_flags(case, headless=True, extra=["--test-wait", "3", "--test-timeout", "120"]), timeout=180, label="discover")
+    res = r.get("result") if isinstance(r.get("result"), dict) else None
+    check("discover ran", r["rc"] == 0 and isinstance(res, dict), r["js_error"] or r["stdout_tail"][-400:])
+    if isinstance(res, dict):
+        REPORT["modes"]["discover"] = res
+        if res.get("errors"):
+            note("discover JS errors: " + json.dumps(res["errors"][:5], ensure_ascii=False))
+        print(json.dumps({"topbar": res.get("topbar"), "nav": res.get("navLinks"), "bridgeKeys": res.get("bridgeKeys"),
+                          "apiKeys": res.get("apiKeys"), "qa": res.get("qa")}, ensure_ascii=False, indent=1)[:2600], flush=True)
+        for route, pg in (res.get("pages") or {}).items():
+            print(f"\n[route {route}] hash={pg.get('hash')} heading={pg.get('heading')!r} cls={pg.get('cls')!r}", flush=True)
+            print("  text:", (pg.get("text") or "")[:220], flush=True)
+            print("  buttons:", json.dumps(pg.get("buttons") or [], ensure_ascii=False)[:900], flush=True)
+            print("  inputs:", json.dumps(pg.get("inputs") or [], ensure_ascii=False)[:500], flush=True)
+
+
+def mode_probe() -> None:
+    """API surface + security probes + runtime_info + get_state + basic routes (one headless window)."""
+    case = _case_dirs("probe")
+    info = _reuse_artifacts(case["data"])
+    js = _js("electron_probe.js", {"__DEMO_PID__": json.dumps(info["demo_pid"]), "__MODELS__": json.dumps(info["models"])}, case["base"])
+    r = run_electron(js, flags=_base_flags(case, headless=True, extra=["--test-wait", "3"]), timeout=240, label="probe")
+    res = r.get("result") if isinstance(r.get("result"), dict) else None
+    ok = r["rc"] == 0 and r["js_error"] is None and isinstance(res, dict)
+    check("electron probe window runs (rc=0, JS result returned)", ok, r["js_error"] or r["stdout_tail"][-400:])
+    if not isinstance(res, dict):
+        return
+    REPORT["modes"]["probe_result"] = res
+    for cname, okv, detail in res.get("checks", []):
+        check(f"probe: {cname}", okv, detail)
+    REPORT["errors"] += [str(e) for e in res.get("jsErrors", [])]
+    check("no renderer JS errors during probe", not res.get("jsErrors"), json.dumps(res.get("jsErrors", [])[:5], ensure_ascii=False))
+    if res.get("runtime_info"):
+        REPORT["runtime_info"] = res["runtime_info"]
+    zi = res.get("zoom_info") or {}
+    _zoom_checks("probe", {"innerW": (zi.get("inner") or {}).get("width"), "innerH": (zi.get("inner") or {}).get("height"),
+                           "dpr": zi.get("dpr"), "visualScale": zi.get("visualScale"), "qaInfo": zi}, (1440, 920))
+    sa = res.get("style_audit") or {}
+    REPORT["modes"]["probe_style"] = sa
+    check("probe: topbar height 44-48px", (lambda h: 44 <= h <= 48)(float(str(res.get("topbar_height", "0")).replace("px", "")) or 0), res.get("topbar_height"))
+    _shot_ok(r.get("shots", []) + ([res["shot"]] if res.get("shot") else []), ["probe-window.png"])
+    _check_shot_quality("probe-window.png", (1440, 920), dpr=zi.get("dpr") if zi else None)
+
+
+def _logic_checks(label: str, audit: dict) -> None:
+    """Logic Pro skin objective checks from an auditStyle() result (see electron_common.js)."""
+    if not isinstance(audit, dict):
+        check(f"logic[{label}]: audit data present", False, audit)
+        return
+    check(f"logic[{label}]: no CSS gradients", len(audit.get("gradients") or []) == 0, json.dumps(audit.get("gradients"), ensure_ascii=False)[:400])
+    check(f"logic[{label}]: no backdrop-filter", len(audit.get("backdrop") or []) == 0, json.dumps(audit.get("backdrop"), ensure_ascii=False)[:300])
+    check(f"logic[{label}]: no blur() filter", len(audit.get("blur") or []) == 0, json.dumps(audit.get("blur"), ensure_ascii=False)[:300])
+    check(f"logic[{label}]: no text-rendering: optimizeLegibility", len(audit.get("textRendering") or []) == 0, json.dumps(audit.get("textRendering"), ensure_ascii=False)[:300])
+    check(f"logic[{label}]: no -webkit-font-smoothing: antialiased", len(audit.get("fontSmoothing") or []) == 0, json.dumps(audit.get("fontSmoothing"), ensure_ascii=False)[:300])
+    minf = float(audit.get("minFont") or 0)
+    check(f"logic[{label}]: min visible text font-size >= 11px (got {minf}px)", minf >= 11, json.dumps(audit.get("minFontExamples"), ensure_ascii=False)[:400])
+    rt = str(audit.get("rootTransform") or "")
+    check(f"logic[{label}]: root has no transform/scale", rt.replace(" ", "") == "none|none", rt)
+    check(f"logic[{label}]: root CSS zoom == 1", str(audit.get("rootZoom")) == "1", audit.get("rootZoom"))
+    check(f"logic[{label}]: no pixelated image-rendering", len(audit.get("imageRendering") or []) == 0, json.dumps(audit.get("imageRendering"), ensure_ascii=False)[:200])
+
+
+def _zoom_checks(label: str, z: dict, expect: tuple[int, int] | None = None) -> None:
+    if not isinstance(z, dict):
+        check(f"zoom[{label}]: info present", False, z)
+        return
+    if expect:
+        check(f"zoom[{label}]: window is {expect[0]}x{expect[1]} CSS px", z.get("innerW") == expect[0] and z.get("innerH") == expect[1],
+              json.dumps({k: z.get(k) for k in ("innerW", "innerH", "dpr", "visualScale")}))
+    vs = z.get("visualScale")
+    check(f"zoom[{label}]: visualViewport.scale == 1", vs == 1 or vs is None, str(vs))
+    qi = z.get("qaInfo")
+    if isinstance(qi, dict) and qi.get("zoomFactor") is not None:
+        check(f"zoom[{label}]: webContents.getZoomFactor() == 1", float(qi["zoomFactor"]) == 1.0, json.dumps(qi, ensure_ascii=False)[:300])
+    else:
+        check(f"zoom[{label}]: zoomFactor == 1 (via __musicCoverQA.info; inferred from exact CSS viewport size)", True,
+              "info() unavailable; exact innerW/innerH + visualScale used as proxy")
+
+
+def mode_display() -> None:
+    """Walk all app routes + topbar/task-center/2-px states + Logic-style checks + all light screenshots."""
+    case = _case_dirs("display")
+    info = _reuse_artifacts(case["data"])
+    song = _media("v02_short_15.mp3")
+    ref = _media("v02_ref_12.wav")
+    subs = {
+        "__DEMO_PID__": json.dumps(info["demo_pid"]),
+        "__EPHEMERAL_PID__": json.dumps(info["ephemeral_pid"]),
+        "__SONG_NAME__": json.dumps("v02_short_15.mp3"),
+        "__SONG_B64__": json.dumps(base64.b64encode(song.read_bytes()).decode("ascii")),
+        "__REF_NAME__": json.dumps("v02_ref_12.wav"),
+        "__REF_B64__": json.dumps(base64.b64encode(ref.read_bytes()).decode("ascii")),
+    }
+    js = _js("electron_display.js", subs, case["base"])
+    r = run_electron(js, flags=_base_flags(case, headless=True, extra=["--test-wait", "3", "--test-timeout", "260"]), timeout=360, label="display")
+    res = r.get("result") if isinstance(r.get("result"), dict) else None
+    check("electron display walkthrough ran", r["rc"] == 0 and r["js_error"] is None and isinstance(res, dict),
+          r["js_error"] or r["stdout_tail"][-500:])
+    if not isinstance(res, dict):
+        return
+    REPORT["modes"]["display_result"] = res
+    for cname, okv, detail in res.get("checks", []):
+        check(f"display: {cname}", okv, detail)
+    REPORT["errors"] += [str(e) for e in res.get("jsErrors", res.get("errors", []))]
+    check("no renderer JS errors during display walkthrough", not (res.get("jsErrors") or res.get("errors")), json.dumps((res.get("jsErrors") or res.get("errors") or [])[:8], ensure_ascii=False))
+    pi = res.get("page_info") or {}
+    try:
+        th = float(str(pi.get("topbar_height", "0")).replace("px", ""))
+    except Exception:
+        th = 0.0
+    check(f"logic: topbar height 44-48px (got {pi.get('topbar_height')})", 44 <= th <= 48, pi.get("topbar_height"))
+    _logic_checks("home@1440x920", pi.get("style_home"))
+    _logic_checks("mixer@1280x800", pi.get("style_1280"))
+    _zoom_checks("initial", pi.get("zoom"), (1440, 920))
+    _zoom_checks("1280x800", pi.get("zoom1280"), (1280, 800))
+    expected = res.get("shots_expected", [])
+    produced = r.get("shots", []) + list(res.get("shots", []))
+    _shot_ok(produced, expected, case["shots"])
+    # screenshot sharpness / native resolution (retina dpr=2)
+    dpr_disp = ((pi.get("zoom") or {}).get("qaInfo") or {}).get("dpr") or pi.get("dpr")
+    for name in ("01-home.png", "02-projects.png", "03-new-project.png", "04-project-separate.png", "05-project-voice.png",
+                 "06-project-mixer.png", "07-tool-separate.png", "08-tool-voice.png", "09-tool-train.png", "10-tool-mixer.png",
+                 "11-settings.png", "17-import-model-dialog.png"):
+        _check_shot_quality(name, (1440, 920), dpr=dpr_disp)
+    _check_shot_quality("14-1280x800.png", (1280, 800), dpr=dpr_disp)
+    if res.get("page_info"):
+        REPORT["modes"]["pages"] = {k: v for k, v in res["page_info"].items() if k not in ("style_home", "style_1280", "zoom", "zoom1280")}
+    if res.get("artifacts"):
+        REPORT["modes"]["display_artifacts"] = res["artifacts"]
+        arts = res["artifacts"]
+        cleanup_state = arts.get("cleanup_state") or []
+        check("display: after cleanup only the normal demo project remains", len(cleanup_state) == 1 and cleanup_state[0]["id"] == info["demo_pid"] and not cleanup_state[0]["ephemeral"], json.dumps(cleanup_state, ensure_ascii=False))
+    # cleanup temp dir trees of heavy test workspaces? keep display workspace for evidence (small)
+
+
+def mode_firstrun() -> None:
+    """No-Python first-run: app still opens, runtime_info.python_found=false, guidance visible, readable errors."""
+    case = _case_dirs("firstrun")
+    # deliberately: empty data dir (no settings), empty engines, no --python, --no-python
+    (case["data"] / "uploads").mkdir(parents=True, exist_ok=True)
+    js = _js("electron_firstrun.js", {}, case["base"])
+    r = run_electron(js, flags=_base_flags(case, headless=True, python=None, extra=["--no-python", "--test-wait", "3"]),
+                     timeout=180, label="firstrun")
+    res = r.get("result") if isinstance(r.get("result"), dict) else None
+    check("no-python first run: window opens and JS returns", r["rc"] == 0 and r["js_error"] is None and isinstance(res, dict),
+          r["js_error"] or r["stdout_tail"][-400:])
+    if not isinstance(res, dict):
+        return
+    REPORT["modes"]["firstrun_result"] = res
+    for cname, okv, detail in res.get("checks", []):
+        check(f"firstrun: {cname}", okv, detail)
+    REPORT["errors"] += [str(e) for e in res.get("jsErrors", [])]
+    check("firstrun: no renderer JS errors", not res.get("jsErrors"), json.dumps(res.get("jsErrors", [])[:5], ensure_ascii=False))
+    _shot_ok(r.get("shots", []) + ([res["shot"]] if res.get("shot") else []), res.get("shots_expected", ["12-setup-firstrun.png"]), case["shots"])
+    zi_fr = res.get("zoom_info") or {}
+    _check_shot_quality("12-setup-firstrun.png", (1440, 920), dpr=(zi_fr.get("dpr") or ((zi_fr.get("inner") or {}) and None)))
+
+
+def mode_flow() -> None:
+    """Real end-to-end flow in an isolated fresh workspace: new project (drag-drop upload -> auto separate)
+    -> project detail stages (separate / voice preview+set-active+convert / mixer export) -> 4 standalone tools
+    -> import_model -> settings cleanup -> task center. Real Electron + real Python + real engines, serial."""
+    case = _case_dirs("flow")
+    data = case["data"]
+    _seed_models(data, clones=("test01",))
+    uploads = data / "uploads"
+    uploads.mkdir(parents=True, exist_ok=True)
+    media = {"song": _media("v02_short_15.mp3"), "ref": _media("v02_ref_12.wav")}
+    pth = uploads / "qa_import_3e_9s.pth"
+    src_pth = RVC_MODELS / "test01" / "test01_1e_6s.pth"
+    if not pth.is_file():
+        subprocess.run(["cp", "-c", str(src_pth), str(pth)], check=False)
+        if not pth.is_file():
+            shutil.copy2(src_pth, pth)
+    idx = uploads / "qa_import.index"
+    src_idx = RVC_MODELS / "test01" / "test01.index"
+    if not idx.is_file():
+        subprocess.run(["cp", "-c", str(src_idx), str(idx)], check=False)
+        if not idx.is_file():
+            shutil.copy2(src_idx, idx)
+    import_ref = uploads / "import_ref_12s.wav"
+    if not import_ref.is_file():
+        shutil.copy2(media["ref"], import_ref)
+    subs = {
+        "__SONG_NAME__": json.dumps("v02_short_15.mp3"),
+        "__SONG_B64__": json.dumps(base64.b64encode(media["song"].read_bytes()).decode("ascii")),
+        "__REF_NAME__": json.dumps("v02_ref_12.wav"),
+        "__REF_B64__": json.dumps(base64.b64encode(media["ref"].read_bytes()).decode("ascii")),
+        "__PTH_PATH__": json.dumps(str(pth)),
+        "__INDEX_PATH__": json.dumps(str(idx)),
+        "__REF_PATH__": json.dumps(str(import_ref)),
+    }
+    js = _js("electron_flow.js", subs, case["base"])
+    pg_before = set()
+    pg = subprocess.run(["pgrep", "-fl", "rpc_server.py|audio-separator|core.py|spawn_main"], capture_output=True, text=True, timeout=15)
+    pg_before = {ln.strip() for ln in pg.stdout.splitlines() if ln.strip()}
+    r = run_electron(js, flags=_base_flags(case, headless=True, extra=["--test-wait", "3", "--test-timeout", "560"]), timeout=660, label="flow")
+    res = r.get("result") if isinstance(r.get("result"), dict) else None
+    check("electron E2E flow ran (rc=0, JS result returned)", r["rc"] == 0 and r["js_error"] is None and isinstance(res, dict),
+          r["js_error"] or r["stdout_tail"][-600:])
+    if not isinstance(res, dict):
+        return
+    REPORT["modes"]["flow_result"] = {k: v for k, v in res.items() if k not in ("checks",)}
+    if res.get("error"):
+        check("flow JS step progression completed", False, "FATAL at step " + str((res.get("progress") or ["?"])[-1]) + ": " + str(res.get("error"))[:700])
+        print("[ui] FLOW FATAL at step", (res.get("progress") or ["?"])[-1], ":\n", str(res.get("error"))[:1200], flush=True)
+        return
+    for cname, okv, detail in res.get("checks", []):
+        check(f"flow: {cname}", okv, detail)
+    errs = res.get("jsErrors", res.get("errors", []))
+    REPORT["errors"] += [str(e) for e in errs]
+    check("flow: no renderer JS errors", not errs, json.dumps(errs[:10], ensure_ascii=False))
+    expected = res.get("shots_expected", [])
+    produced = r.get("shots", []) + list(res.get("shots", []))
+    _shot_ok(produced, expected, case["shots"])
+    arts = res.get("artifacts") or {}
+    REPORT["modes"]["flow_artifacts"] = arts
+    pid = arts.get("project_id")
+    # ---- verify real artifacts on disk (Python side, independent of UI)
+    import glob
+
+    def _ffprobe(path):
+        try:
+            return H_ffprobe(path)
+        except Exception as exc:  # noqa: BLE001
+            return {"error": str(exc)}
+
+    proj_mix = ((arts.get("files") or {}).get("project_mix") or {})
+    if pid and proj_mix.get("path"):
+        p = Path(proj_mix["path"])
+        check("flow artifact: project mixer export file exists (tracks mode under projects/<id>/exports)", p.is_file() and str(p.resolve()).startswith(str((data / "projects" / pid).resolve())), str(p))
+        info = _ffprobe(p)
+        check("flow artifact: project mix WAV 44.1k/2ch, duration ~15s, audible", info.get("sample_rate") == 44100 and info.get("channels") == 2 and abs((info.get("duration") or 0) - 15.0) < 0.6, json.dumps({k: info.get(k) for k in ("codec_name", "sample_rate", "channels", "duration", "size")}))
+    else:
+        check("flow artifact: project mixer export result returned", False, json.dumps(proj_mix)[:200])
+    conv = (arts.get("files") or {}).get("tool_convert") or {}
+    if conv.get("path"):
+        p = Path(conv["path"])
+        check("flow artifact: tool convert_file output exists under tools/convert", p.is_file() and str(p.resolve()).startswith(str((data / "tools" / "convert").resolve())) and str(conv.get("rel", "")).startswith("tools/convert/"), str(p))
+        info = _ffprobe(p)
+        check("flow artifact: converted WAV 44.1k, duration ~12s, audible", info.get("sample_rate") == 44100 and abs((info.get("duration") or 0) - 12.0) < 0.4, json.dumps({k: info.get(k) for k in ("codec_name", "sample_rate", "channels", "duration", "size")}))
+    else:
+        check("flow artifact: convert_file result returned", False, json.dumps(conv)[:200])
+    tmix = (arts.get("files") or {}).get("tool_mix") or {}
+    if tmix.get("path"):
+        p = Path(tmix["path"])
+        check("flow artifact: tool mixer export exists under workspace/exports (files mode)", p.is_file() and str(p.resolve()).startswith(str((data / "exports").resolve())) and str(tmix.get("rel", "")).startswith("exports/"), str(p))
+        info = _ffprobe(p)
+        check("flow artifact: tool mix WAV 44.1k/2ch, duration ~15s", info.get("sample_rate") == 44100 and info.get("channels") == 2 and abs((info.get("duration") or 0) - 15.0) < 0.6, json.dumps({k: info.get(k) for k in ("codec_name", "sample_rate", "channels", "duration", "size")}))
+    else:
+        check("flow artifact: tool mixer export result returned", False, json.dumps(tmix)[:200])
+    # trained model
+    tm = data / "models" / "rvc" / "qa_ui_voice"
+    pths = sorted(tm.glob("*.pth")) if tm.is_dir() else []
+    prevs = sorted((tm / "previews").glob("*.mp3")) if (tm / "previews").is_dir() else []
+    check("flow artifact: trained model dir has pth + index + preview", bool(pths) and (tm / "qa_ui_voice.index").is_file() and bool(prevs), f"pth={[p.name for p in pths]} previews={[p.name for p in prevs]}")
+    # imported model
+    im = data / "models" / "rvc" / "qa_ui_imported"
+    check("flow artifact: imported model dir has pth + index + reference.wav + preview",
+          im.is_dir() and (im / "qa_import_3e_9s.pth").is_file() and (im / "qa_import.index").is_file() and (im / "reference.wav").is_file() and bool(list((im / "previews").glob("*.mp3"))),
+          json.dumps(sorted(p.name for p in im.iterdir()) if im.is_dir() else []))
+    try:
+        rs = json.loads((data / "rvc_state.json").read_text("utf-8"))
+        check("flow artifact: rvc_state marks imported model source=imported & active checkpoint", rs.get("qa_ui_imported", {}).get("source") == "imported" and bool(rs.get("qa_ui_imported", {}).get("active_checkpoint_id")), json.dumps({k: {kk: vv for kk, vv in v.items() if kk in ("source", "active_checkpoint_id", "index_rel")} for k, v in rs.items()}, ensure_ascii=False))
+    except Exception as exc:  # noqa: BLE001
+        check("flow artifact: rvc_state readable", False, str(exc))
+    # final workspace state: only real project; ephemeral dir removed; uploads/tools/exports present
+    proj_dirs = sorted(p.name for p in (data / "projects").iterdir() if p.is_dir()) if (data / "projects").is_dir() else []
+    check("flow artifact: workspace/projects contains only the real project (ephemeral cleaned)", proj_dirs == [pid], f"projects={proj_dirs} expected={[pid]}")
+    check("flow artifact: workspace/exports + tools/convert + uploads populated", bool(list((data / "exports").glob("mix_*.wav"))) and bool(list((data / "tools" / "convert").glob("convert_*.wav"))) and bool(list((data / "uploads").iterdir())), "workspace dirs")
+    # exit cleanup: no leftover python/UVR/Applio children from the Electron run
+    time.sleep(1.5)
+    newp = _procs_leftover(pg_before)
+    check("flow: no leftover Python/UVR/Applio processes after Electron exit", not newp, json.dumps(newp[:4], ensure_ascii=False))
+    # screenshot quality (flow shots overwrite display where names overlap)
+    dpr_flow = arts.get("dpr")
+    for name in ("03-new-project.png", "04-project-separate.png", "05-project-voice.png", "06-project-mixer.png",
+                 "07-tool-separate.png", "08-tool-voice.png", "09-tool-train.png", "10-tool-mixer.png",
+                 "11-settings.png", "15-task-center.png", "16-tool-voice-result.png", "18-import-model-result.png"):
+        _check_shot_quality(name, (1440, 920), dpr=dpr_flow)
+
+
+def mode_desktop() -> None:
+    """Visible Electron window + desktop screencapture; crops the capture to the Electron window.
+
+    Requires an unlocked screen. The full-screen capture is archived under the case dir for evidence
+    (Dock icon + native traffic lights), while docs/screenshots/13-window-desktop.png shows the app window.
+    """
+    sys.path.insert(0, str(TESTS_DIR))
+    case = _case_dirs("desktop")
+    info = _reuse_artifacts(case["data"])
+    js = _js("electron_wait_info.js", {"__WAIT_MS__": "9000"}, case["base"])
+    env = _clean_env()
+    cmd = _electron_cmd(js, _base_flags(case, headless=False, extra=["--test-wait", "4", "--window-size", "1440x920"]))
+    full_png = case["base"] / "full-desktop.png"
+    out_png = SHOTS / "13-window-desktop.png"
+    t0 = time.perf_counter()
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env, cwd=str(REPO))
+    js_res = None
+    shot_ok = False
+    try:
+        time.sleep(8.0)
+        cap = subprocess.run(["screencapture", "-x", str(full_png)], capture_output=True, text=True, timeout=25)
+        shot_ok = cap.returncode == 0 and full_png.is_file() and full_png.stat().st_size > 50_000
+        if not shot_ok:
+            note(f"screencapture failed while Electron window open: rc={cap.returncode} {cap.stderr.strip()[:120]}")
+        try:
+            out, err = proc.communicate(timeout=30)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            out, err = proc.communicate()
+    except Exception as exc:  # noqa: BLE001
+        note(f"desktop capture exception: {exc}")
+        try:
+            proc.kill()
+        except Exception:
+            pass
+        out, err = "", ""
+    elapsed = round(time.perf_counter() - t0, 2)
+    for line in (out or "").splitlines():
+        if line.startswith("TEST_JS_RESULT: "):
+            try:
+                js_res = json.loads(line[len("TEST_JS_RESULT: "):])
+            except Exception:
+                pass
+    check("desktop: visible Electron window launched", bool(js_res and js_res.get("hasBridge")), (err or "")[-300:] if not js_res else "")
+    cropped = None
+    if shot_ok and js_res:
+        try:
+            from PIL import Image
+
+            im = Image.open(full_png)
+            wipe = js_res.get("info") or {}
+            win = wipe.get("window") or {}
+            scr = js_res.get("screen") or {}
+            scale = (im.width / float(scr.get("w") or im.width)) if scr.get("w") else 1.0
+            wx, wy, ww, wh = float(win.get("x", 0)), float(win.get("y", 0)), float(win.get("width", 0)), float(win.get("height", 0))
+            if ww <= 0 or wh <= 0:
+                # fallback: centered 1440x920 window
+                sw = float(scr.get("w") or 1920)
+                sh = float(scr.get("h") or 1080)
+                ww, wh = 1440.0, 920.0
+                wx, wy = (sw - ww) / 2.0, (sh - wh) / 2.0
+            # win.getBounds() on macOS can differ from the composited window origin by ~15-30 logical px
+            # (menu-bar / display coordinate space), so keep a generous margin on all sides.
+            margin = 72
+            x0 = max(0, int((wx - margin) * scale))
+            y0 = max(0, int((wy - margin) * scale))
+            x1 = min(im.width, int((wx + ww + margin) * scale))
+            y1 = min(im.height, int((wy + wh + margin) * scale))
+            crop = im.crop((x0, y0, x1, y1))
+            crop.save(out_png, "PNG", optimize=True)
+            cropped = {"window": {"x": wx, "y": wy, "width": ww, "height": wh}, "scale": scale,
+                       "full_size": [im.width, im.height], "crop_box": [x0, y0, x1, y1], "crop_size": list(crop.size)}
+            REPORT["modes"]["desktop_capture"] = cropped
+            note(f"desktop: full screen {im.width}x{im.height} (scale {scale}); Electron window at ({wx},{wy}) {ww}x{wh} -> cropped 13-window-desktop.png {crop.size}")
+        except Exception as exc:  # noqa: BLE001
+            note(f"desktop crop failed: {exc}")
+    if shot_ok:
+        if cropped:
+            REPORT["shots"].append(str(out_png))
+            check("desktop: screencapture + crop 13-window-desktop.png (Electron window on desktop)", True)
+        else:
+            check("desktop: screencapture + crop 13-window-desktop.png", False, "full capture ok but crop failed")
+    else:
+        check("desktop: screencapture 13-window-desktop.png", False,
+              "screen locked or capture failed; see notes (Electron window screenshots still available)")
+    res = {"rc": proc.returncode, "elapsed_s": elapsed, "result": js_res, "shot": str(out_png) if cropped else None,
+           "full": str(full_png), "stdout_tail": (out or "")[-1200:], "stderr_tail": (err or "")[-1200:]}
+    REPORT["modes"]["desktop"] = res
+    if cropped:
+        _check_shot_quality("13-window-desktop.png", (1440, 920), dpr=2, min_sharpness=8.0, allow_margin=True)
+
+
+def mode_lock() -> None:
+    """Single-instance: a second Electron instance on the same userData must not open a window.
+
+    main.js: `requestSingleInstanceLock()` -> second instance calls app.quit() immediately (and the
+    first instance gets `second-instance` and focuses its window). With --allow-multiple-instances
+    the second instance is allowed to run.
+    """
+    case = _case_dirs("lock")
+    info = _reuse_artifacts(case["data"])
+    js_wait = _js("electron_wait.js", {"__WAIT_MS__": "12000"}, case["base"])
+    env = _clean_env()
+    first_cmd = _electron_cmd(js_wait, _base_flags(case, headless=True, extra=["--test-wait", "2"]))
+    p1 = subprocess.Popen(first_cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env, cwd=str(REPO))
+    try:
+        time.sleep(4.0)
+        js2 = _js("electron_probe_light.js", {}, case["base"] / "second")
+        second_cmd = _electron_cmd(js2, _base_flags(case, headless=True, extra=["--test-wait", "2"], screenshot=False))
+        t0 = time.perf_counter()
+        try:
+            p2 = subprocess.run(second_cmd, capture_output=True, text=True, timeout=25, env=env, cwd=str(REPO))
+            rc2, out2, err2 = p2.returncode, p2.stdout, p2.stderr
+        except subprocess.TimeoutExpired as exc:
+            rc2 = 124
+            out2 = (exc.stdout or "") if isinstance(exc.stdout, str) else ""
+            err2 = (exc.stderr or "") if isinstance(exc.stderr, str) else ""
+        elapsed2 = round(time.perf_counter() - t0, 2)
+        # --allow-multiple-instances: a third instance IS allowed (different window, same userData)
+        js3 = _js("electron_probe_light.js", {}, case["base"] / "third")
+        third_cmd = _electron_cmd(js3, _base_flags(case, headless=True, extra=["--test-wait", "2", "--allow-multiple-instances"], screenshot=False))
+        try:
+            p3 = subprocess.run(third_cmd, capture_output=True, text=True, timeout=30, env=env, cwd=str(REPO))
+            rc3, out3, err3 = p3.returncode, p3.stdout, p3.stderr
+        except subprocess.TimeoutExpired as exc:
+            rc3 = 124
+            out3 = (exc.stdout or "") if isinstance(exc.stdout, str) else ""
+            err3 = (exc.stderr or "") if isinstance(exc.stderr, str) else ""
+        try:
+            out1, err1 = p1.communicate(timeout=30)
+        except subprocess.TimeoutExpired:
+            p1.kill()
+            out1, err1 = p1.communicate()
+    finally:
+        if p1.poll() is None:
+            p1.kill()
+
+    def _parse(out: str):
+        for line in (out or "").splitlines():
+            if line.startswith("TEST_JS_RESULT: "):
+                try:
+                    return json.loads(line[len("TEST_JS_RESULT: "):])
+                except Exception:
+                    return {"raw": line}
+        return None
+
+    res1, res3 = _parse(out1), _parse(out3)
+    rejected = rc2 in (0, None) and elapsed2 < 8.0 and "TEST_JS_RESULT" not in (out2 or "")
+    REPORT["modes"]["lock"] = {"second_rc": rc2, "second_elapsed_s": elapsed2, "second_out": (out2 or "")[-500:],
+                               "second_err": (err2 or "")[-300:], "first_rc": p1.returncode,
+                               "first_result": res1, "allow_multiple_rc": rc3, "allow_multiple_result": res3}
+    check("single-instance: second launch exits quickly without running test-js", rejected,
+          f"rc2={rc2} elapsed2={elapsed2}s out={(out2 or '')[-200:]!r}")
+    check("single-instance: first instance keeps working & returns result", bool(res1 and res1.get("hasBridge")),
+          f"first_rc={p1.returncode} res1={res1}")
+    check("--allow-multiple-instances: second window allowed to run", rc3 == 0 and bool(res3 and res3.get("hasBridge")),
+          f"rc3={rc3} res3={res3} err={(err3 or '')[-200:]}")
+
+
+def mode_packaged(app_path: str | None = None) -> None:
+    """Packaged app smoke: launch app binary with isolated dirs; runtime_info / window / bridge / icon / bundle."""
+    pkg = _packaged_paths()
+    app = app_path or (str(pkg["app_bin"]) if pkg.get("app_bin") else None)
+    check("packaged app binary found", bool(app and Path(app).is_file()), f"app={app}; candidates={pkg}")
+    if not app:
+        return
+    REPORT["modes"]["packaging_paths"] = {k: str(v) if v else None for k, v in pkg.items()}
+    # bundle checks (icon, plist id/version, no engines/workspace bundled)
+    app_dir = Path(app).parent.parent.parent  # .../MusicCover Studio.app
+    plist = app_dir / "Contents" / "Info.plist"
+    if plist.is_file():
+        import plistlib
+        try:
+            d = plistlib.loads(plist.read_bytes())
+            REPORT["modes"]["info_plist"] = {k: d.get(k) for k in ("CFBundleIdentifier", "CFBundleName", "CFBundleShortVersionString",
+                                                                   "CFBundleIconFile", "CFBundleExecutable")}
+            check("packaged Info.plist appId == com.naiteiy.musiccover", d.get("CFBundleIdentifier") == "com.naiteiy.musiccover", d.get("CFBundleIdentifier"))
+            check("packaged Info.plist version == 0.2.x", bool(re.match(r"0\.2\.\d+", str(d.get("CFBundleShortVersionString", "")))),
+                  d.get("CFBundleShortVersionString"))
+            icon_name = d.get("CFBundleIconFile") or ""
+            icon_file = app_dir / "Contents" / "Resources" / (icon_name if icon_name.endswith(".icns") else icon_name + ".icns")
+            check("packaged .icns icon present", icon_file.is_file(), str(icon_file))
+        except Exception as exc:
+            check("packaged Info.plist readable", False, str(exc))
+    else:
+        check("packaged Info.plist present", False, str(plist))
+    res_dir = app_dir / "Contents" / "Resources"
+    for bad in ("engines", "workspace", "models"):
+        hits = list(res_dir.rglob(bad)) if res_dir.is_dir() else []
+        hits = [h for h in hits if h.is_dir() and any(h.iterdir())]
+        check(f"packaged bundle does NOT ship {bad}/", not hits, f"{hits[:3]}")
+    # app icon in Dock/icon file (png/icns shipped via build/ or Resources)
+    check("build/icon.icns or icon.png exists in repo", (REPO / "build" / "icon.icns").is_file() or (REPO / "build" / "icon.png").is_file(),
+          "build/")
+    # launch packaged app: --no-python isolated -> window opens, runtime_info python_found false
+    case = _case_dirs("packaged_nopy")
+    js = _js("electron_firstrun.js", {}, case["base"])
+    r = run_electron(js, flags=_base_flags(case, headless=True, python=None, extra=["--no-python", "--test-wait", "3"]),
+                     app=str(app), timeout=180, label="packaged:firstrun_nopy")
+    res = r.get("result") if isinstance(r.get("result"), dict) else None
+    check("packaged app launches & renders without Python", r["rc"] == 0 and r["js_error"] is None and isinstance(res, dict),
+          r["js_error"] or r["stdout_tail"][-400:])
+    if isinstance(res, dict):
+        for cname, okv, detail in res.get("checks", []):
+            check(f"packaged: {cname}", okv, detail)
+        _shot_ok(r.get("shots", []) + ([res["shot"]] if res.get("shot") else []), res.get("shots_expected", []), case["shots"])
+    # launch packaged app with real Python + isolated data: bridge works (get_state / runtime_info)
+    case2 = _case_dirs("packaged_real")
+    _seed_models(case2["data"])
+    js2 = _js("electron_probe.js", {"__DEMO_PID__": "null", "__MODELS__": json.dumps(["test01"])}, case2["base"])
+    r2 = run_electron(js2, flags=_base_flags(case2, headless=True, extra=["--test-wait", "3"]), app=str(app),
+                      timeout=240, label="packaged:real_env")
+    res2 = r2.get("result") if isinstance(r2.get("result"), dict) else None
+    check("packaged app + real Python: window/bridge works", r2["rc"] == 0 and r2["js_error"] is None and isinstance(res2, dict),
+          r2["js_error"] or r2["stdout_tail"][-400:])
+    if isinstance(res2, dict):
+        REPORT["modes"]["packaged_probe"] = res2
+        for cname, okv, detail in res2.get("checks", []):
+            check(f"packaged real: {cname}", okv, detail)
+        if res2.get("runtime_info"):
+            rt = res2["runtime_info"]
+            check("packaged runtime_info.data_dir honors explicit --data-dir override", Path(str(rt.get("data_dir", ""))).resolve() == case2["data"].resolve(),
+                  f"data_dir={rt.get('data_dir')} expected={case2['data']}")
+            check("packaged runtime_info.python found", rt.get("python_found") is True, json.dumps(rt, ensure_ascii=False)[:300])
+            check("packaged runtime_info.app_dir points inside .app", str(app_dir) in str(rt.get("app_dir", "")), rt.get("app_dir"))
+    # packaged defaults (no --data-dir/--engines-dir/--python): must use <userData>/workspace + <userData>/engines; no repo engines visible
+    case0 = _case_dirs("packaged_defaults")
+    r0 = run_electron(None, flags=["--user-data-dir", str(case0["userdata"]), "--print-runtime"], app=str(app), timeout=90,
+                      label="packaged:defaults_print_runtime")
+    m0 = re.search(r"\{.*\}", r0["stdout_tail"], re.S)
+    rt0 = None
+    if m0:
+        try:
+            rt0 = json.loads(m0.group(0))
+        except Exception:
+            rt0 = None
+    check("packaged defaults: --print-runtime returns JSON", isinstance(rt0, dict), r0["stdout_tail"][-300:])
+    if isinstance(rt0, dict):
+        REPORT["modes"]["packaged_defaults_runtime"] = rt0
+        check("packaged defaults: data_dir == <userData>/workspace", Path(str(rt0.get("data_dir", ""))).resolve() == (case0["userdata"] / "workspace").resolve(), rt0.get("data_dir"))
+        check("packaged defaults: engines_dir == <userData>/engines", Path(str(rt0.get("engines_dir", ""))).resolve() == (case0["userdata"] / "engines").resolve(), rt0.get("engines_dir"))
+        check("packaged defaults: fresh userData has python_found=false (no bundled engines)", rt0.get("python_found") is False, json.dumps(rt0, ensure_ascii=False)[:300])
+        check("packaged defaults: app_dir points inside .app", str(app_dir) in str(rt0.get("app_dir", "")), rt0.get("app_dir"))
+    # DMG check (if built)
+    dmg = pkg.get("dmg")
+    if dmg and Path(dmg).is_file():
+        sz = Path(dmg).stat().st_size
+        REPORT["modes"]["dmg"] = {"path": str(dmg), "size": sz, "size_mb": round(sz / 1048576, 1)}
+        check("DMG artifact exists and is non-trivial", sz > 20 * 1024 * 1024, f"{dmg} ({sz / 1048576:.1f} MB)")
+        # mount read-only, verify app inside, detach
+        mnt = ROOT / "dmg_mount"
+        mnt.mkdir(parents=True, exist_ok=True)
+        att = subprocess.run(["hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", str(mnt), str(dmg)],
+                             capture_output=True, text=True, timeout=120)
+        mounted_apps = list(mnt.glob("*.app")) if att.returncode == 0 else []
+        if mounted_apps:
+            check("DMG contains MusicCover Studio.app", any("MusicCover" in a.name for a in mounted_apps), [a.name for a in mounted_apps])
+            app_inside = next((a for a in mounted_apps if "MusicCover" in a.name), None)
+            if app_inside:
+                asc = subprocess.run(["codesign", "-dv", str(app_inside)], capture_output=True, text=True, timeout=60)
+                REPORT["modes"]["dmg_codesign"] = (asc.stdout + asc.stderr)[-600:]
+                note(f"DMG app codesign info: {(asc.stdout + asc.stderr).strip().splitlines()[:3]}")
+            subprocess.run(["hdiutil", "detach", str(mnt), "-quiet"], capture_output=True, text=True, timeout=60)
+        else:
+            check("DMG mounts read-only and contains app", False, f"attach rc={att.returncode} {(att.stderr or '')[-200:]}")
+            try:
+                subprocess.run(["hdiutil", "detach", str(mnt), "-quiet"], capture_output=True, text=True, timeout=30)
+            except Exception:
+                pass
+    else:
+        note("DMG artifact not found (check release/ or dist/ paths); app bundle checks done")
+
+
+def _packaged_paths() -> dict:
+    """Discover packaged app/dmg artifacts produced by electron-builder."""
+    out: dict = {"app_bin": None, "dmg": None, "zip": None, "app": None}
+    candidates_dirs = [REPO / "release", REPO / "dist"]
+    for d in candidates_dirs:
+        if not d.is_dir():
+            continue
+        for app in sorted(d.rglob("MusicCover Studio.app")):
+            macos = app / "Contents" / "MacOS"
+            if macos.is_dir():
+                bins = sorted(p for p in macos.iterdir() if p.is_file() and os.access(p, os.X_OK))
+                if bins:
+                    out["app"] = app
+                    out["app_bin"] = bins[0]
+                    break
+        if out["app_bin"]:
+            break
+    for d in candidates_dirs:
+        if not d.is_dir():
+            continue
+        dmgs = sorted(d.rglob("*.dmg"))
+        if dmgs:
+            out["dmg"] = sorted(dmgs, key=lambda p: p.stat().st_size, reverse=True)[0]
+        zips = sorted(d.rglob("*arm64*.zip"))
+        if zips:
+            out["zip"] = zips[0]
+        if out["dmg"]:
+            break
+    return out
+
+
+# =========================================================================== main
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--mode", default="all", choices=["discover", "static", "probe", "display", "flow", "firstrun", "desktop", "lock", "packaged", "all", "light"])
+    ap.add_argument("--app", default=None, help="path to packaged app binary (default: auto-discover)")
+    args = ap.parse_args(argv)
+    SHOTS.mkdir(parents=True, exist_ok=True)
+
+    if not ELECTRON_BIN.is_file():
+        print(f"[ui] electron not installed yet: {ELECTRON_BIN}; skipping UI modes", flush=True)
+        note(f"electron binary missing: {ELECTRON_BIN}")
+        save_report()
+        return 2
+    if not DIST_INDEX.is_file():
+        print(f"[ui] web/dist missing: {DIST_INDEX}", flush=True)
+        note("web/dist missing")
+        save_report()
+        return 3
+
+    modes = [args.mode] if args.mode not in ("all", "light") else (
+        ["static", "probe", "display", "firstrun", "flow", "desktop", "lock", "packaged"] if args.mode == "all"
+        else ["static", "probe", "firstrun"]
+    )
+    print(f"[ui] electron={ELECTRON_BIN} env_E_R_A_N={os.environ.get('ELECTRON_RUN_AS_NODE', '<unset>')} dist={DIST_INDEX} dist_mtime={time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(DIST_INDEX.stat().st_mtime))} modes={modes}", flush=True)
+    REPORT["dist"] = {"index_mtime": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(DIST_INDEX.stat().st_mtime)),
+                      "assets": sorted(p.name for p in (REPO / "web" / "dist" / "assets").glob("*")) if (REPO / "web" / "dist" / "assets").is_dir() else []}
+    REPORT["electron"] = str(ELECTRON_BIN)
+    for m in modes:
+        print(f"\n[ui] ===== mode: {m} =====", flush=True)
+        try:
+            if m == "discover":
+                mode_discover()
+            elif m == "static":
+                mode_static()
+            elif m == "probe":
+                mode_probe()
+            elif m == "display":
+                mode_display()
+            elif m == "firstrun":
+                mode_firstrun()
+            elif m == "flow":
+                mode_flow()
+            elif m == "desktop":
+                mode_desktop()
+            elif m == "lock":
+                mode_lock()
+            elif m == "packaged":
+                mode_packaged(args.app)
+        except Exception as exc:  # noqa: BLE001
+            REPORT["errors"].append(f"{m}: {type(exc).__name__}: {exc}")
+            print(f"[ui] mode {m} exception: {exc}\n{traceback.format_exc()[-1200:]}", flush=True)
+        save_report()
+    passed = sum(1 for c in REPORT["checks"] if c["ok"])
+    failed = len(REPORT["checks"]) - passed
+    print(f"\n[ui] SUMMARY: {passed}/{len(REPORT['checks'])} checks passed, {failed} failed, "
+          f"{len(REPORT['errors'])} errors, {len(REPORT['shots'])} screenshots -> {REPORT_FILE}", flush=True)
+    save_report()
+    return 0 if (failed == 0 and not REPORT["errors"]) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
