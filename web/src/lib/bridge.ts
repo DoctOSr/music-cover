@@ -138,11 +138,19 @@ export function waitForBridge(timeoutMs = 12_000): Promise<boolean> {
   if (isBridgeReady()) return Promise.resolve(true)
   return new Promise<boolean>((resolve) => {
     const started = Date.now()
+    let sawRoot = !!bridgeRoot()
     const poll = window.setInterval(() => {
       if (isBridgeReady()) {
         window.clearInterval(poll)
         resolve(true)
-      } else if (Date.now() - started >= timeoutMs) {
+        return
+      }
+      if (bridgeRoot()) sawRoot = true
+      const elapsed = Date.now() - started
+      // Electron preload injects `window.musicCover` before page scripts, and the dev mock installs it
+      // before the app module loads. If nothing appears at all within a short grace period we are in a
+      // plain browser (no desktop bridge) → show the "未连接桌面应用" guide quickly instead of waiting 12s.
+      if ((!sawRoot && elapsed >= 2500) || elapsed >= timeoutMs) {
         window.clearInterval(poll)
         resolve(isBridgeReady())
       }

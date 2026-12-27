@@ -51,7 +51,7 @@
 
 ### 1.1 macOS（安装包，推荐）
 
-1. 拿到构建产物：`release/MusicCover Studio-0.2.0-arm64.dmg`（约 126MB，推荐）或 `...-arm64.zip`（约 113MB）；`release/` 不随仓库提交，由 `npm run dist:mac` 生成（dmg 由 `scripts/make_dmg.sh`/`hdiutil` 生成并已挂载验证；frontend 最终 dist 后 infra 会重建，最终以实际产物为准）。
+1. 拿到构建产物：`release/MusicCover Studio-0.2.0-arm64.dmg`（约 126MB，推荐）或 `...-arm64.zip`（约 113MB）；`release/` 不随仓库提交，由 `npm run dist:mac` 生成（dmg 由 `scripts/make_dmg.sh`/`hdiutil` 生成并已挂载验证；**已按最终 dist `index-BiTXgRsq.js` 重建**：dmg 132,567,935B/约 126 MiB（sha256 `0848c0f2…`）、zip 118,524,965B/约 113 MiB（sha256 `6829f84d…`）；以 `release/` 实际文件与 INSTALL §3.1 为准）。
 2. 双击 dmg → 把 **MusicCover Studio** 拖到「应用程序」→ 推出 dmg。
 3. **首次打开**：当前构建**未签名/未公证**，系统可能提示「无法验证开发者」。
    - 方法 A：在「应用程序」里**右键（或 Control-点击）MusicCover Studio → 打开 → 再点「打开」**。
@@ -249,7 +249,7 @@ npm run dist:win       # → release/…-x64-setup.exe + …-x64-win.zip（需 W
 5. 选 **参考音频**（可选：一段干净人声；**选了导入时会自动给每个保存点生成 12 秒试听**（重任务，与训练/转换串行）；不选则导入不推理、无试听，之后可用「生成试听」+ 当前人声生成）。
 6. 提交 → 成功后新模型出现在模型库/下拉（来源显示「导入模型」）并设为当前；可逐个试听保存点、设为当前、用于转换。
 7. **规则**：
-   - **同名不能覆盖**：已存在同名模型会报「模型已存在」→ 改名，或先删除旧模型；
+   - **同名不能覆盖**：已存在同名模型会报「模型已存在」→ 改名，或先删除旧模型；自定义名非法/路径分隔符/`G_`/`D_` 前缀/保留名/`.pth` 后缀会被直接中文拒绝（不替换）；
    - 损坏/截断/非 RVC/`G_*`/`D_*` 断点 → 报错「不是有效的 RVC 模型」等，不产生半成品；
    - 只能导入**你自己训练**或**已获明确授权**的 RVC 模型；不要导入来源不明/他人未授权的音色模型；导入与使用遵守版权合规（第 13 节）与 Applio 使用条款。
    - 选择文件会先复制到工作目录 `uploads/picked_<id>/`（大文件稍等）；导入的模型存在 `workspace/models/rvc/<模型名>/`；删除模型不影响训练集/项目转换轨/工具输出。
@@ -311,7 +311,7 @@ npm run dist:win       # → release/…-x64-setup.exe + …-x64-win.zip（需 W
 1. 侧边栏「工具 → 音色转换」→ 上传人声（选择文件/拖拽）。
 2. 选模型（已有/自训练/导入的）；保存点可**试听/生成试听/设为当前**；没模型可点「导入模型」。
 3. （可选）调高级参数（同 5.2）。
-4. 点「转换为新文件」→ 进度 → 结果：可试听、看时长/路径（`workspace/tools/convert/convert_<时间戳>_<model_slug>.wav`，44.1k 单声道；中文模型名用 `m<hash6>`）、在 Finder 显示；换模型/保存点再转会产生新文件，方便对比（不写项目、不覆盖旧结果）。
+4. 点「转换为新文件」→ 进度 → 结果卡（「本次转换完成 · 新文件」）：可试听、看时长/路径（`workspace/tools/convert/convert_<时间戳>_<model_slug>.wav`，44.1k 单声道；中文模型名用 `m<hash6>`）、在 Finder 显示、复制路径；同一结果卡可「再转换一份（覆盖同路径）」；换模型/保存点再转生成新文件，方便对比（不写项目）。
 5. 切页/回来：上传的人声与结果列表仍在（若文件没被删）；不需要的结果/文件可在设置或手动清理。
 
 ### 7.3 工具 · 人声训练
@@ -557,15 +557,15 @@ UVR 分离模型、RVC 预训练、多人声离线模型等（完整约 1.5 GB�
 | `09-tool-train.png` | 工具 · 人声训练（素材/参数/模型列表） |
 | `10-tool-mixer.png` | 工具 · 混音台 |
 | `11-settings.png` | 设置（运行环境/依赖/清理/路径/关于） |
-| `12-setup-firstrun.png` | 运行环境未就绪首启引导（若可拍；否则以缺依赖引导代替并注明） |
+| `12-setup-firstrun.png` | 运行环境未就绪首启引导（打包版无 Python 首启实测，含 FIRST RUN 三步卡/手动命令） |
 | `13-window-desktop.png` | 真实桌面窗口（解锁后） |
 | `14-1280x800.png` | 1280×800 窗口适配 |
 | `15-task-center.png` | 任务中心浮层（进度/日志） |
 | `16-tool-voice-result.png` | 工具音色转换结果/试听 |
 | `17-import-model-dialog.png` | 导入 RVC 模型弹窗（模型名/.pth/.index/参考音频/提示） |
-| `18-import-model-result.png` | 导入模型后模型库出现/试听/设为当前（如可拍） |
+| `18-import-model-result.png` | 导入模型后：模型库出现（来源「导入模型」）、自动试听（试听约 12 秒）、设为当前、`import_model` 完成 toast |
 
-> 注：截图使用演示素材/模型（如真实歌曲片段、`test01`/自训练小模型）；你的工作目录会显示你自己的歌曲与模型。**视觉改版（Logic Pro 风格）后截图由 QA 重拍**，本表文件名保持不变、内容以 `docs/screenshots/` 实际文件与 [QA_REPORT.md](QA_REPORT.md) §7 为准（旧 v0.1 六页签截图为 `00-app-window-desktop.png` 等已归档）。
+> 注：截图使用演示素材/模型（如真实歌曲片段、`test01`/自训练小模型/导入模型 `qa_ui_imported`）；你的工作目录会显示你自己的歌曲与模型。**截图由 QA 在最终 Logic 皮肤 dist（`index-BiTXgRsq.js`）上重拍**，以 `docs/screenshots/` 实际文件与 [QA_REPORT.md](QA_REPORT.md) §7 为准（旧 v0.1 与早期多彩版截图已归档）。
 
 ---
 

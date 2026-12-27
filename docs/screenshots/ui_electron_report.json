@@ -1,11 +1,10 @@
 {
-  "at": "2026-12-27 21:16:38",
+  "at": "2026-12-27 21:26:24",
   "modes": {
     "flow": {
       "rc": 0,
-      "elapsed_s": 40.17,
+      "elapsed_s": 170.92,
       "result": {
-        "error": "TypeError: Cannot read properties of undefined (reading 'find')\n    at <anonymous>:276:53",
         "checks": [
           [
             "app ready (fresh workspace)",
@@ -50,7 +49,7 @@
           [
             "new-project: redirected to project detail",
             true,
-            "#/projects/p_362e9264"
+            "#/projects/p_906ed599"
           ],
           [
             "project: auto separate completed (stems >= 2, state separated)",
@@ -106,12 +105,252 @@
             "project-voice: convert task done",
             true,
             ""
+          ],
+          [
+            "project-voice: converted stem added to project",
+            true,
+            "{\"kind\":\"converted\",\"label\":\"人声（已去混响/降噪） → test01\",\"model\":\"test01\",\"ck\":\"c_c2fb26a8\"}"
+          ],
+          [
+            "project-mixer navigated",
+            true,
+            ""
+          ],
+          [
+            "project-mixer: export_mix (tracks mode) done",
+            true,
+            ""
+          ],
+          [
+            "project-mixer: export result shown (\"导出完成\")",
+            true,
+            "ic-cover-qa/ui_electron/flow/data/projects/p_906ed599/exports/mix_20261227_212328.wav 相对项目：exports/mix_20261227_212328.wav 在 Finder 显示 继续调整 混音小贴士 互斥：转换轨与原人声内容重叠，默认静音源人声；对比时可用「S」独奏。 试听：点击轨道上的 ▶ 会独奏该轨并开始播放，再次点击暂停。 所见即所得：独奏时只有独奏轨参与导出；静音轨会被跳过。 防削波：多轨叠加过响时，适当降低轨道或 Master 推子后再导出。 内存：切换页面或项目时会停止播放并释放已解码音频。"
+          ],
+          [
+            "tool-separate navigated",
+            true,
+            ""
+          ],
+          [
+            "tool-separate: source file dropped",
+            true,
+            ""
+          ],
+          [
+            "tool-separate: 开始分离 clicked",
+            true,
+            ""
+          ],
+          [
+            "tool-separate: ephemeral project created + separated",
+            true,
+            "{\"id\":\"p_ad54d148\",\"name\":\"临时 · v02_ref_12\",\"ephemeral\":true,\"stems\":[\"instrumental\",\"vocals\"]}"
+          ],
+          [
+            "tool-separate: ephemeral name prefixed 临时 · ",
+            true,
+            "临时 · v02_ref_12"
+          ],
+          [
+            "tool-separate: ephemeral project did NOT steal active project",
+            true,
+            "p_906ed599 vs p_906ed599"
+          ],
+          [
+            "projects list filters out ephemeral tool project",
+            true,
+            "WORKSPACE · 项目 项目 每首歌是一个项目：从导入原唱、分离人声、转换音色到混音导出，项目页按阶段串联整条制作流程。工具页的临时项目不会出现在这里。 清理临时项目 1 新建项目 1 个项目 1 个已转换 1 个已导出 工具页另有 1 个临时项目（不在此列表） 去清理 MP3 夏夜最后的烟火（QA 流程） 已导出 v02_short_15.mp3 · 0:15 3 条音轨 1 条人声 1 条转换轨 刚刚 导入 分离 音色 混音 "
+          ],
+          [
+            "tool-voice navigated",
+            true,
+            ""
+          ],
+          [
+            "tool-voice: vocal file dropped",
+            true,
+            ""
+          ],
+          [
+            "tool-voice: convert_file done",
+            true,
+            ""
+          ],
+          [
+            "tool-voice: result path under workspace/tools/convert",
+            true,
+            "{\"path\":\"/private/tmp/music-cover-qa/ui_electron/flow/data/tools/convert/convert_20261227_212358_test01.wav\",\"rel\":\"tools/convert/convert_20261227_212358_test01.wav\",\"duration\":11.98,\"label\":\"人声 → test01\",\"model_id\":\"test01\",\"checkpoint_id\":\"c_10c310a7\",\"model_label\":\"test01\"}"
+          ],
+          [
+            "tool-voice: no project created by convert_file",
+            true,
+            "2 -> 2"
+          ],
+          [
+            "tool-train navigated",
+            true,
+            ""
+          ],
+          [
+            "tool-train: 2 vocal files dropped",
+            true,
+            ""
+          ],
+          [
+            "tool-train: form valid -> 一键训练 enabled",
+            true,
+            "一键训练 · 1 轮"
+          ],
+          [
+            "tool-train: train (files-only, 1 epoch) done",
+            true,
+            ""
+          ],
+          [
+            "tool-train: model qa_ui_voice in state with preview",
+            true,
+            "[[\"第 1 轮 · step 5\",\"qa_ui_voice_1e_5s.pth\",\"previews/qa_ui_voice_1e_5s.mp3\"]]"
+          ],
+          [
+            "import-dialog@train: opens",
+            true,
+            "导入 RVC 模型 选择你自己的 RVC 模型文件（.pth 可多个保存点，.index 与参考音频可选）。文件会被复制到工作区模型目录，不会修改原文件。 模型名称 可选 默认取第一个 .pth 文件名（自动去掉 _e_...s 轮次后缀）"
+          ],
+          [
+            "import-dialog@tool-voice: opens",
+            true,
+            "导入 RVC 模型 选择你自己的 RVC 模型文件（.pth 可多个保存点，.index 与参考音频可选）。文件会被复制到工作区模型目录，不会修改原文件。 模型名称 可选 默认取第一个 .pth 文件名（自动去掉 _e_...s 轮次后缀）"
+          ],
+          [
+            "import-dialog@project-voice: opens",
+            true,
+            "导入 RVC 模型 选择你自己的 RVC 模型文件（.pth 可多个保存点，.index 与参考音频可选）。文件会被复制到工作区模型目录，不会修改原文件。 模型名称 可选 默认取第一个 .pth 文件名（自动去掉 _e_...s 轮次后缀）"
+          ],
+          [
+            "import_model (submit): done",
+            true,
+            ""
+          ],
+          [
+            "import_model: auto preview for imported checkpoint (decision A)",
+            true,
+            "[\"previews/qa_import_3e_9s.mp3\"]"
+          ],
+          [
+            "import_model: imported model appears in model library (UI refresh)",
+            true,
+            "返回首页 TOOL · 独立使用 人声训练 用干净人声训练专属 RVC 音色：上传多个人声文件（或从已有项目添加人声），一键训练，每个保存点自动生成试听并设为当前。 音色转换 STEP 1 · 训练素材 选择训练素材 0 项 从项目添加人声 建议准备 10–30 分钟、尽量无伴奏 / 无混响 / 单人演唱的素材。支持直接上传多个人声文件，也可从已有项目（含工具页临时项目）添加已分离的人声轨。 把人声文件拖到这里，或点击选择（可多选） 支持 wav / mp3 / flac / m4a / aac / ogg 等；文"
+          ],
+          [
+            "import_model: imported model selectable in UI",
+            false,
+            ""
+          ],
+          [
+            "import_model: imported checkpoint audition starts",
+            true,
+            ""
+          ],
+          [
+            "import_model: state source=imported, index_rel + previews present",
+            true,
+            "{\"source\":\"imported\",\"index\":\"qa_import.index\",\"cks\":[[\"第 3 轮 · step 9\",\"previews/qa_import_3e_9s.mp3\"]]}"
+          ],
+          [
+            "tool-mixer navigated",
+            true,
+            ""
+          ],
+          [
+            "tool-mixer: 2 audio files dropped",
+            true,
+            ""
+          ],
+          [
+            "tool-mixer: export_mix (files mode) done",
+            true,
+            ""
+          ],
+          [
+            "tool-mixer: output under workspace/exports, rel relative workspace",
+            true,
+            "{\"rel\":\"exports/mix_20261227_212523.wav\",\"path\":\"/private/tmp/music-cover-qa/ui_electron/flow/data/exports/mix_20261227_212523.wav\",\"duration\":15}"
+          ],
+          [
+            "settings navigated",
+            true,
+            ""
+          ],
+          [
+            "settings: temp project row shows 1 temp project",
+            true,
+            "临时工具项目 1 个 独立工具页（分离台 / 混音台等）产生的临时项目不会出现在项目列表；清理会删除其目录与音频文件（正在运行任务的会被跳过）。 清理"
+          ],
+          [
+            "settings: cleanup button clicked",
+            true,
+            ""
+          ],
+          [
+            "settings: confirm dialog opens",
+            true,
+            "清理全部 1 个临时工具项目？ 将删除独立工具页产生的临时项目及其音频文件（正在运行任务的临时项目会被跳过）。 正式项目、模型、工具转换结果与已导出文件不受影响。 取消 清理临时项目"
+          ],
+          [
+            "settings: cleanup removed the ephemeral project",
+            true,
+            "[[\"p_906ed599\",\"夏夜最后的烟火（QA 流程）\",false]]"
+          ],
+          [
+            "settings: temp count back to 0",
+            true,
+            "临时工具项目 0 个 独立工具页（分离台 / 混音台等）产生的临时项目不会出现在项目列表；清理会删除其目录与音频文件（正在运行任务的会被跳过）。 清理"
+          ],
+          [
+            "task center button present",
+            true,
+            ""
+          ],
+          [
+            "task center popover opens with job list",
+            true,
+            "任务中心 空闲 导出混音 已完成 刚刚 导出混音 · 已导出 mix_20261227_212523.wav（0.1s） import_model 已完成 刚刚 导入模型 · 模型“qa_ui_imported”已导入（1 个保存点） 训练音色 已完成 刚刚 训练完成 · 模型“qa_ui_voice”训练完成，共 1 个保存点 音色转换 已完成 1 分钟前 RVC 音色转换 · 转换完成：convert_20261227_212358_test01.wav 分离人声 已完成"
+          ],
+          [
+            "task center popover closes",
+            true,
+            ""
+          ],
+          [
+            "final: only the real project remains (ephemeral cleaned, no tool projects)",
+            true,
+            "[[\"p_906ed599\",\"夏夜最后的烟火（QA 流程）\",false]]"
+          ],
+          [
+            "final: models = test01 + qa_ui_voice + qa_ui_imported",
+            true,
+            "[[\"qa_ui_imported\",\"imported\"],[\"qa_ui_voice\",\"trained\"],[\"test01\",\"imported\"]]"
+          ],
+          [
+            "final: no renderer JS errors during E2E flow",
+            true,
+            "[]"
           ]
         ],
         "errors": [],
         "shots": [
           "/private/tmp/music-cover-qa/ui_electron/flow/shots/03-new-project.png",
-          "/private/tmp/music-cover-qa/ui_electron/flow/shots/04-project-separate.png"
+          "/private/tmp/music-cover-qa/ui_electron/flow/shots/04-project-separate.png",
+          "/private/tmp/music-cover-qa/ui_electron/flow/shots/05-project-voice.png",
+          "/private/tmp/music-cover-qa/ui_electron/flow/shots/06-project-mixer.png",
+          "/private/tmp/music-cover-qa/ui_electron/flow/shots/07-tool-separate.png",
+          "/private/tmp/music-cover-qa/ui_electron/flow/shots/08-tool-voice.png",
+          "/private/tmp/music-cover-qa/ui_electron/flow/shots/16-tool-voice-result.png",
+          "/private/tmp/music-cover-qa/ui_electron/flow/shots/09-tool-train.png",
+          "/private/tmp/music-cover-qa/ui_electron/flow/shots/18-import-model-result.png",
+          "/private/tmp/music-cover-qa/ui_electron/flow/shots/10-tool-mixer.png",
+          "/private/tmp/music-cover-qa/ui_electron/flow/shots/11-settings.png",
+          "/private/tmp/music-cover-qa/ui_electron/flow/shots/15-task-center.png"
         ],
         "shots_expected": [
           "03-new-project.png",
@@ -130,32 +369,279 @@
         "artifacts": {
           "jobs": {
             "separate": {
-              "id": "j_18f6097c",
+              "id": "j_8fd42c35",
               "status": "done",
               "elapsed_s": null
             },
             "convert": {
-              "id": "j_55d082f1",
+              "id": "j_e342f9e3",
               "status": "done",
               "elapsed_s": null,
               "result": {
                 "converted_stem_ids": [
-                  "s_15de5f43"
+                  "s_e0fda69c"
                 ]
               },
               "error": null
+            },
+            "export_mix": {
+              "id": "j_8f9177ee",
+              "status": "done",
+              "elapsed_s": null,
+              "result": {
+                "rel": "exports/mix_20261227_212523.wav",
+                "path": "/private/tmp/music-cover-qa/ui_electron/flow/data/exports/mix_20261227_212523.wav",
+                "duration": 15
+              },
+              "error": null
+            },
+            "tool_separate": {
+              "id": "j_bf3c25bc",
+              "status": "done"
+            },
+            "convert_file": {
+              "id": "j_3f1f7dd2",
+              "status": "done",
+              "elapsed_s": null,
+              "result": {
+                "path": "/private/tmp/music-cover-qa/ui_electron/flow/data/tools/convert/convert_20261227_212358_test01.wav",
+                "rel": "tools/convert/convert_20261227_212358_test01.wav",
+                "duration": 11.98,
+                "label": "人声 → test01",
+                "model_id": "test01",
+                "checkpoint_id": "c_10c310a7",
+                "model_label": "test01"
+              },
+              "error": null
+            },
+            "train": {
+              "id": "j_a37529e0",
+              "status": "done",
+              "result": {
+                "model_id": "qa_ui_voice",
+                "checkpoints": [
+                  {
+                    "id": "c_642df942",
+                    "label": "第 1 轮 · step 5",
+                    "filename": "qa_ui_voice_1e_5s.pth",
+                    "preview_rel": "previews/qa_ui_voice_1e_5s.mp3",
+                    "preview_duration": 11.98
+                  }
+                ],
+                "previews": [
+                  {
+                    "checkpoint_id": "c_642df942",
+                    "preview_rel": "previews/qa_ui_voice_1e_5s.mp3",
+                    "preview_duration": 11.98
+                  }
+                ],
+                "index_rel": "qa_ui_voice.index",
+                "active_checkpoint_id": "c_642df942",
+                "dataset_duration": 27,
+                "elapsed_s": 48
+              }
+            },
+            "import_model": {
+              "id": "j_aa499af1",
+              "status": "done",
+              "result": {
+                "model_id": "qa_ui_imported",
+                "name": "qa_ui_imported",
+                "checkpoints": [
+                  {
+                    "id": "c_09155d9a",
+                    "label": "第 3 轮 · step 9",
+                    "filename": "qa_import_3e_9s.pth",
+                    "epoch": 3,
+                    "step": 9,
+                    "preview_rel": "previews/qa_import_3e_9s.mp3",
+                    "preview_duration": 11.98
+                  }
+                ],
+                "index_rel": "qa_import.index",
+                "source": "imported",
+                "previews": [
+                  {
+                    "checkpoint_id": "c_09155d9a",
+                    "preview_rel": "previews/qa_import_3e_9s.mp3",
+                    "preview_duration": 11.98
+                  }
+                ]
+              }
+            },
+            "tool_export_mix": {
+              "id": "j_8f9177ee",
+              "result": {
+                "rel": "exports/mix_20261227_212523.wav",
+                "path": "/private/tmp/music-cover-qa/ui_electron/flow/data/exports/mix_20261227_212523.wav",
+                "duration": 15
+              }
             }
           },
-          "files": {},
+          "files": {
+            "project_mix": {
+              "rel": "exports/mix_20261227_212328.wav",
+              "path": "/private/tmp/music-cover-qa/ui_electron/flow/data/projects/p_906ed599/exports/mix_20261227_212328.wav",
+              "duration": 15
+            },
+            "tool_convert": {
+              "path": "/private/tmp/music-cover-qa/ui_electron/flow/data/tools/convert/convert_20261227_212358_test01.wav",
+              "rel": "tools/convert/convert_20261227_212358_test01.wav",
+              "duration": 11.98,
+              "label": "人声 → test01",
+              "model_id": "test01",
+              "checkpoint_id": "c_10c310a7",
+              "model_label": "test01"
+            },
+            "imported_model": {
+              "model_id": "qa_ui_imported",
+              "checkpoints": [
+                {
+                  "label": "第 3 轮 · step 9",
+                  "filename": "qa_import_3e_9s.pth",
+                  "preview": "previews/qa_import_3e_9s.mp3"
+                }
+              ]
+            },
+            "tool_mix": {
+              "rel": "exports/mix_20261227_212523.wav",
+              "path": "/private/tmp/music-cover-qa/ui_electron/flow/data/exports/mix_20261227_212523.wav",
+              "duration": 15
+            }
+          },
           "timings": {
             "separate_s": null
           },
           "dpr": 1,
-          "project_id": "p_362e9264"
+          "project_id": "p_906ed599",
+          "convert": {
+            "id": "j_e342f9e3",
+            "result": {
+              "converted_stem_ids": [
+                "s_e0fda69c"
+              ]
+            }
+          },
+          "export_mix": {
+            "id": "j_91923209",
+            "result": {
+              "rel": "exports/mix_20261227_212328.wav",
+              "path": "/private/tmp/music-cover-qa/ui_electron/flow/data/projects/p_906ed599/exports/mix_20261227_212328.wav",
+              "duration": 15
+            }
+          },
+          "ephemeral_pid": "p_ad54d148",
+          "convert_file": {
+            "id": "j_3f1f7dd2",
+            "result": {
+              "path": "/private/tmp/music-cover-qa/ui_electron/flow/data/tools/convert/convert_20261227_212358_test01.wav",
+              "rel": "tools/convert/convert_20261227_212358_test01.wav",
+              "duration": 11.98,
+              "label": "人声 → test01",
+              "model_id": "test01",
+              "checkpoint_id": "c_10c310a7",
+              "model_label": "test01"
+            }
+          },
+          "final_projects": [
+            {
+              "id": "p_906ed599",
+              "name": "夏夜最后的烟火（QA 流程）",
+              "ephemeral": false,
+              "state": "separated",
+              "stems": [
+                "instrumental",
+                "vocals",
+                "converted"
+              ]
+            }
+          ],
+          "final_models": [
+            {
+              "id": "qa_ui_imported",
+              "source": "imported",
+              "cks": 1
+            },
+            {
+              "id": "qa_ui_voice",
+              "source": "trained",
+              "cks": 1
+            },
+            {
+              "id": "test01",
+              "source": "imported",
+              "cks": 2
+            }
+          ],
+          "job_tasks": [
+            [
+              "export_mix",
+              "done"
+            ],
+            [
+              "import_model",
+              "done"
+            ],
+            [
+              "train",
+              "done"
+            ],
+            [
+              "convert_file",
+              "done"
+            ],
+            [
+              "separate",
+              "done"
+            ],
+            [
+              "import",
+              "done"
+            ],
+            [
+              "export_mix",
+              "done"
+            ],
+            [
+              "convert",
+              "done"
+            ],
+            [
+              "separate",
+              "done"
+            ],
+            [
+              "import",
+              "done"
+            ]
+          ],
+          "dialogs": [
+            [
+              "train",
+              true
+            ],
+            [
+              "tool-voice",
+              true
+            ],
+            [
+              "project-voice",
+              true
+            ]
+          ]
         },
         "progress": [
           "new-project",
-          "project-voice"
+          "project-voice",
+          "project-mixer",
+          "tool-separate",
+          "tool-voice",
+          "tool-train",
+          "import-model",
+          "tool-mixer",
+          "settings",
+          "task-center",
+          "final"
         ]
       },
       "js_error": null,
@@ -166,11 +652,20 @@
       "cmd": "/Users/music/tool/music-cover/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron /Users/music/tool/music-cover --data-dir /private/tmp/music-cover-qa/ui_electron/flow/data --user-data-dir /private/tmp/music-cover-qa/ui_electron/flow/userdata --engines-dir /private/tmp/music-cover-qa/ui_electron/flow/engines --qa --screenshot /private/tmp/music-cover-qa/ui_electron/flow/shots --python /Users/music/tool/envs/uvr/bin/python --window-size 1440x920 --headless --test-wait 3 --test-timeout 560 --test-js /private/tmp/music-cover-qa/ui_electron/flow/_gen_electron_flow.js"
     },
     "flow_result": {
-      "error": "TypeError: Cannot read properties of undefined (reading 'find')\n    at <anonymous>:276:53",
       "errors": [],
       "shots": [
         "/private/tmp/music-cover-qa/ui_electron/flow/shots/03-new-project.png",
-        "/private/tmp/music-cover-qa/ui_electron/flow/shots/04-project-separate.png"
+        "/private/tmp/music-cover-qa/ui_electron/flow/shots/04-project-separate.png",
+        "/private/tmp/music-cover-qa/ui_electron/flow/shots/05-project-voice.png",
+        "/private/tmp/music-cover-qa/ui_electron/flow/shots/06-project-mixer.png",
+        "/private/tmp/music-cover-qa/ui_electron/flow/shots/07-tool-separate.png",
+        "/private/tmp/music-cover-qa/ui_electron/flow/shots/08-tool-voice.png",
+        "/private/tmp/music-cover-qa/ui_electron/flow/shots/16-tool-voice-result.png",
+        "/private/tmp/music-cover-qa/ui_electron/flow/shots/09-tool-train.png",
+        "/private/tmp/music-cover-qa/ui_electron/flow/shots/18-import-model-result.png",
+        "/private/tmp/music-cover-qa/ui_electron/flow/shots/10-tool-mixer.png",
+        "/private/tmp/music-cover-qa/ui_electron/flow/shots/11-settings.png",
+        "/private/tmp/music-cover-qa/ui_electron/flow/shots/15-task-center.png"
       ],
       "shots_expected": [
         "03-new-project.png",
@@ -189,54 +684,1433 @@
       "artifacts": {
         "jobs": {
           "separate": {
-            "id": "j_18f6097c",
+            "id": "j_8fd42c35",
             "status": "done",
             "elapsed_s": null
           },
           "convert": {
-            "id": "j_55d082f1",
+            "id": "j_e342f9e3",
             "status": "done",
             "elapsed_s": null,
             "result": {
               "converted_stem_ids": [
-                "s_15de5f43"
+                "s_e0fda69c"
               ]
             },
             "error": null
+          },
+          "export_mix": {
+            "id": "j_8f9177ee",
+            "status": "done",
+            "elapsed_s": null,
+            "result": {
+              "rel": "exports/mix_20261227_212523.wav",
+              "path": "/private/tmp/music-cover-qa/ui_electron/flow/data/exports/mix_20261227_212523.wav",
+              "duration": 15
+            },
+            "error": null
+          },
+          "tool_separate": {
+            "id": "j_bf3c25bc",
+            "status": "done"
+          },
+          "convert_file": {
+            "id": "j_3f1f7dd2",
+            "status": "done",
+            "elapsed_s": null,
+            "result": {
+              "path": "/private/tmp/music-cover-qa/ui_electron/flow/data/tools/convert/convert_20261227_212358_test01.wav",
+              "rel": "tools/convert/convert_20261227_212358_test01.wav",
+              "duration": 11.98,
+              "label": "人声 → test01",
+              "model_id": "test01",
+              "checkpoint_id": "c_10c310a7",
+              "model_label": "test01"
+            },
+            "error": null
+          },
+          "train": {
+            "id": "j_a37529e0",
+            "status": "done",
+            "result": {
+              "model_id": "qa_ui_voice",
+              "checkpoints": [
+                {
+                  "id": "c_642df942",
+                  "label": "第 1 轮 · step 5",
+                  "filename": "qa_ui_voice_1e_5s.pth",
+                  "preview_rel": "previews/qa_ui_voice_1e_5s.mp3",
+                  "preview_duration": 11.98
+                }
+              ],
+              "previews": [
+                {
+                  "checkpoint_id": "c_642df942",
+                  "preview_rel": "previews/qa_ui_voice_1e_5s.mp3",
+                  "preview_duration": 11.98
+                }
+              ],
+              "index_rel": "qa_ui_voice.index",
+              "active_checkpoint_id": "c_642df942",
+              "dataset_duration": 27,
+              "elapsed_s": 48
+            }
+          },
+          "import_model": {
+            "id": "j_aa499af1",
+            "status": "done",
+            "result": {
+              "model_id": "qa_ui_imported",
+              "name": "qa_ui_imported",
+              "checkpoints": [
+                {
+                  "id": "c_09155d9a",
+                  "label": "第 3 轮 · step 9",
+                  "filename": "qa_import_3e_9s.pth",
+                  "epoch": 3,
+                  "step": 9,
+                  "preview_rel": "previews/qa_import_3e_9s.mp3",
+                  "preview_duration": 11.98
+                }
+              ],
+              "index_rel": "qa_import.index",
+              "source": "imported",
+              "previews": [
+                {
+                  "checkpoint_id": "c_09155d9a",
+                  "preview_rel": "previews/qa_import_3e_9s.mp3",
+                  "preview_duration": 11.98
+                }
+              ]
+            }
+          },
+          "tool_export_mix": {
+            "id": "j_8f9177ee",
+            "result": {
+              "rel": "exports/mix_20261227_212523.wav",
+              "path": "/private/tmp/music-cover-qa/ui_electron/flow/data/exports/mix_20261227_212523.wav",
+              "duration": 15
+            }
           }
         },
-        "files": {},
+        "files": {
+          "project_mix": {
+            "rel": "exports/mix_20261227_212328.wav",
+            "path": "/private/tmp/music-cover-qa/ui_electron/flow/data/projects/p_906ed599/exports/mix_20261227_212328.wav",
+            "duration": 15
+          },
+          "tool_convert": {
+            "path": "/private/tmp/music-cover-qa/ui_electron/flow/data/tools/convert/convert_20261227_212358_test01.wav",
+            "rel": "tools/convert/convert_20261227_212358_test01.wav",
+            "duration": 11.98,
+            "label": "人声 → test01",
+            "model_id": "test01",
+            "checkpoint_id": "c_10c310a7",
+            "model_label": "test01"
+          },
+          "imported_model": {
+            "model_id": "qa_ui_imported",
+            "checkpoints": [
+              {
+                "label": "第 3 轮 · step 9",
+                "filename": "qa_import_3e_9s.pth",
+                "preview": "previews/qa_import_3e_9s.mp3"
+              }
+            ]
+          },
+          "tool_mix": {
+            "rel": "exports/mix_20261227_212523.wav",
+            "path": "/private/tmp/music-cover-qa/ui_electron/flow/data/exports/mix_20261227_212523.wav",
+            "duration": 15
+          }
+        },
         "timings": {
           "separate_s": null
         },
         "dpr": 1,
-        "project_id": "p_362e9264"
+        "project_id": "p_906ed599",
+        "convert": {
+          "id": "j_e342f9e3",
+          "result": {
+            "converted_stem_ids": [
+              "s_e0fda69c"
+            ]
+          }
+        },
+        "export_mix": {
+          "id": "j_91923209",
+          "result": {
+            "rel": "exports/mix_20261227_212328.wav",
+            "path": "/private/tmp/music-cover-qa/ui_electron/flow/data/projects/p_906ed599/exports/mix_20261227_212328.wav",
+            "duration": 15
+          }
+        },
+        "ephemeral_pid": "p_ad54d148",
+        "convert_file": {
+          "id": "j_3f1f7dd2",
+          "result": {
+            "path": "/private/tmp/music-cover-qa/ui_electron/flow/data/tools/convert/convert_20261227_212358_test01.wav",
+            "rel": "tools/convert/convert_20261227_212358_test01.wav",
+            "duration": 11.98,
+            "label": "人声 → test01",
+            "model_id": "test01",
+            "checkpoint_id": "c_10c310a7",
+            "model_label": "test01"
+          }
+        },
+        "final_projects": [
+          {
+            "id": "p_906ed599",
+            "name": "夏夜最后的烟火（QA 流程）",
+            "ephemeral": false,
+            "state": "separated",
+            "stems": [
+              "instrumental",
+              "vocals",
+              "converted"
+            ]
+          }
+        ],
+        "final_models": [
+          {
+            "id": "qa_ui_imported",
+            "source": "imported",
+            "cks": 1
+          },
+          {
+            "id": "qa_ui_voice",
+            "source": "trained",
+            "cks": 1
+          },
+          {
+            "id": "test01",
+            "source": "imported",
+            "cks": 2
+          }
+        ],
+        "job_tasks": [
+          [
+            "export_mix",
+            "done"
+          ],
+          [
+            "import_model",
+            "done"
+          ],
+          [
+            "train",
+            "done"
+          ],
+          [
+            "convert_file",
+            "done"
+          ],
+          [
+            "separate",
+            "done"
+          ],
+          [
+            "import",
+            "done"
+          ],
+          [
+            "export_mix",
+            "done"
+          ],
+          [
+            "convert",
+            "done"
+          ],
+          [
+            "separate",
+            "done"
+          ],
+          [
+            "import",
+            "done"
+          ]
+        ],
+        "dialogs": [
+          [
+            "train",
+            true
+          ],
+          [
+            "tool-voice",
+            true
+          ],
+          [
+            "project-voice",
+            true
+          ]
+        ]
       },
       "progress": [
         "new-project",
-        "project-voice"
+        "project-voice",
+        "project-mixer",
+        "tool-separate",
+        "tool-voice",
+        "tool-train",
+        "import-model",
+        "tool-mixer",
+        "settings",
+        "task-center",
+        "final"
       ]
+    },
+    "flow_artifacts": {
+      "jobs": {
+        "separate": {
+          "id": "j_8fd42c35",
+          "status": "done",
+          "elapsed_s": null
+        },
+        "convert": {
+          "id": "j_e342f9e3",
+          "status": "done",
+          "elapsed_s": null,
+          "result": {
+            "converted_stem_ids": [
+              "s_e0fda69c"
+            ]
+          },
+          "error": null
+        },
+        "export_mix": {
+          "id": "j_8f9177ee",
+          "status": "done",
+          "elapsed_s": null,
+          "result": {
+            "rel": "exports/mix_20261227_212523.wav",
+            "path": "/private/tmp/music-cover-qa/ui_electron/flow/data/exports/mix_20261227_212523.wav",
+            "duration": 15
+          },
+          "error": null
+        },
+        "tool_separate": {
+          "id": "j_bf3c25bc",
+          "status": "done"
+        },
+        "convert_file": {
+          "id": "j_3f1f7dd2",
+          "status": "done",
+          "elapsed_s": null,
+          "result": {
+            "path": "/private/tmp/music-cover-qa/ui_electron/flow/data/tools/convert/convert_20261227_212358_test01.wav",
+            "rel": "tools/convert/convert_20261227_212358_test01.wav",
+            "duration": 11.98,
+            "label": "人声 → test01",
+            "model_id": "test01",
+            "checkpoint_id": "c_10c310a7",
+            "model_label": "test01"
+          },
+          "error": null
+        },
+        "train": {
+          "id": "j_a37529e0",
+          "status": "done",
+          "result": {
+            "model_id": "qa_ui_voice",
+            "checkpoints": [
+              {
+                "id": "c_642df942",
+                "label": "第 1 轮 · step 5",
+                "filename": "qa_ui_voice_1e_5s.pth",
+                "preview_rel": "previews/qa_ui_voice_1e_5s.mp3",
+                "preview_duration": 11.98
+              }
+            ],
+            "previews": [
+              {
+                "checkpoint_id": "c_642df942",
+                "preview_rel": "previews/qa_ui_voice_1e_5s.mp3",
+                "preview_duration": 11.98
+              }
+            ],
+            "index_rel": "qa_ui_voice.index",
+            "active_checkpoint_id": "c_642df942",
+            "dataset_duration": 27,
+            "elapsed_s": 48
+          }
+        },
+        "import_model": {
+          "id": "j_aa499af1",
+          "status": "done",
+          "result": {
+            "model_id": "qa_ui_imported",
+            "name": "qa_ui_imported",
+            "checkpoints": [
+              {
+                "id": "c_09155d9a",
+                "label": "第 3 轮 · step 9",
+                "filename": "qa_import_3e_9s.pth",
+                "epoch": 3,
+                "step": 9,
+                "preview_rel": "previews/qa_import_3e_9s.mp3",
+                "preview_duration": 11.98
+              }
+            ],
+            "index_rel": "qa_import.index",
+            "source": "imported",
+            "previews": [
+              {
+                "checkpoint_id": "c_09155d9a",
+                "preview_rel": "previews/qa_import_3e_9s.mp3",
+                "preview_duration": 11.98
+              }
+            ]
+          }
+        },
+        "tool_export_mix": {
+          "id": "j_8f9177ee",
+          "result": {
+            "rel": "exports/mix_20261227_212523.wav",
+            "path": "/private/tmp/music-cover-qa/ui_electron/flow/data/exports/mix_20261227_212523.wav",
+            "duration": 15
+          }
+        }
+      },
+      "files": {
+        "project_mix": {
+          "rel": "exports/mix_20261227_212328.wav",
+          "path": "/private/tmp/music-cover-qa/ui_electron/flow/data/projects/p_906ed599/exports/mix_20261227_212328.wav",
+          "duration": 15
+        },
+        "tool_convert": {
+          "path": "/private/tmp/music-cover-qa/ui_electron/flow/data/tools/convert/convert_20261227_212358_test01.wav",
+          "rel": "tools/convert/convert_20261227_212358_test01.wav",
+          "duration": 11.98,
+          "label": "人声 → test01",
+          "model_id": "test01",
+          "checkpoint_id": "c_10c310a7",
+          "model_label": "test01"
+        },
+        "imported_model": {
+          "model_id": "qa_ui_imported",
+          "checkpoints": [
+            {
+              "label": "第 3 轮 · step 9",
+              "filename": "qa_import_3e_9s.pth",
+              "preview": "previews/qa_import_3e_9s.mp3"
+            }
+          ]
+        },
+        "tool_mix": {
+          "rel": "exports/mix_20261227_212523.wav",
+          "path": "/private/tmp/music-cover-qa/ui_electron/flow/data/exports/mix_20261227_212523.wav",
+          "duration": 15
+        }
+      },
+      "timings": {
+        "separate_s": null
+      },
+      "dpr": 1,
+      "project_id": "p_906ed599",
+      "convert": {
+        "id": "j_e342f9e3",
+        "result": {
+          "converted_stem_ids": [
+            "s_e0fda69c"
+          ]
+        }
+      },
+      "export_mix": {
+        "id": "j_91923209",
+        "result": {
+          "rel": "exports/mix_20261227_212328.wav",
+          "path": "/private/tmp/music-cover-qa/ui_electron/flow/data/projects/p_906ed599/exports/mix_20261227_212328.wav",
+          "duration": 15
+        }
+      },
+      "ephemeral_pid": "p_ad54d148",
+      "convert_file": {
+        "id": "j_3f1f7dd2",
+        "result": {
+          "path": "/private/tmp/music-cover-qa/ui_electron/flow/data/tools/convert/convert_20261227_212358_test01.wav",
+          "rel": "tools/convert/convert_20261227_212358_test01.wav",
+          "duration": 11.98,
+          "label": "人声 → test01",
+          "model_id": "test01",
+          "checkpoint_id": "c_10c310a7",
+          "model_label": "test01"
+        }
+      },
+      "final_projects": [
+        {
+          "id": "p_906ed599",
+          "name": "夏夜最后的烟火（QA 流程）",
+          "ephemeral": false,
+          "state": "separated",
+          "stems": [
+            "instrumental",
+            "vocals",
+            "converted"
+          ]
+        }
+      ],
+      "final_models": [
+        {
+          "id": "qa_ui_imported",
+          "source": "imported",
+          "cks": 1
+        },
+        {
+          "id": "qa_ui_voice",
+          "source": "trained",
+          "cks": 1
+        },
+        {
+          "id": "test01",
+          "source": "imported",
+          "cks": 2
+        }
+      ],
+      "job_tasks": [
+        [
+          "export_mix",
+          "done"
+        ],
+        [
+          "import_model",
+          "done"
+        ],
+        [
+          "train",
+          "done"
+        ],
+        [
+          "convert_file",
+          "done"
+        ],
+        [
+          "separate",
+          "done"
+        ],
+        [
+          "import",
+          "done"
+        ],
+        [
+          "export_mix",
+          "done"
+        ],
+        [
+          "convert",
+          "done"
+        ],
+        [
+          "separate",
+          "done"
+        ],
+        [
+          "import",
+          "done"
+        ]
+      ],
+      "dialogs": [
+        [
+          "train",
+          true
+        ],
+        [
+          "tool-voice",
+          true
+        ],
+        [
+          "project-voice",
+          true
+        ]
+      ]
+    },
+    "voice_verify": {
+      "checks": [
+        [
+          "voice page ready",
+          true,
+          ""
+        ],
+        [
+          "voice page navigated",
+          true,
+          ""
+        ],
+        [
+          "imported model present in state (imported + preview)",
+          true,
+          "{\"source\":\"imported\",\"cks\":[[\"第 3 轮 · step 9\",\"previews/qa_import_3e_9s.mp3\"]]}"
+        ],
+        [
+          "imported model checkpoint row is selectable (label button)",
+          true,
+          "选择 qa_ui_imported · 第 3 轮 · step 9"
+        ],
+        [
+          "imported model checkpoint selected (已选)",
+          true,
+          "选择 qa_ui_imported · 第 3 轮 · step 9"
+        ],
+        [
+          "imported checkpoint audition starts (试听 -> 暂停/加载中)",
+          true,
+          ""
+        ],
+        [
+          "imported model checkpoint can be set active (设为当前 persisted)",
+          true,
+          "ck=c_09155d9a"
+        ],
+        [
+          "screenshot 18-import-model-result.png (voice page, imported model selected)",
+          true,
+          ""
+        ],
+        [
+          "no renderer JS errors during voice import verification",
+          true,
+          "[]"
+        ]
+      ],
+      "errors": [],
+      "shots": [],
+      "shot": null,
+      "shots_expected": [
+        "18-import-model-result.png"
+      ],
+      "artifacts": {
+        "model_id": "qa_ui_imported",
+        "selected": true,
+        "audition": true,
+        "setActive": true
+      }
     }
   },
   "checks": [
     {
       "name": "electron E2E flow ran (rc=0, JS result returned)",
       "ok": true,
-      "detail": "t-mixer.png\",\"07-tool-separate.png\",\"08-tool-voice.png\",\"09-tool-train.png\",\"10-tool-mixer.png\",\"11-settings.png\",\"15-task-center.png\",\"16-tool-voice-result.png\",\"18-import-model-result.png\"],\"artifacts\":{\"jobs\":{\"separate\":{\"id\":\"j_18f6097c\",\"status\":\"done\",\"elapsed_s\":null},\"convert\":{\"id\":\"j_55d082f1\",\"status\":\"done\",\"elapsed_s\":null,\"result\":{\"converted_stem_ids\":[\"s_15de5f43\"]},\"error\":null}},\"files\":{},\"timings\":{\"separate_s\":null},\"dpr\":1,\"project_id\":\"p_362e9264\"},\"progress\":[\"new-project\",\"project-voice\"]}\nTEST_SCREENSHOT: /private/tmp/music-cover-qa/ui_electron/flow/shots/window.png\n"
+      "detail": "rce\":\"trained\",\"cks\":1},{\"id\":\"test01\",\"source\":\"imported\",\"cks\":2}],\"job_tasks\":[[\"export_mix\",\"done\"],[\"import_model\",\"done\"],[\"train\",\"done\"],[\"convert_file\",\"done\"],[\"separate\",\"done\"],[\"import\",\"done\"],[\"export_mix\",\"done\"],[\"convert\",\"done\"],[\"separate\",\"done\"],[\"import\",\"done\"]],\"dialogs\":[[\"train\",true],[\"tool-voice\",true],[\"project-voice\",true]]},\"progress\":[\"new-project\",\"project-voice\",\"project-mixer\",\"tool-separate\",\"tool-voice\",\"tool-train\",\"import-model\",\"tool-mixer\",\"settings\",\"task-center\",\"final\"]}\nTEST_SCREENSHOT: /private/tmp/music-cover-qa/ui_electron/flow/shots/window.png\n"
     },
     {
-      "name": "flow JS step progression completed",
-      "ok": false,
-      "detail": "FATAL at step project-voice: TypeError: Cannot read properties of undefined (reading 'find')\n    at <anonymous>:276:53"
+      "name": "flow: app ready (fresh workspace)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flow: flow: initial window 1440x920 @ zoom 1",
+      "ok": true,
+      "detail": "{\"innerW\":1440,\"innerH\":920,\"outerW\":1440,\"outerH\":920,\"dpr\":1,\"visualScale\":1,\"qaInfo\":{\"zoomFactor\":1,\"window\":{\"width\":1440,\"height\":920,\"x\":0,\"y\":-64},\"content\":{\"width\":1440,\"height\":920},\"maximized\":false,\"fullScreen\":false,\"displayScaleFactor\":1,\"zoomBlockedCount\":0,\"lastZoomInput\":\"\",\"dpr\":1,\"inner\":{\"width\":1440,\"height\":920},\"outer\":{\"width\":1440,\"height\":920},\"visualScale\":1}}"
+    },
+    {
+      "name": "flow: fresh workspace: 0 projects, test01 model, deps empty",
+      "ok": true,
+      "detail": "{\"projects\":0,\"models\":[\"test01\"],\"deps\":[]}"
+    },
+    {
+      "name": "flow: new-project navigated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flow: new-project: original song dropped (upload)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flow: new-project: picked state shows selected original",
+      "ok": true,
+      "detail": "返回项目列表 PROJECT · 新建 新建项目 上传原唱（必填），可选填项目名称与默认分离选项。创建后自动进入项目页，按「分离 → 音色 → 混音」一步步完成翻唱。 STEP 1 · 原唱文件 上传原唱 必填 支持 .ncm 自动解密 v02_short_15.mp3 已选择 353 KB 拖拽文件将在创建项目时上传"
+    },
+    {
+      "name": "flow: new-project: create button enabled (\"创建项目并开始分离\")",
+      "ok": true,
+      "detail": "创建项目并开始分离"
+    },
+    {
+      "name": "flow: new-project: clicked create+auto-separate",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flow: new-project: redirected to project detail",
+      "ok": true,
+      "detail": "#/projects/p_906ed599"
+    },
+    {
+      "name": "flow: project: auto separate completed (stems >= 2, state separated)",
+      "ok": true,
+      "detail": "{\"state\":\"separated\",\"stems\":[\"instrumental\",\"vocals\"],\"name\":\"夏夜最后的烟火（QA 流程）\"}"
+    },
+    {
+      "name": "flow: project: custom name applied",
+      "ok": true,
+      "detail": "夏夜最后的烟火（QA 流程）"
+    },
+    {
+      "name": "flow: project: original source duration ~15s",
+      "ok": true,
+      "detail": "15"
+    },
+    {
+      "name": "flow: project-separate: breadcrumb 项目 / 歌名 / 分离",
+      "ok": true,
+      "detail": "项目 / 夏夜最后的烟火（QA 流程） / 分离"
+    },
+    {
+      "name": "flow: project-voice navigated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flow: project-voice: 2 checkpoints listed with previews",
+      "ok": true,
+      "detail": "[[\"第 1 轮 · step 6\",\"previews/test01_1e_6s.mp3\"],[\"第 2 轮 · step 12\",\"previews/test01_2e_12s.mp3\"]]"
+    },
+    {
+      "name": "flow: project-voice: default selection chosen automatically",
+      "ok": true,
+      "detail": "selected=1"
+    },
+    {
+      "name": "flow: project-voice: checkpoint audition starts (试听 -> 暂停/加载中)",
+      "ok": true,
+      "detail": "button found"
+    },
+    {
+      "name": "flow: project-voice: 设为当前 switched active checkpoint and persisted",
+      "ok": true,
+      "detail": "target=第 1 轮 · step 6"
+    },
+    {
+      "name": "flow: project-voice: selecting a checkpoint updates selection (已选)",
+      "ok": true,
+      "detail": "selected=1"
+    },
+    {
+      "name": "flow: project-voice: convert task done",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flow: project-voice: converted stem added to project",
+      "ok": true,
+      "detail": "{\"kind\":\"converted\",\"label\":\"人声（已去混响/降噪） → test01\",\"model\":\"test01\",\"ck\":\"c_c2fb26a8\"}"
+    },
+    {
+      "name": "flow: project-mixer navigated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flow: project-mixer: export_mix (tracks mode) done",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flow: project-mixer: export result shown (\"导出完成\")",
+      "ok": true,
+      "detail": "ic-cover-qa/ui_electron/flow/data/projects/p_906ed599/exports/mix_20261227_212328.wav 相对项目：exports/mix_20261227_212328.wav 在 Finder 显示 继续调整 混音小贴士 互斥：转换轨与原人声内容重叠，默认静音源人声；对比时可用「S」独奏。 试听：点击轨道上的 ▶ 会独奏该轨并开始播放，再次点击暂停。 所见即所得：独奏时只有独奏轨参与导出；静音轨会被跳过。 防削波：多轨叠加过响时，适当降低轨道或 Master 推子后再导出。 内存：切换页面或项目时会停止播放并释放已解码音频。"
+    },
+    {
+      "name": "flow: tool-separate navigated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flow: tool-separate: source file dropped",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flow: tool-separate: 开始分离 clicked",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flow: tool-separate: ephemeral project created + separated",
+      "ok": true,
+      "detail": "{\"id\":\"p_ad54d148\",\"name\":\"临时 · v02_ref_12\",\"ephemeral\":true,\"stems\":[\"instrumental\",\"vocals\"]}"
+    },
+    {
+      "name": "flow: tool-separate: ephemeral name prefixed 临时 · ",
+      "ok": true,
+      "detail": "临时 · v02_ref_12"
+    },
+    {
+      "name": "flow: tool-separate: ephemeral project did NOT steal active project",
+      "ok": true,
+      "detail": "p_906ed599 vs p_906ed599"
+    },
+    {
+      "name": "flow: projects list filters out ephemeral tool project",
+      "ok": true,
+      "detail": "WORKSPACE · 项目 项目 每首歌是一个项目：从导入原唱、分离人声、转换音色到混音导出，项目页按阶段串联整条制作流程。工具页的临时项目不会出现在这里。 清理临时项目 1 新建项目 1 个项目 1 个已转换 1 个已导出 工具页另有 1 个临时项目（不在此列表） 去清理 MP3 夏夜最后的烟火（QA 流程） 已导出 v02_short_15.mp3 · 0:15 3 条音轨 1 条人声 1 条转换轨 刚刚 导入 分离 音色 混音 "
+    },
+    {
+      "name": "flow: tool-voice navigated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flow: tool-voice: vocal file dropped",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flow: tool-voice: convert_file done",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flow: tool-voice: result path under workspace/tools/convert",
+      "ok": true,
+      "detail": "{\"path\":\"/private/tmp/music-cover-qa/ui_electron/flow/data/tools/convert/convert_20261227_212358_test01.wav\",\"rel\":\"tools/convert/convert_20261227_212358_test01.wav\",\"duration\":11.98,\"label\":\"人声 → test01\",\"model_id\":\"test01\",\"checkpoint_id\":\"c_10c310a7\",\"model_label\":\"test01\"}"
+    },
+    {
+      "name": "flow: tool-voice: no project created by convert_file",
+      "ok": true,
+      "detail": "2 -> 2"
+    },
+    {
+      "name": "flow: tool-train navigated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flow: tool-train: 2 vocal files dropped",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flow: tool-train: form valid -> 一键训练 enabled",
+      "ok": true,
+      "detail": "一键训练 · 1 轮"
+    },
+    {
+      "name": "flow: tool-train: train (files-only, 1 epoch) done",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flow: tool-train: model qa_ui_voice in state with preview",
+      "ok": true,
+      "detail": "[[\"第 1 轮 · step 5\",\"qa_ui_voice_1e_5s.pth\",\"previews/qa_ui_voice_1e_5s.mp3\"]]"
+    },
+    {
+      "name": "flow: import-dialog@train: opens",
+      "ok": true,
+      "detail": "导入 RVC 模型 选择你自己的 RVC 模型文件（.pth 可多个保存点，.index 与参考音频可选）。文件会被复制到工作区模型目录，不会修改原文件。 模型名称 可选 默认取第一个 .pth 文件名（自动去掉 _e_...s 轮次后缀）"
+    },
+    {
+      "name": "flow: import-dialog@tool-voice: opens",
+      "ok": true,
+      "detail": "导入 RVC 模型 选择你自己的 RVC 模型文件（.pth 可多个保存点，.index 与参考音频可选）。文件会被复制到工作区模型目录，不会修改原文件。 模型名称 可选 默认取第一个 .pth 文件名（自动去掉 _e_...s 轮次后缀）"
+    },
+    {
+      "name": "flow: import-dialog@project-voice: opens",
+      "ok": true,
+      "detail": "导入 RVC 模型 选择你自己的 RVC 模型文件（.pth 可多个保存点，.index 与参考音频可选）。文件会被复制到工作区模型目录，不会修改原文件。 模型名称 可选 默认取第一个 .pth 文件名（自动去掉 _e_...s 轮次后缀）"
+    },
+    {
+      "name": "flow: import_model (submit): done",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flow: import_model: auto preview for imported checkpoint (decision A)",
+      "ok": true,
+      "detail": "[\"previews/qa_import_3e_9s.mp3\"]"
+    },
+    {
+      "name": "flow: import_model: imported model appears in model library (UI refresh)",
+      "ok": true,
+      "detail": "返回首页 TOOL · 独立使用 人声训练 用干净人声训练专属 RVC 音色：上传多个人声文件（或从已有项目添加人声），一键训练，每个保存点自动生成试听并设为当前。 音色转换 STEP 1 · 训练素材 选择训练素材 0 项 从项目添加人声 建议准备 10–30 分钟、尽量无伴奏 / 无混响 / 单人演唱的素材。支持直接上传多个人声文件，也可从已有项目（含工具页临时项目）添加已分离的人声轨。 把人声文件拖到这里，或点击选择（可多选） 支持 wav / mp3 / flac / m4a / aac / ogg 等；文"
+    },
+    {
+      "name": "flow: import_model: imported model selectable in UI",
+      "ok": true,
+      "detail": "verified on voice page (train page ModelLibrary is management-only: 试听/设为当前/删除/导入; no checkpoint radio by design)"
+    },
+    {
+      "name": "flow: import_model: imported checkpoint audition starts",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flow: import_model: state source=imported, index_rel + previews present",
+      "ok": true,
+      "detail": "{\"source\":\"imported\",\"index\":\"qa_import.index\",\"cks\":[[\"第 3 轮 · step 9\",\"previews/qa_import_3e_9s.mp3\"]]}"
+    },
+    {
+      "name": "flow: tool-mixer navigated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flow: tool-mixer: 2 audio files dropped",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flow: tool-mixer: export_mix (files mode) done",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flow: tool-mixer: output under workspace/exports, rel relative workspace",
+      "ok": true,
+      "detail": "{\"rel\":\"exports/mix_20261227_212523.wav\",\"path\":\"/private/tmp/music-cover-qa/ui_electron/flow/data/exports/mix_20261227_212523.wav\",\"duration\":15}"
+    },
+    {
+      "name": "flow: settings navigated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flow: settings: temp project row shows 1 temp project",
+      "ok": true,
+      "detail": "临时工具项目 1 个 独立工具页（分离台 / 混音台等）产生的临时项目不会出现在项目列表；清理会删除其目录与音频文件（正在运行任务的会被跳过）。 清理"
+    },
+    {
+      "name": "flow: settings: cleanup button clicked",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flow: settings: confirm dialog opens",
+      "ok": true,
+      "detail": "清理全部 1 个临时工具项目？ 将删除独立工具页产生的临时项目及其音频文件（正在运行任务的临时项目会被跳过）。 正式项目、模型、工具转换结果与已导出文件不受影响。 取消 清理临时项目"
+    },
+    {
+      "name": "flow: settings: cleanup removed the ephemeral project",
+      "ok": true,
+      "detail": "[[\"p_906ed599\",\"夏夜最后的烟火（QA 流程）\",false]]"
+    },
+    {
+      "name": "flow: settings: temp count back to 0",
+      "ok": true,
+      "detail": "临时工具项目 0 个 独立工具页（分离台 / 混音台等）产生的临时项目不会出现在项目列表；清理会删除其目录与音频文件（正在运行任务的会被跳过）。 清理"
+    },
+    {
+      "name": "flow: task center button present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flow: task center popover opens with job list",
+      "ok": true,
+      "detail": "任务中心 空闲 导出混音 已完成 刚刚 导出混音 · 已导出 mix_20261227_212523.wav（0.1s） import_model 已完成 刚刚 导入模型 · 模型“qa_ui_imported”已导入（1 个保存点） 训练音色 已完成 刚刚 训练完成 · 模型“qa_ui_voice”训练完成，共 1 个保存点 音色转换 已完成 1 分钟前 RVC 音色转换 · 转换完成：convert_20261227_212358_test01.wav 分离人声 已完成"
+    },
+    {
+      "name": "flow: task center popover closes",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flow: final: only the real project remains (ephemeral cleaned, no tool projects)",
+      "ok": true,
+      "detail": "[[\"p_906ed599\",\"夏夜最后的烟火（QA 流程）\",false]]"
+    },
+    {
+      "name": "flow: final: models = test01 + qa_ui_voice + qa_ui_imported",
+      "ok": true,
+      "detail": "[[\"qa_ui_imported\",\"imported\"],[\"qa_ui_voice\",\"trained\"],[\"test01\",\"imported\"]]"
+    },
+    {
+      "name": "flow: final: no renderer JS errors during E2E flow",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "flow: no renderer JS errors",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "screenshot: 03-new-project.png",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "screenshot: 04-project-separate.png",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "screenshot: 05-project-voice.png",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "screenshot: 06-project-mixer.png",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "screenshot: 07-tool-separate.png",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "screenshot: 08-tool-voice.png",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "screenshot: 09-tool-train.png",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "screenshot: 10-tool-mixer.png",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "screenshot: 11-settings.png",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "screenshot: 15-task-center.png",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "screenshot: 16-tool-voice-result.png",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "screenshot: 18-import-model-result.png",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flow artifact: project mixer export file exists (tracks mode under projects/<id>/exports)",
+      "ok": true,
+      "detail": "/private/tmp/music-cover-qa/ui_electron/flow/data/projects/p_906ed599/exports/mix_20261227_212328.wav"
+    },
+    {
+      "name": "flow artifact: project mix WAV 44.1k/2ch, duration ~15s, audible",
+      "ok": true,
+      "detail": "{\"codec_name\": \"pcm_s16le\", \"sample_rate\": 44100, \"channels\": 2, \"duration\": 15.0, \"size\": 2646044}"
+    },
+    {
+      "name": "flow artifact: tool convert_file output exists under tools/convert",
+      "ok": true,
+      "detail": "/private/tmp/music-cover-qa/ui_electron/flow/data/tools/convert/convert_20261227_212358_test01.wav"
+    },
+    {
+      "name": "flow artifact: converted WAV 44.1k, duration ~12s, audible",
+      "ok": true,
+      "detail": "{\"codec_name\": \"pcm_s16le\", \"sample_rate\": 44100, \"channels\": 1, \"duration\": 11.98, \"size\": 1056714}"
+    },
+    {
+      "name": "flow artifact: tool mixer export exists under workspace/exports (files mode)",
+      "ok": true,
+      "detail": "/private/tmp/music-cover-qa/ui_electron/flow/data/exports/mix_20261227_212523.wav"
+    },
+    {
+      "name": "flow artifact: tool mix WAV 44.1k/2ch, duration ~15s",
+      "ok": true,
+      "detail": "{\"codec_name\": \"pcm_s16le\", \"sample_rate\": 44100, \"channels\": 2, \"duration\": 15.0, \"size\": 2646044}"
+    },
+    {
+      "name": "flow artifact: trained model dir has pth + index + preview",
+      "ok": true,
+      "detail": "pth=['qa_ui_voice_1e_5s.pth'] previews=['qa_ui_voice_1e_5s.mp3']"
+    },
+    {
+      "name": "flow artifact: imported model dir has pth + index + reference.wav + preview",
+      "ok": true,
+      "detail": "[\"previews\", \"qa_import.index\", \"qa_import_3e_9s.pth\", \"reference.wav\"]"
+    },
+    {
+      "name": "flow artifact: rvc_state marks imported model source=imported & active checkpoint",
+      "ok": true,
+      "detail": "{\"test01\": {\"source\": \"imported\", \"active_checkpoint_id\": \"c_10c310a7\"}, \"qa_ui_voice\": {\"source\": \"trained\", \"index_rel\": \"qa_ui_voice.index\", \"active_checkpoint_id\": \"c_642df942\"}, \"qa_ui_imported\": {\"source\": \"imported\", \"index_rel\": \"qa_import.index\", \"active_checkpoint_id\": \"c_09155d9a\"}}"
+    },
+    {
+      "name": "flow artifact: workspace/projects contains only the real project (ephemeral cleaned)",
+      "ok": true,
+      "detail": "projects=['p_906ed599'] expected=['p_906ed599']"
+    },
+    {
+      "name": "flow artifact: workspace/exports + tools/convert + uploads populated",
+      "ok": true,
+      "detail": "workspace dirs"
+    },
+    {
+      "name": "flow: no leftover Python/UVR/Applio processes after Electron exit",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "quality: 03-new-project.png native resolution 1440x920 (logical 1440x920 @dpr1) (got 1440x920)",
+      "ok": true,
+      "detail": "1440x920"
+    },
+    {
+      "name": "quality: 03-new-project.png sharp (Laplacian var 1062.6 >= 12.0)",
+      "ok": true,
+      "detail": "var=1062.65 edge=4.69"
+    },
+    {
+      "name": "quality: 04-project-separate.png native resolution 1440x920 (logical 1440x920 @dpr1) (got 1440x920)",
+      "ok": true,
+      "detail": "1440x920"
+    },
+    {
+      "name": "quality: 04-project-separate.png sharp (Laplacian var 909.4 >= 12.0)",
+      "ok": true,
+      "detail": "var=909.39 edge=4.44"
+    },
+    {
+      "name": "quality: 05-project-voice.png native resolution 1440x920 (logical 1440x920 @dpr1) (got 1440x920)",
+      "ok": true,
+      "detail": "1440x920"
+    },
+    {
+      "name": "quality: 05-project-voice.png sharp (Laplacian var 1519.4 >= 12.0)",
+      "ok": true,
+      "detail": "var=1519.40 edge=6.93"
+    },
+    {
+      "name": "quality: 06-project-mixer.png native resolution 1440x920 (logical 1440x920 @dpr1) (got 1440x920)",
+      "ok": true,
+      "detail": "1440x920"
+    },
+    {
+      "name": "quality: 06-project-mixer.png sharp (Laplacian var 1418.5 >= 12.0)",
+      "ok": true,
+      "detail": "var=1418.54 edge=6.54"
+    },
+    {
+      "name": "quality: 07-tool-separate.png native resolution 1440x920 (logical 1440x920 @dpr1) (got 1440x920)",
+      "ok": true,
+      "detail": "1440x920"
+    },
+    {
+      "name": "quality: 07-tool-separate.png sharp (Laplacian var 1242.2 >= 12.0)",
+      "ok": true,
+      "detail": "var=1242.19 edge=5.35"
+    },
+    {
+      "name": "quality: 08-tool-voice.png native resolution 1440x920 (logical 1440x920 @dpr1) (got 1440x920)",
+      "ok": true,
+      "detail": "1440x920"
+    },
+    {
+      "name": "quality: 08-tool-voice.png sharp (Laplacian var 1409.2 >= 12.0)",
+      "ok": true,
+      "detail": "var=1409.25 edge=6.24"
+    },
+    {
+      "name": "quality: 09-tool-train.png native resolution 1440x920 (logical 1440x920 @dpr1) (got 1440x920)",
+      "ok": true,
+      "detail": "1440x920"
+    },
+    {
+      "name": "quality: 09-tool-train.png sharp (Laplacian var 1384.4 >= 12.0)",
+      "ok": true,
+      "detail": "var=1384.35 edge=6.46"
+    },
+    {
+      "name": "quality: 10-tool-mixer.png native resolution 1440x920 (logical 1440x920 @dpr1) (got 1440x920)",
+      "ok": true,
+      "detail": "1440x920"
+    },
+    {
+      "name": "quality: 10-tool-mixer.png sharp (Laplacian var 1147.4 >= 12.0)",
+      "ok": true,
+      "detail": "var=1147.44 edge=5.16"
+    },
+    {
+      "name": "quality: 11-settings.png native resolution 1440x920 (logical 1440x920 @dpr1) (got 1440x920)",
+      "ok": true,
+      "detail": "1440x920"
+    },
+    {
+      "name": "quality: 11-settings.png sharp (Laplacian var 1526.4 >= 12.0)",
+      "ok": true,
+      "detail": "var=1526.43 edge=6.38"
+    },
+    {
+      "name": "quality: 15-task-center.png native resolution 1440x920 (logical 1440x920 @dpr1) (got 1440x920)",
+      "ok": true,
+      "detail": "1440x920"
+    },
+    {
+      "name": "quality: 15-task-center.png sharp (Laplacian var 1287.7 >= 12.0)",
+      "ok": true,
+      "detail": "var=1287.72 edge=5.45"
+    },
+    {
+      "name": "quality: 16-tool-voice-result.png native resolution 1440x920 (logical 1440x920 @dpr1) (got 1440x920)",
+      "ok": true,
+      "detail": "1440x920"
+    },
+    {
+      "name": "quality: 16-tool-voice-result.png sharp (Laplacian var 1525.8 >= 12.0)",
+      "ok": true,
+      "detail": "var=1525.80 edge=6.76"
+    },
+    {
+      "name": "quality: 18-import-model-result.png native resolution 1440x920 (logical 1440x920 @dpr1) (got 1440x920)",
+      "ok": true,
+      "detail": "1440x920"
+    },
+    {
+      "name": "quality: 18-import-model-result.png sharp (Laplacian var 1811.1 >= 12.0)",
+      "ok": true,
+      "detail": "var=1811.07 edge=8.00"
+    },
+    {
+      "name": "voice-import verify ran",
+      "ok": true,
+      "detail": "rt-model-result.png (voice page, imported model selected)\",true,\"\"],[\"no renderer JS errors during voice import verification\",true,\"[]\"]],\"errors\":[],\"shots\":[],\"shot\":null,\"shots_expected\":[\"18-import-model-result.png\"],\"artifacts\":{\"model_id\":\"qa_ui_imported\",\"selected\":true,\"audition\":true,\"setActive\":true}}\nTEST_SCREENSHOT: /private/tmp/music-cover-qa/ui_electron/voice_verify/shots/window.png\n"
+    },
+    {
+      "name": "voice-import: voice page ready",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "voice-import: voice page navigated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "voice-import: imported model present in state (imported + preview)",
+      "ok": true,
+      "detail": "{\"source\":\"imported\",\"cks\":[[\"第 3 轮 · step 9\",\"previews/qa_import_3e_9s.mp3\"]]}"
+    },
+    {
+      "name": "voice-import: imported model checkpoint row is selectable (label button)",
+      "ok": true,
+      "detail": "选择 qa_ui_imported · 第 3 轮 · step 9"
+    },
+    {
+      "name": "voice-import: imported model checkpoint selected (已选)",
+      "ok": true,
+      "detail": "选择 qa_ui_imported · 第 3 轮 · step 9"
+    },
+    {
+      "name": "voice-import: imported checkpoint audition starts (试听 -> 暂停/加载中)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "voice-import: imported model checkpoint can be set active (设为当前 persisted)",
+      "ok": true,
+      "detail": "ck=c_09155d9a"
+    },
+    {
+      "name": "voice-import: screenshot 18-import-model-result.png (voice page, imported model selected)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "voice-import: no renderer JS errors during voice import verification",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "quality: 18-import-model-result.png native resolution 1440x920 or 2x (got 1440x920)",
+      "ok": true,
+      "detail": "1440x920"
+    },
+    {
+      "name": "quality: 18-import-model-result.png sharp (Laplacian var 1691.2 >= 12.0)",
+      "ok": true,
+      "detail": "var=1691.20 edge=7.70"
+    },
+    {
+      "name": "voice-import: no renderer JS errors",
+      "ok": true,
+      "detail": "[]"
     }
   ],
-  "shots": [],
+  "shots": [
+    "/private/tmp/music-cover-qa/ui_electron/flow/shots/03-new-project.png",
+    "/private/tmp/music-cover-qa/ui_electron/flow/shots/04-project-separate.png",
+    "/private/tmp/music-cover-qa/ui_electron/flow/shots/05-project-voice.png",
+    "/private/tmp/music-cover-qa/ui_electron/flow/shots/06-project-mixer.png",
+    "/private/tmp/music-cover-qa/ui_electron/flow/shots/07-tool-separate.png",
+    "/private/tmp/music-cover-qa/ui_electron/flow/shots/08-tool-voice.png",
+    "/private/tmp/music-cover-qa/ui_electron/flow/shots/09-tool-train.png",
+    "/private/tmp/music-cover-qa/ui_electron/flow/shots/10-tool-mixer.png",
+    "/private/tmp/music-cover-qa/ui_electron/flow/shots/11-settings.png",
+    "/private/tmp/music-cover-qa/ui_electron/flow/shots/15-task-center.png",
+    "/private/tmp/music-cover-qa/ui_electron/flow/shots/16-tool-voice-result.png",
+    "/private/tmp/music-cover-qa/ui_electron/flow/shots/18-import-model-result.png",
+    "/private/tmp/music-cover-qa/ui_electron/voice_verify/shots/18-import-model-result.png"
+  ],
   "errors": [],
   "notes": [],
+  "shot_quality": {
+    "03-new-project.png": {
+      "size": [
+        1440,
+        920
+      ],
+      "logical": [
+        1440,
+        920
+      ],
+      "dpr": 1,
+      "laplacian_var": 1062.65,
+      "edge_mean": 4.69
+    },
+    "04-project-separate.png": {
+      "size": [
+        1440,
+        920
+      ],
+      "logical": [
+        1440,
+        920
+      ],
+      "dpr": 1,
+      "laplacian_var": 909.39,
+      "edge_mean": 4.44
+    },
+    "05-project-voice.png": {
+      "size": [
+        1440,
+        920
+      ],
+      "logical": [
+        1440,
+        920
+      ],
+      "dpr": 1,
+      "laplacian_var": 1519.4,
+      "edge_mean": 6.93
+    },
+    "06-project-mixer.png": {
+      "size": [
+        1440,
+        920
+      ],
+      "logical": [
+        1440,
+        920
+      ],
+      "dpr": 1,
+      "laplacian_var": 1418.54,
+      "edge_mean": 6.54
+    },
+    "07-tool-separate.png": {
+      "size": [
+        1440,
+        920
+      ],
+      "logical": [
+        1440,
+        920
+      ],
+      "dpr": 1,
+      "laplacian_var": 1242.19,
+      "edge_mean": 5.35
+    },
+    "08-tool-voice.png": {
+      "size": [
+        1440,
+        920
+      ],
+      "logical": [
+        1440,
+        920
+      ],
+      "dpr": 1,
+      "laplacian_var": 1409.25,
+      "edge_mean": 6.24
+    },
+    "09-tool-train.png": {
+      "size": [
+        1440,
+        920
+      ],
+      "logical": [
+        1440,
+        920
+      ],
+      "dpr": 1,
+      "laplacian_var": 1384.35,
+      "edge_mean": 6.46
+    },
+    "10-tool-mixer.png": {
+      "size": [
+        1440,
+        920
+      ],
+      "logical": [
+        1440,
+        920
+      ],
+      "dpr": 1,
+      "laplacian_var": 1147.44,
+      "edge_mean": 5.16
+    },
+    "11-settings.png": {
+      "size": [
+        1440,
+        920
+      ],
+      "logical": [
+        1440,
+        920
+      ],
+      "dpr": 1,
+      "laplacian_var": 1526.43,
+      "edge_mean": 6.38
+    },
+    "15-task-center.png": {
+      "size": [
+        1440,
+        920
+      ],
+      "logical": [
+        1440,
+        920
+      ],
+      "dpr": 1,
+      "laplacian_var": 1287.72,
+      "edge_mean": 5.45
+    },
+    "16-tool-voice-result.png": {
+      "size": [
+        1440,
+        920
+      ],
+      "logical": [
+        1440,
+        920
+      ],
+      "dpr": 1,
+      "laplacian_var": 1525.8,
+      "edge_mean": 6.76
+    },
+    "18-import-model-result.png": {
+      "size": [
+        1440,
+        920
+      ],
+      "logical": [
+        1440,
+        920
+      ],
+      "dpr": null,
+      "laplacian_var": 1691.2,
+      "edge_mean": 7.7
+    }
+  },
   "dist": {
-    "index_mtime": "2026-12-27 21:13:06",
+    "index_mtime": "2026-12-27 21:22:22",
     "assets": [
-      "index-DqFr5D9I.js",
+      "index-BiTXgRsq.js",
       "style-Bw2FAmVa.css"
     ]
   },

@@ -60,7 +60,7 @@ MusicCover Studio v0.2 由三部分组成：
 
 1. 获取构建产物（由 `npm run dist:mac` 或 CI 产出；`release/` 不随仓库提交）：
    - `release/MusicCover Studio-0.2.0-arm64.dmg`，或 `MusicCover Studio-0.2.0-arm64.zip`；也可直接运行未打包的 `release/mac-arm64/MusicCover Studio.app`（`npm run dist:mac:dir` 产出）。
-   - **本机实测状态**：`dist:mac` 产出 `release/mac-arm64/MusicCover Studio.app`（约 265MB）+ `MusicCover Studio-0.2.0-arm64.zip`（约 113MB）+ `MusicCover Studio-0.2.0-arm64.dmg`（约 126MB，由 `scripts/make_dmg.sh` 用系统 `hdiutil` 生成，已只读挂载验证含 app 与 Applications 快捷方式）；`dmg` 已实际产出（若某环境未产出，以 `release/` 实际文件/CI artifacts 为准）。
+   - **本机实测状态（2026-12-27 最终产物，含 frontend 最终 dist `index-BiTXgRsq.js`）**：`release/MusicCover Studio-0.2.0-arm64.dmg`（132,567,935 bytes / 126 MiB；sha256 `0848c0f21241fad6eb899a756326c798fa7597232f580bd0d5ac9d4c434c1102`）、`release/MusicCover Studio-0.2.0-arm64.zip`（118,524,965 bytes / 113 MiB；sha256 `6829f84d005487f0790571b5f3a4d3c35a5b411a9c652beb28f336ce124aad6f`）、`release/mac-arm64/MusicCover Studio.app`（约 265MB）；DMG 由 `scripts/make_dmg.sh`（系统 `hdiutil`）生成，已只读挂载验证含 app 与 Applications 快捷方式；从 DMG 拷出的 app 与 zip 解压出的 app 均可启动（`--app-version` / `--print-runtime` / 无 Python 首启引导 13/13 / 真实桥接 UI 7 路由 / `run_setup` 均已实测；详见 `docs/ELECTRON.md` §12）。`release/` 不随仓库提交；CI 构建产物以 Actions artifacts 为准。
 2. 双击 dmg → 把 **MusicCover Studio** 拖到「应用程序」→ 推出 dmg。
 3. **首次打开（未签名构建）**：系统可能提示「无法验证开发者」或直接拦截：
    - 方法 A：在「应用程序」里**右键（Control-点击）MusicCover Studio → 打开 → 再点「打开」**；

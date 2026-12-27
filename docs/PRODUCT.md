@@ -578,7 +578,7 @@
 - 右侧「模型库」：模型列表（自训练/导入模型；保存点数量/索引/采样率/F0）；**保存点：每个可试听（`checkpoint_audio`）、无试听可「生成保存点试听」（`preview_checkpoints`）、「设为当前」**；当前保存点标记；无模型空状态 → 去「人声训练」/查看模型目录/**「导入模型」**。
 - **「导入模型」入口**：弹窗填写模型名（可选）→ 选 `.pth`（必选，可多个）+ 可选 `.index` + 可选参考音频 → 导入成功刷新模型列表并设为当前；同名不可覆盖；可用参考音频自动生成保存点试听，否则用当前上传的人声/生成试听。
 - 参数（同 5.2）：变调/索引相似度/清辅音保护/F0（rmvpe/fcpe）。
-- 主按钮「转换为新文件」；进度/日志；结果区：输出标签（如「人声 → 模型 · 第 N 轮」）、试听、时长/大小/路径、在 Finder 显示；可「继续转换/换模型再转」；结果列表（本次会话的多次转换；不同模型/保存点结果可并存，便于对比；同名/同参数覆盖或新文件按实现，建议时间戳唯一）。
+- 主按钮「转换为新文件」；进度/日志；结果区「转换结果 N 个文件」：结果卡「本次转换完成 · 新文件」（新文件徽标、时长、标签「人声 → 模型」、绝对路径/复制路径、试听、在 Finder 显示、「再转换一份（覆盖同路径）」、「收起」）；「清空结果列表」；换模型/保存点再转生成新文件便于对比（输出按时间戳命名，同秒冲突 `_2`）；不写项目。
 - 模型列表/保存点试听入口（可选：在页面下方展示全部模型与保存点，便于试听/设为当前）。
 - 合规提示（仅使用本人/已授权声音）。
 
@@ -1038,7 +1038,7 @@
 - **Windows 10/11 x64**：Electron 窗口无边框 + 自绘最小化/最大化/关闭；nsis/zip 构建配置与脚本静态审查；**本轮未在 Windows 实机验证**（窗口控制/路径/CUDA/WebView 等风险见 QA/INSTALL 声明）；如有 CUDA 可选（Applio 安装时选择）；无 GPU CPU 可用但慢。
 - **Linux**：Electron 源码可运行（`frame:false` + 自绘按钮），无安装包、未验证、不承诺。
 - **测试/验收入口（`electron/main.js`）**：`--test-js <file|js>`、`--test-wait <s>`、`--test-timeout <s>`、`--headless`、`--screenshot <dir>`（窗口截图）、`--qa`（启用 `window.__musicCoverQA = {shot(name), resize(w,h), info(), triggerZoom("in"|"out"|"reset")}`）、`--window-size <w>x<h>`、`--data-dir`、`--engines-dir`、`--user-data-dir`、`--python`、`--rpc-script`、`--no-python`（模拟无 Python 首启）、`--allow-multiple-instances`、`--print-runtime`、`--app-version`、`--debug`、`--setup-args`；输出 `TEST_JS_RESULT:`/`TEST_JS_ERROR:`/`TEST_SCREENSHOT:`；**退出码：0 成功/正常退出（第二实例被单实例锁拒绝也退出 0 且无输出）；1 test-js 失败/启动或页面加载失败；2 参数错误（如非法 `--window-size`）或启动脚本找不到 Electron；3 缺 `web/dist/index.html`；4 当前未使用**；可用于独立 workspace 验收与截图（详见 ELECTRON/QA_REPORT）。
-- **打包与运行环境**：安装包不包含 Python/引擎/模型（不打包 engines/workspace/models）；首次使用需安装运行环境（`run_setup`/INSTALL，约 10–40 分钟）并下载模型；打包版数据在 `userData/workspace`、引擎在 `userData/engines`、日志在 `userData/logs`；dev 用仓库 `workspace`/`engines`。macOS 实机已产出并验证 `.app`（约 265MB）、zip（约 113MB）、dmg（约 126MB，`scripts/make_dmg.sh`+`hdiutil` 生成并挂载验证；electron-builder 原生 dmg 在受限网络会卡 `dmgbuild`，`dist:mac` 改用 zip+make_dmg.sh，`dist:mac:eb-dmg` 保留可选；CI 同方案；frontend 最终 dist 后 infra 重建，最终大小/哈希见 ELECTRON §12）；Windows 构建配置+CI（nsis/zip），**未实机**；未签名产物首次打开可能被 Gatekeeper 拦截（按 INSTALL/QUICKSTART 指引右键打开）。
+- **打包与运行环境**：安装包不包含 Python/引擎/模型（不打包 engines/workspace/models）；首次使用需安装运行环境（`run_setup`/INSTALL，约 10–40 分钟）并下载模型；打包版数据在 `userData/workspace`、引擎在 `userData/engines`、日志在 `userData/logs`；dev 用仓库 `workspace`/`engines`。macOS 实机已产出并验证 `.app`（约 265MB）、zip（约 113MB）、dmg（约 126MB，`scripts/make_dmg.sh`+`hdiutil` 生成并挂载验证；electron-builder 原生 dmg 在受限网络会卡 `dmgbuild`，`dist:mac` 改用 zip+make_dmg.sh，`dist:mac:eb-dmg` 保留可选；CI 同方案；**已按最终 dist `index-BiTXgRsq.js` 重建**：dmg 132,567,935B（126 MiB，sha256 `0848c0f2…`）、zip 118,524,965B（113 MiB，sha256 `6829f84d…`）、app≈265MB；详见 INSTALL §3.1/ELECTRON §12）；Windows 构建配置+CI（nsis/zip），**未实机**；未签名产物首次打开可能被 Gatekeeper 拦截（按 INSTALL/QUICKSTART 指引右键打开）。
 - **开发/启动**（`package.json`，Node ≥ 22.12 + bun 1.4.2）：`npm install` → `npm run install:web`（`cd web && bun install --frozen-lockfile`）→ `npm run build:web`（`cd web && bun run build`）→ `npm run electron:dev`；`scripts/start_macos.command` 会检查 Electron 与 `web/dist` 并启动（缺依赖给指引）；打包（输出 `release/`，`build/icon.*` 为图标资源）：`npm run dist:mac` → `release/MusicCover Studio-0.2.0-arm64.dmg` + `MusicCover Studio-0.2.0-arm64.zip`（另有 `dist:mac:x64`/`dist:mac:all`）；`npm run dist:win` → `release/MusicCover Studio-0.2.0-x64-setup.exe` + `MusicCover Studio-0.2.0-x64-win.zip`（在 Windows/CI 构建，本机 mac 不产）；`npm run dist:mac:dir`/`dist:win:dir` 可出未打包目录；GitHub Actions 可构建；打包版未签名（`identity:null`）、macOS 最低 12.0。详见 INSTALL/ELECTRON。
 - **单实例**：同 workspace 仅一个实例；重复启动聚焦已有窗口；不同 workspace 并存不推荐（MPS 并发）。
 - **MPS 并发**：两个独立进程同时训练/推理会挂死/极慢（实测两次）；应用内 HEAVY 串行 + 单实例；跨实例/多进程请勿并行 RVC；训练时不同时分离/转换。
@@ -1110,6 +1110,13 @@
 | 导入模型接口口径 | `import_model` 是 **`submit` 任务**（`submit('import_model', {paths, index_path, name, reference_path})`；preload/RPC 白名单 17 方法不含它；已纳入 `HEAVY_TASKS` 串行）；前端 `ImportModelModal` 走同一任务；QA 已覆盖「导入后 UI 刷新/保存点试听」；原生文件选择器无法自动点选（弹窗字段/禁用态 + 任务/暂存路径 + 导入后刷新组合验证） |
 | 数据/清理核对（轻量） | 创建/删除项目后 `get_state` 一致、无孤儿；`rvc_state`/模型目录与 UI 一致；NCM 解密后原文件与项目文件分离（original 保留 `.ncm`、解密 mp3 为可播放源）；无残留临时文件 |
 
+**D2. 项目全流程前两段（真实 UI + 自动分离 + RVC 转换；21:22–21:23，因与 QA 最终 flow 串行协调中止于混音前）**
+
+- 步骤：新建项目（拖拽 10s `pm_full_10s.mp3`，保持自动分离，命名「PM-v02全流程」）→ 自动跳项目详情 → 等待分离（UVR + 去混响 + 降噪）→ 切「音色」→ 全选源人声、选 `test01` 第 2 轮（step 12）→ 点「转换为所选音色（1 条）」→ 转换完成后（我按 QA 协调在进入混音前中止进程，未做导出；H2/H3 亦未跑）。
+- 实测数据：项目 `p_7b9d2ab8`（state=separated，options: hq3+dereverb+denoise+multi=false）；原曲写入 21:22:29 → instrumental 21:22:39 → vocals 21:22:49（**分离任务 UI 显示「已完成 100% · 用时 20 秒」「整理输出·完成，共 2 个 stem（20.2s）」**、日志 44 行、toast「分离完成，已生成 2 个音频片段 · 中间文件已自动清理」）；`stems/` 仅 3 个最终文件（伴奏 10.0s/2ch、人声（已去混响/降噪）9.99s/2ch、转换轨 `converted_s_8d10e9e0_test01_c2fb26a8.wav` 9.98s/44.1k/**单声道**/RMS 0.0878 非静音）；转换轨 21:23:10 写入（约 21s，含模型加载；同时 QA flow 起跑有轻度竞争）；无 `.tmp_sep`/中间文件残留；无 JS 错误。
+- 截图：`pm-50-project-separated.png`（项目详情·已分离：阶段条/已分离徽标/分离任务 100% 20s/中间已清理/下一步转换音色/分离选项/当前引擎）、`pm-51-voice-ready.png`（音色阶段：源人声已选、模型库显示 `PM导入测试`（导入模型、2 保存点、暂无试听/生成试听/设为当前）与 `test01`（第 2 轮已选、当前、试听/继续/设为当前）、参数默认 0/0.75/0.33/rmvpe、底部「本次使用 test01 第 2 轮 · step 12 当前保存点」、转换按钮可用）。
+- 说明：完整项目流程（含混音通道条与导出）与 4 工具/import_model UI/清理/退出由 **QA 最终 `--mode flow`** 与 **devmgr 独立真实 UI 全链路**（`/tmp/mc-devmgr-flow/shots/`，新项目→自动分离→音色试听/设当前/转换→混音导出→工具 convert_file，0 JS error）覆盖；PM H1 作为独立交叉证据（前两段真实 UI + 文件/时序核对），不把未完成的混音/导出计为 PM 实测。QA 最终 flow 截图见 `docs/screenshots/06/15/16/18` 与 `ui_electron_report.json`。
+
 **E. 首启引导（`--no-python` + 空 data/engines，21:14 轻量验证；不占 MPS）**
 
 - `runtime_info()`：`python_found=false`、python 空、data/engines 为隔离目录、`setup_script=<app>/scripts/setup_macos.sh`；bridge 正常、app 0.2.0；**应用正常开窗，无崩溃/白屏、无 JS 错误**。
@@ -1121,7 +1128,8 @@
 
 **F. 待补（MPS/UVR 空闲后执行；与 QA 错开）**
 
-- 新建项目真实流程（拖拽 MP3 → **自动分离** → 项目详情结果）；项目详情三阶段（分离→音色（含导入模型试听/设为当前/转换）→混音通道条→导出 WAV/MP3）；4 工具真实流程（分离台 ephemeral/清理、音色转换 convert_file、人声训练 10 轮/2 保存点、混音 files 导出）；设置清理临时项目/缓存、首启 `--no-python`、单实例、退出清理、打包产物（.app/zip/dmg）；QA 重拍的最终 Logic 截图（01–18）与 QA flow 结果。
+- ~~新建项目→自动分离→三阶段完整流程 / 4 工具 / 训练 H3 / import_model UI / 清理 / 退出~~：因 QA 最终 flow 与全量回归需独占 MPS/UVR，PM 按协调**不再并行重任务**；上述由 **QA 最终 flow（4 工具真实流程 + 项目全流程 + import_model 自动试听/UI 刷新/试听 + 清理 + 任务中心 + 退出无残留）与全量回归（v02_backend/import_model/separate/convert/training/mixer/robustness）** 及 **devmgr 独立真实 UI 全链路** 覆盖；PM 保留：轻量流程（MP3/NCM 建项目→项目详情→删除）、首启 `--no-python`、import_model API 9 项、H1 前两段（自动分离+转换）、字体/缩放/1280×800 审计；最终结果以 `docs/QA_REPORT.md` 与 `docs/REVIEW.md` 为准。
+- 未由 PM 独立复核：H2（工具·分离台/音色转换/混音台 files/设置清理 UI，QA flow 覆盖）、H3（90s/10 轮训练 UI，QA flow 训练 1 epoch + 回归 training；PM 的 v0.1 训练 UI 证据见 §9.2）、单实例/退出清理/打包产物（QA/devmgr/infra 覆盖）。
 - 说明：原生文件选择对话框无法自动点选（QA/PM 以弹窗字段 + `import_model`/暂存路径 + 导入后 UI 刷新验证；真实点击由人工/桌面截图覆盖）。
 
 ### 9.2 v0.1 历史与已修复问题（精简）
@@ -1204,6 +1212,7 @@
 | v0.2-draft2 | 2026-12-27 | 按用户反馈改版为 **Apple Logic Pro 风格**（中性深灰/扁平/单一 Logic 蓝/系统字体/最小 11px/固定 100% 缩放/通道条混音台/新图标；无渐变/毛玻璃/霓虹）；新增 3.9 视觉与字体规范、4.8 通道条、模型导入（3 入口/import_model/5.2/8.3）；截图待 Logic 风格重拍 | PM |
 | v0.2-rc | 2026-12-27 | 补录 §9.1：PM 只读走查（12 页截图）、字体/缩放/1280×800 审计、PM-V2-01/02/03、QA-V2-01；按实际 UI 文案校准（引擎就绪/创建项目并开始分离/导入模型等）；对齐 QA 最终截图清单 01–18 | PM |
 | v0.2-rc2 | 2026-12-27 | 补录 §9.1 D 轻量真实流程（MP3/NCM 建项目→项目详情→删除、`.pd-cover-fmt` 11px 复核、`import_model` 9 项 API 实测、NCM 元数据命名）；修正 NCM 回填口径（歌名/元数据）；更新 QA-V2-01 状态 | PM |
+| v0.2-rc3 | 2026-12-27 | 补录 §9.1 D2（H1 前两段：自动分离 20.2s + test01 转换，真实 UI/文件/时序；混音前中止配合 QA 串行）、E 首启 `--no-python`；更新 E 未跑项（由 QA flow/回归 + devmgr 独立链路覆盖）；同步 rvc 最终口径（convert_file 命名/返回、train files、import_model 参考/命名/HEAVY）、cleanup 范围、PM-V2-04 关窗措辞、dmg/zip/app 与退出码；revision/验收/文档对齐 | PM |
 | v0.2 | 待真实流程走查后 | 补录重任务实测（新建项目→三阶段→4 工具→导入模型）与最终截图，终稿 | PM |
 
 ---

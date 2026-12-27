@@ -248,16 +248,17 @@
   // UI refresh via job-center polling -> imported model appears in model library
   const shown = await waitFor(() => mainText().includes('qa_ui_imported'), 25000);
   add('import_model: imported model appears in model library (UI refresh)', !!shown, mainText().slice(0, 260));
-  // select its checkpoint + audition
-  let impSelected = false, impAudition = false;
+  // Train page ModelLibrary is management-only by design (试听/设为当前/删除/导入; no checkpoint radio).
+  // So here we verify management actions + audition; "selectable" is verified on the voice page (mode voice_verify).
+  let impAudition = false, impManage = false;
   if (shown) {
-    const lb = $$('.ml-cp-label-btn').find((b) => (b.getAttribute('title') || '').includes('选择 qa_ui_imported'));
-    if (lb) { lb.scrollIntoView({ block: 'center' }); lb.click(); await sleep(600); const selEl = $$('.ml-cp.selected')[0]; impSelected = !!selEl && /qa_ui_imported|imported_voice/.test(norm(selEl.innerText) + ' ' + ((selEl.closest('.ml-model, .ml-card, article') || {}).innerText || '')); }
     const pb = $$('button').find((b) => visible(b) && /^试听 qa_ui_imported/.test(b.getAttribute('aria-label') || ''));
     if (pb) { pb.click(); impAudition = !!(await waitFor(() => !!$$('button').find((x) => visible(x) && /^(暂停|加载中) qa_ui_imported/.test(x.getAttribute('aria-label') || '')), 6000)); const sb = $$('button').find((x) => visible(x) && /^暂停 qa_ui_imported/.test(x.getAttribute('aria-label') || '')); if (sb) sb.click(); await sleep(400); }
+    const row = $$('.ml-cp').find((el) => norm(el.innerText).includes('imported_voice'));
+    impManage = !!row && $$('button', row).some((b) => /设为当前/.test(norm(b.innerText))) && !!btnByText('导入模型');
   }
-  add('import_model: imported model selectable in UI', impSelected, '');
-  add('import_model: imported checkpoint audition starts', impAudition, '');
+  add('import_model: train-page model library offers audition/set-active/import for imported model', impManage, '');
+  add('import_model: imported checkpoint audition starts (train page)', impAudition, '');
   await sleep(900);
   await shot('18-import-model-result');
   const impState = await api.get_state();

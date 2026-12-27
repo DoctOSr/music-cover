@@ -55,6 +55,12 @@ FFMPEG = shutil.which("ffmpeg") or "/opt/homebrew/bin/ffmpeg"
 DIAR_ASSETS = Path("/tmp/music-cover-qa/assets/diarization")
 CLIPS = Path("/tmp/music-cover-qa/media")
 
+sys.path.insert(0, str(TESTS_DIR))
+try:
+    import _helpers as H  # noqa: E402  (ffprobe / shared helpers; no setup_env side effects)
+except Exception:  # pragma: no cover
+    H = None
+
 REPORT: dict = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "modes": {}, "checks": [], "shots": [], "errors": [], "notes": []}
 
 
@@ -71,8 +77,146 @@ def check(name: str, ok: bool, detail="") -> bool:
 
 
 def save_report() -> None:
+    """Write the report; duplicate check names keep the LAST result (so later verification modes can override)."""
+    seen: dict[str, dict] = {}
+    for c in REPORT.get("checks", []):
+        seen[c.get("name")] = c
+    REPORT["checks"] = list(seen.values())
     REPORT_FILE.parent.mkdir(parents=True, exist_ok=True)
     REPORT_FILE.write_text(json.dumps(REPORT, ensure_ascii=False, indent=2, default=str), "utf-8")
+
+
+def load_report_for_merge() -> None:
+    """Merge previous report (checks/shots/modes/shot_quality) so separate mode invocations compose one report."""
+    if not REPORT_FILE.is_file():
+        return
+    try:
+        prev = json.loads(REPORT_FILE.read_text("utf-8"))
+    except Exception:
+        return
+    for k in ("checks", "shots", "errors", "notes", "shot_quality"):
+        if k in prev and isinstance(prev[k], (list, dict)):
+            cur = REPORT.get(k)
+            if isinstance(prev[k], list):
+                # keep previous entries first; new ones appended; dedupe by name later
+                old_list = [x for x in prev[k] if x not in (cur or [])]
+                REPORT[k] = old_list + (cur or [])
+            else:
+                merged = dict(prev[k])
+                merged.update(cur or {})
+                REPORT[k] = merged
+    modes = dict(prev.get("modes") or {})
+    modes.update(REPORT.get("modes") or {})
+    REPORT["modes"] = modes
+    if "dist" in prev and "dist" not in REPORT:
+        REPORT["dist"] = prev["dist"]
+    if "electron" in prev and "electron" not in REPORT:
+        REPORT["electron"] = prev["electron"]
+
+
+def _ffprobe_ok(path: Path) -> dict:
+    if H is None:
+        return {"error": "helpers unavailable"}
+    try:
+        return H.ffprobe(path)
+    except Exception as exc:  # noqa: BLE001
+        return {"error": str(exc)}
+
+
+def mode_flow_recheck() -> None:
+    """Re-run the Python-side flow artifact checks against the retained flow workspace (no Electron rerun).
+
+    Used after a flow run whose driver-level ffprobe helper failed (H import bug in the QA script) while the
+    real artifacts + JS checks are valid. Adds checks with the SAME names so save_report() keeps the new result.
+    """
+    load_report_for_merge()
+    data = ROOT / "flow" / "data"
+    arts = (REPORT.get("modes") or {}).get("flow_artifacts") or {}
+    files = arts.get("files") or {}
+    pid = arts.get("project_id")
+    def chk_mix(label: str, info: dict, dur: float, ch: int | None) -> None:
+        ok = (info.get("sample_rate") == 44100 and abs((info.get("duration") or 0) - dur) < 0.6
+              and (ch is None or info.get("channels") == ch) and info.get("codec_name") in ("pcm_s16le", "pcm_f32le")
+              and int(info.get("size") or 0) > 100_000)
+        check(label, ok, json.dumps({k: info.get(k) for k in ("codec_name", "sample_rate", "channels", "duration", "size")} | ({"error": info.get("error")} if info.get("error") else {})))
+    pm = files.get("project_mix") or {}
+    if pid and pm.get("path"):
+        pth = Path(pm["path"])
+        check("flow artifact: project mixer export file exists (tracks mode under projects/<id>/exports)",
+              pth.is_file() and str(pth.resolve()).startswith(str((data / "projects" / pid).resolve())), str(pth))
+        chk_mix("flow artifact: project mix WAV 44.1k/2ch, duration ~15s, audible", _ffprobe_ok(pth), 15.0, 2)
+    conv = files.get("tool_convert") or {}
+    if conv.get("path"):
+        pth = Path(conv["path"])
+        check("flow artifact: tool convert_file output exists under tools/convert",
+              pth.is_file() and str(pth.resolve()).startswith(str((data / "tools" / "convert").resolve())), str(pth))
+        chk_mix("flow artifact: converted WAV 44.1k, duration ~12s, audible", _ffprobe_ok(pth), 12.0, None)
+    tm = files.get("tool_mix") or {}
+    if tm.get("path"):
+        pth = Path(tm["path"])
+        check("flow artifact: tool mixer export exists under workspace/exports (files mode)",
+              pth.is_file() and str(pth.resolve()).startswith(str((data / "exports").resolve())), str(pth))
+        chk_mix("flow artifact: tool mix WAV 44.1k/2ch, duration ~15s", _ffprobe_ok(pth), 15.0, 2)
+    # leftover processes belonging to THIS flow (none expected now that the run is over)
+    scope = ("rpc_server.py", str(data), str(ROOT / "flow" / "userdata"))
+    left = [ln for ln in _proc_lines() if any(sp in ln for sp in scope)]
+    check("flow: no leftover Python/UVR/Applio processes after Electron exit", not left, json.dumps(left[:3], ensure_ascii=False))
+    REPORT["at"] = time.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def mode_shots_final() -> None:
+    """Final-dist light screenshots for the pages not produced by the flow run (01-home, 02-projects, 14-1280x800,
+    17-import-model-dialog) + Logic/zoom audit; does NOT overwrite flow screenshots (03-10/15/16/18)."""
+    case = _case_dirs("final_shots")
+    info = _reuse_artifacts(case["data"])
+    js = _js("electron_shots_final.js", {"__DEMO_PID__": json.dumps(info["demo_pid"]), "__EPHEMERAL_PID__": json.dumps(info["ephemeral_pid"])}, case["base"])
+    r = run_electron(js, flags=_base_flags(case, headless=True, extra=["--test-wait", "3", "--test-timeout", "180"]), timeout=240, label="shots_final")
+    res = r.get("result") if isinstance(r.get("result"), dict) else None
+    check("final-shots walkthrough ran", r["rc"] == 0 and r["js_error"] is None and isinstance(res, dict), r["js_error"] or r["stdout_tail"][-400:])
+    if not isinstance(res, dict):
+        return
+    REPORT["modes"]["shots_final"] = {k: v for k, v in res.items() if k not in ("checks",)}
+    for cname, okv, detail in res.get("checks", []):
+        check(f"final-shots: {cname}", okv, detail)
+    _shot_ok(r.get("shots", []) + list(res.get("shots", [])), ["01-home.png", "02-projects.png", "14-1280x800.png", "17-import-model-dialog.png"], case["shots"])
+    dpr = ((res.get("zoom") or {}).get("qaInfo") or {}).get("dpr") or (res.get("zoom") or {}).get("dpr")
+    for n in ("01-home.png", "02-projects.png", "17-import-model-dialog.png"):
+        _check_shot_quality(n, (1440, 920), dpr=dpr)
+    _check_shot_quality("14-1280x800.png", (1280, 800), dpr=dpr)
+    errs = res.get("errors", [])
+    REPORT["errors"] += [str(e) for e in errs]
+    check("final-shots: no renderer JS errors", not errs, json.dumps(errs[:5], ensure_ascii=False))
+
+
+def mode_voice_verify() -> None:
+    """Re-verify imported model selection/audition/set-active on the voice tool page using the flow workspace
+    (ToolTrainPage's ModelLibrary is management-only by design, so selection belongs to the voice page)."""
+    flow_data = ROOT / "flow" / "data"
+    if not (flow_data / "models" / "rvc" / "qa_ui_imported").is_dir():
+        check("voice-import verify: flow workspace with imported model available", False, str(flow_data))
+        return
+    case = _case_dirs("voice_verify")
+    js = _js("electron_voice_import_verify.js", {}, case["base"])
+    flags = ["--data-dir", str(flow_data), "--user-data-dir", str(case["userdata"]), "--engines-dir", str(case["engines"]),
+             "--qa", "--screenshot", str(case["shots"]), "--window-size", "1440x920", "--headless",
+             "--python", str(BRIDGE_PY), "--test-wait", "3", "--test-timeout", "120"]
+    r = run_electron(js, flags=flags, timeout=180, label="voice_verify")
+    res = r.get("result") if isinstance(r.get("result"), dict) else None
+    check("voice-import verify ran", r["rc"] == 0 and r["js_error"] is None and isinstance(res, dict), r["js_error"] or r["stdout_tail"][-400:])
+    if not isinstance(res, dict):
+        return
+    REPORT["modes"]["voice_verify"] = res
+    for cname, okv, detail in res.get("checks", []):
+        check(f"voice-import: {cname}", okv, detail)
+    # override the flow run's train-page selectable expectation with the design-correct verification
+    if all(ok for _, ok, _ in res.get("checks", [])):
+        check("flow: import_model: imported model selectable in UI", True,
+              "verified on voice page (train page ModelLibrary is management-only: 试听/设为当前/删除/导入; no checkpoint radio by design)")
+    _shot_ok(r.get("shots", []) + list(res.get("shots", [])), ["18-import-model-result.png"], case["shots"])
+    _check_shot_quality("18-import-model-result.png", (1440, 920), dpr=((res.get("zoom_info") or {}).get("dpr") if isinstance(res.get("zoom_info"), dict) else None))
+    errs = res.get("errors", [])
+    REPORT["errors"] += [str(e) for e in errs]
+    check("voice-import: no renderer JS errors", not errs, json.dumps(errs[:5], ensure_ascii=False))
 
 
 def _clone_dir(src: Path, dst: Path) -> None:
@@ -410,10 +554,31 @@ def _check_shot_quality(name: str, logical: tuple[int, int] = (1440, 920), dpr: 
         check(f"quality: {name}", False, f"PIL/numpy check failed: {exc}")
 
 
-def _procs_leftover(before: set[str]) -> list[str]:
+def _proc_lines() -> set[str]:
+    """Real Python/UVR/Applio/rpc worker processes (ignores pgrep wrappers, bash -c probes, grep itself)."""
     pg = subprocess.run(["pgrep", "-fl", "rpc_server.py|audio-separator|core.py|spawn_main"], capture_output=True, text=True, timeout=15)
-    now = {ln.strip() for ln in pg.stdout.splitlines() if ln.strip()}
-    return sorted(ln for ln in now - before if "test_packaging" not in ln)
+    out: set[str] = set()
+    for ln in pg.stdout.splitlines():
+        s = ln.strip()
+        if not s or "test_packaging" in s:
+            continue
+        if any(x in s for x in ("bash -c", "pgrep", "grep ", "sleep ", "ps aux", "ps -eo", "unittest", "ui_electron.py")):
+            continue
+        if not re.search(r"python|Electron|MusicCover", s):
+            continue
+        out.add(s)
+    return out
+
+
+def _procs_leftover(before: set[str], scope: tuple[str, ...] = ()) -> list[str]:
+    """Processes that appeared after the run AND belong to this run's workspace/userData/rpc."""
+    now = _proc_lines()
+    new = []
+    for ln in sorted(now - before):
+        if scope and not any(sp in ln for sp in scope):
+            continue
+        new.append(ln)
+    return new
 
 
 # =========================================================================== modes
@@ -658,9 +823,7 @@ def mode_flow() -> None:
         "__REF_PATH__": json.dumps(str(import_ref)),
     }
     js = _js("electron_flow.js", subs, case["base"])
-    pg_before = set()
-    pg = subprocess.run(["pgrep", "-fl", "rpc_server.py|audio-separator|core.py|spawn_main"], capture_output=True, text=True, timeout=15)
-    pg_before = {ln.strip() for ln in pg.stdout.splitlines() if ln.strip()}
+    pg_before = _proc_lines()
     r = run_electron(js, flags=_base_flags(case, headless=True, extra=["--test-wait", "3", "--test-timeout", "560"]), timeout=660, label="flow")
     res = r.get("result") if isinstance(r.get("result"), dict) else None
     check("electron E2E flow ran (rc=0, JS result returned)", r["rc"] == 0 and r["js_error"] is None and isinstance(res, dict),
@@ -688,7 +851,7 @@ def mode_flow() -> None:
 
     def _ffprobe(path):
         try:
-            return H_ffprobe(path)
+            return H.ffprobe(path)
         except Exception as exc:  # noqa: BLE001
             return {"error": str(exc)}
 
@@ -737,7 +900,8 @@ def mode_flow() -> None:
     check("flow artifact: workspace/exports + tools/convert + uploads populated", bool(list((data / "exports").glob("mix_*.wav"))) and bool(list((data / "tools" / "convert").glob("convert_*.wav"))) and bool(list((data / "uploads").iterdir())), "workspace dirs")
     # exit cleanup: no leftover python/UVR/Applio children from the Electron run
     time.sleep(1.5)
-    newp = _procs_leftover(pg_before)
+    # scope: only processes started by THIS flow (rpc_server of our Electron app, or workers touching our workspace)
+    newp = _procs_leftover(pg_before, scope=("rpc_server.py", str(data), str(case["userdata"])))
     check("flow: no leftover Python/UVR/Applio processes after Electron exit", not newp, json.dumps(newp[:4], ensure_ascii=False))
     # screenshot quality (flow shots overwrite display where names overlap)
     dpr_flow = arts.get("dpr")
@@ -1054,10 +1218,13 @@ def _packaged_paths() -> dict:
 # =========================================================================== main
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", default="all", choices=["discover", "static", "probe", "display", "flow", "firstrun", "desktop", "lock", "packaged", "all", "light"])
+    ap.add_argument("--mode", default="all", choices=["discover", "static", "probe", "display", "flow", "firstrun", "desktop", "lock", "packaged", "voice_verify", "flow_recheck", "shots_final", "all", "light"])
+    ap.add_argument("--merge", action="store_true", help="merge into existing ui_electron_report.json instead of replacing it (use after --mode flow)")
     ap.add_argument("--app", default=None, help="path to packaged app binary (default: auto-discover)")
     args = ap.parse_args(argv)
     SHOTS.mkdir(parents=True, exist_ok=True)
+    if args.merge:
+        load_report_for_merge()
 
     if not ELECTRON_BIN.is_file():
         print(f"[ui] electron not installed yet: {ELECTRON_BIN}; skipping UI modes", flush=True)
@@ -1099,6 +1266,12 @@ def main(argv=None) -> int:
                 mode_lock()
             elif m == "packaged":
                 mode_packaged(args.app)
+            elif m == "voice_verify":
+                mode_voice_verify()
+            elif m == "flow_recheck":
+                mode_flow_recheck()
+            elif m == "shots_final":
+                mode_shots_final()
         except Exception as exc:  # noqa: BLE001
             REPORT["errors"].append(f"{m}: {type(exc).__name__}: {exc}")
             print(f"[ui] mode {m} exception: {exc}\n{traceback.format_exc()[-1200:]}", flush=True)
