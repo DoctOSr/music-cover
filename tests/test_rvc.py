@@ -62,6 +62,7 @@ import sys
 import time
 import unittest
 import wave
+import zipfile
 from pathlib import Path
 
 # --------------------------------------------------------------------------- paths / env
@@ -277,6 +278,11 @@ class RvcSelfTest(unittest.TestCase):
             "ffmpeg": FFMPEG,
         }
         (WORKSPACE / "settings.json").write_text(json.dumps(settings, indent=2, ensure_ascii=False), "utf-8")
+        # start from a clean RVC state even when reusing a workspace (RVC_SELFTEST_KEEP=1)
+        try:
+            (WORKSPACE / "rvc_state.json").unlink(missing_ok=True)
+        except OSError:
+            pass
         config.invalidate_settings_cache()
         config.ensure_workspace()
 
@@ -1212,8 +1218,52 @@ class RvcSelfTest(unittest.TestCase):
             rvc.run_applio = orig  # type: ignore[assignment]
         self.assertNotIn("失败测试", [m["id"] for m in rvc.list_models()])
 
+        # --- R-37: truncated / tiny .pth files must never be listed as usable checkpoints
+        bad_model = WORKSPACE / "models" / "rvc" / "破损模型"
+        bad_model.mkdir(parents=True, exist_ok=True)
+        src_pth = WORKSPACE / "models" / "rvc" / "test01" / "test01_2e_12s.pth"
+        with open(src_pth, "rb") as fh, open(bad_model / "破损模型_5e_30s.pth", "wb") as out:
+            out.write(fh.read(6 * 1024 * 1024))  # truncated mid-file: ~6 MB, not a valid zip
+        (bad_model / "破损模型_10e_60s.pth").write_bytes(b"P" * 4096)  # far too small
+        self.assertTrue(rvc.is_valid_checkpoint_file(src_pth), "real checkpoint must pass integrity check")
+        self.assertFalse(rvc.is_valid_checkpoint_file(bad_model / "破损模型_5e_30s.pth"))
+        self.assertFalse(rvc.is_valid_checkpoint_file(bad_model / "破损模型_10e_60s.pth"))
+        self.assertEqual(rvc.scan_checkpoints("破损模型", bad_model, {}), [])
+        self.assertIsNone(rvc.get_model("破损模型"), "model with only broken pth must not be listed")
+        self.assertNotIn("破损模型", [m["id"] for m in rvc.list_models()])
+        shutil.rmtree(bad_model, ignore_errors=True)
+
+        # --- R-29: a killed/silent Applio process must not be summarized with progress lines
+        res_killed = {
+            "returncode": -9,
+            "lines": [
+                "qa_mini | epoch=5 | step=70 | time=19:53:17 | training_speed=0:00:46",
+                "Saved model '/x/G_2333333.pth' (epoch 5)",
+                "Saved model '/x/D_2333333.pth' (epoch 5)",
+                "/x/resource_tracker.py:279: UserWarning: resource_tracker: There appear to be 15 leaked semaphore objects",
+                "warnings.warn('resource_tracker: There appear to be %d '",
+            ],
+            "errors": [],
+            "tail": [],
+        }
+        msg = rvc.applio_failure(res_killed, "模型训练") or ""
+        self.assertIn("Applio 进程被外部终止", msg)
+        self.assertIn("信号 9", msg)
+        for noisy in ("Saved model", "epoch=5", "resource_tracker", "training_speed"):
+            self.assertNotIn(noisy, msg, f"progress/noise leaked into error summary: {msg}")
+        res_silent = {"returncode": 1, "lines": ["epoch=1 | step=14 | time=00:00:10"], "errors": [], "tail": []}
+        msg2 = rvc.applio_failure(res_silent, "模型训练") or ""
+        self.assertIn("异常退出", msg2)
+        self.assertIn("退出码 1", msg2)
+        self.assertNotIn("epoch=1", msg2)
+
         # --- scripted Applio: exercise failure-after-savepoint (PRODUCT: 保留已有保存点)
         # and preview failure retention without spending minutes on real training.
+        def make_fake_pth(path: Path) -> None:
+            """A structurally valid checkpoint stand-in: zip archive > 5 MB (R-37)."""
+            with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_STORED) as zf:
+                zf.writestr("archive/data.pkl", b"\x00" * (5 * 1024 * 1024 + 65536))
+
         def stage_fake(name: str, *, train_saves=(5,), fail_at: str | None = None):
             mdir = WORKSPACE / "models" / "rvc" / name
 
@@ -1240,7 +1290,7 @@ class RvcSelfTest(unittest.TestCase):
                     (mdir / "G_2333333.pth").write_bytes(b"G" * 64)
                     (mdir / "D_2333333.pth").write_bytes(b"D" * 64)
                     for ep in train_saves:
-                        (mdir / f"{name}_{ep}e_{ep * 6}s.pth").write_bytes(b"P" * 256 + ep.to_bytes(2, "little"))
+                        make_fake_pth(mdir / f"{name}_{ep}e_{ep * 6}s.pth")
                     rec = f"{name} | epoch={train_saves[0]} | step={train_saves[0] * 6} | time=00:00:01"
                     lines = [rec]
                     if on_line:

@@ -34,7 +34,7 @@ music-cover/
 
 - `separation.py`: `TASKS = {"import": import_task, "separate": separate_task}`
 - `mixer.py`: `TASKS = {"export_mix": export_mix_task}`
-- `rvc.py`: `TASKS = {"convert": convert_task, "preview_checkpoints": preview_task, "set_active_checkpoint": ... 同步函数}`
+- `rvc.py`: `TASKS = {"convert": convert_task, "preview_checkpoints": preview_task}`，并导出同步函数 `set_active_checkpoint(model_id, checkpoint_id)` / `list_models()` / `get_model()` / `delete_model()`。
 - `training.py`: `TASKS = {"train": train_task}`, 并导出 `train(model_id)` 供内部。
 - 任务函数签名：`def xxx_task(job, params: dict) -> dict`；内部一切重活在此函数中完成（已经在线程里运行）。
 - `job.report(progress=0..100, stage="", message="")`，`job.log(line)`。
@@ -105,6 +105,7 @@ RVC 模型扫描（rvc.py 实时从 `rvc_models_dir` 读取，不依赖 model.js
   ],
   "active_checkpoint_id": "c_xxx",
   "index_rel": "xxx.index" | null,
+  "incomplete": false,                 // 训练中途失败但保留了保存点时为 true；前端可提示“未完成，可重训/补试听”
   "created_at": "...", "params": { "sample_rate": 40000, "f0_method": "rmvpe", ... }
 }
 ```
@@ -147,7 +148,7 @@ RVC 模型扫描（rvc.py 实时从 `rvc_models_dir` 读取，不依赖 model.js
 "f0_method": "rmvpe", "preview": {"project_id": "p_x", "stem_id": "s_z"}? }`
 - v1 训练参数限制：`sample_rate` **仅 40000**；`f0_method` 仅 `rmvpe` / `fcpe`。
 - 把源人声（可多个 project）转 wav 44.1k 单声道后拷入训练集 → Applio preprocess → extract →
-  train（**必须带 `--save-every-weights`**，每轮保存推理可用的 `<name>_<e>e_<s>s.pth`）→ index。
+  train（**不要传 `--save-every-weights`**：Applio 里它是 `is_flag=True, default=True`，Click 对默认 True 的 flag 显式传参会翻成 False，反而不写每轮推理模型；不传即默认每轮保存 `<name>_<e>e_<s>s.pth`）→ index。
 - 训练完成后对每个 save 点生成试听：用 preview 源（默认取数据集中最长音频的前 12s）跑一次 infer，
   输出 mp3 到模型目录 `previews/`，写入 rvc_state。
 - 结果 `{"model_id": "..."}`；模型立刻可从 `api.get_state().models` 看到。

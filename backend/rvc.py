@@ -27,8 +27,8 @@ import signal
 import subprocess
 import tempfile
 import threading
-import time
 import wave
+import zipfile
 from collections import deque
 from datetime import datetime
 from pathlib import Path
@@ -51,9 +51,33 @@ _ERROR_LINE_RE = re.compile(
     r"(?i)\b(failed|error|traceback|exception|no such file|not found|no space left|out of memory"
     r"|permission denied|could not|cannot)\b"
 )
-_DEBUG_DIRS = ("sliced_audios", "f0", "f0_voiced", "extracted", "eval")
-_DEBUG_FILES = ("filelist.txt", "training_data.json")
 _RESUME_PREFIXES = ("G_", "D_")
+#: Real RVC inference checkpoints are ~50 MB+ zip-format torch files (test01: 52.6 MB,
+#: a 40k G_ resume checkpoint: 418 MB).  Anything smaller or not a zip / pickle is a
+#: truncated or half-written file and must not be listed as a usable save point (R-37).
+_PTH_MIN_BYTES = 5 * 1024 * 1024
+_PICKLE_MAGIC = (b"\x80\x02", b"\x80\x03", b"\x80\x04", b"\x80\x05")
+
+
+def is_valid_checkpoint_file(path: str | Path) -> bool:
+    """Lightweight integrity check for an inference ``.pth`` (size + zip/pickle header).
+
+    ``extract_model`` in Applio writes the ``<name>_<e>e_<s>s.pth`` files with
+    ``torch.save`` (zip format); a process killed mid-write leaves a truncated
+    file that would otherwise be listed as a checkpoint.  Legacy non-zip torch
+    pickle checkpoints are accepted when they start with a pickle protocol header.
+    """
+    p = Path(path)
+    try:
+        if not p.is_file() or p.stat().st_size < _PTH_MIN_BYTES:
+            return False
+        if zipfile.is_zipfile(p):
+            return True
+        with open(p, "rb") as fh:
+            head = fh.read(2)
+        return head in _PICKLE_MAGIC
+    except OSError:
+        return False
 
 #: RVC pretrained resources (relative to ``<rvc_dir>/rvc/models``), mirroring
 #: ``downloads.RVC_PRETRAINED``.  ``hf-mirror`` is tried first, then HuggingFace.
@@ -371,6 +395,9 @@ def scan_checkpoints(model_id: str, model_dir_path: Path, entry: dict | None = N
             continue
         m = CKPT_RE.match(p.name)
         if not m:
+            continue
+        if not is_valid_checkpoint_file(p):
+            # Truncated / half-written file (e.g. training killed during extract_model) — R-37.
             continue
         epoch = int(m.group("epoch"))
         step = int(m.group("step"))
@@ -867,22 +894,64 @@ _EXC_LINE_RE = re.compile(
 )
 
 
-def _failure_detail(res: dict) -> str:
-    """Pick the most useful root-cause line(s) from captured Applio output."""
-    lines = [ln for ln in (res.get("lines") or []) if ln and _TRACEBACK_HEAD not in ln]
+def _is_failure_noise(line: str) -> bool:
+    """Progress bars / multiprocessing cleanup warnings never explain a failure."""
+    if _is_progress_noise(line):
+        return True
+    if "resource_tracker:" in line or "warnings.warn(" in line or line.startswith("UserWarning"):
+        return True
+    return False
+
+
+def _clean_failure_lines(res: dict) -> list[str]:
+    out: list[str] = []
+    for ln in res.get("lines") or []:
+        if not ln or _TRACEBACK_HEAD in ln or _is_failure_noise(ln):
+            continue
+        out.append(ln)
+    return out
+
+
+def _failure_detail(res: dict) -> tuple[str, bool]:
+    """Pick the most useful root-cause line(s) from captured Applio output.
+
+    Returns ``(detail, concrete)`` where ``concrete`` is True only when a real
+    exception / soft-failure marker / error line was found.  ``concrete=False``
+    means the process died without explaining itself (e.g. killed by the OS
+    under memory pressure, or an external kill): callers must not present
+    ordinary progress/save lines as the "error".
+    """
+    lines = _clean_failure_lines(res)
     # 1) Concrete exception lines (e.g. "RuntimeError: PytorchStreamReader failed ...").
     for ln in reversed(lines):
         if _EXC_LINE_RE.search(ln):
-            return ln
+            return ln, True
     # 2) Soft-failure markers printed by core.py (e.g. "Training failed for model X.").
     soft = [ln for ln in lines if _SOFT_FAIL_RE.search(ln)]
     if soft:
-        return " / ".join(soft[-2:])
+        return " / ".join(soft[-2:]), True
     # 3) Other error-looking lines (file missing, OOM, permission, ...).
-    errs = [ln for ln in (res.get("errors") or []) if ln and _TRACEBACK_HEAD not in ln]
+    errs = [
+        ln
+        for ln in (res.get("errors") or [])
+        if ln and _TRACEBACK_HEAD not in ln and not _is_failure_noise(ln)
+    ]
     if errs:
-        return " / ".join(errs[-2:])
-    return " / ".join((res.get("tail") or [])[-3:])
+        return " / ".join(errs[-2:]), True
+    # 4) Fallback: last meaningful non-noise output lines (never treated as a root cause).
+    return " / ".join(lines[-3:]), False
+
+
+def _abnormal_exit_message(action: str, rc: int) -> str:
+    """Readable summary when Applio died without printing a reason (R-29/R-36)."""
+    if rc < 0:
+        how = f"被外部终止（信号 {-rc}）"
+    else:
+        how = f"异常退出（退出码 {rc}）"
+    return (
+        f"{action}失败：Applio 进程{how}，未输出错误原因；"
+        "可能是内存/显存不足或被系统终止，请查看任务日志，降低 batch、关闭其它占用大的任务后重试"
+    )
 
 
 def _failure_hint(detail: str) -> str:
@@ -910,9 +979,15 @@ def applio_failure(res: dict, action: str) -> str | None:
     soft = [ln for ln in res.get("lines", []) if _SOFT_FAIL_RE.search(ln)]
     if rc == 0 and not soft:
         return None
-    detail = _failure_detail(res).strip()[:500]
+    detail, concrete = _failure_detail(res)
+    detail = detail.strip()[:500]
+    if rc != 0 and not concrete:
+        # No exception / "failed" marker at all: process was killed or died silently
+        # (e.g. OOM/swap pressure or an external kill).  Progress/save lines are NOT
+        # an error summary — report the abnormal exit with actionable advice instead.
+        return _abnormal_exit_message(action, rc)
     if not detail:
-        return f"{action}失败（Applio 进程异常退出，退出码 {rc}）"
+        return _abnormal_exit_message(action, rc)
     return f"{action}失败：{detail}{_failure_hint(detail)}"
 
 
@@ -1466,6 +1541,7 @@ __all__ = [
     "ensure_disk_space",
     "get_model",
     "infer_args",
+    "is_valid_checkpoint_file",
     "list_models",
     "make_previews",
     "media_info",

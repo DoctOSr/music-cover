@@ -266,7 +266,9 @@ JS_HOOK_ERRORS = r"""
     window.cancelAnimationFrame = (id) => clearTimeout(id);
     const st = document.createElement('style');
     st.id = 'qa-no-transition';
-    st.textContent = '*, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; }';
+    // `animation: none` (not just 0s duration) so entrance animations with fill-mode:both cannot
+    // leave content stuck at opacity:0 while rAF is paused (locked screen / hidden window).
+    st.textContent = '*, *::before, *::after { animation: none !important; transition: none !important; }';
     (document.head || document.documentElement).appendChild(st);
   } catch (e) {}
   window.addEventListener('error', (e) => {
@@ -346,7 +348,7 @@ def js_json(win, code: str):
 
 
 # =========================================================================== UI run
-def run_ui(skip_prep: bool = False) -> dict:
+def run_ui(skip_prep: bool = False, display_only: bool = False) -> dict:
     import webview
     from backend.bridge import Api
 
@@ -370,6 +372,7 @@ def run_ui(skip_prep: bool = False) -> dict:
         "env": {"workspace": str(ws), "platform": sys.platform, "python": sys.executable,
                 "dist": str(dist), "dist_mtime": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(dist.stat().st_mtime))},
         "ready": ready,
+        "display_only": bool(display_only),
         "checks": [],
         "tabs": [],
         "errors": [],
@@ -391,7 +394,7 @@ def run_ui(skip_prep: bool = False) -> dict:
 
     def driver():
         try:
-            _drive(win, api, shooter, report, check, ready, demo_pid, flow_pid, demo_name, flow_name)
+            _drive(win, api, shooter, report, check, ready, demo_pid, flow_pid, demo_name, flow_name, ws, display_only)
         except Exception as exc:  # noqa: BLE001
             report["errors"].append(f"driver exception: {type(exc).__name__}: {exc}\n{traceback.format_exc()[-2000:]}")
             print(f"[ui] DRIVER EXCEPTION: {exc}\n{traceback.format_exc()[-1200:]}", flush=True)
@@ -439,7 +442,7 @@ def _poll_js(win, code: str, predicate, timeout: float = 20.0, interval: float =
     return last
 
 
-def _drive(win, api, shooter, report, check, ready, demo_pid, flow_pid, demo_name, flow_name):
+def _drive(win, api, shooter, report, check, ready, demo_pid, flow_pid, demo_name, flow_name, ws, display_only=False):
     def js(code):
         return win.evaluate_js(code)
 
@@ -477,7 +480,6 @@ def _drive(win, api, shooter, report, check, ready, demo_pid, flow_pid, demo_nam
     mock_flag = js("Boolean(window.__MUSICCOVER_MOCK__)")
     check("NOT running against the dev mock (no __MUSICCOVER_MOCK__)", not bool(mock_flag))
     js(JS_HOOK_ERRORS)
-    shooter.snap_webview(win, "00-app-loaded.png")
 
     # ---- 2. real state through JS bridge == Python bridge state
     js(JS_STATE_FETCH)
@@ -527,6 +529,19 @@ def _drive(win, api, shooter, report, check, ready, demo_pid, flow_pid, demo_nam
               json.dumps({"click": r, "active": page_info.get("active")}, ensure_ascii=False))
         check(f"tab content: {label} shows expected data", not missing,
               f"missing={missing}; text={text[:400]}")
+        # let async page data settle before the screenshot (audio payloads / waveforms / previews)
+        if label == "混音台":
+            poll_js(r"""
+            (() => {
+              const b = [...document.querySelectorAll('main.content button')].find((x) => /导出混音/.test(x.innerText || ''));
+              const t = (document.querySelector('main.content')?.innerText || '');
+              return JSON.stringify({ready: !!(b && !b.disabled), loading: t.includes('正在加载音频'),
+                canvases: document.querySelectorAll('main.content canvas').length});
+            })()
+            """, lambda v: isinstance(v, dict) and v.get("ready"), timeout=35)
+            time.sleep(0.8)
+        else:
+            time.sleep(2.0)
         snap = tab_snaps[label]
         ok_snap = shooter.snap_webview(win, snap)
         check(f"screenshot: {snap}", ok_snap, "; ".join(shooter.notes[-2:]))
@@ -544,185 +559,190 @@ def _drive(win, api, shooter, report, check, ready, demo_pid, flow_pid, demo_nam
             report["train_page_text"] = text[:1200]
 
     # ---- 4. UI-driven flow: Library -> Separate -> RVC -> Mixer -> Export on the flow project
-    flow = {"steps": []}
+    # (skipped in --display-only mode: it avoids the UVR separate + RVC convert MPS steps)
+    if display_only:
+        report["flow"] = {"skipped": True, "note": "display-only run: UVR/RVC/export flow skipped"}
+    else:
+        # ---- 4. UI-driven flow: Library -> Separate -> RVC -> Mixer -> Export on the flow project
+        flow = {"steps": []}
 
-    def step(name, ok, detail=""):
-        flow["steps"].append({"step": name, "ok": bool(ok), "detail": str(detail)[:600]})
-        return check(f"UI flow: {name}", ok, detail)
+        def step(name, ok, detail=""):
+            flow["steps"].append({"step": name, "ok": bool(ok), "detail": str(detail)[:600]})
+            return check(f"UI flow: {name}", ok, detail)
 
-    # 4a. library: click "开始分离" on the flow project card
-    js(JS_CLICK_NAV % json.dumps("素材库", ensure_ascii=False))
-    poll_js(JS_PAGE_INFO, lambda v: isinstance(v, dict) and "素材库" in " ".join(v.get("active") or []), timeout=10)
-    click_card = js_json(win, r"""
-    (() => {
-      const name = %s;
-      const cards = [...document.querySelectorAll('.project-card')];
-      const card = cards.find((c) => (c.querySelector('.pc-title')?.textContent || '').includes(name));
-      if (!card) return JSON.stringify({ok: false, err: 'card not found', titles: cards.map((c) => c.querySelector('.pc-title')?.textContent)});
-      const btn = [...card.querySelectorAll('button')].find((b) => (b.innerText || '').includes('开始分离'));
-      if (!btn) return JSON.stringify({ok: false, err: 'no start button', btns: [...card.querySelectorAll('button')].map((b) => b.innerText.trim())});
-      btn.click();
-      return JSON.stringify({ok: true, name: card.querySelector('.pc-title')?.textContent});
-    })()
-    """ % json.dumps(flow_name, ensure_ascii=False))
-    step("library: click '开始分离' on flow project", isinstance(click_card, dict) and click_card.get("ok"), click_card)
-    page = poll_js(JS_PAGE_INFO, lambda v: isinstance(v, dict) and "分离台" in " ".join(v.get("active") or [])
-                   and flow_name in (v.get("text") or ""), timeout=15)
-    step("navigated to 分离台 with flow project active",
-         isinstance(page, dict) and "分离台" in " ".join(page.get("active") or []) and flow_name in page.get("text", ""),
-         (page or {}).get("active") if isinstance(page, dict) else page)
+        # 4a. library: click "开始分离" on the flow project card
+        js(JS_CLICK_NAV % json.dumps("素材库", ensure_ascii=False))
+        poll_js(JS_PAGE_INFO, lambda v: isinstance(v, dict) and "素材库" in " ".join(v.get("active") or []), timeout=10)
+        click_card = js_json(win, r"""
+        (() => {
+          const name = %s;
+          const cards = [...document.querySelectorAll('.project-card')];
+          const card = cards.find((c) => (c.querySelector('.pc-title')?.textContent || '').includes(name));
+          if (!card) return JSON.stringify({ok: false, err: 'card not found', titles: cards.map((c) => c.querySelector('.pc-title')?.textContent)});
+          const btn = [...card.querySelectorAll('button')].find((b) => (b.innerText || '').includes('开始分离'));
+          if (!btn) return JSON.stringify({ok: false, err: 'no start button', btns: [...card.querySelectorAll('button')].map((b) => b.innerText.trim())});
+          btn.click();
+          return JSON.stringify({ok: true, name: card.querySelector('.pc-title')?.textContent});
+        })()
+        """ % json.dumps(flow_name, ensure_ascii=False))
+        step("library: click '开始分离' on flow project", isinstance(click_card, dict) and click_card.get("ok"), click_card)
+        page = poll_js(JS_PAGE_INFO, lambda v: isinstance(v, dict) and "分离台" in " ".join(v.get("active") or [])
+                       and flow_name in (v.get("text") or ""), timeout=15)
+        step("navigated to 分离台 with flow project active",
+             isinstance(page, dict) and "分离台" in " ".join(page.get("active") or []) and flow_name in page.get("text", ""),
+             (page or {}).get("active") if isinstance(page, dict) else page)
 
-    # 4b. separate page: click start; watch real jobs from Python side
-    before_jobs = {j["id"] for j in api.jobs(50)}
-    click_sep = js_json(win, r"""
-    (() => {
-      const btns = [...document.querySelectorAll('main.content button')];
-      const b = btns.find((x) => /开始分离|重新分离/.test(x.innerText || ''));
-      if (!b) return JSON.stringify({ok: false, err: 'start button not found', btns: btns.map((x) => (x.innerText || '').trim()).filter(Boolean)});
-      if (b.disabled) return JSON.stringify({ok: false, err: 'start button disabled', title: b.title});
-      b.click();
-      return JSON.stringify({ok: true, text: (b.innerText || '').trim()});
-    })()
-    """)
-    step("separate page: click 开始分离", isinstance(click_sep, dict) and click_sep.get("ok"), click_sep)
-    sep_job = _wait_new_job(api, before_jobs, "separate", timeout=60, report=report)
-    if sep_job:
-        done = H.wait_job(api, sep_job["id"], timeout=900, poll=0.5, label="ui:separate")
-        step("UI-submitted separate job completed", done.get("status") == "done", done.get("error") or f"{done.get('_elapsed')}s")
-        # wait for UI to refresh and show stems
-        page = poll_js(JS_PAGE_INFO, lambda v: isinstance(v, dict) and "伴奏" in (v.get("text") or "")
-                       and "人声" in (v.get("text") or "") and ("重新分离" in (v.get("text") or "")
-                       or "已分离" in (v.get("text") or "") or v.get("canvases", 0) >= 2), timeout=40)
-        step("separate page refreshed with 伴奏 + 人声 stems",
-             isinstance(page, dict) and "伴奏" in page.get("text", "") and "人声" in page.get("text", ""),
+        # 4b. separate page: click start; watch real jobs from Python side
+        before_jobs = {j["id"] for j in api.jobs(50)}
+        click_sep = js_json(win, r"""
+        (() => {
+          const btns = [...document.querySelectorAll('main.content button')];
+          const b = btns.find((x) => /开始分离|重新分离/.test(x.innerText || ''));
+          if (!b) return JSON.stringify({ok: false, err: 'start button not found', btns: btns.map((x) => (x.innerText || '').trim()).filter(Boolean)});
+          if (b.disabled) return JSON.stringify({ok: false, err: 'start button disabled', title: b.title});
+          b.click();
+          return JSON.stringify({ok: true, text: (b.innerText || '').trim()});
+        })()
+        """)
+        step("separate page: click 开始分离", isinstance(click_sep, dict) and click_sep.get("ok"), click_sep)
+        sep_job = _wait_new_job(api, before_jobs, "separate", timeout=60, report=report)
+        if sep_job:
+            done = H.wait_job(api, sep_job["id"], timeout=900, poll=0.5, label="ui:separate")
+            step("UI-submitted separate job completed", done.get("status") == "done", done.get("error") or f"{done.get('_elapsed')}s")
+            # wait for UI to refresh and show stems
+            page = poll_js(JS_PAGE_INFO, lambda v: isinstance(v, dict) and "伴奏" in (v.get("text") or "")
+                           and "人声" in (v.get("text") or "") and ("重新分离" in (v.get("text") or "")
+                           or "已分离" in (v.get("text") or "") or v.get("canvases", 0) >= 2), timeout=40)
+            step("separate page refreshed with 伴奏 + 人声 stems",
+                 isinstance(page, dict) and "伴奏" in page.get("text", "") and "人声" in page.get("text", ""),
+                 (page or {}).get("text", "")[:300] if isinstance(page, dict) else page)
+            shooter.snap_webview(win, "07-flow-separated.png")
+            p = next((x for x in api.get_state()["projects"] if x["id"] == flow_pid), None)
+            step("flow project state == separated with 2 stems (Python check)",
+                 bool(p and p.get("state") == "separated" and len(p.get("stems", [])) >= 2),
+                 f"state={p.get('state') if p else None} stems={[s['kind'] for s in (p or {}).get('stems', [])]}")
+        else:
+            step("separate job appeared after clicking 开始分离", False, "no separate job observed within 60s")
+
+        # 4c. RVC page: select test01 + checkpoint, convert
+        js(JS_CLICK_NAV % json.dumps("RVC 音色", ensure_ascii=False))
+        page = poll_js(JS_PAGE_INFO, lambda v: isinstance(v, dict) and "RVC 音色" in " ".join(v.get("active") or [])
+                       and v.get("selects"), timeout=15)
+        set_model = js_json(win, r"""
+        (() => {
+          const s = document.querySelector('#rvc-model');
+          if (!s) return JSON.stringify({ok: false, err: 'no #rvc-model', html: (document.querySelector('main.content')?.innerText || '').slice(0, 300)});
+          const opt = [...s.options].find((o) => o.value === 'test01');
+          if (!opt) return JSON.stringify({ok: false, err: 'test01 option missing', opts: [...s.options].map((o) => o.value)});
+          s.value = 'test01';
+          s.dispatchEvent(new Event('change', {bubbles: true}));
+          return JSON.stringify({ok: true, title: s.title});
+        })()
+        """)
+        step("RVC page: select model test01", isinstance(set_model, dict) and set_model.get("ok"), set_model)
+        time.sleep(0.6)
+        set_ckpt = js_json(win, r"""
+        (() => {
+          const s = document.querySelector('#rvc-ckpt');
+          if (!s) return JSON.stringify({ok: false, err: 'no #rvc-ckpt'});
+          if (!s.value && s.options.length) {
+            s.value = s.options[0].value;
+            s.dispatchEvent(new Event('change', {bubbles: true}));
+          }
+          return JSON.stringify({ok: true, value: s.value, opts: [...s.options].map((o) => o.value)});
+        })()
+        """)
+        step("RVC page: checkpoint selected", isinstance(set_ckpt, dict) and set_ckpt.get("ok"), set_ckpt)
+        # ensure all vocal stems selected
+        js(r"""(() => { const b = [...document.querySelectorAll('main.content button')].find((x) => (x.innerText || '').trim() === '全选'); if (b) b.click(); return 'ok'; })()""")
+        time.sleep(0.5)
+        before_jobs = {j["id"] for j in api.jobs(50)}
+        click_conv = js_json(win, r"""
+        (() => {
+          const btns = [...document.querySelectorAll('main.content button')];
+          const b = btns.find((x) => /转换为所选音色/.test(x.innerText || ''));
+          if (!b) return JSON.stringify({ok: false, err: 'convert button not found', btns: btns.map((x) => (x.innerText || '').trim()).filter(Boolean)});
+          if (b.disabled) return JSON.stringify({ok: false, err: 'convert button disabled', title: b.title, text: (b.innerText || '').trim()});
+          b.click();
+          return JSON.stringify({ok: true, text: (b.innerText || '').trim()});
+        })()
+        """)
+        step("RVC page: click 转换为所选音色", isinstance(click_conv, dict) and click_conv.get("ok"), click_conv)
+        conv_job = _wait_new_job(api, before_jobs, "convert", timeout=90, report=report)
+        if conv_job:
+            done = H.wait_job(api, conv_job["id"], timeout=900, poll=0.5, label="ui:convert")
+            step("UI-submitted convert job completed", done.get("status") == "done", done.get("error") or f"{done.get('_elapsed')}s")
+            page = poll_js(JS_PAGE_INFO, lambda v: isinstance(v, dict) and ("已生成" in (v.get("text") or "")
+                           or "转换轨" in (v.get("text") or "")), timeout=40)
+            step("RVC page refreshed with converted stem",
+                 isinstance(page, dict) and ("已生成" in page.get("text", "") or "转换轨" in page.get("text", "")),
+                 (page or {}).get("text", "")[:300] if isinstance(page, dict) else page)
+            shooter.snap_webview(win, "08-flow-converted.png")
+            p = next((x for x in api.get_state()["projects"] if x["id"] == flow_pid), None)
+            step("flow project has converted stem (Python check)",
+                 bool(p and any(s["kind"] == "converted" for s in p.get("stems", []))),
+                 [s["kind"] for s in (p or {}).get("stems", [])])
+        else:
+            step("convert job appeared after clicking 转换为所选音色", False, "no convert job observed within 90s")
+
+        # 4d. Mixer: wait for tracks & audio load, click export, verify
+        js(JS_CLICK_NAV % json.dumps("混音台", ensure_ascii=False))
+        page = poll_js(JS_PAGE_INFO, lambda v: isinstance(v, dict) and "混音台" in " ".join(v.get("active") or [])
+                       and "导出混音" in (v.get("text") or ""), timeout=20)
+        step("navigated to 混音台 with tracks", isinstance(page, dict) and "导出混音" in page.get("text", ""),
              (page or {}).get("text", "")[:300] if isinstance(page, dict) else page)
-        shooter.snap_webview(win, "07-flow-separated.png")
-        p = next((x for x in api.get_state()["projects"] if x["id"] == flow_pid), None)
-        step("flow project state == separated with 2 stems (Python check)",
-             bool(p and p.get("state") == "separated" and len(p.get("stems", [])) >= 2),
-             f"state={p.get('state') if p else None} stems={[s['kind'] for s in (p or {}).get('stems', [])]}")
-    else:
-        step("separate job appeared after clicking 开始分离", False, "no separate job observed within 60s")
+        # wait until export button enabled (audio payloads loaded)
+        ready_export = poll_js(r"""
+        (() => {
+          const b = [...document.querySelectorAll('main.content button')].find((x) => /导出混音/.test(x.innerText || ''));
+          if (!b) return JSON.stringify({ready: false, why: 'no button'});
+          return JSON.stringify({ready: !b.disabled, text: (b.innerText || '').trim(), title: b.title,
+            canvases: document.querySelectorAll('canvas').length,
+            loading: (document.querySelector('main.content')?.innerText || '').includes('正在加载音频')});
+        })()
+        """, lambda v: isinstance(v, dict) and v.get("ready"), timeout=60)
+        step("mixer: export button enabled (audio tracks loaded)",
+             isinstance(ready_export, dict) and ready_export.get("ready"), ready_export)
+        before_jobs = {j["id"] for j in api.jobs(50)}
+        click_exp = js_json(win, r"""
+        (() => {
+          const b = [...document.querySelectorAll('main.content button')].find((x) => /导出混音/.test(x.innerText || ''));
+          if (!b) return JSON.stringify({ok: false, err: 'export button not found'});
+          if (b.disabled) return JSON.stringify({ok: false, err: 'export button disabled', title: b.title});
+          b.click();
+          return JSON.stringify({ok: true, text: (b.innerText || '').trim()});
+        })()
+        """)
+        step("mixer: click 导出混音", isinstance(click_exp, dict) and click_exp.get("ok"), click_exp)
+        exp_job = _wait_new_job(api, before_jobs, "export_mix", timeout=60, report=report)
+        if exp_job:
+            done = H.wait_job(api, exp_job["id"], timeout=300, poll=0.4, label="ui:export_mix")
+            step("UI-submitted export_mix job completed", done.get("status") == "done", done.get("error") or f"{done.get('_elapsed')}s")
+            res = done.get("result") or {}
+            p = next((x for x in api.get_state()["projects"] if x["id"] == flow_pid), None)
+            exp_path = Path(res.get("path") or "")
+            step("exported WAV exists inside project exports/", exp_path.is_file() and exp_path.parent.name == "exports",
+                 f"path={exp_path} exists={exp_path.is_file()} rel={res.get('rel')}")
+            page = poll_js(JS_PAGE_INFO, lambda v: isinstance(v, dict) and ("导出完成" in (v.get("text") or "")
+                           or "export-result" in (v.get("text") or "")), timeout=30)
+            has_anchor = bool(js("Boolean(document.querySelector('#export-result-anchor'))"))
+            step("mixer UI shows 导出完成 result", has_anchor or (isinstance(page, dict) and "导出完成" in page.get("text", "")),
+                 f"anchor={has_anchor} text={(page or {}).get('text', '')[:300] if isinstance(page, dict) else page}")
+            step("export duration ~15s", abs(float(res.get("duration") or 0) - 15.0) < 1.2, res.get("duration"))
+            shooter.snap_webview(win, "09-flow-exported.png")
+            flow["export"] = {"rel": res.get("rel"), "path": str(exp_path), "duration": res.get("duration"),
+                              "size": exp_path.stat().st_size if exp_path.is_file() else 0}
+        else:
+            step("export_mix job appeared after clicking 导出混音", False, "no export_mix job observed within 60s")
 
-    # 4c. RVC page: select test01 + checkpoint, convert
-    js(JS_CLICK_NAV % json.dumps("RVC 音色", ensure_ascii=False))
-    page = poll_js(JS_PAGE_INFO, lambda v: isinstance(v, dict) and "RVC 音色" in " ".join(v.get("active") or [])
-                   and v.get("selects"), timeout=15)
-    set_model = js_json(win, r"""
-    (() => {
-      const s = document.querySelector('#rvc-model');
-      if (!s) return JSON.stringify({ok: false, err: 'no #rvc-model', html: (document.querySelector('main.content')?.innerText || '').slice(0, 300)});
-      const opt = [...s.options].find((o) => o.value === 'test01');
-      if (!opt) return JSON.stringify({ok: false, err: 'test01 option missing', opts: [...s.options].map((o) => o.value)});
-      s.value = 'test01';
-      s.dispatchEvent(new Event('change', {bubbles: true}));
-      return JSON.stringify({ok: true, title: s.title});
-    })()
-    """)
-    step("RVC page: select model test01", isinstance(set_model, dict) and set_model.get("ok"), set_model)
-    time.sleep(0.6)
-    set_ckpt = js_json(win, r"""
-    (() => {
-      const s = document.querySelector('#rvc-ckpt');
-      if (!s) return JSON.stringify({ok: false, err: 'no #rvc-ckpt'});
-      if (!s.value && s.options.length) {
-        s.value = s.options[0].value;
-        s.dispatchEvent(new Event('change', {bubbles: true}));
-      }
-      return JSON.stringify({ok: true, value: s.value, opts: [...s.options].map((o) => o.value)});
-    })()
-    """)
-    step("RVC page: checkpoint selected", isinstance(set_ckpt, dict) and set_ckpt.get("ok"), set_ckpt)
-    # ensure all vocal stems selected
-    js(r"""(() => { const b = [...document.querySelectorAll('main.content button')].find((x) => (x.innerText || '').trim() === '全选'); if (b) b.click(); return 'ok'; })()""")
-    time.sleep(0.5)
-    before_jobs = {j["id"] for j in api.jobs(50)}
-    click_conv = js_json(win, r"""
-    (() => {
-      const btns = [...document.querySelectorAll('main.content button')];
-      const b = btns.find((x) => /转换为所选音色/.test(x.innerText || ''));
-      if (!b) return JSON.stringify({ok: false, err: 'convert button not found', btns: btns.map((x) => (x.innerText || '').trim()).filter(Boolean)});
-      if (b.disabled) return JSON.stringify({ok: false, err: 'convert button disabled', title: b.title, text: (b.innerText || '').trim()});
-      b.click();
-      return JSON.stringify({ok: true, text: (b.innerText || '').trim()});
-    })()
-    """)
-    step("RVC page: click 转换为所选音色", isinstance(click_conv, dict) and click_conv.get("ok"), click_conv)
-    conv_job = _wait_new_job(api, before_jobs, "convert", timeout=90, report=report)
-    if conv_job:
-        done = H.wait_job(api, conv_job["id"], timeout=900, poll=0.5, label="ui:convert")
-        step("UI-submitted convert job completed", done.get("status") == "done", done.get("error") or f"{done.get('_elapsed')}s")
-        page = poll_js(JS_PAGE_INFO, lambda v: isinstance(v, dict) and ("已生成" in (v.get("text") or "")
-                       or "转换轨" in (v.get("text") or "")), timeout=40)
-        step("RVC page refreshed with converted stem",
-             isinstance(page, dict) and ("已生成" in page.get("text", "") or "转换轨" in page.get("text", "")),
-             (page or {}).get("text", "")[:300] if isinstance(page, dict) else page)
-        shooter.snap_webview(win, "08-flow-converted.png")
-        p = next((x for x in api.get_state()["projects"] if x["id"] == flow_pid), None)
-        step("flow project has converted stem (Python check)",
-             bool(p and any(s["kind"] == "converted" for s in p.get("stems", []))),
-             [s["kind"] for s in (p or {}).get("stems", [])])
-    else:
-        step("convert job appeared after clicking 转换为所选音色", False, "no convert job observed within 90s")
-
-    # 4d. Mixer: wait for tracks & audio load, click export, verify
-    js(JS_CLICK_NAV % json.dumps("混音台", ensure_ascii=False))
-    page = poll_js(JS_PAGE_INFO, lambda v: isinstance(v, dict) and "混音台" in " ".join(v.get("active") or [])
-                   and "导出混音" in (v.get("text") or ""), timeout=20)
-    step("navigated to 混音台 with tracks", isinstance(page, dict) and "导出混音" in page.get("text", ""),
-         (page or {}).get("text", "")[:300] if isinstance(page, dict) else page)
-    # wait until export button enabled (audio payloads loaded)
-    ready_export = poll_js(r"""
-    (() => {
-      const b = [...document.querySelectorAll('main.content button')].find((x) => /导出混音/.test(x.innerText || ''));
-      if (!b) return JSON.stringify({ready: false, why: 'no button'});
-      return JSON.stringify({ready: !b.disabled, text: (b.innerText || '').trim(), title: b.title,
-        canvases: document.querySelectorAll('canvas').length,
-        loading: (document.querySelector('main.content')?.innerText || '').includes('正在加载音频')});
-    })()
-    """, lambda v: isinstance(v, dict) and v.get("ready"), timeout=60)
-    step("mixer: export button enabled (audio tracks loaded)",
-         isinstance(ready_export, dict) and ready_export.get("ready"), ready_export)
-    before_jobs = {j["id"] for j in api.jobs(50)}
-    click_exp = js_json(win, r"""
-    (() => {
-      const b = [...document.querySelectorAll('main.content button')].find((x) => /导出混音/.test(x.innerText || ''));
-      if (!b) return JSON.stringify({ok: false, err: 'export button not found'});
-      if (b.disabled) return JSON.stringify({ok: false, err: 'export button disabled', title: b.title});
-      b.click();
-      return JSON.stringify({ok: true, text: (b.innerText || '').trim()});
-    })()
-    """)
-    step("mixer: click 导出混音", isinstance(click_exp, dict) and click_exp.get("ok"), click_exp)
-    exp_job = _wait_new_job(api, before_jobs, "export_mix", timeout=60, report=report)
-    if exp_job:
-        done = H.wait_job(api, exp_job["id"], timeout=300, poll=0.4, label="ui:export_mix")
-        step("UI-submitted export_mix job completed", done.get("status") == "done", done.get("error") or f"{done.get('_elapsed')}s")
-        res = done.get("result") or {}
-        p = next((x for x in api.get_state()["projects"] if x["id"] == flow_pid), None)
-        exp_path = Path(res.get("path") or "")
-        step("exported WAV exists inside project exports/", exp_path.is_file() and exp_path.parent.name == "exports",
-             f"path={exp_path} exists={exp_path.is_file()} rel={res.get('rel')}")
-        page = poll_js(JS_PAGE_INFO, lambda v: isinstance(v, dict) and ("导出完成" in (v.get("text") or "")
-                       or "export-result" in (v.get("text") or "")), timeout=30)
-        has_anchor = bool(js("Boolean(document.querySelector('#export-result-anchor'))"))
-        step("mixer UI shows 导出完成 result", has_anchor or (isinstance(page, dict) and "导出完成" in page.get("text", "")),
-             f"anchor={has_anchor} text={(page or {}).get('text', '')[:300] if isinstance(page, dict) else page}")
-        step("export duration ~15s", abs(float(res.get("duration") or 0) - 15.0) < 1.2, res.get("duration"))
-        shooter.snap_webview(win, "09-flow-exported.png")
-        flow["export"] = {"rel": res.get("rel"), "path": str(exp_path), "duration": res.get("duration"),
-                          "size": exp_path.stat().st_size if exp_path.is_file() else 0}
-    else:
-        step("export_mix job appeared after clicking 导出混音", False, "no export_mix job observed within 60s")
-
-    # ---- 5. UI flow result state check (active project is flow project)
-    st = api.get_state()
-    flow_state = next((x for x in st["projects"] if x["id"] == flow_pid), None)
-    flow["final_project"] = {
-        "id": flow_pid, "state": flow_state.get("state") if flow_state else None,
-        "stems": [s["kind"] for s in (flow_state or {}).get("stems", [])],
-    }
-    report["flow"] = flow
+        # ---- 5. UI flow result state check (active project is flow project)
+        st = api.get_state()
+        flow_state = next((x for x in st["projects"] if x["id"] == flow_pid), None)
+        flow["final_project"] = {
+            "id": flow_pid, "state": flow_state.get("state") if flow_state else None,
+            "stems": [s["kind"] for s in (flow_state or {}).get("stems", [])],
+        }
+        report["flow"] = flow
 
     # ---- 6. errors after interactions
     errs = js("JSON.stringify(window.__qaErrors || [])")
@@ -885,6 +905,7 @@ def main(argv=None) -> int:
     ap.add_argument("--prep-only", action="store_true")
     ap.add_argument("--skip-prep", action="store_true")
     ap.add_argument("--entry-only", action="store_true")
+    ap.add_argument("--display-only", action="store_true", help="tabs+screenshots only; skip UVR/RVC MPS flow")
     ap.add_argument("--clean", action="store_true", default=True)
     args = ap.parse_args(argv)
     if args.prep_only:
@@ -896,10 +917,10 @@ def main(argv=None) -> int:
         ok = res["result"] and res["result"].get("ok")
         lock_res = lock_smoke(Path(ready["workspace"]))
         return 0 if (ok and lock_res.get("ok")) else 1
-    report = run_ui(skip_prep=args.skip_prep)
+    report = run_ui(skip_prep=args.skip_prep, display_only=args.display_only)
     s = report.get("summary", {})
-    entry_ok = bool((report.get("entry_smoke") or {}).get("result") or {}).get("ok")
-    lock_ok = bool((report.get("single_instance_lock") or {}).get("ok"))
+    entry_ok = bool(((report.get("entry_smoke") or {}).get("result") or {}).get("ok"))
+    lock_ok = bool(((report.get("single_instance_lock") or {}).get("ok")))
     print(f"[ui] entry smoke ok={entry_ok}; checks {s.get('pass')}/{s.get('checks')} pass, {s.get('fail')} fail; "
           f"report -> {REPORT_FILE}", flush=True)
     return 0 if (s.get("fail", 1) == 0 and not report.get("errors") and entry_ok and lock_ok) else 1

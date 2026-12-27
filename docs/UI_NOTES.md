@@ -148,7 +148,7 @@ pywebview 在 document start 建空 `window.pywebview = { api: {} }`，`finish.j
 
 - `web/mock-bridge.ts` 安装完整的 `window.pywebview.api`（State/Job/所有 bridge 方法 + 合成 WAV base64 + peaks + 模拟延迟/阶段/日志/错误/同项目互斥/下载/导出结果）。
 - 入口隔离：**生产 `index.html` → `src/main.ts`，其依赖图中完全没有 mock-bridge**；Mock 只在 `dev.html` → `src/dev-main.ts`（先装 mock 再动态 import 应用）与 `web/dist-mock` 构建中出现。`__MOCK_MODE__` 编译期常量在生产构建为 `false`，因此「演示模式」判定也被 Rollup 剪掉。
-- 已验证：`grep '__MUSICCOVER_MOCK__|p_demo|MusicCover mock|crepe' web/dist/assets/*.js` 无命中；生产 dist 直接打开时 `window.pywebview`/`__MUSICCOVER_MOCK__` 均未注入，页面显示「未连接到桌面应用」引导而非 mock。`fetch(` 调用数为 0。
+- 已验证：`grep '__MUSICCOVER_MOCK__|p_demo|MusicCover mock|scenario|crepe|mock-bridge|synthSamples' web/dist/assets/*.js` 全部 0 命中；生产 dist 直接打开时 `window.pywebview`/`__MUSICCOVER_MOCK__` 均未注入，页面显示「未连接到桌面应用」引导而非 mock。生产 bundle 中唯一的 `fetch(` 来自 Vite 的 modulepreload polyfill（用于预加载自身的静态 JS/CSS 资源），不涉及任何本地 Python API / 本地 HTTP 服务。
 - 场景（`/dev.html?scenario=…`）：
   - `demo`（默认）：3 个项目（晚风 Live Cover 含伴奏+人声+2 转换轨；晴天 对唱版 含 2 说话人+合唱；夜曲 待分离）、2 个模型（星野 3 保存点含 1 个缺试听；晚风男声 2 保存点含 1 个缺试听）、引擎全就绪、无缺失依赖。
   - `firstrun`：无项目、UVR/RVC/多人声均未就绪、12 项缺失依赖 → 验证首次引导、下载、下载后仍缺引擎的提示、高级设置填路径后重检。
@@ -183,7 +183,7 @@ pywebview 在 document start 建空 `window.pywebview = { api: {} }`，`finish.j
 
 - `bun run build`：`vue-tsc --noEmit` 通过；`dist/index.html` 0.61 kB、`assets/index-*.js` ~268 kB（gzip ~92 kB）、`style-*.css` ~96 kB（gzip ~16 kB）。
 - `bun run build:mock`：`dist-mock/dev.html` + `assets/main-*.js` + `assets/dev-*.js`（Mock 桥接只在 `dev-*.js`）。
-- 生产 dist 扫描：无 `__MUSICCOVER_MOCK__` / `p_demo` / `MusicCover mock` / `crepe` / `mock-bridge` / 合成音频；无 `fetch(`；`dist/index.html` 使用 `./assets/...` 相对路径；`dist/index.html` 位于 dist 根。
+- 生产 dist 扫描：无 `__MUSICCOVER_MOCK__` / `p_demo` / `MusicCover mock` / `scenario` / `crepe` / `mock-bridge` / 合成音频；无本地 API 请求（唯一 `fetch(` 为 Vite modulepreload polyfill 加载自身静态资源）；`dist/index.html` 使用 `./assets/...` 相对路径；`dist/index.html` 位于 dist 根。
 - 启动竞态回归：生产 dist + `Page.addScriptToEvaluateOnNewDocument` 注入空 `window.pywebview={api:{}}`，1.5s 后才填充方法并派发 `pywebviewready` → 应用自动进入素材库，无「缺少 get_state」错误、无 mock 标记（`RACE TEST: PASS`）。PM 用真实 pywebview 复测：此前 100% 复现的启动竞态已消除，直接进入素材库。
 
 ### 7.2 Mock E2E（Chrome headless，`/dev.html?scenario=demo`）

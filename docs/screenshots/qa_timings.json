@@ -1,0 +1,610 @@
+{
+  "env": {
+    "machine": "Apple M4 / 10 cores (4P+6E) / 16GB / macOS",
+    "date": "2026-12-27",
+    "note": "QA observed timings. First-run values were taken under heavy multi-agent contention (3-4 UVR, dual MPS training, swap 12-16GB); final low-load reruns are the recommended baselines. See docs/QA_REPORT.md §4."
+  },
+  "final_low_load_baselines": {
+    "separate_75s_hq3_dereverb_denoise_s": 36.09,
+    "separate_75s_stage_split_s": {
+      "uvr": 18.3,
+      "dereverb": 9.7,
+      "denoise": 6.9
+    },
+    "separate_75s_kim_plain_s": 18.65,
+    "separate_40s_two_singers_control_s": 12.21,
+    "separate_40s_two_singers_multi_s": 16.11,
+    "separate_25s_hq3_s": 10.15,
+    "separate_15s_hq3_s": "8.88-14.93",
+    "convert_15s_test01_cold_s": 25.03,
+    "convert_15s_test01_warm_s": 16.93,
+    "preview_2ckpt_first_s": 48.96,
+    "preview_2ckpt_repeat_s": 0.3,
+    "convert_15s_qa_mini_s": 6.09,
+    "train_10ep_bs2_75s_s": 202.23,
+    "train_phases_s": {
+      "prepare": 1.0,
+      "preprocess": 2.01,
+      "extract": 9.06,
+      "train": 178.07,
+      "index": 1.01,
+      "preview": 11.08
+    },
+    "train_per_epoch_overall_s": 20.2,
+    "train_per_epoch_training_phase_s": 17.9,
+    "train_artifacts": {
+      "model_dir_mb": 119,
+      "dataset_mb": 6.3,
+      "pth_each_mb": 55.17,
+      "index_mb": 12.7,
+      "preview_each_bytes": 192722
+    },
+    "mixer_wav_25s_s": "0.1-0.5",
+    "mixer_wav_25s_bytes": 4410088,
+    "mixer_mp3_25s_bytes": 1003145,
+    "ui_display_only_s": "~60",
+    "ui_full_flow_s": "~90-120",
+    "entry_smoke_s": 9.1,
+    "full_song_279s_pm_independent_s": 170.6,
+    "multi_singer_100s_pm_independent_s": 193.3,
+    "train_10ep_bs4_75s_rvc_selftest_s": 243
+  },
+  "first_run_under_contention": {
+    "separate_75s_hq3_dereverb_denoise_s": 511.31,
+    "separate_75s_kim_plain_s": 54.1,
+    "separate_25s_hq3_s": 159.64,
+    "separate_15s_hq3_s": 97.39,
+    "preview_2ckpt_first_s": 48.96
+  },
+  "modules": {
+    "import": {
+      "import:颜人中 - 夏夜最后的烟火.ncm": {
+        "elapsed_s": 0.26,
+        "status": "done",
+        "task": "import"
+      },
+      "import:房东的猫+-+你是我最愚蠢的一次浪漫.mp3": {
+        "elapsed_s": 0.26,
+        "status": "done",
+        "task": "import"
+      },
+      "import:multi": {
+        "elapsed_s": 0.26,
+        "status": "done",
+        "task": "import"
+      },
+      "import:missing": {
+        "elapsed_s": 0.25,
+        "status": "error",
+        "task": "import"
+      },
+      "import:dir": {
+        "elapsed_s": 0.26,
+        "status": "error",
+        "task": "import"
+      },
+      "import:txt": {
+        "elapsed_s": 0.26,
+        "status": "error",
+        "task": "import"
+      }
+    },
+    "separate": {
+      "sep:import": {
+        "elapsed_s": 0.26,
+        "status": "done",
+        "task": "import"
+      },
+      "separate:hq3+dereverb+denoise": {
+        "elapsed_s": 36.09,
+        "status": "done",
+        "task": "separate"
+      },
+      "separate_75s_hq3_dereverb_denoise": {
+        "elapsed_s": 36.09,
+        "clip_seconds": 75.0,
+        "stems": 2,
+        "stages": [
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "去混响",
+          "去混响",
+          "去混响",
+          "去混响",
+          "去混响",
+          "去混响",
+          "去混响",
+          "去混响",
+          "降噪",
+          "降噪",
+          "降噪",
+          "降噪",
+          "降噪",
+          "降噪",
+          "整理输出"
+        ]
+      },
+      "separate:kim_no_dereverb_denoise": {
+        "elapsed_s": 18.65,
+        "status": "done",
+        "task": "separate"
+      },
+      "separate_75s_kim_plain": {
+        "elapsed_s": 18.65,
+        "clip_seconds": 75.0,
+        "stems": 2,
+        "stages": [
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "UVR 人声分离",
+          "整理输出"
+        ]
+      },
+      "multi:import": {
+        "elapsed_s": 0.26,
+        "status": "done",
+        "task": "import"
+      },
+      "separate:multi_control": {
+        "elapsed_s": 12.21,
+        "status": "done",
+        "task": "separate"
+      },
+      "separate:multi_singer": {
+        "elapsed_s": 16.11,
+        "status": "done",
+        "task": "separate"
+      },
+      "separate_40s_multi_singer": {
+        "elapsed_s": 16.11,
+        "clip_seconds": 40.0,
+        "speakers": 2,
+        "chorus": 0,
+        "coverage": 0.893,
+        "energy_ratio": 1.0
+      },
+      "delstem:import": {
+        "elapsed_s": 0.26,
+        "status": "done",
+        "task": "import"
+      },
+      "separate:short25": {
+        "elapsed_s": 10.15,
+        "status": "done",
+        "task": "separate"
+      },
+      "separate:no_project": {
+        "elapsed_s": 0.26,
+        "status": "error",
+        "task": "separate"
+      },
+      "err:import": {
+        "elapsed_s": 0.25,
+        "status": "done",
+        "task": "import"
+      },
+      "separate:missing_source": {
+        "elapsed_s": 0.25,
+        "status": "error",
+        "task": "separate"
+      }
+    },
+    "convert": {
+      "conv:import": {
+        "elapsed_s": 0.26,
+        "status": "done",
+        "task": "import"
+      },
+      "conv:separate": {
+        "elapsed_s": 97.39,
+        "status": "done",
+        "task": "separate"
+      },
+      "preview_checkpoints:test01": {
+        "elapsed_s": 48.96,
+        "status": "done",
+        "task": "preview_checkpoints"
+      },
+      "preview_checkpoints:again": {
+        "elapsed_s": 0.3,
+        "status": "done",
+        "task": "preview_checkpoints"
+      },
+      "preview:bad_model": {
+        "elapsed_s": 0.25,
+        "status": "error",
+        "task": "preview_checkpoints"
+      },
+      "convert:test01_15s": {
+        "elapsed_s": 25.03,
+        "status": "done",
+        "task": "convert"
+      },
+      "convert_test01_15s": {
+        "elapsed_s": 25.03,
+        "source_seconds": 15.0
+      },
+      "convert:repeat": {
+        "elapsed_s": 16.93,
+        "status": "done",
+        "task": "convert"
+      },
+      "convert:bad_model": {
+        "elapsed_s": 0.25,
+        "status": "error",
+        "task": "convert"
+      },
+      "convert:bad_stem": {
+        "elapsed_s": 0.25,
+        "status": "error",
+        "task": "convert"
+      },
+      "convert:bad_checkpoint": {
+        "elapsed_s": 0.25,
+        "status": "error",
+        "task": "convert"
+      }
+    },
+    "training": {
+      "train:qa_mini_10ep_bs2_save5": {
+        "elapsed_s": 202.23,
+        "status": "done",
+        "task": "train"
+      },
+      "train_10ep_bs2_75s_vocals": {
+        "elapsed_s": 202.23,
+        "epochs": 10,
+        "batch_size": 2,
+        "save_every_epoch": 5,
+        "source_seconds": 75.0,
+        "per_epoch_total_s": 20.2,
+        "train_phase_s": 179.1,
+        "per_epoch_train_phase_s": 17.9,
+        "phases": [
+          [
+            "准备训练",
+            1.0
+          ],
+          [
+            "音频预处理",
+            2.01
+          ],
+          [
+            "提取特征",
+            9.06
+          ],
+          [
+            "训练模型",
+            178.07
+          ],
+          [
+            "生成索引",
+            1.01
+          ],
+          [
+            "生成试听",
+            11.08
+          ],
+          [
+            "训练完成",
+            0.0
+          ]
+        ],
+        "checkpoints": 2,
+        "previews": 2
+      },
+      "convert:qa_mini_12s": {
+        "elapsed_s": 6.09,
+        "status": "done",
+        "task": "convert"
+      },
+      "convert_qa_mini_12s": {
+        "elapsed_s": 6.09,
+        "source_seconds": 15.0
+      },
+      "train:qa_mini_samename_5ep": {
+        "elapsed_s": 1.0,
+        "status": "error",
+        "task": "train"
+      },
+      "train_samename_behavior": {
+        "behavior": "error",
+        "message": "RuntimeError: 同名模型已存在：qa_mini，请更换模型名称"
+      },
+      "train:empty_sources": {
+        "elapsed_s": 0.26,
+        "status": "error",
+        "task": "train"
+      },
+      "train:bad_stem": {
+        "elapsed_s": 0.25,
+        "status": "error",
+        "task": "train"
+      },
+      "train:bad_name:'../qa_escape'": {
+        "elapsed_s": 0.5,
+        "status": "error",
+        "task": "train"
+      },
+      "train:bad_name:'..'": {
+        "elapsed_s": 0.51,
+        "status": "error",
+        "task": "train"
+      },
+      "train:bad_name:'qa/escape'": {
+        "elapsed_s": 0.5,
+        "status": "error",
+        "task": "train"
+      },
+      "train:bad_name:''": {
+        "elapsed_s": 0.0,
+        "status": "error",
+        "task": "train"
+      }
+    },
+    "mixer": {
+      "mix:import": {
+        "elapsed_s": 0.26,
+        "status": "done",
+        "task": "import"
+      },
+      "separate:mix": {
+        "elapsed_s": 159.64,
+        "status": "done",
+        "task": "separate"
+      },
+      "export:wav_two_tracks": {
+        "elapsed_s": 0.51,
+        "status": "done",
+        "task": "export_mix"
+      },
+      "export:wav_instr_only": {
+        "elapsed_s": 0.25,
+        "status": "done",
+        "task": "export_mix"
+      },
+      "export:muted_vocals": {
+        "elapsed_s": 0.25,
+        "status": "done",
+        "task": "export_mix"
+      },
+      "export:instr_only": {
+        "elapsed_s": 0.26,
+        "status": "done",
+        "task": "export_mix"
+      },
+      "export:all_muted": {
+        "elapsed_s": 0.26,
+        "status": "error",
+        "task": "export_mix"
+      },
+      "export:gain0": {
+        "elapsed_s": 0.25,
+        "status": "done",
+        "task": "export_mix"
+      },
+      "export:gain-6": {
+        "elapsed_s": 0.26,
+        "status": "done",
+        "task": "export_mix"
+      },
+      "export:master-6": {
+        "elapsed_s": 0.25,
+        "status": "done",
+        "task": "export_mix"
+      },
+      "export:pan-left": {
+        "elapsed_s": 0.26,
+        "status": "done",
+        "task": "export_mix"
+      },
+      "export:pan-right": {
+        "elapsed_s": 0.51,
+        "status": "done",
+        "task": "export_mix"
+      },
+      "export:pan-center": {
+        "elapsed_s": 0.26,
+        "status": "done",
+        "task": "export_mix"
+      },
+      "export:mp3": {
+        "elapsed_s": 1.28,
+        "status": "done",
+        "task": "export_mix"
+      },
+      "export_mp3_25s": {
+        "elapsed_s": null
+      },
+      "export:empty_tracks": {
+        "elapsed_s": 0.26,
+        "status": "error",
+        "task": "export_mix"
+      },
+      "export:bad_stem": {
+        "elapsed_s": 0.26,
+        "status": "error",
+        "task": "export_mix"
+      },
+      "export:bad_project": {
+        "elapsed_s": 0.26,
+        "status": "error",
+        "task": "export_mix"
+      },
+      "export:bad_format": {
+        "elapsed_s": 0.26,
+        "status": "error",
+        "task": "export_mix"
+      },
+      "export:repeat1": {
+        "elapsed_s": 0.5,
+        "status": "done",
+        "task": "export_mix"
+      },
+      "export:repeat2": {
+        "elapsed_s": 0.25,
+        "status": "done",
+        "task": "export_mix"
+      }
+    },
+    "robustness": {
+      "rb:shared_import": {
+        "elapsed_s": 0.25,
+        "status": "done",
+        "task": "import"
+      },
+      "rb:shared_separate": {
+        "elapsed_s": 11.7,
+        "status": "done",
+        "task": "separate"
+      },
+      "rb:del1": {
+        "elapsed_s": 0.26,
+        "status": "done",
+        "task": "import"
+      },
+      "rb:del2": {
+        "elapsed_s": 0.25,
+        "status": "done",
+        "task": "import"
+      },
+      "rb:del3": {
+        "elapsed_s": 0.25,
+        "status": "done",
+        "task": "import"
+      },
+      "concurrent:import1": {
+        "elapsed_s": 0.26,
+        "status": "done",
+        "task": "import"
+      },
+      "concurrent:import2": {
+        "elapsed_s": 0.0,
+        "status": "done",
+        "task": "import"
+      },
+      "rb:race": {
+        "elapsed_s": 0.25,
+        "status": "done",
+        "task": "import"
+      },
+      "concurrent:sep_same_project": {
+        "elapsed_s": 8.88,
+        "status": "done",
+        "task": "separate"
+      },
+      "rb:par_c": {
+        "elapsed_s": 0.26,
+        "status": "done",
+        "task": "import"
+      },
+      "rb:par_d": {
+        "elapsed_s": 0.25,
+        "status": "done",
+        "task": "import"
+      },
+      "concurrent:sep_par_c": {
+        "elapsed_s": 9.67,
+        "status": "done",
+        "task": "separate"
+      },
+      "concurrent:sep_par_d": {
+        "elapsed_s": 14.93,
+        "status": "done",
+        "task": "separate"
+      },
+      "rb:cache": {
+        "elapsed_s": 0.25,
+        "status": "done",
+        "task": "import"
+      },
+      "rb:cache_sep1": {
+        "elapsed_s": 52.16,
+        "status": "done",
+        "task": "separate"
+      },
+      "rb:cache_sep2": {
+        "elapsed_s": 16.15,
+        "status": "done",
+        "task": "separate"
+      },
+      "rb:corrupt": {
+        "elapsed_s": 0.25,
+        "status": "done",
+        "task": "import"
+      },
+      "rb:corrupt_sep": {
+        "elapsed_s": 8.49,
+        "status": "done",
+        "task": "separate"
+      },
+      "train:corrupt_source": {
+        "elapsed_s": 0.5,
+        "status": "error",
+        "task": "train"
+      },
+      "rb:import_upload": {
+        "elapsed_s": 0.25,
+        "status": "done",
+        "task": "import"
+      },
+      "rb:running_delete_guard": {
+        "elapsed_s": 6.85,
+        "status": "done",
+        "task": "separate"
+      },
+      "rb:corrupt_src": {
+        "elapsed_s": 0.25,
+        "status": "done",
+        "task": "import"
+      },
+      "separate:corrupt_original": {
+        "elapsed_s": 0.3,
+        "status": "error",
+        "task": "separate"
+      },
+      "deps:noop": {
+        "elapsed_s": 0.26,
+        "status": "done",
+        "task": "download_deps"
+      }
+    }
+  },
+  "ui": {
+    "checks": 52,
+    "pass": 52,
+    "flow_steps": 19,
+    "screenshots": 12,
+    "export": {
+      "rel": "exports/mix_20261227_200935.wav",
+      "duration": 15.0,
+      "size": 2646044
+    }
+  },
+  "at": "2026-12-27 20:17:17"
+}

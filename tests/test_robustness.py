@@ -5,6 +5,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
@@ -90,9 +91,14 @@ class RobustnessTest(H.QATestCase):
         self.assertTrue(self.api.delete_project(p2))
         self.assertFalse((config.PROJECTS_DIR / p2).exists())
         self.assertEqual(self.state()["active_project_id"], p3, "deleting non-active project changed active_project_id")
-        # deleting nonexistent project is harmless
-        r = self.api.delete_project("p_does_not_exist")
+        # deleting a nonexistent (but valid-format) project is harmless / idempotent
+        r = self.api.delete_project("p_00000000")
         self.assertIn(r, (True, False))
+        # malformed IDs are rejected by the store's path-containment validation (R-01), with a readable error
+        for bad_pid in ("p_does_not_exist", "../../x", "../..", "", "/tmp"):
+            with self.assertRaises(Exception) as ctx:
+                self.api.delete_project(bad_pid)
+            self.assertTrue(str(ctx.exception).strip(), f"delete_project({bad_pid!r}) raised empty error")
         self.assertIsNone(self.api.job("j_does_not_exist"))
         # cleanup
         self.api.delete_project(p3)
@@ -136,7 +142,7 @@ class RobustnessTest(H.QATestCase):
         # (a) two imports at once
         before = {p["id"] for p in self.state()["projects"]}
         j1 = H.submit(self.api, "import", {"paths": [str(clips["short_25"])]})
-        j2 = H.submit(self.api, "import", {"paths": [str(clips["fangdong_60"] if "fangdong_60" in clips else "multi_40")]})
+        j2 = H.submit(self.api, "import", {"paths": [str(clips["multi_40"])]})
         r1 = H.wait_job(self.api, j1, timeout=300, label="concurrent:import1")
         r2 = H.wait_job(self.api, j2, timeout=300, label="concurrent:import2")
         self.assertJobDone(r1, log=False)

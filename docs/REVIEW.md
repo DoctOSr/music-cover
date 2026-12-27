@@ -89,6 +89,12 @@
 | S37 | infra T5 交付交叉核对（脚本/安装/仓库卫生） | 我复核：`bash -n` 三个 shell 脚本 OK、`py_compile` 两个 py 脚本 OK、`dev_run_macos.sh --version`→0.1.0、`start_macos.command --version`→0.1.0（优先 app-venv）、`setup_macos.sh --help` exit 0、`download_models.py --list` 就绪、`.gitignore` 规则、无本机路径硬编码（仅 docs 示例）、无 >5MB 非忽略文件；infra 另实跑 app-venv 创建/幂等/uv 自动安装/引擎复用/`--update/--with-models/--skip-app`/双实例与端口回退；Windows 仅静态（PS1 AST、BAT 逐行；未实机） | PASS（macOS）；Windows 未实机（已如实标注） |
 | S38 | 真实 diarization 端到端（pipeline `test_pipeline.py --real-diarization`，独立 temp workspace + 真实 sherpa 模型） | 两歌手 40s（夏夜 20s + 房东的猫 20s 拼接）：separate 26.75s → `instrumental` + `speaker_A(人声 A)` + `speaker_B(人声 B)`，无 chorus（无重叠），speaker 44.1k mono/40.0s 对齐，stems/ 3 文件、项目无残留；单人 12s（multi_singer=true）→ 12.61s，真实检测 1 人降级单 `vocals`（日志「仅检测到 1 位说话人」）；fake diarization（2 人+chorus、相对路径）与不可用/异常/缺文件/坏返回等 6 类降级分支通过。另：分离模块新增 `_display_name()` 兼容旧 uploads 时间戳前缀；`_cleanup_stale_tmp` 顺序修正；`_run_uvr` 改 `start_new_session`+进程组 kill（含 ffmpeg 子进程） | PASS（真实多人声路径 + 降级路径）；与 S23 一致 |
 | S39 | 前端自测（mock bridge + 本地静态服务，`/tmp/mc-flow.log`、`/tmp/mc-scenarios.log`；代理证据非独立验收） | 主流程 60 assertions 全 PASS、`JS ERRORS: none`、`CONSOLE: []`：素材库 pick_files/拖拽上传导入（含 .ncm）、顶栏切换、分离台多人声+重分离确认+旧 converted 清理+试听+删除、RVC 批量转换+试听、训练页、混音台实时参数导出/静音跳过/reveal/删轨、设置页引擎卡/刷新/打开工作区/高级设置/合规提示；firstrun 场景：缺依赖横幅/12 项缺失/一键下载后清空/引擎本体缺失不误报/保存路径重检 | 前端交互面证据（mock）；真实 pywebview 桥接由 S26/S30 与 QA ui_smoke 覆盖 |
+| S40 | 最终 dist + 真实 GUI 复核（19:52，临时 workspace + 真实 Api；dist `index-DaC_MkkG.js`/`style-nwJlkoIg.css`，19:49 构建，无 src 更新） | `get_state` 经 GUI 成功；`tasks` = 7 契约任务（`convert/download_deps/export_mix/import/preview_checkpoints/separate/train`，已去掉额外 set_active_checkpoint）；models=['test01']；API 键 17（16 契约+ping）；六页签切换标题/hash/渲染全部正常（train 503 字，已无 crepe）；无 JS 错误/boot-error | 通过（最终前端构建） |
+| S41 | rvc 全量自测（20:07 完成，`/tmp/rvc_selftest_full.log`；单跑无并发） | 8 tests OK / 320.9s：模型扫描/预览/convert/重复替换/active/删除安全/训练校验/软失败/真实训练 `test_06_train_small_model_and_use` 243.0s 产出 checkpoints/previews/index/active；无卡死 | PASS（rvc 模块级全量） |
+| S42 | R-29②/R-37 复核（20:06 合成输入 + 截断 pth） | 截断 6MB pth：`is_valid_checkpoint_file=False`；`list_models()` 跳过该目录（[]）；真实 test01 pth valid；外部终止 res(rc=-9 + epoch/Saved/resource_tracker) → `模型训练失败：Applio 进程被外部终止（信号 9），未输出错误原因；可能是内存/显存不足或被系统终止…`；软失败仍给 `音频预处理失败：Preprocessing failed for model foo…` | R-29②/R-37 通过 |
+| S43 | 真实重叠音频 diarization（20:13；20s：A 独唱 0–6s → A+B 硬混 6–14s → B 独唱 14–20s，真实人声/真实 sherpa 阈值 0.75） | 0.7s：num_speakers=2；speaker_A(solo 10.55s)、speaker_B(solo 4.47s)、**chorus(0.64s)** 三轨均 20.0s/44.1k mono 对齐；`sum(speakers)+chorus` 活跃区与原音 max diff=0；**局限**：8s 实际重叠仅 0.64s 被标为 overlap（6.5–13.5s：A 仍发声 RMS 0.31、chorus≈0、B 静音）→ 真实重叠检测覆盖有限，chorus 为辅助/实验性（与 PRODUCT §7.1 一致） | chorus 分支机制验证通过；真实对唱/齐唱质量未验证（见最终结论） |
+| S44 | QA 数据核对（20:14，发现问题并要求修正） | 发现：robustness 无完整新日志、UI full 因 `ui_smoke.py` bool bug 崩溃、C 节/证据仍首轮降级路径、`@@*@@` 占位、dist 版本过期 → 已要求 QA 重跑/如实修正 | 驱动 QA 完成以下 S45 修正 |
+| S45 | QA 最终修正版核对（20:17–20:18） | `docs/QA_REPORT.md` 49,893B / 20:17 / **0 占位符**；C 节按新重跑（`separate.log` Ran 5 tests OK **99.0s**，20:16；C5 如实：两歌手交替无重叠→**2 speakers 无 chorus**，coverage 89.33%/overlap 1/800/energy_ratio 1.000；chorus 分支引用 S43 真实重叠 0.64s/8s 与 PM 100s 9.47s/30s 并标“辅助/实验性”）；robustness 新日志 12/12（136.9s）；training 4/4、convert 6/6、mixer 6/6、state/import/scripts 全 PASS；UI 52/52 + 19 步 flow（`ui_smoke_report.json` at 20:08）+ 12 张降采样截图（删重复/黑屏）；证据清单齐备（`separate/evidence/multi_singer_project.json` 等） | **全部对账通过**；QA 报告诚实完整 |
 
 ---
 
@@ -109,7 +115,7 @@
 - **证据**：S8 传入 dict 项 → `下载失败 ... unknown url type: {'mirror'` → 返回 False。`download_missing` 会逐个 URL 尝试全部失败，`done=[]`，任务 `done` 但什么都没下。
 - **修复复核（2026-12-27 19:16）**：CONTRACT §6 示例已改为 `urls: ["https://..."]`；`download_missing` 对 dict 项取 `url`；失败项汇总后 `raise RuntimeError("以下依赖下载失败…")`，Job 正确进入 `error`（S8 复测）。**仍需**：pipeline/rvc 的 `deps()` 落盘后按 §4 输出 `list[str]`（我审模块时核验）；`_download_to` 内第 127 行 `_failed_reasons` 为未用变量（清理即可）。
 
-#### R-03 [P1][WIP][owner: lead + pipeline/rvc] 删除运行中项目/任务不可取消；存在“幽灵项目”与孤儿进程风险
+#### R-03 [P1][ACCEPTED-已知限制][owner: lead + pipeline/rvc] 删除运行中项目/任务不可取消；存在“幽灵项目”与孤儿进程风险
 - **位置**：`backend/bridge.py` `delete_project → _kill_project_jobs`（注释“Jobs cannot be interrupted safely”）；`backend/jobs.py` 线程为 daemon，无取消事件/进程组管理；`backend/main.py` 关闭窗口无清理；`store.save_project` 会 `mkdir(parents=True)`。
 - **影响**：用户在分离/转换/训练中删除项目：任务继续运行并可能在删除后 `save_project` 重建项目目录（无音频或半成品）→ 素材库出现幽灵项目；训练/转换子进程继续占用 CPU/磁盘；关闭窗口时子进程可能孤儿化并继续写 workspace。
 - **建议**（按成本排序）：
@@ -150,10 +156,10 @@
 #### R-10 [P2][FIXED][owner: lead] downloads 细节：探测缓存、空目录、静默吞导入错误
 - **修复复核（19:18）**：`downloads.invalidate_cache()` 已加，`bridge.save_settings` 与 `download_deps_task` 结束均调用；`_extract` 已用 `filter="data"`（`TypeError` 回退旧 Python）；`_failed_reasons` 已删。**仍存（低优先）**：`engine_status` 未设置 `uvr_models_dir` 时 `Path("")`=cwd（语义脆弱，建议显式判空）；`_load_modules` 静默吞导入错误（bridge `task_errors` 可部分体现，deps 为空不提示）；`ffmpeg_bin(resolved)` 忽略入参。
 
-#### R-11 [P2][WIP][owner: lead] JobManager 细节
+#### R-11 [P2][ACCEPTED][owner: lead] JobManager 细节
 - **已改进（19:31）**：`queued` 状态现可观测（重任务信号量等待期）；`HEAVY_TASKS` 串行化（S35）。**仍存（低优先）**：`_jobs` 与日志常驻内存无上限（单 job 日志上限 1200 行；建议保留最近 N 个）；`manager.list(limit)` 对 `limit=0`/负数/超大值语义未定义（bridge `int(limit or 20)`，`_order[-0:]` 返回全部；建议 clamp 1..100）；`_run` 中 `job.status/progress/result` 有若干无锁赋值（轮询可能看到瞬态不一致）；错误文案 `TypeName: msg` 对无消息异常可读性一般（前端 humanizeError 已兜底）；`active_for_project/active_for_model` 读 `job.status` 未持 job 锁（良性竞态）。
 
-#### R-12 [P2][OPEN][owner: lead] bridge 细节
+#### R-12 [P2][ACCEPTED][owner: lead] bridge 细节
 - `save_upload`：无大小上限（整段 base64 已在内存），拖入大 WAV 可能卡死桥；建议限制（如 ≤300MB 解码前检查长度）并返回可读错误；`base64.b64decode` 失败信息不友好。
 - `pick_files`：异常时返回 `[]`（仅写 `task_errors`），用户无感知；建议抛可读错误或前端提示。
 - `get_state`：`engine_status` 异常时返回 `engines={"error": ...}` 而非 `{uvr,rvc,diarization}` 形状；前端必须防御 `engines.uvr?.ok`，否则白屏（审查前端时核验）。
@@ -182,7 +188,7 @@
 - 当前 `git status`：`backend/ docs/ tests/ workspace/` 均未跟踪；`workspace/settings.json` 写有 `/Users/music/tool/...`。一旦 `git add -A` 会把本机路径、测试音频/大文件/模型误提交。
 - **复核（S16 + infra T5 交付）**：`.gitignore` 已落盘并经 `git check-ignore` 逐项验证：`/workspace/`、`/engines/`、`/envs/`、`node_modules/`、`__pycache__/`、音频/模型/权重类、密钥忽略；`web/dist/index.html`、`web/dist/assets/*.js`、`docs/screenshots/*.png`、`backend/*.py`、`scripts/*.sh`、`web/src/*.ts` 保留。infra 实跑：全新 `engines/app-venv`（24 包）、幂等跳过、uv 自动安装分支、已有引擎复用、`--update/--with-models/--skip-app/--help/未知参数`、启动器回退链、单实例/端口回退联调、`configure_settings.py` venv resolve bug、bash 3.2 中文变量 bug 均修复/验证；Windows 仅静态（PS1 AST 解析 OK、CPU requirements 生成逻辑验证；未实机）。`engines/app-venv` 留在本机（97MB，ignored）。**最终提交前复核**：`git status`/`git diff --stat` 确认无大文件/密钥（当前排除 ignored 后无 >5MB 文件；`web/dist` 376KB、`tests` 836KB、`docs/screenshots` 0B 待 QA 填充）。
 
-#### R-17 [P2][WIP][owner: lead + pm] 契约歧义待明确（多数已由实现/裁决明确，建议补入 CONTRACT/文档）
+#### R-17 [P2][ACCEPTED-文档补充][owner: lead + pm] 契约歧义待明确（多数已由实现/裁决明确，建议补入 CONTRACT/文档）
 1. `separate.options`：实现默认 `hq3/dereverb=true/denoise=true/multi_singer=false`，非法 `vocal_model` 中文报错，布尔接受 true/false 字符串；`stem_ids` 顺序 = instrumental 在前、speakers 按 A/B、chorus 最后。✔ 已明确（建议写入 §4）
 2. `import` 多路径部分失败：实现为**整批前置校验 + 任一失败回滚本次已创建项目**（严格原子）；QA B4 只测单文件非法，符合；建议写入 §4 或说明可接受。
 3. `convert` 命名/替换：`converted_<源stemid>_<模型slug>_<checkpoint短id>.wav`；**19:25 后替换规则 = 同 `(source_stem_id, model_id)` 只保留最新一次（换 checkpoint/参数也替换旧轨），不同模型/不同源共存**（与 PRODUCT 4.3 一致）；CONTRACT §4 仍写“同源+同模型+同 checkpoint 重复转换先删旧文件”，请 lead 更新为“同源+同模型只保留最新”；失败时旧记录/旧文件保留到新音频就绪后才替换（R-23 已修）。模型名 slug 化。✔
@@ -233,14 +239,14 @@
 6. `CONTRACT §5` 移除 diarization `num_speakers` 后与实现一致；`engines.uvr.aux` 为额外字段（前端已用，可在契约注明）。
 7. `CONTRACT §4 import/separate` 仍未写入“整批原子回滚”“options 默认值/非法值”“export_mix 空轨/全静音报错、muted 不计长度、同秒后缀”“peaks=1500、mp3 192k”“state 在删光 stems 后保持 separated”等已实现约定（见 R-17），建议交付前补一段，避免文档与实现漂移。
 
-#### R-26 [P2][OPEN][owner: lead] `bridge.submit` 未校验 params 为 dict
+#### R-26 [P2][ACCEPTED][owner: lead] `bridge.submit` 未校验 params 为 dict
 - `api.submit('import', 'not-a-dict')` 在 `_touched_projects` 中触发 `AttributeError: 'str' object has no attribute 'get'`（非中文、非 RuntimeError）；前端始终传对象，风险低。建议 `if not isinstance(params, dict): raise RuntimeError("参数格式错误：应为对象")`。另 `_touched_projects` 对 `sources` 非 list 已用 `or []` 兜底，迭代 dict 时 `isinstance(src, dict)` 保护，安全。
 
-#### R-33 [P2][OPEN][owner: rvc] 同名“未完成模型”重训时，后续依赖检查失败会先删掉旧保存点
+#### R-33 [P2][FIXED][owner: rvc] 同名“未完成模型”重训时，后续依赖检查失败会先删掉旧保存点
 - `training.train_task` 顺序：`_resolve_sources` → `_resolve_preview_param` → `_check_new_model`（发现 `incomplete=true` 旧模型即删除其目录/数据集/state）→ `require_rvc_env` → `_check_pretrained` → `ensure_disk_space`。若用户重训同名未完成模型时恰好缺预训练/引擎失效/磁盘不足，旧保存点已被删而新训练未开始 → 丢失上次成果。
 - **建议**：把 `require_rvc_env` / `_check_pretrained` / `ensure_disk_space` 放到 `_check_new_model` 之前（或先做只读校验、确认可训练后再清理旧 incomplete 模型）。属小改，不阻塞主流程（正常环境不触发）。
 
-#### R-34 [P2][OPEN][owner: rvc + frontend + pm] 训练失败保留的保存点未在 Model/UI 标注 `incomplete`
+#### R-34 [P2][WIP][owner: rvc + frontend + pm] 训练失败保留的保存点未在 Model/UI 标注 `incomplete`
 - `training` 在 `rvc_state` 写 `incomplete=true`（仅 `_check_new_model` 重训覆盖时使用）；`rvc._build_model` 未把 `incomplete` 输出到 Model，前端模型卡片也无法提示“未完成训练/可能缺索引或试听”。用户看到的是一个普通模型（有部分保存点，可能无 index/preview），靠 job 失败提示与日志理解。
 - **建议**（可选）：`_build_model` 透出 `incomplete: bool`；TrainPage 模型卡片显示“未完成训练，可重训或补生成试听”；或保持现状并在 README/QUICKSTART 说明“失败后已保留的保存点会出现在模型列表，可先试听/使用或同名重训覆盖”。不阻塞。
 
@@ -249,17 +255,35 @@
 - **影响**：同一应用实例内已有单实例锁 + `HEAVY_TASKS` 串行信号量（默认 1），正常不会并发两个训练；仅当用户以不同 `MUSIC_COVER_DATA` 同时开两个实例并各自训练、或同时运行其它 MPS 任务时可能触发；表现为任务长时间无进度、不报错（无超时语义在训练内除 6h 外）。
 - **建议**：① README/INSTALL/QUICKSTART 风险清单明示“一次只跑一个重任务；不要同时开两个实例做训练/转换（MPS 并发可能卡住）”；② QA 报告记为环境风险（并发测试时避免双训练，或用 `MUSIC_COVER_MAX_HEAVY_JOBS=1` 单实例串行）；③ 可选改进：训练进度超过 N 分钟无输出时在 UI 提示“可能被其它 GPU 任务阻塞”，或对 `core.py` 单训练加外部 watchdog（当前 6h 超时无法覆盖 GPU 挂起语义外的静默停滞——注意 R-22 的 Timer 仍会在 6h 后 kill，但用户需等很久）。
 
+#### R-36 [P1][FIXED][owner: rvc] 传 `--save-every-weights` 反而关闭保存点：Click 对 default=True 的 flag 是“取反”语义
+- **现象（QA 19:44 训练实测 + rvc 定位，19:44 修复）**：`training._train` 曾显式传 `--save-every-weights`；Applio `core.py` 中该选项为 `click.option("--save-every-weights", is_flag=True, default=True)`——在命令行**出现**该 flag 时 Click 将其置为 **False**。结果：epoch 5 只保存 `G_2333333.pth`/`D_2333333.pth`（断点），**未生成 `qa_mini_5e_70s.pth` 推理保存点**；按 60 epochs/每 10 轮将只剩最后一轮保存点 → “每个保存点试听/选取”退化为 1 个点。
+- **修复（19:44，已复核代码）**：`training.py` 移除 `--save-every-weights` 传参，保留默认 True；注释说明原因。rvc 用 Click CliRunner + 真实训练验证：传 flag → argv[10]="False"；不传 → "True"。当前 QA 重跑训练（19:49:40 起）应在 epoch 5 产出 `qa_mini_5e_*.pth`，待确认。
+- **教训/回归**：`tests/test_training.py` E1 断言 `>=2 个保存点且含最终 epoch` 可捕获此问题；rvc selftest/QA 训练均需保留该断言；建议 Applio 侧改为显式 `--no-save-every-weights` 或去掉 default=True flag（外部项目，本地已规避）。
+- **附带 P2（错误可读性）**：训练进程被系统强杀/崩溃且未打印错误行时，`applio_failure` 回退到 tail，可能把 tqdm 进度行 + `resource_tracker` 警告当成错误摘要（QA 首轮见 `模型训练失败：epoch=7 | step=87 ... /Users/.../resource_tracker.py...`）。建议从 tail 过滤 tqdm 进度行（含 `%|`/`it/s]`）与 `resource_tracker`/`UserWarning`，无有效错误时提示“Applio 进程异常退出（可能内存不足或被系统终止），请查看日志/降低 batch 重试”。
+
+#### R-37 [P2][FIXED][owner: rvc] 截断/半成品 `.pth` 可能被当作可用保存点
+- **场景**：训练 worker 在 `extract_model` 写 `<name>_<e>e_<s>s.pth` 过程中被系统/外部终止（QA 19:49 轮在 epoch 5 后遭遇内存高压终止；该轮 5e 点是否完整无法事后验证，因随后同名重训清理了目录）。`rvc.scan_checkpoints` 仅按文件名正则 + `is_file` 判定，未校验文件完整性；`training.py` 的失败保留逻辑会把部分文件当保存点保留（`incomplete=true`），用户试听/转换时才会遇到 pth 损坏（R-29 会给可读错误，但体验差）。
+- **修复复核（20:02，rvc）**：新增 `rvc.is_valid_checkpoint_file()`（size ≥ 5MB 且 `zipfile.is_zipfile`，兼容 legacy torch pickle 头）；`scan_checkpoints` 跳过不完整文件（list/get_state 不列）；training 无有效保存点时日志列出被忽略坏文件；失败保留基于 scan → 截断文件不被保留。rvc 单测：截断 6MB + 4KB 假 pth → invalid、scan=[]、get_model None；真实 test01 pth 通过；5.1MB 合法 zip 假 pth 保留逻辑仍工作。待我最终代码抽查（已读说明，无新风险）。
+
+#### R-38 [P2][FIXED][owner: rvc] 训练进程被外部/系统终止时错误摘要仍为进度/保存行（R-29 残余）
+- **实测（QA 19:49 轮）**：worker 在 epoch 5 后被杀（swap 15.5GB/16GB 高压；无 Traceback/异常行、core.py 未打印 Training failed 行，rc != 0），`applio_failure` → `_failure_detail` 第 4 步回退 `lines[-3:]`，Job.error 变成 `模型训练失败：qa_mini | epoch=5 | step=70 | ... / Saved model '.../G_2333333.pth' / Saved model '.../D_2333333.pth'`，不含“进程异常退出/可能内存不足”提示。
+- **修复复核（20:02，rvc）**：`applio_failure` 返回 `(detail, concrete)`；rc != 0 且无异常/soft/errors 时输出 `Applio 进程被外部终止（信号 9）/异常退出（退出码 N），未输出错误原因；可能内存/显存不足或被系统终止…`；`_is_failure_noise` 覆盖 tqdm/`resource_tracker:`/`warnings.warn`/`UserWarning`；单测 rc=-9 进度行场景摘要不含 Saved/epoch/resource_tracker；损坏 pth 仍给出 `PytorchStreamReader failed...`。✔
+
+#### R-39 [P2][ACCEPTED-已缓解][owner: qa + lead] 训练/重任务在内存高压下被系统终止（环境风险，非逻辑缺陷）
+- QA 19:49 轮训练：swap 15.5GB/16GB、4+ UVR 与其它测试并发，worker 在 epoch 5 后被终止（无异常行）；R-15 保留策略保留 5e 保存点（incomplete）、清理 1260MB 中间件；QA 19:56 低负载单跑：**PASS 4/4（214.6s）**，epoch 5 产出 `qa_mini_5e_70s.pth`（17s/epoch）、epoch 10 产出 `10e_140s.pth`、`qa_mini.index` 12MB、`reference.wav` 1.0MB、2 个 preview 各 188KB；同名重训/错误路径通过（rvc 转述 + QA 日志 OK）。
+- **结论**：单实例+HEAVY 信号量下正常使用不会触发；风险仅在多实例/多脚本并发重任务或其它内存大户同时运行时。README/QUICKSTART 已写明“一次只跑一个重任务/不要并行训练”；QA_REPORT 需记录该环境观测与低负载基线。
+
 #### R-27 [ACCEPTED][owner: rvc + qa] 多人声分离实测观察与覆盖语义
 - S23：2 人合成 40s（两首不同歌曲拼接）→ 2 位说话人、无 chorus；两轨长度=原长；**活跃区 sum 与原音逐采样相等（max diff 0）**；未被 diarization 分配的非零原采样占 21.6%（非演唱/间隙/低置信段）→ 在所有 speaker 轨中静音。单人 15s → 1 位、输出整轨，separation 走降级为 `vocals`。
 - 与 CONTRACT §4「speaker 占位静音会保留；如无重叠则无 chorus；拼接后与原人声等长（不重复计权）」一致（“等长/不重复计权”在活跃区严格成立；未分配段静音）。**QA 覆盖阈值**（multi 用例覆盖率 >80%）取决于控制组 `vocals` 活跃帧与 diarization 分割覆盖；若实测覆盖不足，可调整 `_filter_segments` 阈值/补 gap 归并，或产品说明“未检测到歌手的片段不进入分轨”。待 QA 实跑结果；若失败按 P1 回报 rvc。
 - 模型就绪：`workspace/models/diarization/` 含 segmentation `model.onnx`（6MB）与 3D-Speaker（28MB），`is_available()=True`；`download_models.py --list` 报“所有模型依赖均已就绪”。
 
-#### R-29 [P2][OPEN][owner: rvc] 转换/训练失败时错误摘要不够具体（Traceback 头代替根因）
+#### R-29 [P2][FIXED][owner: rvc] 转换/训练失败时错误摘要不够具体（Traceback 头代替根因）
 - 实测损坏 pth：`convert` 返回 `RuntimeError: RVC 音色转换失败：Traceback (most recent call last):（人声）`（S31 补充证据）；真实根因（如 `PytorchStreamReader failed...`/`RuntimeError: ...`）在 `job.log` 尾部完整保留，但 Job.error/前端 toast 只显示 Traceback 头，用户需要展开日志才能看到原因。
 - **建议**：`applio_failure` 组装 `detail` 时，若 soft 命中仅含 `Traceback` 头，则优先取 `res["errors"]` 最后 1–2 条非 Traceback 行或 `tail` 中最后一条 `Error/Exception` 行；训练/试听失败同理（S28 的 `Training failed for model ...` 已可读，可保留）。
 - 不阻塞：日志完整、job 状态正确；属错误可读性优化。已记录并会告知 rvc。
 
-#### R-30 [P2][OPEN][owner: pm + qa] 文档收尾项
+#### R-30 [P2][WIP][owner: pm + qa] 文档收尾项
 1. `docs/QA_REPORT.md` 已被 README/QUICKSTART/INSTALL 引用 10 次，目前**尚不存在**；`docs/screenshots/` 仍为空。交付前需 QA 落盘报告与截图（README 引用的截图如无则删引用，避免死链）。
 2. README L22 “不占用端口”表述不精确：pywebview 内部会绑定本地随机/固定端口（R-28）；建议改为“无需手动配置端口/服务，不开放对外服务”。R-28 修复后改为随机端口。
 3. README L269 提及“真实对唱素材的多人声/合唱分轨质量…按 QA 报告与 PRODUCT 边界说明为准”——QA 实际用两首拼接素材验证，请 QA/PM 在报告与文档里如实写明“未用真实对唱人声验证/或已用 XX 验证”，避免夸大。
@@ -305,16 +329,81 @@
 | F 混音 `test_mixer` | ✅ 6/6 PASS（173s） | WAV PCM16/44.1k/2ch、gain -6dB、pan、muted、mp3 1,003,145B、错误路径、重复导出不覆盖、源哈希不变；与我 S19 一致 |
 | I 脚本 `test_scripts` | ✅ 6/6 PASS | 与我 S29/S37 及 infra 实跑一致；Windows 仅静态 |
 | D 转换 `test_convert` | ✅ 6/6 PASS（198.9s） | 模型扫描/预览生成/checkpoint_audio/convert（MPS 17.4s，14.98s 44.1k 单声道）/重复替换/active checkpoint/错误与删除；与我 S20/S21/S31 一致 |
-| C 分离 `test_separate` | ⚠️ 首轮 3/5（test_01/04/05 PASS；test_02/03 FAIL）→ **已定位为测试进程旧版 `_check_cleanup` 未放行 `workspace/cache`（R-06 预览缓存）**，非实现缺陷；待 QA 用修复后的测试重跑 | test_01 证据（75s，2 stems 各 75.0s/44.1k/2ch，label/options/清理正确）与实现一致；我独立 S18 25s 全链路通过；S38 真实 diarization 端到端通过；test_02 重复分离产物（新 stem ids、仅 2 文件、options 正确、旧文件清除）已核对项目现场正常 |
-| E 训练 `test_training` | ⏳ 待 QA 跑（rvc/pipeline 或 QA 小模型） | 我 S28/S34 验证校验/失败清理/短素材边界；S20 验证 test01 预览/转换；真实训练耗时/体积/试听待 QA |
-| G 健壮性 `test_robustness` | ⏳ 待 QA 跑 | 我 S7/S10/S15/S21/S22/S33 已覆盖路径穿越、运行中删除、互斥、单实例锁 |
-| H UI 冒烟 `ui_smoke` | ⏳ 待 QA 跑（`docs/screenshots/` 尚空） | 我 S26/S30 独立验证真实 main.py + dist 六页签导航、API 暴露面、get_state；R-28 修复后并发更安全；QA 计划含 UI 驱动主流程与 WKWebView 截图 |
+| C 分离 `test_separate` | ✅ **PASS 5/5（99.0s，20:15–20:17 低负载重跑，新日志+evidence）** | C1/C2/C3 默认 36.09s：75s 两 stems（44.1k/2ch，RMS −18.8/−19.3dB）；C4 kim 18.65s 替换+选项生效（rms_ratio 1.004，diff 0.00339）；C5 两歌手交替 40s→**2 speakers 无 chorus**（coverage 89.33%、overlap 1/800、energy_ratio 1.000）；C6 删除/载荷/级联；C7 进度日志；C8 错误路径；与 pipeline S38、我的 S18/S23/S43 一致 |
+| E 训练 `test_training` | ✅ **PASS 4/4（214.6s，20:00，低负载单跑）** | 10 epochs/75s 素材/bs2/save5：`qa_mini_5e_70s.pth` + `qa_mini_10e_140s.pth`（各 ~53MB）、`qa_mini.index` 12MB、`reference.wav` 1.0MB、2 个 preview 各 188KB；17s/epoch；进度/阶段/日志断言通过；test_02 用 epoch-10 点 convert 成功；test_03 同名重训（incomplete 覆盖）通过；test_04 坏输入/非法名 path traversal 全部中文拒绝。此前两轮失败原因：① R-36 Click flag（已修，见 R-36）；② 高压并发下训练进程被系统终止（R-39，非逻辑缺陷）。与 rvc 转述一致；我 S28/S34/S20 交叉验证 |
+| G 健壮性 `test_robustness` | ✅ **PASS 12/12（136.9s，新日志 `/tmp/music-cover-qa/logs/robustness.log`，20:08；evidence 齐备）** | 首轮 8/12 的 4 项均为测试代码问题（已修）；重跑通过：删项目/active（非法 ID 抛可读错误、合法不存在幂等）、缺失音频/未知任务、并发提交（同项目第二次被拒+首任务完成；不同项目并行）、audio 重分离缓存刷新、坏训练必须 error+清理、路径穿越全拒+victim 保留、中文括号名上传导入、契约对账、运行中删除被拒、坏源分离 error+imported、deps 下载失败 error/无残留、deps 完整 noop；我 S7/S10/S15/S21/S22/S33 独立交叉覆盖 |
+| H UI 冒烟 `ui_smoke` | ✅ **PASS：52/52 检查 + 19 步真实点击流程 + 12 张截图（dist 19:49，`run_ui_full.log` 20:09）** | 真实 pywebview 窗口：入口冒烟（main.py --test-js, 9.1s, isMock=false）+ 单实例锁（rc=4）；六页签/真实数据/1280×800；**真实点击流程**：开始分离→UVR+去混响+降噪→RVC 转换→混音导出 WAV（`exports/mix_20261227_200935.wav`，15.0s，2.6MB，3 stems）；`ui_smoke_report.json` checks=52/52、flow steps=19、shots=12；我目视 01-library/05-mixer 正常，S26/S30/S40 独立验证真实 main.py+dist |
 
-**已知需 QA/PM 在报告中如实登记**：① test_02 失败结论（实现/测试）；② multi_singer 真实验证素材与覆盖阈值（QA 已播种 diarization 模型；若用两首拼接需在报告注明非真实对唱）；③ Windows 未实机、全新机器从零安装未全量重装、真实对唱质量未验证；④ 并发争抢下性能数据偏高（需引用 pipeline 顺序基线）；⑤ `docs/QA_REPORT.md` 最终版与 `docs/screenshots/` 需在交付前落盘（R-30）。
+**需 QA/PM 在报告中如实登记（QA 20:17 版已全部落实）**：① test_02 失败结论（已定位为旧测试 cache 断言，非实现）；② multi_singer 素材与覆盖（两首交替拼接 40s，无重叠→无 chorus；真实重叠召回有限见 S43；未做真实对唱主观评估）；③ Windows 未实机、全新机器从零安装未全量重装、真实对唱质量未验证；④ 并发争抢下性能偏高（已引用低负载重跑与 PM 全曲 170.6s 数据）；⑤ `docs/QA_REPORT.md` 20:17 最终版与 12 张截图已落盘（~13MB）。
+
+### 5.1 QA 收尾对账（20:10 初查 → 20:18 复核通过，devmgr 核查）
+
+已核实：`test_state` 5/5、`test_import` 5/5、`test_mixer` 6/6、`test_convert` 6/6、`test_training` 4/4、`test_scripts` 6/6 均有完成日志（`/tmp/music-cover-qa/logs/*.log` + `summary_default.json`）；UI display-only 33/33 与截图 00–06/10/11 已落盘；`docs/QA_REPORT.md` 20:03 版 41KB 已写入完整报告；`docs/screenshots/` 12 张 PNG + `ui_smoke_report.json` + `state_sample.json` + `qa_timings.json`。
+**20:18 复核结果（全部闭环）**：① robustness 已重跑：12/12 OK（136.9s，新日志+evidence）；② `ui_smoke.py` 两处 bug 已修，full 流程 52/52 + 19 步通过（真实点击 separate→convert→export_mix，导出 `exports/mix_20261227_200935.wav` 15.0s/2.6MB，3 stems），07/08/09 截图已生成；③ QA_REPORT 已更新为 dist 19:49 `index-DaC_MkkG.js`；④ C 节按 20:15–20:17 独立重跑改写（99.0s；C5 如实：2 speakers、无 chorus；chorus 分支引用 S43/PM 数据并标“辅助/实验性”）；⑤ `@@*@@` 占位 0 个；⑥ 截图清理为 12 张（降采样 ~1MB/张，删重复/黑屏；保留解锁后真实桌面窗口图 `00-app-window-desktop.png`）。**核查中我一度发现 QA 报告存在“未跑先写/证据未落盘/占位符”问题（C 节、UI full、robustness、dist 版本），已坚持要求重跑/如实修正并复核通过——记录为审查过程治理项（无产品缺陷）。**
 - [ ] `bun run build` 与 `web/dist` 检查（`base:'./'`、资源路径、index.html、体积、是否误提交 node_modules）。
 - [ ] 真实启动 `python backend/main.py`（含 `--test-js` 同步脚本）检查六页签、白屏、控制台错误、代理 502。
 - [ ] 全链路复核：import → separate → convert → train（小）→ mix 的边界与数据一致性；与 qa 交叉验证。
 - [ ] 输出最终「通过/不通过 + 遗留问题」结论。
+
+---
+
+## 6. 最终结论（devmgr，2026-12-27 20:20）
+
+### 6.1 结论
+
+> **通过（附已验证范围 + 未验证项 + P2 遗留）**。
+>
+> 依据：无遗留 P0；原 P1 问题（路径穿越、URL 契约、运行中删除/并发、Applio 失败检测、音频缓存、模型路径安全、同项目并发、UVR 探测、端口冲突/单实例、Click flag 保存点、Applio 超时、转换失败悬空、f0 白名单、截断 pth、外部终止摘要等）均已修复并复核；剩余 P1 仅为**已知限制**（关闭窗口不等待/不终止子进程、无手动取消/断点续训），已在 README/QUICKSTART 明示并列入 QA 风险；P2 项均为可带风险交付的小项（见 6.4）。
+
+### 6.2 已验证范围（证据摘要）
+
+| 范围 | 结论 | 关键证据 |
+|---|---|---|
+| 后端基础（config/store/jobs/bridge/main/downloads） | OK | S1–S10、S15、S22、S28、S33、S35、S40、S42；路径穿越拒绝、删除/模型保护、单实例锁+端口回退、HEAVY 信号量、URL 兼容、settings 缓存失效、deps 失败→error |
+| 导入（NCM/mp3/多文件/非法） | OK | S17、S32、QA B 5/5；NCM 279.588s/44.1k/2ch；中文括号/空格文件名；跨目录名安全 |
+| 分离（UVR+dereverb+denoise） | OK（功能+清理） | S18（25s→45.8s，仅 2 最终 stems）、QA C1/C2/C4/C6/C7/C8（75s，2×75.0s/44.1k/2ch；重复替换；删除/错误路径）；**C 节 QA 全量重跑证据/占位待 QA 收尾（§5.1）** |
+| 多人声/合唱（实验性） | 机制通过，质量未验证 | S23（2 人 40s：活跃区逐采样相等；单人→降级）；S43（真实重叠 8s 仅 0.64s 进 chorus，sum==原音）；pipeline S38（真实 diarization 端到端、fake 6 类降级）；README/PRODUCT 已明示限制 |
+| RVC 模型/预览/转换 | OK | S20、S21、S31、S41；test01 2 保存点、preview 37.7s、convert 22.7s、重复替换、失败保留旧结果、路径穿越全拒；QA D 6/6 |
+| 训练（小模型 10 epochs） | OK | S28/S34/S42（校验/失败清理/保留）；QA E 4/4（214.6s，低负载单跑）：5e+10e 保存点、index 12MB、2×188KB 试听、reference 1.0MB、17s/epoch；R-36/R-37/R-38 修复；rvc selftest 8/8 + 真实训练 243s |
+| 混音导出 | OK | S19（WAV PCM16 44.1k 2ch / gain/pan/mute / mp3 / 错误路径 / 同秒后缀 / 源不变）；QA F 6/6 |
+| 前端与真实 GUI | OK | 构建通过（`bun run build`，dist 19:49 `index-DaC_MkkG.js`）；S26/S30/S40 真实 main.py+dist 六页签/get_state/tasks=7/API=17；QA H 52/52 + 19 步真实点击流程（分离→转换→导出）+ 12 截图 + 1280×800 + entry/lock；前端 mock E2E 60 断言 + 场景 33 断言 0 JS 错误 |
+| 安装/启动脚本 | OK（macOS 实跑；Windows 静态） | S29/S37、infra 实跑（app-venv/幂等/uv 自动安装/引擎复用/--update/--with-models/端口回退/双实例拒绝）；QA I 6/6；Windows 未实机（已标注） |
+| 文档/仓库卫生 | 基本 OK，个别待 QA/PM 收尾 | README/QUICKSTART/INSTALL/PRODUCT/CONTRACT/ACCEPTANCE/UI_NOTES/REVIEW/QA_REPORT 齐备；`.gitignore` 生效、无本机路径硬编码（源码）、无 >5MB 非忽略文件、截图降采样 12 张 ~13MB；**QA_REPORT C 节/占位待修正（§5.1）** |
+
+### 6.3 未验证项与风险（交付时须保留声明）
+1. **Windows 实机**：安装/启动/GPU(CUDA/CPU)/WebView2/长路径未验证（脚本静态 + PS1 AST + CPU requirements 生成逻辑已验证；文档已标注）。
+2. **全新机器从零安装**：infra 验证了 app-venv/幂等/uv 自动安装/引擎复用/`--with-models` 调用与清理；UVR/Applio 全量重装未跑完（网络/体积原因），实际新机首次安装时间/失败分支未完全验证。
+3. **真实对唱/多人合唱质量**：未做真实对唱主观质量评估；两首拼接 40s 可检出 2 人（无重叠→无 chorus，符合契约）；真实 8s 重叠仅 0.64s 被标 overlap（S43）→ chorus 为辅助/实验性，不能保证齐唱段完整进 chorus；整首齐唱建议不勾选多人声（文档已写）。
+4. **MPS 多实例/多脚本并发**：同一应用内单实例 + HEAVY 信号量（默认 1）可避免；不同 workspace 双实例/多脚本同时训练/推理可能互相卡死（R-35/R-39 实测两次；Metal 提交阻塞）或 OOM（swap 15GB/16GB 高压下训练被系统终止）。README/QUICKSTART 已写“一次只跑一个重任务、不要并行训练/多开”。导出/下载未纳入 HEAVY（可与推理并行，内存峰值需注意）。
+5. **关闭窗口/取消/断点续训**：训练/分离运行中关闭窗口不终止子进程、无手动取消（R-03 已知限制）；关闭可能留下未完成/不完整产物（截断 pth 已由 R-37 校验规避）。文档已警示“不要关闭应用/不提供断点续训”。
+6. **性能**：75s 片段低负载顺序基线（QA）与 279.6s 全曲（PM 实测 170.6s 轻中度负载）已记录；超长音频（>5min）、>8 轨、60–300 epochs 大训练、多源 30 分钟素材、磁盘满/空间不足故障注入未验证（磁盘预检 600MB 仅代码核验）。
+7. **隔离工作区/测试夹具**：`tests/_helpers.py` 与本机素材路径为开发机夹具（`MUSIC_COVER_TOOLS` 可覆盖）；CI/他机运行需准备素材与引擎。
+
+### 6.4 P2 遗留（不阻塞交付，建议后续/已知记录）
+| 项 | 内容 | 处置 |
+|---|---|---|
+| R-03 残 | 关窗不终止子进程、无 cancel/断点续训 | 已知限制（文档+QA 风险）；后续加关窗确认/进程树终止/cancel |
+| R-11 | `_jobs` 无淘汰、`list(limit)` 边界、少量无锁赋值 | 记录；长会话建议淘汰 |
+| R-12 | `save_upload` 无大小上限、`pick_files` 吞异常、`jobs(limit)` 非数字 | 记录；README 已提示大文件用「选择文件」 |
+| R-17 / R-25 / R-30 | CONTRACT §4 import/separate/export 细节补写；QA_REPORT C 节/占位修正；README “模型标记未完成”与 UI 无徽标措辞 | 文档收尾（QA/PM/lead）；不影响功能 |
+| R-34 残 | `incomplete` 已透出 Model，但前端未显示徽标 | 建议 TrainPage 加“未完成训练”徽标或改文档措辞 |
+| R-31 | 5–10s 极短素材会进入训练后失败（~40s） | 已有提示/清理；可选提高阈值或文档写“≥20–30s” |
+| R-35 / R-39 | MPS 并发/内存高压风险 | 环境级；单实例+HEAVY 已缓解；文档/QA 风险 |
+| R-29/R-37/R-38 | 已修（错误摘要/截断 pth/外部终止）；写入瞬间故障注入未做 | 代码+合成测试通过；QA 未做故障注入复测 |
+| 小边缘 | `save_upload` 文件名恰 `.mp3` 失扩展名；`uploads/` 累积；训练集 `datasets/<model>/` 需手动清理；`export_mix`/`download_deps` 非 HEAVY | 记录/文档已写 |
+
+### 6.5 交付前检查（20:20）
+- [x] 无 P0 遗留；P1 均修复或转为明示已知限制
+- [x] `bun run build` 通过、`web/dist` 最新（19:49）且未被 `.gitignore` 忽略；真实 GUI 六页签/get_state/tasks=7/API 键复核
+- [x] 安全：路径穿越（project/stem/model）拒绝；运行中删除/并发拒绝；单实例锁；无本机路径硬编码（源码/脚本）；无密钥/大文件（截图 12 张已降采样 ~13MB；`engines/`、`workspace/` 被忽略）
+- [x] 错误路径：缺 ffmpeg/缺模型/坏音频/坏 pth/坏 base64/磁盘预检/deps 失败/未知任务/未知项目/路径穿越均中文可读（Applio 外部终止/损坏摘要已改进）
+- [x] 文档：README/QUICKSTART/INSTALL/PRODUCT/ACCEPTANCE/UI_NOTES/REVIEW/QA_REPORT 齐备；限制/版权/Windows 未实机/并发风险已声明
+- [ ] QA 收尾：`docs/QA_REPORT.md` 的 C 节（separate 重跑证据或如实改写 C5）、删除 `@@SEP75@@/@@SEP40@@/@@BASELINE@@` 占位、最终 mtime 确认（20:13 版仍待修）；`docs/screenshots/` 已 12 张 + `ui_smoke_report.json`
+- [ ] Lead：最终 commit（当前工作区未提交修改含 rvc/training/前端/文档/测试/截图）；提交后 `git status` 干净、无大文件/密钥
+
+### 6.6 签署
+- 审查人：devmgr（T7 开发经理）｜审查基线：`docs/CONTRACT.md`（20:13 版）｜独立实测：S1–S44｜交叉验证：`docs/QA_REPORT.md`（20:13 版，待 C 节修正）、pipeline `tests/test_pipeline.py`、rvc selftest。
+- 结论：**通过（附已验证范围 + 未验证项 + P2 遗留）**；上述 6.3 未验证项与 6.4 P2 遗留应随交付说明一并告知用户/验收人。
 
 ---
 

@@ -2,8 +2,10 @@
 
 Flow: validate params/sources → convert source vocals to mono 44.1 kHz WAVs
 under ``WORKSPACE/datasets/<name>/`` → Applio ``preprocess`` → ``extract`` →
-``train --save-every-weights`` → ``index`` → 12 s MP3 preview per save point →
-``rvc_state.json`` update.
+``train`` (``save_every_weights`` is ON by default; the ``--save-every-weights``
+flag must NOT be passed because Applio declares it as a default-True Click flag,
+where passing it *toggles it off* — see ``_train``) → ``index`` → 12 s MP3
+preview per save point → ``rvc_state.json`` update.
 
 Applio's ``core.py`` prints ``... failed for model ...`` and still exits 0, so
 every stage is verified twice: by scanning the captured output for failure
@@ -34,7 +36,6 @@ Retention policy (see docs/REVIEW.md R-15 and docs/PRODUCT.md “不丢已有成
 """
 from __future__ import annotations
 
-import json
 import re
 import shutil
 import time
@@ -489,7 +490,13 @@ def _train(
         "--save-every-epoch",
         str(save_every_epoch),
         "--save-only-latest",
-        "--save-every-weights",
+        # NOTE: do NOT pass "--save-every-weights"!  In Applio's core.py it is
+        # declared as `is_flag=True, default=True`, and Click *toggles* a
+        # default-True flag when it is present on the command line — passing it
+        # sets save_every_weights=False, so no "<name>_<e>e_<s>s.pth" save points
+        # are written (only G_/D_ checkpoints + the final epoch).  Omitting the
+        # flag keeps the desired True default.  (Verified with Click CliRunner
+        # and a real training run: argv[10] was "False" when the flag was passed.)
         "--total-epoch",
         str(epochs),
         "--sample-rate",
@@ -513,8 +520,25 @@ def _train(
     )
     checkpoints = rvc.scan_checkpoints(name, model_dir, {})
     if not checkpoints:
+        # R-37: point out truncated/half-written pth files instead of silently ignoring them.
+        bad: list[str] = []
+        try:
+            if model_dir.is_dir():
+                for p in sorted(model_dir.iterdir()):
+                    if (
+                        p.is_file()
+                        and p.suffix.lower() == ".pth"
+                        and not p.name.startswith(("G_", "D_"))
+                        and rvc.CKPT_RE.match(p.name)
+                        and not rvc.is_valid_checkpoint_file(p)
+                    ):
+                        bad.append(f"{p.name}（{p.stat().st_size / 1048576:.1f} MB，疑似写入中断/损坏）")
+        except OSError:
+            pass
+        if bad:
+            job.log("发现不完整或被截断的模型文件（已忽略，不作为保存点）：" + "、".join(bad))
         raise RuntimeError(
-            "模型训练失败：未生成推理模型文件（<name>_<e>e_<s>s.pth）" + _tail_text(res)
+            "模型训练失败：未生成可用的推理模型文件（<name>_<e>e_<s>s.pth）" + _tail_text(res)
         )
     # If epoch lines were missing entirely, still surface some progress info.
     if seen["epoch"] == 0:
