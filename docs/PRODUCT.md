@@ -911,7 +911,7 @@ workspace/
 | 并发排队 / 同一项目互斥（H9b） | 应用内 HEAVY 串行 + 同项目互斥为 lead 实现；PM 未做 UI 级双任务提交实测；跨进程 MPS 并发已证实会挂死（PM-03） | `jobs.py`/`bridge.py`；QA_REPORT §6.3；H9b 建议 QA/验收复核 |
 | 多人声项目混音（A/B/合唱/转换轨）与合唱轨转换 | 多人声分离与结果 UI 已验证（9.2-4）；其混音/转换未单独由 PM 走 UI（QA convert/separate 覆盖转换与分离；合唱轨转换逻辑与普通源相同） | stage3c；QA_REPORT §3.C/D |
 | 真实对唱/多人素材质量 | 本机无真实对唱素材；机制已用合成/拼接素材验证：QA 40s 无重叠交替 → 2 speakers、无 chorus、energy_ratio 1.000；devmgr 20s 真实重叠（8s）仅标出 0.64s；PM 100s 合成 → 2 speakers + chorus 9.47s/预期 30s；rvc 同类约 10s/30s。**重叠召回有限，chorus 为辅助/实验性**；真实对唱质量未验证 | §8 风险；QA_REPORT §6.5；9.2-4 |
-| 训练中断（关闭应用/断电）与写入瞬间终止的截断 pth | rvc 已加 checkpoint 完整性校验与外部终止摘要；QA 未做专项故障注入；PM 仅在分离阶段验证过强杀后的数据完整性与 `.tmp_sep` 残留 | QA_REPORT §5 Q-09、§6.7；9.2-11 |
+| 训练中断（关闭应用/断电）与写入瞬间终止的截断 pth | rvc 已加 `is_valid_checkpoint_file`（zip/大小校验）+ 外部终止摘要 + training 日志列出坏文件，并有截断 6MB/4KB pth 单测；**QA 未做「写入瞬间 kill」故障注入**；PM 仅在分离阶段验证过强杀后的数据完整性与 `.tmp_sep` 残留 | QA_REPORT §5 Q-09、§6.4；9.2-11 |
 | 截图证据（stage5/6 部分） | 20:16 后屏幕再次锁定，stage5/6 的 3 张截图失败；相关结论以 DOM/状态/文件/音频分析为证据；训练页/混音台/全流程截图由 QA 00–11 提供 | `/tmp/pm-evidence/stage5.log`、`stage6.log`；`docs/screenshots/` |
 | QA 独立测试总览 | A 5/5、B 5/5、C 5/5、D 6/6、E 4/4、F 6/6、G 12/12、H **52/52 检查 + 19 步 UI 驱动主流程 + 12 张截图**、I 6/6 全 PASS；未见遗留 P0/P1 | `docs/QA_REPORT.md` §0/§2 |
 

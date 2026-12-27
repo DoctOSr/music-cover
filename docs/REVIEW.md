@@ -1,6 +1,6 @@
 # MusicCover Studio · 开发经理审查记录（docs/REVIEW.md）
 
-> 审查人：devmgr（T7 开发经理）｜审查基线：`docs/CONTRACT.md`（2026-12-27 19:10 版）
+> 审查人：devmgr（T7 开发经理）｜审查基线：`docs/CONTRACT.md`（2026-12-27 20:13 版）｜最终签署：2026-12-27 20:20（见 §6）
 > 状态图例：`OPEN` 待处理 / `WIP` 修复中 / `FIXED` 已修复待复核 / `CLOSED` 复核通过 / `ACCEPTED` 已知限制（记录不阻塞）
 > 严重级别：**P0** 数据丢失/安全/主流程完全不可用；**P1** 功能错误或契约破坏，交付前必须解决；**P2** 体验/健壮性/文档问题，可带已知问题交付。
 
@@ -283,12 +283,12 @@
 - **建议**：`applio_failure` 组装 `detail` 时，若 soft 命中仅含 `Traceback` 头，则优先取 `res["errors"]` 最后 1–2 条非 Traceback 行或 `tail` 中最后一条 `Error/Exception` 行；训练/试听失败同理（S28 的 `Training failed for model ...` 已可读，可保留）。
 - 不阻塞：日志完整、job 状态正确；属错误可读性优化。已记录并会告知 rvc。
 
-#### R-30 [P2][WIP][owner: pm + qa] 文档收尾项
-1. `docs/QA_REPORT.md` 已被 README/QUICKSTART/INSTALL 引用 10 次，目前**尚不存在**；`docs/screenshots/` 仍为空。交付前需 QA 落盘报告与截图（README 引用的截图如无则删引用，避免死链）。
-2. README L22 “不占用端口”表述不精确：pywebview 内部会绑定本地随机/固定端口（R-28）；建议改为“无需手动配置端口/服务，不开放对外服务”。R-28 修复后改为随机端口。
-3. README L269 提及“真实对唱素材的多人声/合唱分轨质量…按 QA 报告与 PRODUCT 边界说明为准”——QA 实际用两首拼接素材验证，请 QA/PM 在报告与文档里如实写明“未用真实对唱人声验证/或已用 XX 验证”，避免夸大。
-4. `docs/PRODUCT.md` 的 32k/48k、swift、训练失败保留保存点、转换轨训练等与实现差异见 R-25，需 PM 同步（README/QUICKSTART/TrainPage 已按实现写 40k + rmvpe/fcpe）。
-5. `docs/CONTRACT.md §4 convert` 替换规则建议改为“同源+同模型（任意 checkpoint/参数）只保留最新；不同模型/不同源并存”，与 19:25 rvc 实现及 PRODUCT 一致。
+#### R-30 [P2][FIXED][owner: pm + qa] 文档收尾项
+1. **已落盘并修正（20:17:58 最终版）**：`docs/QA_REPORT.md` 50,114B、0 占位符；C 节按 20:15–20:17 重跑改写（99.0s；C5 如实 2 speakers 无 chorus；chorus 分支引用 S43/PM 并标辅助/实验性）；§6 R-37 已按 rvc 对齐（未做写入瞬间 kill 注入，压测观察 53KB→14MB→30MB→55MB，最终单跑 55.17MB）；dist 标注 19:49 `index-DaC_MkkG.js`；`docs/screenshots/` 12 张 1600px 截图（~13MB）+ `ui_smoke_report.json`（52/52、19 步 flow）+ `state_sample.json` + `qa_timings.json`；重复/黑屏截图已清理。
+2. README “不占用端口”已改为“无需配置端口；桌面框架仅在本机回环地址加载内嵌页面，关闭即释放；同一工作目录同时只开一个实例”（已核实）；R-28 后端口优先 42001、被占回退随机。
+3. 多人声/合唱表述：README/QUICKSTART 已写明“同时发声的两人无法拆成两条独立声部；重叠段进合唱轨；整首齐唱建议不勾选”；QA 报告 §6 写明两首交替拼接 40s→2 人无 chorus、真实 8s 重叠仅 0.64s 进 chorus（S43）、PM 100s 重叠 9.47s/约 30s、未做真实对唱主观质量评估。
+4. `docs/PRODUCT.md` 已按实现改为训练固定 40k、f0 仅 rmvpe/fcpe、训练失败保留保存点/incomplete 等（R-25 项1–2）；`CONTRACT §4 convert` 替换口径已更新为 `(source_stem_id, model_id)` 唯一。
+5. 遗留小项：`CONTRACT §4 import/separate/export` 细节补写、TrainPage 未显示 `incomplete` 徽标（R-34 残）——不阻塞，列 6.4。
 
 #### R-31 [P2][ACCEPTED][owner: rvc + pm] 极短训练素材在 Applio 训练阶段失败（非校验错误）
 - S28：8.7s 素材（2 切片）通过前置校验（>5s 阈值），进入训练后 Applio 报 `Training failed for model ...`，job 40s 后 error 并清理半成品。产品已提示“<3 分钟素材偏少/效果不稳定”，但用户仍可能用 5–10s 素材试跑并得到训练失败。
@@ -361,8 +361,8 @@
 |---|---|---|
 | 后端基础（config/store/jobs/bridge/main/downloads） | OK | S1–S10、S15、S22、S28、S33、S35、S40、S42；路径穿越拒绝、删除/模型保护、单实例锁+端口回退、HEAVY 信号量、URL 兼容、settings 缓存失效、deps 失败→error |
 | 导入（NCM/mp3/多文件/非法） | OK | S17、S32、QA B 5/5；NCM 279.588s/44.1k/2ch；中文括号/空格文件名；跨目录名安全 |
-| 分离（UVR+dereverb+denoise） | OK（功能+清理） | S18（25s→45.8s，仅 2 最终 stems）、QA C1/C2/C4/C6/C7/C8（75s，2×75.0s/44.1k/2ch；重复替换；删除/错误路径）；**C 节 QA 全量重跑证据/占位待 QA 收尾（§5.1）** |
-| 多人声/合唱（实验性） | 机制通过，质量未验证 | S23（2 人 40s：活跃区逐采样相等；单人→降级）；S43（真实重叠 8s 仅 0.64s 进 chorus，sum==原音）；pipeline S38（真实 diarization 端到端、fake 6 类降级）；README/PRODUCT 已明示限制 |
+| 分离（UVR+dereverb+denoise） | OK（功能+清理） | QA C 5/5（99.0s 最终重跑：75s 默认 36.09s、kim 18.65s、25s 10.15s；2×75.0s/44.1k/2ch；重复替换/删除/错误路径/进度）；S18（25s→45.8s，仅 2 最终 stems）；C5=2 speakers 无 chorus（交替无重叠 40s，coverage 89.33%） |
+| 多人声/合唱（实验性） | 机制通过，质量未验证 | QA C5（交替 40s→2 speakers、coverage 89.33%、energy_ratio 1.000、无 chorus）；S23（同）；S43（真实重叠 8s 仅 0.64s 进 chorus，sum==原音）；pipeline S38（真实 diarization 端到端、fake 6 类降级）；PM 100s 重叠 9.47s/约 30s；README/PRODUCT/QA 已明示“辅助/实验性、召回有限、未做真实对唱主观评估” |
 | RVC 模型/预览/转换 | OK | S20、S21、S31、S41；test01 2 保存点、preview 37.7s、convert 22.7s、重复替换、失败保留旧结果、路径穿越全拒；QA D 6/6 |
 | 训练（小模型 10 epochs） | OK | S28/S34/S42（校验/失败清理/保留）；QA E 4/4（214.6s，低负载单跑）：5e+10e 保存点、index 12MB、2×188KB 试听、reference 1.0MB、17s/epoch；R-36/R-37/R-38 修复；rvc selftest 8/8 + 真实训练 243s |
 | 混音导出 | OK | S19（WAV PCM16 44.1k 2ch / gain/pan/mute / mp3 / 错误路径 / 同秒后缀 / 源不变）；QA F 6/6 |
@@ -398,11 +398,11 @@
 - [x] 安全：路径穿越（project/stem/model）拒绝；运行中删除/并发拒绝；单实例锁；无本机路径硬编码（源码/脚本）；无密钥/大文件（截图 12 张已降采样 ~13MB；`engines/`、`workspace/` 被忽略）
 - [x] 错误路径：缺 ffmpeg/缺模型/坏音频/坏 pth/坏 base64/磁盘预检/deps 失败/未知任务/未知项目/路径穿越均中文可读（Applio 外部终止/损坏摘要已改进）
 - [x] 文档：README/QUICKSTART/INSTALL/PRODUCT/ACCEPTANCE/UI_NOTES/REVIEW/QA_REPORT 齐备；限制/版权/Windows 未实机/并发风险已声明
-- [ ] QA 收尾：`docs/QA_REPORT.md` 的 C 节（separate 重跑证据或如实改写 C5）、删除 `@@SEP75@@/@@SEP40@@/@@BASELINE@@` 占位、最终 mtime 确认（20:13 版仍待修）；`docs/screenshots/` 已 12 张 + `ui_smoke_report.json`
+- [x] QA 收尾（20:17:58 最终版）：`docs/QA_REPORT.md` 50,114B / 0 占位；C 节按重跑如实改写（99.0s；C5 2 speakers 无 chorus；chorus 辅助/实验性）；robustness 12/12、UI 52/52+19 步、12 张降采样截图、evidence 齐备（S45）
 - [ ] Lead：最终 commit（当前工作区未提交修改含 rvc/training/前端/文档/测试/截图）；提交后 `git status` 干净、无大文件/密钥
 
 ### 6.6 签署
-- 审查人：devmgr（T7 开发经理）｜审查基线：`docs/CONTRACT.md`（20:13 版）｜独立实测：S1–S44｜交叉验证：`docs/QA_REPORT.md`（20:13 版，待 C 节修正）、pipeline `tests/test_pipeline.py`、rvc selftest。
+- 审查人：devmgr（T7 开发经理）｜审查基线：`docs/CONTRACT.md`（20:13 版）｜独立实测：S1–S45｜交叉验证：`docs/QA_REPORT.md`（20:17:58 最终版）、`tests/test_pipeline.py`、rvc selftest、PM 全链路（EXPORT_CHECK 90s / JS_ERRORS=[]、全曲 170.6s）。
 - 结论：**通过（附已验证范围 + 未验证项 + P2 遗留）**；上述 6.3 未验证项与 6.4 P2 遗留应随交付说明一并告知用户/验收人。
 
 ---
