@@ -1119,9 +1119,9 @@
 
 **D3. QA 最终 `--mode flow`（21:26:42 报告；最终 dist `index-BiTXgRsq.js` / `style-Bw2FAmVa.css`，21:22）**
 
-- `docs/screenshots/ui_electron_report.json`（最终合并报告，最终 dist `BiTXgRsq`）：**434/434 checks PASS、0 error、18 张最终截图**（其中 flow `rc=0`、**170.92s**：4 工具 + 项目全流程 + 导入模型自动试听/UI + 清理 + 退出无残留；另有 probe/display/firstrun/lock/desktop/packaged 与 `test_packaging` 13/13、`v02_visual` 7/7）；`docs/QA_REPORT.md` §0 结论 **PASS**、§11.1 为最终截图索引；回归链（`v02_backend 7/7`、`v02_import_model 4/4`、`convert 6/6` 已过；`separate/training/mixer/robustness` 以 QA 报告 §2/§7 最终落盘为准）；覆盖：4 工具真实流程（分离台 ephemeral / 音色转换 convert_file / 训练 files 1 epoch+预览 / 混音 files 导出）+ 项目全流程（自动分离→试听/设当前/转换→混音导出）+ 三轮「导入模型」弹窗 + `submit("import_model")` 自动试听/UI 刷新/试听 + 设置清理临时项目 + 任务中心 + 退出无残留；artifact 校验（project mix WAV 44.1k/2ch、converted WAV 44.1k、tool mix WAV）通过；无 JS error。
+- `docs/screenshots/ui_electron_report.json`（最终合并报告，最终 dist `BiTXgRsq`）：**434/434 checks PASS、0 error、18 张最终截图**（其中 flow `rc=0`、**170.92s**：4 工具 + 项目全流程 + 导入模型自动试听/UI + 清理 + 退出无残留；另有 probe/display/firstrun/lock/desktop/packaged 与 `test_packaging` 13/13、`v02_visual` 7/7）；`docs/QA_REPORT.md`（v0.2，110,593B，0 占位符）§0 结论 **PASS**、§2 结果总览、§11.1 最终截图索引；**v0.1 回归模块全部复跑 PASS**：`v02_backend 7/7`（164.9s）、`v02_import_model 4/4`（49.0s）、`convert 6/6`（31.7s）、`training 4/4`（334.8s）、`mixer 6/6`（19.7s）、`robustness 12/12`（70.9s）、`separate 5/5`（207.6s，首轮 3 FAIL 为旧测试断言 `allowed_top` 未含 `workspace/tools`，修正后通过，非产品回归）；回归链 745.8s；v0.2 未重跑的长场景（全曲 279.6s 分离、真实对唱 100s、10–30 分钟训练、rvc 独立 selftest）沿用 v0.1/上游证据（QA 报告 §7/§10）；覆盖：4 工具真实流程（分离台 ephemeral / 音色转换 convert_file / 训练 files 1 epoch+预览 / 混音 files 导出）+ 项目全流程（自动分离→试听/设当前/转换→混音导出）+ 三轮「导入模型」弹窗 + `submit("import_model")` 自动试听/UI 刷新/试听 + 设置清理临时项目 + 任务中心 + 退出无残留；artifact 校验（project mix WAV 44.1k/2ch、converted WAV 44.1k、tool mix WAV）通过；无 JS error。
 - 截图证据：`01-home`、`02-projects`、`03-new-project`、`04-project-separate`、`05-project-voice`、`06-project-mixer`（Logic 通道条：伴奏/人声/转换轨/Master + M/S/Pan/竖直推子/电平条 + transport + 导出区，默认互斥 2/3 发声）、`07-tool-separate`、`08-tool-voice`、`09-tool-train`、`10-tool-mixer`、`11-settings`、`12-setup-firstrun`（打包版无 Python）、`13-window-desktop`、`14-1280x800`、`15-task-center`、`16-tool-voice-result`（新文件/路径/在 Finder 显示/再转换一份）、`17-import-model-dialog`、`18-import-model-result`（模型库出现 qa_ui_imported「导入模型」、自动试听 12s、已设为当前、import_model 完成 toast）。
-- QA 全量回归（v02_backend/import_model/separate/convert/training/mixer/robustness）与 `docs/QA_REPORT.md` v0.2 见 QA 最终落盘；devmgr 独立真实 UI 全链路（`/tmp/mc-devmgr-flow/shots/`）与 infra 打包实测（DMG 挂载/zip 解压/无 Python 首启 13/13/真实 UI 7 路由/run_setup/退出无残留/静态 `test_packaging` 7/7）交叉印证。
+- QA 全量回归**全部 PASS**：`v02_backend 7/7`（164.9s）、`v02_import_model 4/4`（49.0s）、`convert 6/6`（31.7s）、`training 4/4`（334.8s）、`mixer 6/6`（19.7s）、`robustness 12/12`（70.9s）、`separate 5/5`（207.6s；首轮 3 FAIL 为旧测试断言 `allowed_top` 未含 `workspace/tools`，修正后通过，非产品回归）；回归链 745.8s；`docs/QA_REPORT.md` v0.2（**110,593B，21:39:35，0 占位符**）已定稿；v0.2 未重跑长场景（全曲 279.6s 分离/真实对唱 100s/10–30 分钟训练/rvc 独立 selftest）沿用 v0.1/上游证据（QA 报告 §7/§10）；devmgr 独立真实 UI 全链路（`/tmp/mc-devmgr-flow/shots/`）与 infra 打包实测（DMG 挂载/zip 解压/无 Python 首启 13/13/真实 UI 7 路由/run_setup/退出无残留/静态 `test_packaging` 7/7）交叉印证。
 
 **E. 首启引导（`--no-python` + 空 data/engines，21:14 轻量验证；不占 MPS）**
 
@@ -1134,7 +1134,7 @@
 
 **F. 未由 PM 独立复核（由 QA / devmgr / infra 覆盖）**
 
-- ~~新建项目→自动分离→三阶段完整流程 / 4 工具 / 训练 H3 / import_model UI / 清理 / 退出~~：因 QA 最终 flow 与全量回归需独占 MPS/UVR，PM 按协调**不再并行重任务**；上述由 **QA 最终 flow（4 工具真实流程 + 项目全流程 + import_model 自动试听/UI 刷新/试听 + 清理 + 任务中心 + 退出无残留）与全量回归（v02_backend/import_model/separate/convert/training/mixer/robustness）** 及 **devmgr 独立真实 UI 全链路** 覆盖；PM 保留：轻量流程（MP3/NCM 建项目→项目详情→删除）、首启 `--no-python`、import_model API 9 项、H1 前两段（自动分离+转换）、字体/缩放/1280×800 审计；最终结果以 `docs/QA_REPORT.md` 与 `docs/REVIEW.md` 为准。
+- ~~新建项目→自动分离→三阶段完整流程 / 4 工具 / 训练 H3 / import_model UI / 清理 / 退出~~：因 QA 最终 flow 与全量回归（**已全部 PASS**）需独占 MPS/UVR，PM 按协调**不再并行重任务**；上述由 **QA 最终 flow（4 工具真实流程 + 项目全流程 + import_model 自动试听/UI 刷新/试听 + 清理 + 任务中心 + 退出无残留）与全量回归（v02_backend/import_model/separate/convert/training/mixer/robustness）** 及 **devmgr 独立真实 UI 全链路** 覆盖；PM 保留：轻量流程（MP3/NCM 建项目→项目详情→删除）、首启 `--no-python`、import_model API 9 项、H1 前两段（自动分离+转换）、字体/缩放/1280×800 审计；最终结果以 `docs/QA_REPORT.md` 与 `docs/REVIEW.md` 为准。
 - 未由 PM 独立复核：H2（工具·分离台/音色转换/混音台 files/设置清理 UI，QA flow 覆盖）、H3（90s/10 轮训练 UI，QA flow 训练 1 epoch + 回归 training；PM 的 v0.1 训练 UI 证据见 §9.2）、单实例/退出清理/打包产物（QA/devmgr/infra 覆盖）。
 - 说明：原生文件选择对话框无法自动点选（QA/PM 以弹窗字段 + `import_model`/暂存路径 + 导入后 UI 刷新验证；真实点击由人工/桌面截图覆盖）。
 
@@ -1219,7 +1219,7 @@
 | v0.2-rc | 2026-12-27 | 补录 §9.1：PM 只读走查（12 页截图）、字体/缩放/1280×800 审计、PM-V2-01/02/03、QA-V2-01；按实际 UI 文案校准（引擎就绪/创建项目并开始分离/导入模型等）；对齐 QA 最终截图清单 01–18 | PM |
 | v0.2-rc2 | 2026-12-27 | 补录 §9.1 D 轻量真实流程（MP3/NCM 建项目→项目详情→删除、`.pd-cover-fmt` 11px 复核、`import_model` 9 项 API 实测、NCM 元数据命名）；修正 NCM 回填口径（歌名/元数据）；更新 QA-V2-01 状态 | PM |
 | v0.2-rc3 | 2026-12-27 | 补录 §9.1 D2（H1 前两段：自动分离 20.2s + test01 转换，真实 UI/文件/时序；混音前中止配合 QA 串行）、E 首启 `--no-python`；更新 E 未跑项（由 QA flow/回归 + devmgr 独立链路覆盖）；同步 rvc 最终口径（convert_file 命名/返回、train files、import_model 参考/命名/HEAVY）、cleanup 范围、PM-V2-04 关窗措辞、dmg/zip/app 与退出码；revision/验收/文档对齐 | PM |
-| v0.2 | 2026-12-27 | 终稿：QA_REPORT v0.2 PASS（UI 434/434、`test_packaging` 13/13、`v02_visual` 7/7；回归链以报告为准）；最终截图 01–18 定稿、旧图归档；最终 dist `BiTXgRsq` + dmg/zip hashes 入档；补 QA flow 434/434、H1 前两段、首启、import_model/字体/缩放证据；PM 证据路径与不入库说明；遗留 P2（PM-V2-01/02、incomplete 徽标、训练收尾/磁盘等）与未验证项随 QA/REVIEW 声明 | PM |
+| v0.2 | 2026-12-27 | 终稿：QA_REPORT v0.2（110,593B，0 占位符）**PASS**——UI 434/434、`test_packaging` 13/13、`v02_visual` 7/7、v0.1 回归全 PASS（separate 5/5、convert 6/6、training 4/4、mixer 6/6、robustness 12/12；回归链 745.8s）；最终截图 01–18 定稿、旧图归档；最终 dist `BiTXgRsq` + dmg/zip hashes 入档；补 QA flow 434/434、H1 前两段、首启、import_model/字体/缩放证据；PM 证据路径与不入库说明；遗留 P2 与未验证项随 QA/REVIEW 声明 | PM |
 
 ---
 

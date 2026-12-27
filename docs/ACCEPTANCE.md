@@ -582,12 +582,13 @@ npm run dist:win      # 产出 release/MusicCover Studio-0.2.0-x64-setup.exe + -
 | 多实例/跨进程 MPS 并发 | 环境风险 | 同时两个实例/进程训练/推理可能挂死；应用内单实例+串行 | 文档/UI 提示；QA/REVIEW 风险；不要并行 RVC |
 | 退出瞬间强杀/写入中截断 pth | 部分验证 | rvc 完整性校验；QA 可能未做写入瞬间 kill 注入；分离强杀可能留 `.tmp_sep` | 记录实际；清理/校验说明 |
 | 训练失败保留/incomplete 徽标 | 部分实现 | 后端暴露 incomplete；ModelLibrary 对「无可用保存点」模型显示「N 个无可用保存点」；**有保存点的 incomplete 模型未单独显示「未完成」徽标**（与 v0.1 PM-10 同类，P2） | K10 按实际记录（不强制）；PRODUCT 9.3 跟踪 |
-| `?from` 预选（项目→训练） | 已实现（未由 PM 单独走查） | 前端 ToolTrainPage 支持 `?from=<projectId>&stems=...` 预载项目人声（含临时项目）；PM 未单独走查该路径（正常上传路径已覆盖）；QA flow/回归以实际记录为准 | K9 按实际记录；文档不夸大 |
+| `?from` 预选（项目→训练） | 已实现（未由 PM 单独走查） | 前端 ToolTrainPage 支持 `?from=<projectId>&stems=...` 预载项目人声（含临时项目）；PM 未单独走查该路径（正常上传路径已覆盖）；QA flow 覆盖训练入口，回归 training 4/4 PASS | K9 按实际记录；文档不夸大 |
+| v0.2 未重跑的长场景 | 沿用 v0.1/上游证据 | 全曲 279.6s 分离（v0.1 实测 170.6s）、真实对唱 100s（v0.1 193.3s，chorus 召回有限）、10–30 分钟级长训练、rvc 独立 selftest（538.9s 自测通过）在 v0.2 未完整复跑 | `docs/QA_REPORT.md` §7/§10；PRODUCT §8.3；不夸大 |
 | 工具转换/导出输出清理范围 | 按实现 | `tools/convert`、`exports`、`uploads` 可能不随 `cleanup_tool_projects` 清理 | O2/O8/O14 记录；文档说明；设置清理入口 |
 | `pick_files` 外部路径 vs workspace 校验（V2-01） | 已解决（staging；原生对话框未自动化） | Electron `pick_files(kind)` 把选中文件复制到 `workspace/uploads/picked_<id>/` 后返回工作区内路径；`reveal` 仅允许 DATA_DIR/ENGINES_DIR 内；原生对话框无法被脚本点击（QA/PM 以弹窗字段+任务/暂存+导入后刷新验证） | A9/I2/J2/K1/L2；INSTALL/README 说明实际行为；§7 原生对话框行 |
 | Electron 无签名/Gatekeeper | 视打包 | 首次打开可能被拦 | README/QUICKSTART/INSTALL 说明；A15 |
 | RPC 大 payload 写完整性（V2-16） | 已修复/验证（以 REVIEW/QA 为准） | 曾发现 `os.write` 短写风险；lead 已改为循环写；devmgr 实测大 payload 8.95MB 完整、错误传播正常；QA/PM 的 audio/保存点试听正常（PM 工具音色转换/项目转换验证） | A13/P9/长音频试听；如再遇请求挂起/JSON 解析错，记录并复测 |
-| QA 最终 flow/回归结果 | 已通过（QA_REPORT §0 PASS；回归链以报告 §2/§7 为准） | `docs/QA_REPORT.md`（v0.2）§0 结论 **PASS**；UI 最终合并报告 **434/434 checks、0 error、18 张最终截图**（含 flow 170.92s：项目全流程+4 工具+导入模型自动试听/UI+清理+退出无残留；`test_packaging` 13/13、`v02_visual` 7/7）；回归链已过 `v02_backend 7/7`、`v02_import_model 4/4`、`convert 6/6`，`separate/training/mixer/robustness` 以报告最终落盘为准；项目全流程+4 工具+导入模型自动试听/UI/清理/任务中心/退出无残留；全量回归与 `docs/QA_REPORT.md` v0.2 待 QA 最终落盘（以报告为准） | `docs/screenshots/ui_electron_report.json`（21:26:42）、`docs/QA_REPORT.md`、`docs/REVIEW.md` |
+| QA 最终 flow/回归结果 | **已全部通过**（QA_REPORT v0.2 §0 PASS；0 占位符） | `docs/QA_REPORT.md`（110,593B，21:39:35）§0 结论 **PASS**；UI 最终合并报告 **434/434 checks、0 error、18 张最终截图**（flow 170.92s：项目全流程+4 工具+导入模型自动试听/UI+清理+退出无残留；`test_packaging` 13/13、`v02_visual` 7/7）；**回归全 PASS**：`v02_backend 7/7`（164.9s）、`v02_import_model 4/4`（49.0s）、`convert 6/6`（31.7s）、`training 4/4`（334.8s）、`mixer 6/6`（19.7s）、`robustness 12/12`（70.9s）、`separate 5/5`（207.6s；首轮 3 FAIL 为旧测试断言 `allowed_top` 未含 `workspace/tools`，修正后通过，非产品回归）；回归链 745.8s；项目全流程+4 工具+导入模型自动试听/UI/清理/任务中心/退出无残留；全量回归全部 PASS；`docs/QA_REPORT.md` v0.2 已定稿（110,593B，0 占位符） | `docs/screenshots/ui_electron_report.json`（21:26:42）、`docs/QA_REPORT.md`、`docs/REVIEW.md` |
 | PM 重任务独立复核范围 | 见说明 | 因 QA 最终 flow/全量回归独占 MPS/UVR，PM 未并行跑 H2（工具分离台/音色转换/混音 files/设置清理）与 H3（训练 90s/10 轮）；PM 以轻量流程（MP3/NCM 建项目→项目详情→删除）、首启 `--no-python`、import_model API 9 项、H1 前两段（自动分离 20.2s + test01 转换）、字体/缩放审计作为独立交叉证据；完整流程/工具/训练/导入 UI/清理/退出由 QA 最终 flow + 回归、devmgr 独立真实 UI 全链路、infra 打包覆盖 | 以 `docs/QA_REPORT.md`（v0.2）与 `docs/REVIEW.md`（V2-S*/V2-30）为准；PM 证据在 `docs/PRODUCT.md` §9.1 与 `/tmp/pm-v02-evidence/` |
 | 视觉改版（Logic 风格）/字体清晰度/截图重拍 | 已完成 | 用户反馈要求从「玻璃/渐变」改为 Apple Logic Pro 风格（中性深灰/单一蓝/扁平面板/通道条混音台/新图标）；**QA 发现项目详情封面 MP3 徽标 `.pd-cover-fmt` 8.5px（<11px）→ frontend 已修；PM 轻量流程实测真实项目页 `.pd-cover-fmt` = 11px（21:10）复核通过；QA 已按最终 dist 重拍 01–18（含 15/16/18、12 打包版首启）并定稿；旧 v0.1/多彩图已删除并归档 `/tmp/music-cover-qa/archive-v01/`；`docs/QA_REPORT.md` v0.2 已落盘（§0 PASS、§11.1 截图索引）**；PM 字体审计（1280×800 9 页面）：minFont=11px、无 <11px、无横向溢出、font-smoothing=auto、text-rendering=auto、无 transform/zoom/filter；PM 缩放审计：`triggerZoom(in/out/reset)` 后 zoomFactor 恒 1、blockedCount 1/2/3、visualScale 1；PM CSS 审计：无 backdrop-filter/无 font-smoothing/无 text-rendering、无 <11px 字号；仅滑块填充用 linear-gradient、eq 动画 scaleY(.45)（功能性，非主背景/文字）。 | N12/N17–N20、A3、R9 逐项验收；重拍后复核 `.pd-cover-fmt` 字号 ≥11px；旧多彩/含小字缺陷截图不得作为最终交付图 |
 | 原生文件选择器（pick_files 对话框） | 自动化不可点选 | 系统原生对话框无法由脚本点击；QA/PM 以弹窗字段/禁用态 + `import_model`/暂存路径 + 导入后 UI 刷新验证；真实点击由人工/桌面截图覆盖 | S3、E2、I2、J2、K1、L2 说明；不做“自动化点过原生对话框”的夸大 |
@@ -612,7 +613,7 @@ npm run dist:win      # 产出 release/MusicCover Studio-0.2.0-x64-setup.exe + -
 | 缺陷统计 | Blocker __ / Major __ / Minor __；未关闭： |
 | v0.1 回归（Q 节） | 通过 __ / 共 __ |
 | 未验证项（§7） | |
-| **最终结论** | ☑ 通过（QA_REPORT v0.2 §0：**PASS**；macOS arm64 本机；Windows 实机/空机器完整联网安装等未验证项见 §7 与 QA_REPORT §10；P2 遗留见 PRODUCT §9.1/§9.3） |
+| **最终结论** | ☑ 通过（QA_REPORT v0.2 §0：**PASS**，110,593B/0 占位符；UI 434/434、v0.1 回归全 PASS、`test_packaging` 13/13；macOS arm64 本机；Windows 实机/空机器完整联网安装等未验证项见 §7 与 QA_REPORT §10；P2 遗留见 PRODUCT §9.1/§9.3） |
 | 验收人 / 日期 | |
 | lead 确认 / 日期 | |
 
