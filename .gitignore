@@ -1,0 +1,109 @@
+# ============================================================================
+# MusicCover Studio · 仓库卫生规则
+# 原则：只提交源码、依赖声明、脚本、文档与前端构建产物 web/dist；
+#       本机环境（engines/venv）、用户数据（workspace/）、模型与音频素材一律不提交。
+# 注意：web/dist 是前端构建产物，按 docs/CONTRACT.md 必须提交，下面不要忽略它。
+# ============================================================================
+
+# ---- 用户数据 / 运行时产物（仅仓库根下，避免误伤源码目录） ----
+/workspace/
+/data/
+/logs/
+/out/
+/exports/
+/uploads/
+/datasets/
+/cache/
+/.cache/
+
+# ---- 本机安装的引擎与虚拟环境（由 scripts/setup_* 创建，禁止提交） ----
+/engines/
+/envs/
+/pythons/
+/.venv/
+/venv/
+/env/
+node_modules/
+
+# ---- Python 缓存 / 测试与构建缓存 ----
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+/build/
+
+# ---- 模型 / 权重 / 索引 / 中间产物（应用内下载或训练生成，体积大） ----
+*.pth
+*.pt
+*.onnx
+*.bin
+*.safetensors
+*.ckpt
+*.index
+*.npy
+*.npz
+*.pkl
+*.pickle
+*.faiss
+*.part
+*.download
+*.tar.bz2
+*.tar.gz
+*.tgz
+*.zip
+*.7z
+
+# ---- 音频 / 媒体素材（用户歌曲、切片、预览；训练与测试产物一律不入库） ----
+*.wav
+*.mp3
+*.flac
+*.m4a
+*.aac
+*.ogg
+*.opus
+*.wma
+*.ncm
+*.mp4
+*.mkv
+*.mov
+*.webm
+
+# ---- 密钥 / 本机配置 ----
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+secrets.json
+cookies.txt
+.netrc
+
+# ---- 系统 / 编辑器杂项 ----
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+*.log
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ---- 本地临时目录（测试/手工实验，不要提交） ----
+/tmp/
+/tests/tmp/
+/tests/.tmp/

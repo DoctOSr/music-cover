@@ -1,0 +1,275 @@
+"""pywebview JS bridge: the only Python<->H5 interface (no HTTP server)."""
+from __future__ import annotations
+
+import base64
+import importlib
+import os
+import re
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+
+from . import config, downloads, store
+from .jobs import JobManager
+
+TASK_MODULES = ("separation", "mixer", "rvc", "training", "downloads")
+
+_safe_name = re.compile(r"[^\w\u4e00-\u9fff .\-()（）\[\]@,+]+")
+
+
+def _jsonable(obj):
+    """Best-effort conversion to JSON-serializable structures."""
+    if isinstance(obj, Path):
+        return str(obj)
+    if isinstance(obj, dict):
+        return {str(k): _jsonable(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_jsonable(v) for v in obj]
+    if isinstance(obj, (str, int, float, bool)) or obj is None:
+        return obj
+    return str(obj)
+
+
+class Api:
+    def __init__(self):
+        self._window = None
+        self._submit_lock = threading.Lock()
+        self._task_errors: dict[str, str] = {}
+        self._runners: dict = {}
+        self._load_tasks()
+        self._manager = JobManager(self._runners)
+
+    # ------------------------------------------------------------------ setup
+    def _load_tasks(self):
+        for name in TASK_MODULES:
+            try:
+                mod = importlib.import_module(f"{__package__}.{name}")
+                tasks = getattr(mod, "TASKS", {}) or {}
+                self._runners.update(tasks)
+            except Exception as exc:  # noqa: BLE001
+                self._task_errors[name] = f"{type(exc).__name__}: {exc}"
+
+    # ------------------------------------------------------------------ state
+    def get_state(self) -> dict:
+        config.ensure_workspace()
+        settings = config.resolved_settings()
+        try:
+            engines = downloads.engine_status()
+        except Exception as exc:  # noqa: BLE001
+            engines = {"error": str(exc)}
+        try:
+            deps = downloads.missing_deps()
+        except Exception as exc:  # noqa: BLE001
+            deps = []
+            self._task_errors["downloads"] = str(exc)
+        models = []
+        try:
+            rvc = importlib.import_module(f"{__package__}.rvc")
+            models = rvc.list_models()
+        except Exception as exc:  # noqa: BLE001
+            self._task_errors["rvc"] = f"{type(exc).__name__}: {exc}"
+        projects = store.list_projects()
+        active_id = store.get_app_state().get("active_project_id")
+        if active_id and not any(p.get("id") == active_id for p in projects):
+            active_id = None
+        return _jsonable(
+            {
+                "version": config.app_version(),
+                "platform": config.platform_name(),
+                "workspace": str(config.WORKSPACE),
+                "engines": engines,
+                "deps": deps,
+                "models": models,
+                "projects": projects,
+                "active_project_id": active_id,
+                "settings": settings,
+                "recent_jobs": self._manager.list(12),
+                "task_errors": self._task_errors,
+                "tasks": sorted(self._runners.keys()),
+            }
+        )
+
+    def ping(self) -> dict:
+        return {"ok": True, "version": config.app_version()}
+
+    # ------------------------------------------------------------------ jobs
+    @staticmethod
+    def _touched_projects(params: dict) -> list[str]:
+        pids: list[str] = []
+        pid = params.get("project_id")
+        if isinstance(pid, str) and pid:
+            pids.append(pid)
+        for src in params.get("sources", []) or []:
+            if isinstance(src, dict) and isinstance(src.get("project_id"), str):
+                pids.append(src["project_id"])
+        return list(dict.fromkeys(pids))
+
+    def submit(self, task: str, params: dict | None = None) -> dict:
+        params = params or {}
+        # One heavy job per project at a time: prevents stems/ being rewritten while
+        # convert/export/train read from it.  All UI entries funnel through here.
+        with self._submit_lock:
+            for pid in self._touched_projects(params):
+                active = self._manager.active_for_project(pid)
+                if active:
+                    raise RuntimeError("该项目有任务正在运行，请等待完成后再试")
+            try:
+                job_id = self._manager.submit(task, params)
+            except Exception as exc:  # noqa: BLE001
+                raise RuntimeError(str(exc))
+        return {"id": job_id}
+
+    def job(self, job_id: str) -> dict | None:
+        return _jsonable(self._manager.get(job_id))
+
+    def jobs(self, limit: int = 20) -> list:
+        return _jsonable(self._manager.list(int(limit or 20)))
+
+    # ------------------------------------------------------------------ files
+    def pick_files(self) -> list[str]:
+        if self._window is None:
+            return []
+        try:
+            import webview
+
+            result = self._window.create_file_dialog(
+                webview.FileDialog.OPEN,
+                allow_multiple=True,
+                file_types=(
+                    "音频 / 视频 / NCM (*.mp3;*.wav;*.flac;*.m4a;*.aac;*.ogg;*.opus;*.wma;*.mp4;*.mkv;*.ncm)",
+                    "所有文件 (*.*)",
+                ),
+            )
+            return [str(p) for p in (result or [])]
+        except Exception as exc:  # noqa: BLE001
+            self._task_errors["pick_files"] = str(exc)
+            return []
+
+    def save_upload(self, filename: str, b64: str) -> dict:
+        config.ensure_workspace()
+        raw = str(filename or "upload.bin").replace("\\", "/")
+        name = _safe_name.sub("_", Path(raw).name).strip().strip(".") or "upload.bin"
+        try:
+            data = base64.b64decode(str(b64 or "").split(",", 1)[-1])
+        except Exception:
+            raise RuntimeError("上传失败：文件内容不是合法的 base64 数据")
+        if not data:
+            raise RuntimeError("上传失败：文件为空")
+        # unique subdir keeps the original filename (so the project name is clean)
+        sub = config.UPLOADS_DIR / store.new_id("u")
+        sub.mkdir(parents=True, exist_ok=True)
+        dest = sub / name
+        dest.write_bytes(data)
+        return {"path": str(dest)}
+
+    # ------------------------------------------------------------------ audio
+    def _media(self):
+        return importlib.import_module(f"{__package__}.media")
+
+    def audio(self, project_id: str, stem_id: str) -> dict | None:
+        project = store.get_project(project_id)
+        if not project:
+            raise RuntimeError("项目不存在")
+        stem = store.get_stem(project, stem_id)
+        if not stem:
+            raise RuntimeError("音轨不存在")
+        path = store.stem_path(project, stem)
+        if not path.is_file():
+            raise RuntimeError("音频文件已丢失，请重新分离")
+        return _jsonable(self._media().get_audio_payload(path))
+
+    def checkpoint_audio(self, model_id: str, checkpoint_id: str) -> dict | None:
+        try:
+            rvc = importlib.import_module(f"{__package__}.rvc")
+            model = rvc.get_model(model_id)
+        except Exception as exc:  # noqa: BLE001
+            raise RuntimeError(f"模型不可用: {exc}")
+        if not model:
+            raise RuntimeError("模型不存在")
+        for ck in model.get("checkpoints", []):
+            if ck.get("id") == checkpoint_id:
+                if not ck.get("preview_rel"):
+                    return None
+                path = Path(model["dir"]) / ck["preview_rel"]
+                if not path.is_file():
+                    return None
+                return _jsonable(self._media().get_audio_payload(path))
+        raise RuntimeError("保存点不存在")
+
+    # ------------------------------------------------------------------ project ops
+    def set_active_project(self, project_id: str | None) -> bool:
+        store.set_active_project(project_id)
+        return True
+
+    def delete_project(self, project_id: str) -> bool:
+        active = self._manager.active_for_project(project_id)
+        if active:
+            raise RuntimeError("该项目有任务正在运行，请等待任务完成后再删除")
+        return store.delete_project(project_id)
+
+    def delete_stem(self, project_id: str, stem_id: str) -> bool:
+        active = self._manager.active_for_project(project_id)
+        if active:
+            raise RuntimeError("该项目有任务正在运行，请等待任务完成后再删除音轨")
+        project = store.get_project(project_id)
+        if not project:
+            return False
+        # remove converted tracks derived from this stem too
+        derived = [s["id"] for s in project.get("stems", []) if s.get("source_stem_id") == stem_id]
+        for sid in [stem_id] + derived:
+            store.remove_stem(project, sid, delete_file=True)
+        store.save_project(project)
+        return True
+
+    def delete_model(self, model_id: str) -> bool:
+        active = self._manager.active_for_model(model_id)
+        if active:
+            raise RuntimeError("该模型有任务正在运行，请等待任务完成后再删除")
+        try:
+            rvc = importlib.import_module(f"{__package__}.rvc")
+            return bool(rvc.delete_model(model_id))
+        except Exception as exc:  # noqa: BLE001
+            raise RuntimeError(f"删除模型失败: {exc}")
+
+    def set_active_checkpoint(self, model_id: str, checkpoint_id: str) -> bool:
+        try:
+            rvc = importlib.import_module(f"{__package__}.rvc")
+            return bool(rvc.set_active_checkpoint(model_id, checkpoint_id))
+        except Exception as exc:  # noqa: BLE001
+            raise RuntimeError(f"设置保存点失败: {exc}")
+
+    # ------------------------------------------------------------------ misc
+    def reveal(self, path: str) -> bool:
+        p = Path(str(path)).expanduser()
+        target = p if p.exists() else p.parent
+        try:
+            if sys.platform == "darwin":
+                subprocess.Popen(["open", "-R", str(target)])
+            elif sys.platform.startswith("win"):
+                subprocess.Popen(["explorer", "/select,", str(target)])
+            else:
+                subprocess.Popen(["xdg-open", str(target.parent if target.is_file() else target)])
+            return True
+        except Exception:
+            return False
+
+    def open_workspace(self) -> bool:
+        config.ensure_workspace()
+        try:
+            if sys.platform == "darwin":
+                subprocess.Popen(["open", str(config.WORKSPACE)])
+            elif sys.platform.startswith("win"):
+                os.startfile(str(config.WORKSPACE))  # type: ignore[attr-defined]
+            else:
+                subprocess.Popen(["xdg-open", str(config.WORKSPACE)])
+            return True
+        except Exception:
+            return False
+
+    def save_settings(self, patch: dict) -> dict:
+        config.save_settings(patch or {})
+        config.invalidate_settings_cache()
+        downloads.invalidate_cache()
+        return _jsonable(config.resolved_settings())

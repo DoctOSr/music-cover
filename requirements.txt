@@ -1,0 +1,23 @@
+# MusicCover Studio · 主程序 / bridge 运行环境（engines/app-venv）
+# 安装：bash scripts/setup_macos.sh  ｜  powershell -ExecutionPolicy Bypass -File scripts\setup_windows.ps1
+# 手动：uv venv engines/app-venv --python 3.12 && uv pip install --python engines/app-venv/bin/python -r requirements.txt
+#
+# 范围：桌面窗口（pywebview）+ 主进程直接 import 的库。UVR / Applio 的依赖各自隔离，
+#       分别见 requirements-uvr.txt 与 Applio 仓库的 requirements-engine.txt。
+#
+# 说明（版本范围按 2026-12 实测：pywebview 6.2.1 / ncmdump 0.1.1 / sherpa-onnx 2.0.4 /
+#       numpy 2.5.5 / soundfile 0.14.0 / requests 2.34.2）：
+# - pywebview 的 Python 导入名是 `webview`（不是 `pywebview`）；macOS 会连带安装 pyobjc，
+#   Windows 会安装 pythonnet，运行 Windows 版还需要系统具备 WebView2 Runtime（Win10/11 一般已自带）。
+# - ncmdump 只有源码包（sdist），安装时需要联网获取构建依赖；运行依赖 pycryptodome + mutagen。
+# - sherpa-onnx 是平台 wheel：macOS arm64/x86_64、Windows x64 均有 cp312 wheel（多人声 diarization 用）。
+# - numpy 2.x 供 STFT 峰值/混音/说话人切片使用；请勿把本文件装进 Applio 的 .venv（Applio 锁定 numpy==2.4.6）。
+# - 不安装 ffmpeg：由系统提供（macOS: brew install ffmpeg；Windows: winget install Gyan.FFmpeg），
+#   安装脚本会检测并写入 workspace/settings.json。
+# - 不安装 imageio-ffmpeg：后端统一调用系统 ffmpeg 可执行文件。
+pywebview>=5.4,<7
+ncmdump>=0.1.1,<0.2
+sherpa-onnx>=1.12,<3
+numpy>=2.0,<3
+soundfile>=0.12,<1
+requests>=2.31,<3

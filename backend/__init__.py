@@ -1,0 +1,1 @@
+"""MusicCover Studio backend."""

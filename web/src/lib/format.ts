@@ -1,0 +1,235 @@
+import type { Project, Stem, StemKind } from './types'
+
+export const KIND_META: Record<
+  StemKind,
+  { label: string; short: string; color: string; color2: string; desc: string }
+> = {
+  instrumental: {
+    label: '伴奏',
+    short: '伴奏',
+    color: '#60a5fa',
+    color2: '#93c5fd',
+    desc: 'UVR 分离出的纯伴奏',
+  },
+  vocals: {
+    label: '人声',
+    short: '人声',
+    color: '#34d399',
+    color2: '#6ee7b7',
+    desc: '干净人声（可按选项去混响/降噪）',
+  },
+  speaker: {
+    label: '说话人',
+    short: '说话人',
+    color: '#fbbf24',
+    color2: '#fde68a',
+    desc: '多人声拆分后的单个歌手音轨（非本人片段静音）',
+  },
+  chorus: {
+    label: '合唱/重叠',
+    short: '合唱',
+    color: '#e879f9',
+    color2: '#f0abfc',
+    desc: '多人同时发声的重叠片段',
+  },
+  converted: {
+    label: '转换轨',
+    short: '转换',
+    color: '#22d3ee',
+    color2: '#67e8f9',
+    desc: 'RVC 音色转换后的人声',
+  },
+}
+
+export function kindMeta(kind: string) {
+  return KIND_META[kind as StemKind] ?? KIND_META.vocals
+}
+
+export function clamp(v: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, v))
+}
+
+/** `m:ss` or `h:mm:ss`; `--:--` when missing. */
+export function formatDuration(seconds: number | null | undefined): string {
+  if (seconds == null || !Number.isFinite(seconds) || seconds < 0) return '--:--'
+  const total = Math.round(seconds)
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const s = total % 60
+  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+  return `${m}:${String(s).padStart(2, '0')}`
+}
+
+/** `m:ss.d` (tenths) for the mixer transport; `--:--` when missing. */
+export function formatTime(seconds: number | null | undefined, tenths = false): string {
+  if (seconds == null || !Number.isFinite(seconds) || seconds < 0) return '--:--'
+  const total = tenths ? Math.floor(seconds * 10) / 10 : Math.floor(seconds)
+  const h = Math.floor(total / 3600)
+  const m = Math.floor((total % 3600) / 60)
+  const s = total % 60
+  const secStr = tenths ? s.toFixed(1).padStart(4, '0') : String(Math.floor(s)).padStart(2, '0')
+  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${secStr}`
+  return `${m}:${secStr}`
+}
+
+export function formatBytes(bytes: number | null | undefined): string {
+  if (bytes == null || !Number.isFinite(bytes) || bytes < 0) return '—'
+  if (bytes < 1024) return `${bytes} B`
+  const kb = bytes / 1024
+  if (kb < 1024) return `${kb.toFixed(0)} KB`
+  const mb = kb / 1024
+  if (mb < 1024) return `${mb.toFixed(1)} MB`
+  return `${(mb / 1024).toFixed(2)} GB`
+}
+
+export function formatMB(mb: number | null | undefined): string {
+  if (mb == null || !Number.isFinite(mb) || mb <= 0) return '—'
+  if (mb < 1) return '<1 MB'
+  if (mb >= 1024) return `${(mb / 1024).toFixed(1)} GB`
+  return `${Math.round(mb)} MB`
+}
+
+export function formatDb(db: number): string {
+  if (!Number.isFinite(db)) return '0.0 dB'
+  if (db <= -59.9) return '-∞ dB'
+  return `${db > 0 ? '+' : ''}${db.toFixed(1)} dB`
+}
+
+export function formatPan(pan: number): string {
+  if (!Number.isFinite(pan) || Math.abs(pan) < 0.02) return '居中'
+  const pct = Math.round(Math.abs(pan) * 100)
+  return pan < 0 ? `左 ${pct}%` : `右 ${pct}%`
+}
+
+export function dbToGain(db: number): number {
+  if (!Number.isFinite(db)) return 1
+  if (db <= -60) return 0
+  return Math.pow(10, db / 20)
+}
+
+export function formatPercent(p: number | null | undefined): string {
+  if (p == null || !Number.isFinite(p)) return '0%'
+  return `${Math.round(clamp(p, 0, 100))}%`
+}
+
+export function formatTimeAgo(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  const t = Date.parse(iso)
+  if (!Number.isFinite(t)) return '—'
+  const diff = Date.now() - t
+  if (diff < 0) return '刚刚'
+  const sec = Math.floor(diff / 1000)
+  if (sec < 60) return '刚刚'
+  const min = Math.floor(sec / 60)
+  if (min < 60) return `${min} 分钟前`
+  const hour = Math.floor(min / 60)
+  if (hour < 24) return `${hour} 小时前`
+  const day = Math.floor(hour / 24)
+  if (day < 30) return `${day} 天前`
+  const d = new Date(t)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+export function formatDateTime(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  const t = Date.parse(iso)
+  if (!Number.isFinite(t)) return '—'
+  const d = new Date(t)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+export function extensionOf(name: string): string {
+  const m = /\.([A-Za-z0-9]+)$/.exec(name || '')
+  return m ? m[1].toLowerCase() : ''
+}
+
+export const IMPORT_EXTENSIONS = [
+  'ncm',
+  'mp3',
+  'wav',
+  'flac',
+  'm4a',
+  'aac',
+  'ogg',
+  'opus',
+  'wma',
+  'aiff',
+  'aif',
+  'ape',
+  'mp4',
+  'mkv',
+]
+
+export function isSupportedAudioFile(name: string): boolean {
+  return IMPORT_EXTENSIONS.includes(extensionOf(name))
+}
+
+/** Human summary of a project's stems, e.g. 「伴奏 + 人声 + 2 条转换轨」. */
+export function projectSummary(project: Project): string {
+  const stems = project.stems || []
+  if (!stems.length) return project.state === 'separated' ? '暂无音频片段' : '尚未分离'
+  const inst = stems.filter((s) => s.kind === 'instrumental').length
+  const vocals = stems.filter((s) => s.kind === 'vocals').length
+  const speakers = stems.filter((s) => s.kind === 'speaker').length
+  const chorus = stems.filter((s) => s.kind === 'chorus').length
+  const converted = stems.filter((s) => s.kind === 'converted').length
+  const parts: string[] = []
+  if (inst) parts.push('伴奏')
+  if (vocals) parts.push('人声')
+  if (speakers) parts.push(`${speakers} 条说话人轨`)
+  if (chorus) parts.push('合唱/重叠')
+  if (converted) parts.push(`${converted} 条转换轨`)
+  return parts.join(' + ') || `${stems.length} 条音轨`
+}
+
+export function sourceFormatLabel(project: Project): string {
+  const fmt = project.source?.format || extensionOf(project.source?.filename || '')
+  return fmt ? fmt.toUpperCase() : 'AUDIO'
+}
+
+export function stemCountByKind(stems: Stem[], kind: StemKind): number {
+  return stems.filter((s) => s.kind === kind).length
+}
+
+export function sortStems(stems: Stem[]): Stem[] {
+  const order: Record<string, number> = {
+    instrumental: 0,
+    vocals: 1,
+    speaker: 2,
+    chorus: 3,
+    converted: 4,
+  }
+  return [...stems].sort((a, b) => {
+    const d = (order[a.kind] ?? 9) - (order[b.kind] ?? 9)
+    if (d !== 0) return d
+    return (a.created_at || '').localeCompare(b.created_at || '')
+  })
+}
+
+export function isMacPlatform(platform?: string): boolean {
+  return (platform || '').toLowerCase().startsWith('darwin') || (platform || '').toLowerCase().includes('mac')
+}
+
+export function platformLabel(platform?: string): string {
+  const p = (platform || '').toLowerCase()
+  if (p.startsWith('darwin')) return 'macOS'
+  if (p.startsWith('win')) return 'Windows'
+  if (p.startsWith('linux')) return 'Linux'
+  return platform || '未知平台'
+}
+
+/** Pick a stable gradient for a project card based on name hash. */
+export function projectGradient(name: string): string {
+  const palettes = [
+    ['#7c6cff', '#22d3ee'],
+    ['#f472b6', '#a855f7'],
+    ['#34d399', '#22d3ee'],
+    ['#fbbf24', '#fb7185'],
+    ['#60a5fa', '#a855f7'],
+    ['#22d3ee', '#818cf8'],
+  ]
+  let h = 0
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0
+  const p = palettes[h % palettes.length]
+  return `linear-gradient(135deg, ${p[0]}, ${p[1]})`
+}

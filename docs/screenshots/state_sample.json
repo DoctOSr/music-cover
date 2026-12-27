@@ -1,0 +1,160 @@
+{
+  "version": "0.1.0",
+  "platform": "darwin",
+  "workspace": "/private/tmp/music-cover-qa/robustness/workspace",
+  "engines": {
+    "uvr": {
+      "ok": true,
+      "python": "/Users/music/tool/envs/uvr/bin/python",
+      "message": "",
+      "models": {
+        "hq3": true,
+        "kim": true,
+        "karaoke": true,
+        "dereverb": true,
+        "denoise": true
+      },
+      "aux": true
+    },
+    "rvc": {
+      "ok": true,
+      "dir": "/Users/music/tool/rvc/Applio",
+      "python": "/Users/music/tool/rvc/Applio/.venv/bin/python",
+      "message": "",
+      "pretraineds": {
+        "contentvec": true,
+        "rmvpe": true,
+        "fcpe": true,
+        "swift": true,
+        "f0G40k": true,
+        "f0D40k": true
+      }
+    },
+    "diarization": {
+      "ok": true,
+      "message": ""
+    }
+  },
+  "deps": [],
+  "tasks": [
+    "convert",
+    "download_deps",
+    "export_mix",
+    "import",
+    "preview_checkpoints",
+    "separate",
+    "train"
+  ],
+  "task_errors": {},
+  "counts": {
+    "projects": 6,
+    "models": 1,
+    "recent_jobs": 12
+  },
+  "project_sample": {
+    "id": "p_d67cb79d",
+    "name": "xianye_12s",
+    "created_at": "2026-12-27T19:46:29+08:00",
+    "updated_at": "2026-12-27T19:47:07+08:00",
+    "state": "separated",
+    "source": {
+      "filename": "xianye_12s.mp3",
+      "rel": "original/xianye_12s.mp3",
+      "duration": 12.0,
+      "sample_rate": 44100,
+      "channels": 2,
+      "format": "mp3",
+      "size": 289775
+    },
+    "options": {
+      "vocal_model": "hq3",
+      "dereverb": false,
+      "denoise": false,
+      "multi_singer": false
+    },
+    "stems": [
+      {
+        "id": "s_ff541dde",
+        "kind": "instrumental",
+        "label": "伴奏",
+        "rel": "stems/instrumental.wav",
+        "duration": 12.0,
+        "sample_rate": 44100,
+        "channels": 2,
+        "source_stem_id": null,
+        "model_id": null,
+        "checkpoint_id": null,
+        "model_label": null,
+        "created_at": "2026-12-27T19:47:07+08:00"
+      },
+      {
+        "id": "s_b0e0c86b",
+        "kind": "vocals",
+        "label": "人声",
+        "rel": "stems/vocals.wav",
+        "duration": 12.0,
+        "sample_rate": 44100,
+        "channels": 2,
+        "source_stem_id": null,
+        "model_id": null,
+        "checkpoint_id": null,
+        "model_label": null,
+        "created_at": "2026-12-27T19:47:07+08:00"
+      }
+    ]
+  },
+  "model_sample": {
+    "id": "test01",
+    "dir": "/private/tmp/music-cover-qa/robustness/workspace/models/rvc/test01",
+    "name": "test01",
+    "source": "imported",
+    "checkpoints": [
+      {
+        "id": "c_10c310a7",
+        "label": "第 1 轮 · step 6",
+        "epoch": 1,
+        "step": 6,
+        "filename": "test01_1e_6s.pth",
+        "rel": "test01_1e_6s.pth",
+        "preview_rel": null,
+        "preview_duration": null
+      },
+      {
+        "id": "c_c2fb26a8",
+        "label": "第 2 轮 · step 12",
+        "epoch": 2,
+        "step": 12,
+        "filename": "test01_2e_12s.pth",
+        "rel": "test01_2e_12s.pth",
+        "preview_rel": null,
+        "preview_duration": null
+      }
+    ],
+    "active_checkpoint_id": "c_c2fb26a8",
+    "index_rel": "test01.index",
+    "created_at": "2026-12-27T19:42:25+08:00",
+    "params": {
+      "sample_rate": 40000,
+      "f0_method": "rmvpe",
+      "dataset_seconds": 35.7
+    }
+  },
+  "job_sample": {
+    "id": "j_304fd9e8",
+    "task": "import",
+    "status": "done",
+    "progress": 100.0,
+    "stage": "导入音频",
+    "message": "完成，导入 1 个项目",
+    "created_at": "2026-12-27T19:47:07+08:00",
+    "updated_at": "2026-12-27T19:47:07+08:00"
+  },
+  "settings": {
+    "uvr_python": "/Users/music/tool/envs/uvr/bin/python",
+    "rvc_dir": "/Users/music/tool/rvc/Applio",
+    "rvc_python": "/Users/music/tool/rvc/Applio/.venv/bin/python",
+    "uvr_models_dir": "/Users/music/tool/models/uvr",
+    "rvc_models_dir": "/private/tmp/music-cover-qa/robustness/workspace/models/rvc",
+    "ffmpeg": "/opt/homebrew/bin/ffmpeg"
+  }
+}

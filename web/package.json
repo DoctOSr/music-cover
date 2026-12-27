@@ -1,0 +1,27 @@
+{
+  "name": "music-cover-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "MusicCover Studio H5 frontend (Vue 3 + Vite + TypeScript)",
+  "scripts": {
+    "dev": "VITE_MOCK=1 vite --open /dev.html",
+    "dev:mock": "VITE_MOCK=1 vite --open /dev.html",
+    "dev:real": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "build:mock": "vue-tsc --noEmit && VITE_MOCK=1 vite build --mode mock",
+    "preview": "vite preview --outDir dist",
+    "preview:mock": "vite preview --outDir dist-mock --open /dev.html",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "vue": "3.5.13"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.3",
+    "@vitejs/plugin-vue": "5.2.3",
+    "typescript": "5.8.3",
+    "vite": "6.3.5",
+    "vue-tsc": "2.2.8"
+  }
+}
