@@ -453,6 +453,35 @@ const sourceSummary = computed(() => {
   }
   return sourceName.value || '未选择'
 })
+
+/* v0.2.2b: second summary row — params + result count + output location + de-electric hint. */
+const pitchSummary = computed(() => {
+  const p = Number(params.pitch) || 0
+  return p > 0 ? `+${p} 半音` : `${p} 半音`
+})
+const pitchShort = computed(() => {
+  const p = Number(params.pitch) || 0
+  return p > 0 ? `+${p}` : String(p)
+})
+const indexSummary = computed(() => Number(params.index_rate).toFixed(2))
+const protectSummary = computed(() => Number(params.protect).toFixed(2))
+const resultCountLabel = computed(() => (isProject.value ? `${converted.value.length} 条` : `${results.value.length} 个`))
+const outputSummary = computed(() => (isProject.value ? '当前项目' : 'tools/convert/'))
+const deHint = computed(() => {
+  if (!deElectric.value) return 'A/B 关闭（不修复）'
+  const dr = deResult.value
+  if (dr) {
+    if (dr.error) return '失败已回退（保留原转换）'
+    if (!dr.enabled) return 'A/B 关闭（不修复）'
+    if (dr.segments > 0) return `已修复 ${dr.segments} 段 S/SH`
+    return '未检出长 S/SH 片段'
+  }
+  return '只修长 S/SH 高频（模型/素材第一）'
+})
+const deHintTitle = computed(() => {
+  const base = '去电音修复（S/SH 电音，实验性）：只修复长 S/SH 擦音的高频电音；模型与训练素材质量仍是第一因素（docs/DE_ELECTRIC.md）'
+  return deResult.value && deResult.value.error ? `${base}；本次修复失败：${deResult.value.error}` : base
+})
 watch(activeTab, () => {
   scrollMainToTop()
 })
@@ -1347,12 +1376,16 @@ onMounted(() => {
         @primary="onSubmit"
       >
         <template #summary>
-          <span class="ab-chip" title="当前源人声"><b>源</b> {{ sourceSummary }}</span>
-          <span class="ab-chip" title="目标音色"><b>音色</b> {{ selectedModel?.name || '未选择' }}</span>
-          <span class="ab-chip" title="保存点"><b>保存点</b> {{ selectedCheckpoint?.label || '—' }}</span>
-          <span class="ab-chip" :class="deElectric ? 'ok' : 'off'" title="去电音修复（S/SH 电音，实验性）"><b>去电音</b> {{ deElectric ? '开' : '关' }}</span>
-          <span v-if="presetActive" class="ab-chip"><b>预设</b> 自然（少电音）</span>
-          <span v-if="blockReason" class="ab-chip warn" :title="blockReason"><b>提示</b> {{ blockReason }}</span>
+          <span class="ab-chip ab-shrink" title="当前源人声"><b>源</b> <span class="ab-ell">{{ sourceSummary }}</span></span>
+          <span class="ab-chip ab-shrink" title="目标音色"><b>音色</b> <span class="ab-ell">{{ selectedModel?.name || '未选择' }}</span></span>
+          <span class="ab-chip ab-shrink" title="保存点"><b>保存点</b> <span class="ab-ell">{{ selectedCheckpoint?.label || '—' }}</span></span>
+          <span class="ab-chip ab-fixed" :class="deElectric ? 'ok' : 'off'" title="去电音修复（S/SH 电音，实验性）"><b>去电音</b> {{ deElectric ? '开' : '关' }}</span>
+          <span class="ab-chip ab-fixed" :title="`参数：变调 ${pitchSummary} · 索引 ${indexSummary} · 保护 ${protectSummary} · F0 ${params.f0_method}`"><b>参数</b> 变调 {{ pitchShort }} · 索引 {{ indexSummary }} · 保护 {{ protectSummary }} · {{ params.f0_method }}</span>
+          <span class="ab-chip ab-fixed" title="当前转换结果数量"><b>结果</b> {{ resultCountLabel }}</span>
+          <span v-if="presetActive" class="ab-chip ab-opt" title="已应用「自然（少电音）」预设"><b>预设</b> 自然</span>
+          <span class="ab-chip ab-opt" :title="isProject ? '转换轨保存在当前项目中（混音与导出）' : '结果保存在工作区 tools/convert/ 目录'"><b>输出</b> {{ outputSummary }}</span>
+          <span class="ab-chip ab-opt de-hint" :class="deResult?.error ? 'warn' : deElectric ? '' : 'off'" :title="deHintTitle"><b>修复</b> <span class="ab-ell">{{ deHint }}</span></span>
+          <span v-if="blockReason" class="ab-chip ab-fixed warn" :title="blockReason"><b>提示</b> <span class="ab-ell">{{ blockReason }}</span></span>
         </template>
         <template #actions>
           <button type="button" class="btn btn-sm btn-ghost" title="查看转换结果" @click="activeTab = 'results'">

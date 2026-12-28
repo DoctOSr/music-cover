@@ -6,13 +6,14 @@
 (async () => {
   const expectedShots = ['05-project-voice.png', '06-project-mixer.png', '16-tool-voice-result.png'];
   const artifacts = { jobs: {}, files: {} };
+  const _logArr = (j) => Array.isArray(j && j.log) ? j.log : (j && typeof j.log === 'string' && j.log ? [j.log] : []);
   const api = window.musicCover.api;
   const ready = await waitFor(() => !!(window.musicCover && window.musicCover.api && document.body.innerText.length > 80), 25000);
   add('app ready', !!ready);
   const st0 = await api.get_state();
   add('fresh workspace: 0 projects, test01 model', (st0.projects || []).length === 0 && (st0.models || []).some((m) => m.id === 'test01'), JSON.stringify({ p: (st0.projects || []).length, m: (st0.models || []).map((m) => m.id), v: st0.version }));
   const ab = () => $('[data-testid=actionbar]');
-  const abOk = async () => { await waitFor(() => { const a = ab(); if (!a) return false; const r = a.getBoundingClientRect(); return r.bottom === innerHeight && r.height >= 56 && r.height <= 72; }, 2500); await sleep(260); const r = ab() ? ab().getBoundingClientRect() : null; return r ? { top: Math.round(r.top), bottom: Math.round(r.bottom), h: Math.round(r.height), ih: innerHeight } : null; };
+  const abOk = async () => { await waitFor(() => { const a = ab(); if (!a) return false; const r = a.getBoundingClientRect(); return r.bottom === innerHeight && r.height >= 62 && r.height <= 74; }, 2500); await sleep(260); const r = ab() ? ab().getBoundingClientRect() : null; return r ? { top: Math.round(r.top), bottom: Math.round(r.bottom), h: Math.round(r.height), ih: innerHeight } : null; };
 
   // ---- new project -> auto separate (actionbar primary)
   add('new-project navigated', await goto('#/projects/new', ['新建项目'], 900));
@@ -76,27 +77,36 @@
   await sleep(900);
   await shot('05-project-voice');
 
-  // ---- project mixer: mix subtab (sliders +6/50, transport) → 导出 subtab export
+  // ---- project mixer (horizontal rows + collapsible FX + volumes): default collapsed → open FX → +6/50 → transport → 导出
   add('project-mixer navigated', await goto(`#/projects/${pid}?stage=mixer`, ['混音'], 1700));
   await waitFor(() => $$('[data-testid=channel]').filter(visible).length >= 2 && !/正在加载音频/.test(mainText()), 18000);
-  await sleep(1100);
+  await sleep(1200);
   const chs = $$('[data-testid=channel]').filter(visible);
+  const mrow = $('[data-testid=master-row]');
+  const mainW = mainEl().getBoundingClientRect().width;
+  const geom = chs.map((r) => { const b = r.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height), top: Math.round(b.top) }; });
   const toneCh = chs.find((c) => /test01/.test(norm((c.querySelector('.ch-name') || {}).innerText || ''))) || chs[chs.length - 1];
   const names = chs.map((c) => norm((c.querySelector('.ch-name') || {}).innerText || ''));
-  add('mixer: subtabs 混音/导出 + channels incl converted 音色名 test01', !!$('[data-testid=subtab-mixer-mix]') && !!$('[data-testid=subtab-mixer-export]') && names.includes('test01') && !names.some((t) => t.includes('→')), JSON.stringify(names));
+  add('mixer: subtabs 混音/导出 + horizontal rows (width>=70% main, w>h*3, stacked) incl converted 音色名 test01 + separate master-row', !!$('[data-testid=subtab-mixer-mix]') && !!$('[data-testid=subtab-mixer-export]') && names.includes('test01') && !names.some((t) => t.includes('→')) && !!mrow && geom.every((g) => g.w >= mainW * 0.7 && g.w > g.h * 3) && geom.every((g, i) => i === 0 || g.top > geom[i - 1].top + 20), JSON.stringify({ names, main: Math.round(mainW), geom, master: !!mrow }));
+  const fxBtn = toneCh.querySelector('[data-testid=mixer-fx-toggle]');
+  add('mixer default: FX collapsed (no mixer-fx-panel/tone sliders in DOM; toggle aria-expanded=false) + per-row 响度 mixer-volume + Master master-volume', !!fxBtn && fxBtn.getAttribute('aria-expanded') === 'false' && !$('[data-testid=mixer-fx-panel]') && !$('[data-testid=mixer-tone-brightness]') && !$('[data-testid=mixer-tone-wet]') && !!toneCh.querySelector('[data-testid=mixer-volume]') && !!mrow && !!mrow.querySelector('[data-testid=master-volume]'), JSON.stringify({ toggle: !!fxBtn, panels: $$('[data-testid=mixer-fx-panel]').length, br: $$('[data-testid=mixer-tone-brightness]').length, wet: $$('[data-testid=mixer-tone-wet]').length }));
+  try { const m = $('#app-main'); if (m) { m.style.scrollBehavior = 'auto'; m.scrollTop = 0; } window.scrollTo(0, 0); } catch (_) {}
+  await sleep(900);
+  await shot('06-project-mixer');
+  if (fxBtn) fxBtn.click();
+  await waitFor(() => !!$('[data-testid=mixer-fx-panel]') && !!$('[data-testid=mixer-tone-brightness]'), 5000);
+  await sleep(700);
   const setRange = (el, v) => { const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; setter.call(el, String(v)); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
-  const br = toneCh.querySelector('[data-testid=mixer-tone-brightness]'), wt = toneCh.querySelector('[data-testid=mixer-tone-wet]');
-  add('mixer: converted channel has brightness/wet sliders (defaults 0)', !!br && !!wt && Number(br.value) === 0 && Number(wt.value) === 0, JSON.stringify({ br: br && br.value, wt: wt && wt.value }));
+  const br = $('[data-testid=mixer-tone-brightness]'), wt = $('[data-testid=mixer-tone-wet]');
+  add('mixer: FX opened → pan/brightness/wet in mixer-fx-panel (defaults 0)', !!br && !!wt && !!$('[data-testid=mixer-pan]') && Number(br.value) === 0 && Number(wt.value) === 0, JSON.stringify({ br: br && br.value, wt: wt && wt.value, pan: ($('[data-testid=mixer-pan]') || {}).value }));
   setRange(br, 6); setRange(wt, 50); await sleep(700);
-  add('mixer: set brightness +6 dB / wet 50% → displays +6.0 dB / 50%', /\+6(\.0)?\s*dB/.test(norm((toneCh.querySelector('[data-testid=mixer-tone-brightness-value]') || {}).innerText || '')) && /50\s*%/.test(norm((toneCh.querySelector('[data-testid=mixer-tone-wet-value]') || {}).innerText || '')), JSON.stringify({ b: (toneCh.querySelector('[data-testid=mixer-tone-brightness-value]') || {}).innerText, w: (toneCh.querySelector('[data-testid=mixer-tone-wet-value]') || {}).innerText }));
+  add('mixer: set brightness +6 dB / wet 50% → displays +6.0 dB / 50%', /\+6(\.0)?\s*dB/.test(norm(($('[data-testid=mixer-tone-brightness-value]') || {}).innerText || '')) && /50\s*%/.test(norm(($('[data-testid=mixer-tone-wet-value]') || {}).innerText || '')), JSON.stringify({ b: ($('[data-testid=mixer-tone-brightness-value]') || {}).innerText, w: ($('[data-testid=mixer-tone-wet-value]') || {}).innerText }));
   const tplay = $('[data-testid=transport-play]');
   if (tplay) tplay.click();
   const playing = await waitFor(() => ($('[data-testid=transport]') || {}).getAttribute && $('[data-testid=transport]').getAttribute('data-playing') === 'true', 6000);
   await sleep(800);
-  add('mixer: transport plays (data-playing=true) with channels + tone sliders visible', !!playing, JSON.stringify({ playing: $('[data-testid=transport]') ? $('[data-testid=transport]').getAttribute('data-playing') : null, time: norm(($('[data-testid=transport-time]') || {}).innerText || '') }));
-  await sleep(600);
-  await shot('06-project-mixer');
-  if (tplay) tplay.click(); await waitFor(() => $('[data-testid=transport]').getAttribute('data-playing') === 'false', 4000);
+  add('mixer: transport plays (data-playing=true) with horizontal rows + FX panel visible', !!playing, JSON.stringify({ playing: $('[data-testid=transport]') ? $('[data-testid=transport]').getAttribute('data-playing') : null, time: norm(($('[data-testid=transport-time]') || {}).innerText || '') }));
+  if (tplay) { tplay.click(); await waitFor(() => $('[data-testid=transport]').getAttribute('data-playing') === 'false', 4000); }
   $('[data-testid=subtab-mixer-export]').click(); await sleep(1000);
   add('mixer 导出 subtab: only export panel shown + primary 导出混音', $('[data-testid=subtab-mixer-export]').getAttribute('aria-selected') === 'true' && !!$('[data-testid=subtab-panel-export]') && !$('[data-testid=subtab-panel-mix]') && !!$('[data-testid=action-primary]') && /导出混音/.test(norm($('[data-testid=action-primary]').innerText)), JSON.stringify({ panels: $$('[data-testid^=subtab-panel-]').map((p) => p.getAttribute('data-testid')), primary: $('[data-testid=action-primary]') ? norm($('[data-testid=action-primary]').innerText) : null }));
   const beforeX = new Set((await api.jobs(40)).map((j) => j.id));
@@ -108,11 +118,11 @@
   const lx = window.__mcLastExport || null;
   const tx = lx && lx.payload && Array.isArray(lx.payload.tracks) ? lx.payload.tracks : [];
   const tTone = tx.find((t) => Number(t.brightness_db) === 6 || Number(t.wet) === 0.5) || null;
-  add('export payload tracks[]: brightness_db=6 & wet=0.5 (0..1) for converted track', !!lx && lx.mode === 'project' && tx.length >= 2 && !!tTone && Number(tTone.brightness_db) === 6 && Number(tTone.wet) === 0.5, JSON.stringify({ mode: lx && lx.mode, tracks: tx.map((t) => ({ s: t.stem_id, b: t.brightness_db, w: t.wet })) }));
-  const xlog = "\n".join((xjob && xjob.log) || []);
+  add('export payload tracks[]: converted row brightness_db=6, wet=0.5 (0..1), pan=0, gain_db=0', !!lx && lx.mode === 'project' && tx.length >= 2 && !!tTone && Number(tTone.brightness_db) === 6 && Number(tTone.wet) === 0.5 && Number(tTone.pan) === 0 && Number(tTone.gain_db) === 0, JSON.stringify({ mode: lx && lx.mode, tracks: tx.map((t) => ({ s: t.stem_id, b: t.brightness_db, w: t.wet, pan: t.pan, g: t.gain_db })) }));
+  const xlog = _logArr(xjob).join('\n');
   add('export log: 透亮度 +6.0 dB，干湿度 50% (+ default tracks 0/0)', /透亮度\s*\+6\.0\s*dB，干湿度\s*50%/.test(xlog) && /透亮度\s*\+0\.0\s*dB，干湿度\s*0%/.test(xlog), xlog.slice(-420));
   add('export result {rel,path,duration} ~15s', !!xjob && xjob.result && ['rel', 'path', 'duration'].every((k) => k in xjob.result) && Math.abs(Number(xjob.result.duration) - 15.0) < 0.6, JSON.stringify(xjob && xjob.result));
-  artifacts.jobs.project_export = { id: xjob && xjob.id, result: xjob && xjob.result, log_tone: (xjob && xjob.log || []).filter((l) => /透亮度/.test(l)) };
+  artifacts.jobs.project_export = { id: xjob && xjob.id, result: xjob && xjob.result, log_tone: _logArr(xjob).filter((l) => /透亮度/.test(l)) };
   artifacts.files.project_mix = xjob && xjob.result;
   artifacts.last_export_project = lx;
 

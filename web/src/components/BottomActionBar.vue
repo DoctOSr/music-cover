@@ -4,7 +4,9 @@
  * solid surface + top hairline, left = current summary, right = actions (extra slots + primary).
  *
  * - Teleported to <body> and `position: fixed; left: var(--sidebar-w); bottom: 0` so it never drifts
- *   with page content / transforms and stays fixed while scrolling. Height = `--actionbar-h` (60px).
+ *   with page content / transforms and stays fixed while scrolling. Height = `--actionbar-h` (68px).
+ *   Left summary is a single inline row of chips (`.ab-row` wrappers are `display: contents`);
+ *   right actions: primary 42px, other buttons 36px.
  * - Adds `html.has-actionbar` while mounted → main.css gives `.page-wrap` bottom padding and lifts
  *   `.toast-host` above the bar so Toasts never overlap it.
  * - data-testid: bar `actionbar`; summary `actionbar-summary`; primary button `action-primary`
@@ -98,7 +100,7 @@ void props
   right: 0;
   bottom: 0;
   z-index: 45;
-  height: var(--actionbar-h, 60px);
+  height: var(--actionbar-h, 68px);
   background: #2a2a2d;
   border-top: 1px solid #3a3a3d;
   box-shadow: 0 -8px 22px rgba(0, 0, 0, 0.28);
@@ -229,13 +231,38 @@ void props
   flex: none;
 }
 
+/* Right-side actions (68px bar): built-in primary 42px; extra .btn/.icon-btn in #actions = 36px. */
+.ab-actions {
+  align-items: center;
+  gap: 6px;
+}
+
 .ab-primary {
-  min-width: 132px;
-  height: 36px;
-  padding: 0 16px;
-  font-size: 13px;
+  min-width: 138px;
+  height: 42px;
+  padding: 0 18px;
+  font-size: 13.5px;
+  font-weight: 600;
   border-radius: 7px;
   gap: 6px;
+}
+
+.ab-actions :deep(.btn:not(.ab-primary)) {
+  height: 36px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  border-radius: 7px;
+  gap: 5px;
+}
+
+.ab-actions :deep(.icon-btn:not(.ab-primary)) {
+  height: 36px;
+  min-width: 36px;
+  width: 36px;
+}
+
+.ab-actions :deep(.btn:not(.ab-primary) svg) {
+  flex: none;
 }
 
 @media (max-width: 1120px) {
@@ -251,10 +278,16 @@ void props
   }
   .ab-primary {
     min-width: 104px;
-    padding: 0 11px;
+    height: 38px;
+    padding: 0 10px;
+    font-size: 12.5px;
   }
   .ab-actions {
     gap: 5px;
+  }
+  .ab-actions :deep(.btn:not(.ab-primary)) {
+    height: 34px;
+    padding: 0 9px;
   }
 }
 </style>

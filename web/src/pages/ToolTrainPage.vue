@@ -820,20 +820,59 @@ void formError
       @primary="onTrain"
     >
       <template #summary>
-        <span class="ab-chip" :class="selectedCount ? 'ok' : 'off'">
-          <AppIcon name="waveform" :size="12" /> <b>素材</b> {{ selectedCount }} 项<span v-if="files.length"> · 文件 {{ files.length }}</span><span v-if="selectedSourceItems.length"> · 项目人声 {{ selectedSourceItems.length }}</span>
-        </span>
-        <span class="ab-sep" />
-        <span class="ab-chip"><AppIcon name="disc" :size="12" /> <b>模型</b> {{ form.name.trim() || '未命名' }}</span>
-        <span class="ab-sep" />
-        <span class="ab-chip"><AppIcon name="sliders" :size="12" /> <b>{{ Number(form.epochs) || 0 }} 轮</b> · 每 {{ form.save_every_epoch }} 轮保存 · {{ String(form.f0_method || '').toUpperCase() }}</span>
-        <span v-if="blockReason" class="ab-chip warn"><AppIcon name="alert" :size="12" /> <b>{{ blockReason }}</b></span>
+        <div class="ab-row">
+          <span class="ab-chip ab-fixed" :class="selectedCount ? 'ok' : 'off'"><AppIcon name="waveform" :size="12" /> <b>素材</b> {{ selectedCount }} 项</span>
+          <span class="ab-sep" />
+          <span class="ab-chip ab-fixed cap-model" :title="`模型：${form.name.trim() || '未命名'}`"><AppIcon name="disc" :size="12" /> <b>模型</b> <span class="ab-ell" :title="form.name.trim() || '未命名'">{{ form.name.trim() || '未命名' }}</span></span>
+          <span class="ab-sep" />
+          <span class="ab-chip ab-fixed"><AppIcon name="sliders" :size="12" /> <b>{{ Number(form.epochs) || 0 }} 轮</b> · 每 {{ form.save_every_epoch }} 轮保存 · {{ String(form.f0_method || '').toUpperCase() }}</span>
+          <span class="ab-sep" />
+          <span class="ab-chip ab-fixed" :title="`模型库 ${models.length} 个模型 · 保存至 RVC 音色库`"><AppIcon name="disc" :size="12" /> <b>模型库</b> {{ models.length }}</span>
+          <span class="ab-sep" />
+          <span class="ab-chip ab-fixed" :title="`已选源 ${selectedCount} 个：文件 ${files.length} · 项目人声 ${selectedSourceItems.length}${knownDuration ? ` · ${formatDuration(knownDuration)}` : ''}`"><AppIcon name="waveform" :size="12" /> <b>已选源</b> {{ selectedCount }}</span>
+          <span class="ab-sep" />
+          <span v-if="blockReason" class="ab-chip warn" :title="blockReason"><AppIcon name="alert" :size="12" /> <b>{{ blockReason }}</b></span>
+        </div>
       </template>
     </BottomActionBar>
   </div>
 </template>
 
 <style scoped>
+
+/* ---- compact single-row bottom bar (68px, §8.5): protect key chips, cap name chips ---- */
+.ab-row .ab-chip.ab-fixed > b,
+.ab-row .ab-chip.ab-shrink > b {
+  flex: none;
+}
+
+.ab-row .ab-chip.cap-source {
+  max-width: 210px;
+}
+
+.ab-row .ab-chip.cap-options {
+  max-width: 230px;
+}
+
+.ab-row .ab-chip.cap-project,
+.ab-row .ab-chip.cap-model {
+  max-width: 190px;
+}
+
+@media (max-width: 1400px) {
+  .ab-row .ab-chip.cap-source {
+    max-width: 190px;
+  }
+
+  .ab-row .ab-chip.cap-options {
+    max-width: 210px;
+  }
+
+  .ab-row .ab-chip.cap-project,
+  .ab-row .ab-chip.cap-model {
+    max-width: 170px;
+  }
+}
 /* single-column tab panels (no side-by-side unequal columns) */
 .train-page .card-pad {
   display: flex;

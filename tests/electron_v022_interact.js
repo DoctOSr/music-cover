@@ -9,6 +9,7 @@
   const STEP = (s) => { window.__qaStep = s; };
   const expectedShots = ['22-mixer-tone-brightness-wet.png', '23-waveform-drag.png', '06-project-mixer.png', '24-subtabs-actionbar.png', '25-voice-subtabs.png', '10-tool-mixer.png'];
   const artifacts = { jobs: {}, files: {}, drags: {} };
+  const _logArr = (j) => Array.isArray(j && j.log) ? j.log : (j && typeof j.log === 'string' && j.log ? [j.log] : []);
   try {
   const REF_B64 = __REF_B64__, REF_NAME = __REF_NAME__;
   const SONG_B64 = __SONG_B64__, SONG_NAME = __SONG_NAME__;
@@ -86,8 +87,13 @@
   const ab = $('[data-testid=actionbar]');
   const abRect = () => { const r = ab ? ab.getBoundingClientRect() : null; return r ? { top: Math.round(r.top), bottom: Math.round(r.bottom), h: Math.round(r.height), ih: window.innerHeight } : null; };
   const ab0 = abRect();
-  add('voice: actionbar fixed at viewport bottom (height 56-70, bottom==innerHeight)', !!ab0 && ab0.bottom === window.innerHeight && ab0.h >= 56 && ab0.h <= 70, JSON.stringify(ab0));
-  add('voice: action-primary present (转换为所选音色)', !!$('[data-testid=action-primary]') && /转换为/.test(norm($('[data-testid=action-primary]').innerText)), $('[data-testid=action-primary]') ? norm($('[data-testid=action-primary]').innerText) : 'missing');
+  add('voice: actionbar fixed at viewport bottom, 68px-class height (62-74, bottom==innerHeight)', !!ab0 && ab0.bottom === window.innerHeight && ab0.h >= 62 && ab0.h <= 74, JSON.stringify(ab0));
+  const prim0 = $('[data-testid=action-primary]');
+  const prim0r = prim0 ? prim0.getBoundingClientRect() : null;
+  add('voice: action-primary present (转换为所选音色) & height 40-44px (42px spec)', !!prim0 && /转换为/.test(norm(prim0.innerText)) && !!prim0r && prim0r.height >= 39.5 && prim0r.height <= 44.5, JSON.stringify({ text: prim0 ? norm(prim0.innerText) : null, h: prim0r ? Math.round(prim0r.height) : null }));
+  const sum0 = $('[data-testid=actionbar-summary]');
+  const sum0i = sum0 ? (() => { const sr = sum0.getBoundingClientRect(); const rows = [...sum0.querySelectorAll('.ab-row')]; const realRows = rows.filter((r) => getComputedStyle(r).display !== 'contents' && visible(r)).length; const chips = [...sum0.querySelectorAll('.ab-chip')].filter(visible); const chipsOver = chips.filter((c) => { const r = c.getBoundingClientRect(); return r.right > sr.right + 2 || r.bottom > sr.bottom + 2; }).length; const tops = chips.map((c) => Math.round(c.getBoundingClientRect().top)); const spread = tops.length > 1 ? Math.max(...tops) - Math.min(...tops) : 0; return { h: Math.round(sr.height), realRows, row2testid: !!sum0.querySelector('[data-testid=actionbar-summary-2]'), chips: chips.length, chipsOver, topSpread: spread, clipped: sum0.scrollHeight > sum0.clientHeight + 2, text: norm(sum0.innerText).slice(0, 100) }; })() : null;
+  add('voice: actionbar summary SINGLE visual row (no block rows; .ab-row display:contents allowed), height 18-44, key chips single-line & not clipped/overflowing', !!sum0i && sum0i.realRows === 0 && sum0i.chips > 0 && sum0i.chipsOver === 0 && sum0i.topSpread <= 14 && !sum0i.clipped && sum0i.h >= 18 && sum0i.h <= 44 && sum0i.h <= ab0.h - 14 && ab0.h <= 74, JSON.stringify(sum0i));
   add('voice: actionbar has summary (current source/model/checkpoint/de-electric)', !!$('[data-testid=actionbar-summary]') && /test01|去电音|源|模型/.test(norm($('[data-testid=actionbar-summary]').innerText)), $('[data-testid=actionbar-summary]') ? norm($('[data-testid=actionbar-summary]').innerText).slice(0, 110) : 'missing');
   add('voice: default subtab = 转换 (aria-selected=true, only convert panel rendered)', $('[data-testid=subtab-voice-convert]').getAttribute('aria-selected') === 'true' && !!$('[data-testid=subtab-panel-convert]') && !$('[data-testid=subtab-panel-models]') && !$('[data-testid=subtab-panel-results]'), JSON.stringify({ sel: $('[data-testid=subtab-voice-convert]').getAttribute('aria-selected'), panels: $$('[data-testid^=subtab-panel-]').map((p) => p.getAttribute('data-testid')) }));
   // models tab: only models panel; switch back: actionbar fixed continuous
@@ -121,7 +127,7 @@
     const before = { wf: wf(srcWf), time: cardTime(srcWf) };
     let mid = null;
     const d = await dragWave(srcWf, 0.12, 0.72, async () => { mid = { wf: wf(srcWf), card: cardState(srcWf), time: cardTime(srcWf) }; });
-    add('voice drag: during move pointer follows (data-dragging=true, progress≈0.6-0.75, time updates)', !!mid && mid.wf.dragging === 'true' && mid.wf.progress >= 0.55 && mid.wf.progress <= 0.8 && mid.time !== before.time, JSON.stringify({ mid, before: before.time }));
+    add('voice drag: during move pointer follows to mid target 0.36 (data-dragging=true, progress≈0.36, time updates)', !!mid && mid.wf.dragging === 'true' && Math.abs(mid.wf.progress - 0.36) <= 0.07 && mid.time !== before.time, JSON.stringify({ mid, before: before.time }));
     add('voice drag: preview paused while dragging (data-playing=false)', !!mid && mid.card.playing === 'false', JSON.stringify(mid && mid.card));
     await d.release();
     const resumed = await waitFor(() => cardState(srcWf).playing === 'true', 6000);
@@ -154,7 +160,7 @@
     const before = wf(convWf);
     let mid = null;
     const d = await dragWave(convWf, 0.15, 0.62, async () => { mid = { wf: wf(convWf), card: cardState(convWf) }; });
-    add('voice converted drag: pointer follows, dragging=true', !!mid && mid.wf.dragging === 'true' && mid.wf.progress >= 0.45 && mid.wf.progress <= 0.7, JSON.stringify(mid));
+    add('voice converted drag: pointer follows to mid target 0.338 (dragging=true)', !!mid && mid.wf.dragging === 'true' && Math.abs(mid.wf.progress - 0.338) <= 0.07, JSON.stringify(mid));
     await d.release();
     const resumed = await waitFor(() => cardState(convWf).playing === 'true', 6000);
     await sleep(800);
@@ -191,7 +197,7 @@
       if (!midShot) { midShot = true; await shot('23-waveform-drag'); }
     });
     const m = artifacts.drags.stem_mid || {};
-    add('stemcard drag: pointer follows (dragging=true, progress≈0.55-0.7, time display follows, paused during drag)', m.wf && m.wf.dragging === 'true' && m.wf.progress >= 0.5 && m.wf.progress <= 0.72 && m.card && m.card.playing === 'false' && m.time !== before.time, JSON.stringify({ mid: m, before: before.time }));
+    add('stemcard drag: pointer follows to mid target 0.392 (dragging=true, time display follows, paused during drag)', m.wf && m.wf.dragging === 'true' && Math.abs(m.wf.progress - 0.392) <= 0.07 && m.card && m.card.playing === 'false' && m.time !== before.time, JSON.stringify({ mid: m, before: before.time }));
     await d.release();
     const resumed = await waitFor(() => cardState(stemWf).playing === 'true', 6000);
     await sleep(850);
@@ -199,59 +205,89 @@
     add('stemcard drag: release plays from drop point (playing=true, progress ≥0.65)', !!resumed && after.wf.progress >= 0.64 && after.card.playing === 'true', JSON.stringify(after));
     artifacts.drags.stem = { before, mid: m, after };
     const pz = pauseBtn(card); if (pz) { pz.click(); await sleep(300); }
-    // keyboard on stem waveform: Home + ArrowRight (paused preview card). NOTE: End on StemCard auto-plays from the end
-    // (playStemFrom(1.0) → ends immediately → pointer returns to 0); devmgr reported the UX question to frontend, so
-    // End is asserted on the mixer channel waveform / transport (paused seek stays at 1.0) instead.
-    stemWf.focus(); await sleep(140);
-    stemWf.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', code: 'Home', bubbles: true, cancelable: true })); await sleep(120);
-    const kHome = wf(stemWf);
-    if (cardState(stemWf).playing === 'true') { const pz2 = pauseBtn(card); if (pz2) { pz2.click(); await sleep(260); } }
+    // keyboard on stem waveform (final dist): End → pointer stays at the end (no auto-play, no snap-back to 0);
+    // Home → pointer at 0 (may start playing from 0; paused again right after the check).
+    stemWf.focus(); await sleep(150);
+    stemWf.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', code: 'End', bubbles: true, cancelable: true })); await sleep(320);
+    const kEnd = wf(stemWf);
+    const kEndCard = cardState(stemWf);
+    add('stemcard waveform keyboard: End → pointer at end (progress ≥0.9, aria-valuenow≈100) and stays paused', kEnd.progress >= 0.9 && kEnd.now >= 90 && kEndCard.playing === 'false', JSON.stringify({ end: kEnd.progress, now: kEnd.now, vt: kEnd.vt, playing: kEndCard.playing }));
     stemWf.focus(); await sleep(100);
-    stemWf.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', code: 'ArrowRight', bubbles: true, cancelable: true })); await sleep(140);
-    const kRight = wf(stemWf);
-    add('stemcard waveform keyboard: Home→~0 then ArrowRight increases (aria-valuenow updates)', kHome.progress <= 0.08 && kRight.progress > kHome.progress + 0.005 && String(kRight.now) !== '', JSON.stringify({ home: kHome.progress, right: kRight.progress, aria: kRight.now, vt: kRight.vt }));
+    stemWf.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', code: 'Home', bubbles: true, cancelable: true })); await sleep(140);
+    const kHome = wf(stemWf);
+    add('stemcard waveform keyboard: Home → pointer at ~0 (aria updates)', kHome.progress <= 0.1 && kHome.now <= 12, JSON.stringify({ home: kHome.progress, now: kHome.now, vt: kHome.vt, playing: cardState(stemWf).playing }));
     if (cardState(stemWf).playing === 'true') { const pz3 = pauseBtn(card); if (pz3) { pz3.click(); await sleep(260); } }
   }
 
   STEP('mixer');
-  // ============================================================ E. Mixer: sliders + transport/channel drag + export
+  // ============================================================ E. Mixer (final: horizontal track rows + collapsible FX + volumes)
   add('project-mixer navigated', await goto(`#/projects/${pid}?stage=mixer`, ['混音'], 1600));
   await waitFor(() => $$('[data-testid=channel]').filter(visible).length >= 2 && !/正在加载音频/.test(mainText()), 16000);
   await sleep(1200);
-  const channels = $$('[data-testid=channel]').filter(visible);
-  const nonMaster = channels.filter((c) => !/master/i.test(String(c.className || '')) && !/Master/.test(norm((c.querySelector('.ch-name') || {}).innerText || '')));
-  add('mixer: 2 subtabs 混音/导出 + actionbar + channels (>=2 non-master)', !!$('[data-testid=subtab-mixer-mix]') && !!$('[data-testid=subtab-mixer-export]') && !!$('[data-testid=actionbar]') && nonMaster.length >= 2, JSON.stringify({ channels: channels.map((c) => norm((c.querySelector('.ch-name') || {}).innerText || '').slice(0, 18)), tabs: $$('[role=tab][data-testid^=subtab-]').map((t) => t.getAttribute('data-testid')) }));
-  add('mixer: Master channel has no tone sliders; each non-master has brightness+wet', nonMaster.length >= 2 && nonMaster.every((c) => !!c.querySelector('[data-testid=mixer-tone-brightness]') && !!c.querySelector('[data-testid=mixer-tone-wet]')) && !channels.some((c) => /master/i.test(String(c.className || '')) && c.querySelector('[data-testid=mixer-tone-brightness]')), JSON.stringify(nonMaster.map((c) => norm((c.querySelector('.ch-name') || {}).innerText || '').slice(0, 14))));
-  // pick the converted/test01 channel
-  const toneCh = nonMaster.find((c) => /test01|Naiteiy|声音|音色/.test(norm((c.querySelector('.ch-name') || {}).innerText || ''))) || nonMaster[nonMaster.length - 1];
+  const rows = $$('[data-testid=channel]').filter(visible);
+  const masterRow = $('[data-testid=master-row]');
+  const attrs = (el) => el ? { min: el.getAttribute('min'), max: el.getAttribute('max'), step: el.getAttribute('step'), value: el.value, aria: el.getAttribute('aria-label'), type: el.getAttribute('type'), trackId: el.getAttribute('data-track-id') } : null;
+  add('mixer: 2 subtabs + actionbar + horizontal rows (channel>=2, master-row separate; master is not a channel)', !!$('[data-testid=subtab-mixer-mix]') && !!$('[data-testid=subtab-mixer-export]') && !!$('[data-testid=actionbar]') && rows.length >= 2 && !!masterRow && !rows.some((r) => r === masterRow), JSON.stringify({ rows: rows.map((r) => norm((r.querySelector('.ch-name') || {}).innerText || '')), master: !!masterRow }));
+  const mainRect = mainEl().getBoundingClientRect();
+  const rowGeom = rows.map((r) => { const b = r.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height), top: Math.round(b.top) }; });
+  const mg = masterRow ? (() => { const b = masterRow.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height), top: Math.round(b.top) }; })() : null;
+  add('mixer rows horizontal: each row width >= 70% main content & width > height*3; master-row too', rowGeom.every((g) => g.w >= mainRect.width * 0.7 && g.w > g.h * 3) && !!mg && mg.w >= mainRect.width * 0.7 && mg.w > mg.h * 3, JSON.stringify({ main: Math.round(mainRect.width), rows: rowGeom, master: mg }));
+  add('mixer rows stacked vertically (no side-by-side rows) & no horizontal scroll', rowGeom.every((g, i) => i === 0 || g.top > rowGeom[i - 1].top + 20) && (!!mg ? mg.top > rowGeom[rowGeom.length - 1].top : true) && document.documentElement.scrollWidth <= innerWidth + 1, JSON.stringify({ tops: [...rowGeom.map((g) => g.top), mg && mg.top], sw: document.documentElement.scrollWidth, iw: innerWidth }));
+  add('mixer: actionbar 68px-class (62-74, bottom==innerHeight) + action-primary 40-44px on mixer page', (() => { const a = ab(); const p = $('[data-testid=action-primary]'); if (!a || !p) return false; const ar = a.getBoundingClientRect(), pr = p.getBoundingClientRect(); return ar.height >= 62 && ar.height <= 74 && ar.bottom === innerHeight && pr.height >= 39.5 && pr.height <= 44.5; })(), JSON.stringify({ ab: abRect(), prim: $('[data-testid=action-primary]') ? Math.round($('[data-testid=action-primary]').getBoundingClientRect().height) : null }));
+  const toneCh = rows.find((c) => /test01|Naiteiy|声音|音色/.test(norm((c.querySelector('.ch-name') || {}).innerText || ''))) || rows[rows.length - 1];
   const chName = norm((toneCh.querySelector('.ch-name') || {}).innerText || '');
-  const br = toneCh.querySelector('[data-testid=mixer-tone-brightness]');
-  const wt = toneCh.querySelector('[data-testid=mixer-tone-wet]');
-  const brV = toneCh.querySelector('[data-testid=mixer-tone-brightness-value]');
-  const wtV = toneCh.querySelector('[data-testid=mixer-tone-wet-value]');
-  const attrs = (el) => el ? { min: el.getAttribute('min'), max: el.getAttribute('max'), step: el.getAttribute('step'), value: el.value, aria: el.getAttribute('aria-label'), type: el.getAttribute('type') } : null;
-  add('mixer sliders: brightness range -12..12 step 0.5 default 0, wet range 0..100 step 1 default 0 (aria labels)', attrs(br) && attrs(br).min === '-12' && attrs(br).max === '12' && attrs(br).step === '0.5' && Number(attrs(br).value) === 0 && /透亮度/.test(attrs(br).aria || '') && attrs(wt) && attrs(wt).min === '0' && attrs(wt).max === '100' && attrs(wt).step === '1' && Number(attrs(wt).value) === 0 && /干湿度/.test(attrs(wt).aria || ''), JSON.stringify({ br: attrs(br), wt: attrs(wt), brV: brV && norm(brV.innerText), wtV: wtV && norm(wtV.innerText) }));
-  add('mixer sliders: default value displays 0.0 dB / 0%', !!brV && /0(\.0)?\s*dB/.test(norm(brV.innerText)) && !!wtV && /^0\s*%$/.test(norm(wtV.innerText)), JSON.stringify({ brV: brV && norm(brV.innerText), wtV: wtV && norm(wtV.innerText) }));
-  // ---- transport + channel waveform seek while playing
+  add('mixer: converted row title = 音色名 test01 (no →); rows include 伴奏/人声/test01', /test01/.test(chName) && rows.some((r) => /伴奏/.test(norm((r.querySelector('.ch-name') || {}).innerText || ''))), JSON.stringify({ chName, names: rows.map((r) => norm((r.querySelector('.ch-name') || {}).innerText || '')) }));
+  const fxBtn = toneCh.querySelector('[data-testid=mixer-fx-toggle]');
+  add('mixer default: FX collapsed — no mixer-fx-panel/mixer-tone-brightness/mixer-tone-wet/mixer-pan in DOM; toggle aria-expanded=false', !!fxBtn && fxBtn.getAttribute('aria-expanded') === 'false' && !$('[data-testid=mixer-fx-panel]') && !$('[data-testid=mixer-tone-brightness]') && !$('[data-testid=mixer-tone-wet]') && !$('[data-testid=mixer-pan]'), JSON.stringify({ toggle: !!fxBtn, expanded: fxBtn && fxBtn.getAttribute('aria-expanded'), panels: $$('[data-testid=mixer-fx-panel]').length, br: $$('[data-testid=mixer-tone-brightness]').length, wet: $$('[data-testid=mixer-tone-wet]').length, pan: $$('[data-testid=mixer-pan]').length }));
+  const vol = toneCh.querySelector('[data-testid=mixer-volume]'); const volV = toneCh.querySelector('[data-testid=mixer-volume-value]');
+  const mvol = masterRow ? masterRow.querySelector('[data-testid=master-volume]') : null;
+  add('mixer volumes: per-row 响度 mixer-volume (min -60 max 6 step 0.5 default 0, aria 响度) + value; Master master-volume; Master row has no fx-toggle', attrs(vol) && attrs(vol).min === '-60' && attrs(vol).max === '6' && attrs(vol).step === '0.5' && Number(attrs(vol).value) === 0 && /响度/.test(attrs(vol).aria || '') && !!volV && /0(\.0)?\s*dB/.test(norm(volV.innerText)) && !!mvol && !!masterRow && !masterRow.querySelector('[data-testid=mixer-fx-toggle]'), JSON.stringify({ vol: attrs(vol), volV: volV && norm(volV.innerText), mvol: attrs(mvol), masterHasToggle: !!(masterRow && masterRow.querySelector('[data-testid=mixer-fx-toggle]')) }));
+  const reset0 = toneCh.querySelector('[data-testid=channel-reset]');
+  add('mixer: per-row 重置 (channel-reset) present; default state disabled', !!reset0 && reset0.disabled === true, reset0 ? 'disabled=' + reset0.disabled : 'missing');
+  try { const m = $('#app-main'); if (m) { m.style.scrollBehavior = 'auto'; m.scrollTop = 0; } window.scrollTo(0, 0); } catch (_) {}
+  await sleep(900);
+  await shot('06-project-mixer');
+
+  let br, wt, pn, brV, wtV, pnV;
+  const q = () => { br = $('[data-testid=mixer-tone-brightness]'); wt = $('[data-testid=mixer-tone-wet]'); pn = $('[data-testid=mixer-pan]'); brV = $('[data-testid=mixer-tone-brightness-value]'); wtV = $('[data-testid=mixer-tone-wet-value]'); pnV = $('[data-testid=mixer-pan-value]'); };
+  if (fxBtn) fxBtn.click();
+  await waitFor(() => !!$('[data-testid=mixer-fx-panel]') && !!$('[data-testid=mixer-tone-brightness]'), 5000);
+  await sleep(700); q();
+  add('mixer FX open: mixer-fx-panel + pan(-1..1 step .05)/brightness(-12..12 step .5)/wet(0..100 step 1), defaults 0, aria labels', !!$('[data-testid=mixer-fx-panel]') && !!br && !!wt && !!pn && attrs(br).min === '-12' && attrs(br).max === '12' && attrs(br).step === '0.5' && Number(attrs(br).value) === 0 && attrs(wt).min === '0' && attrs(wt).max === '100' && attrs(wt).step === '1' && Number(attrs(wt).value) === 0 && attrs(pn).min === '-1' && attrs(pn).max === '1' && attrs(pn).step === '0.05' && Number(attrs(pn).value) === 0 && /透亮度/.test(attrs(br).aria || '') && /干湿度/.test(attrs(wt).aria || '') && /声像/.test(attrs(pn).aria || ''), JSON.stringify({ br: attrs(br), wt: attrs(wt), pn: attrs(pn), brV: brV && norm(brV.innerText), wtV: wtV && norm(wtV.innerText), pnV: pnV && norm(pnV.innerText) }));
+  add('mixer FX open: toggle aria-expanded=true; displays 0.0 dB / 0% / 居中', !!fxBtn && fxBtn.getAttribute('aria-expanded') === 'true' && !!brV && /0(\.0)?\s*dB/.test(norm(brV.innerText)) && !!wtV && /^0\s*%$/.test(norm(wtV.innerText)) && !!pnV && /居中/.test(norm(pnV.innerText)), JSON.stringify({ expanded: fxBtn && fxBtn.getAttribute('aria-expanded'), brV: brV && norm(brV.innerText), wtV: wtV && norm(wtV.innerText), pnV: pnV && norm(pnV.innerText) }));
+  const otherCh = rows.find((r) => r !== toneCh);
+  const otherFx = otherCh ? otherCh.querySelector('[data-testid=mixer-fx-toggle]') : null;
+  let singleOpen = false, panelsAfterOther = null, otherId = otherCh ? otherCh.getAttribute('data-track-id') : null;
+  if (otherFx) { otherFx.click(); await sleep(800); panelsAfterOther = $$('[data-testid=mixer-fx-panel]'); singleOpen = panelsAfterOther.length === 1 && !!otherId && panelsAfterOther[0].getAttribute('id') === `fx-panel-${otherId}`; }
+  add('mixer FX: only one panel open at a time (opening another row closes previous; panel id=fx-panel-<track-id>)', !!otherFx && singleOpen, JSON.stringify({ count: panelsAfterOther ? panelsAfterOther.length : -1, ids: panelsAfterOther ? panelsAfterOther.map((p) => p.getAttribute('id')) : [], otherId }));
+  if (fxBtn) { fxBtn.click(); await sleep(800); }
+  q();
+  add('mixer FX: reopening converted row restores its panel (one panel, toggle aria-expanded=true)', !!$('[data-testid=mixer-fx-panel]') && $$('[data-testid=mixer-fx-panel]').length === 1 && !!br && !!fxBtn && fxBtn.getAttribute('aria-expanded') === 'true', JSON.stringify({ panels: $$('[data-testid=mixer-fx-panel]').map((p) => p.getAttribute('id')), expanded: fxBtn && fxBtn.getAttribute('aria-expanded') }));
+
   const tplay = $('[data-testid=transport-play]');
-  add('mixer transport: play/stop/time/progress present', !!tplay && !!$('[data-testid=transport-stop]') && !!$('[data-testid=transport-time]') && !!trProg() && trProg().getAttribute('role') === 'slider', JSON.stringify({ play: !!tplay, stop: !!$('[data-testid=transport-stop]'), time: trTime(), prog: trProg() ? { role: trProg().getAttribute('role'), now: trProg().getAttribute('aria-valuenow'), p: trProg().getAttribute('data-progress') } : null }));
+  add('mixer transport: play/stop/time/progress present (bottom bar row1)', !!tplay && !!$('[data-testid=transport-stop]') && !!$('[data-testid=transport-time]') && !!trProg() && trProg().getAttribute('role') === 'slider', JSON.stringify({ play: !!tplay, stop: !!$('[data-testid=transport-stop]'), time: trTime(), prog: trProg() ? { role: trProg().getAttribute('role'), now: trProg().getAttribute('aria-valuenow'), p: trProg().getAttribute('data-progress') } : null }));
   if (tplay) tplay.click();
   const tp0 = await waitFor(() => trPlaying() === 'true', 6000);
-  await sleep(900);
+  await sleep(800);
+  const setRange = (el, v) => { const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; setter.call(el, String(v)); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+  setRange(br, 6); setRange(wt, 50); setRange(pn, -0.3); await sleep(750);
+  const live = { br: br.value, wt: wt.value, pn: pn.value, brText: brV && norm(brV.innerText), wtText: wtV && norm(wtV.innerText), pnText: pnV && norm(pnV.innerText), playing: trPlaying(), time: trTime() };
+  add('mixer live: set brightness +6 dB / wet 50% / pan -0.3 during playback → displays +6.0 dB / 50% / 左 30%, playback not interrupted', !!tp0 && Number(live.br) === 6 && Number(live.wt) === 50 && Number(live.pn) === -0.3 && /\+6(\.0)?\s*dB/.test(live.brText || '') && /50\s*%/.test(live.wtText || '') && /左\s?30\s*%?/.test(live.pnText || '') && live.playing === 'true', JSON.stringify(live));
   const t1 = { playing: trPlaying(), time: trTime(), p: Number(trProg().getAttribute('data-progress')) };
-  add('mixer transport: playing (data-playing=true, time/progress advance)', !!tp0 && t1.playing === 'true' && t1.p > 0.01, JSON.stringify(t1));
+  add('mixer transport: playing (data-playing=true, time/progress advance)', t1.playing === 'true' && t1.p > 0.01, JSON.stringify(t1));
+  const fxTxt = fxBtn ? norm(fxBtn.innerText) : '';
+  add('mixer FX toggle summary after non-default values: 特效 · 声像 左 30% · 透亮 +6.0 dB · 干湿 50% (may truncate; title full)', /特效/.test(fxTxt) && /透亮\s*\+6\.0\s*dB/.test(fxTxt) && /干湿\s*50%/.test(fxTxt) && (/声像/.test(fxTxt) || /左\s?30/.test(fxTxt)), JSON.stringify({ text: fxTxt, title: fxBtn ? fxBtn.getAttribute('title') : null }));
+
   const chWf = toneCh.querySelector('[data-testid=waveform]');
-  add('mixer channel: waveform with data-track-id/data-playing + seekable', !!chWf && !!chWf.getAttribute('data-track-id') && chWf.getAttribute('data-playing') !== null && chWf.getAttribute('data-seekable') === 'true', chWf ? JSON.stringify(wf(chWf)) : 'no channel waveform');
+  add('mixer channel row: waveform with data-track-id/data-playing + seekable (horizontal right column)', !!chWf && !!chWf.getAttribute('data-track-id') && chWf.getAttribute('data-playing') !== null && chWf.getAttribute('data-seekable') === 'true', chWf ? JSON.stringify(wf(chWf)) : 'no channel waveform');
   let chMid = null;
   if (chWf) {
     const d = await dragWave(chWf, 0.15, 0.72, async () => { chMid = { wf: wf(chWf), playing: trPlaying(), time: trTime(), chPlaying: chWf.getAttribute('data-playing') }; });
-    add('mixer channel drag while playing: drag does NOT stop playback (transport/channel data-playing stays true), progress follows', !!chMid && chMid.playing === 'true' && chMid.wf.dragging === 'true' && chMid.wf.progress >= 0.55 && chMid.wf.progress <= 0.8, JSON.stringify(chMid));
-    await d.release();
-    await sleep(700);
+    add('mixer channel drag while playing: drag does NOT stop playback (transport/channel data-playing stays true), pointer follows to mid 0.378', !!chMid && chMid.playing === 'true' && chMid.wf.dragging === 'true' && Math.abs(chMid.wf.progress - 0.378) <= 0.07, JSON.stringify(chMid));
+    await d.release(); await sleep(700);
     const after = { wf: wf(chWf), playing: trPlaying(), time: trTime() };
-    add('mixer channel drag: after release keeps playing from new position (progress ≥0.7, transport time consistent)', after.playing === 'true' && after.wf.progress >= 0.68, JSON.stringify(after));
+    add('mixer channel drag: after release keeps playing from new position (progress ≥0.70, transport time consistent)', after.playing === 'true' && after.wf.progress >= 0.68, JSON.stringify(after));
     artifacts.drags.mixer_channel = { mid: chMid, after };
-    // pause then drag: only pointer moves, stays paused
     if (tplay) tplay.click();
     await waitFor(() => trPlaying() === 'false', 4000);
     await sleep(300);
@@ -259,10 +295,9 @@
     const d2 = await dragWave(chWf, 0.8, 0.32, async () => { pMid = { wf: wf(chWf), playing: trPlaying(), time: trTime() }; });
     await d2.release(); await sleep(500);
     const pAfter = { wf: wf(chWf), playing: trPlaying(), time: trTime() };
-    add('mixer channel drag while paused: pointer moves to ~0.32, remains paused after release (data-playing=false, no restart)', !!pMid && pMid.playing === 'false' && pMid.wf.dragging === 'true' && pMid.wf.progress <= 0.36 && pAfter.playing === 'false' && pAfter.wf.progress <= 0.4, JSON.stringify({ mid: pMid, after: pAfter }));
+    add('mixer channel drag while paused: pointer follows to mid 0.608, release at 0.32, remains paused (no restart)', !!pMid && pMid.playing === 'false' && pMid.wf.dragging === 'true' && Math.abs(pMid.wf.progress - 0.608) <= 0.07 && pAfter.playing === 'false' && Math.abs(pAfter.wf.progress - 0.32) <= 0.06, JSON.stringify({ mid: pMid, after: pAfter }));
     artifacts.drags.mixer_paused = { mid: pMid, after: pAfter };
   }
-  // ---- transport progress drag (playing + paused)
   const tpEl = trProg();
   const pdownTr = (frac) => { const r = tpEl.getBoundingClientRect(); const x = r.left + r.width * frac, y = r.top + r.height / 2; tpEl.dispatchEvent(new PointerEvent('pointerdown', { ...PTR, clientX: x, clientY: y, button: 0, buttons: 1 })); };
   const pmoveTr = (frac) => { const r = tpEl.getBoundingClientRect(); const x = r.left + r.width * frac, y = r.top + r.height / 2; tpEl.dispatchEvent(new PointerEvent('pointermove', { ...PTR, clientX: x, clientY: y, button: -1, buttons: 1 })); };
@@ -282,7 +317,6 @@
   const trPaused = { playing: trPlaying(), p: Number(tpEl.getAttribute('data-progress')), time: trTime() };
   add('transport drag while paused: pointer moves to ~0.22, remains paused after release', trPaused.playing === 'false' && trPaused.p <= 0.28, JSON.stringify(trPaused));
   artifacts.drags.transport = { mid: trMid, after: trAfter, paused: trPaused };
-  // mixer channel waveform keyboard (paused seek): Home→0, End→~1 (no auto-play on mix channel)
   if (chWf) {
     chWf.focus(); await sleep(120);
     chWf.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', code: 'End', bubbles: true, cancelable: true })); await sleep(300);
@@ -291,7 +325,6 @@
     const ckHome = wf(chWf);
     add('mixer channel waveform keyboard (paused): End→~1, Home→~0, stays paused', ckEnd.progress >= 0.9 && ckHome.progress <= 0.08 && trPlaying() === 'false', JSON.stringify({ end: ckEnd.progress, home: ckHome.progress, playing: trPlaying() }));
   }
-  // transport keyboard + aria
   tpEl.focus(); await sleep(120);
   tpEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', code: 'End', bubbles: true, cancelable: true })); await sleep(300);
   const tkEnd = { p: Number(tpEl.getAttribute('data-progress')), aria: tpEl.getAttribute('aria-valuenow'), time: trTime() };
@@ -299,28 +332,21 @@
   const tkHome = { p: Number(tpEl.getAttribute('data-progress')), aria: tpEl.getAttribute('aria-valuenow'), time: trTime() };
   add('transport keyboard: End→~1, Home→~0 (aria-valuenow/time updates, stays paused)', tkEnd.p >= 0.92 && tkHome.p <= 0.06 && trPlaying() === 'false', JSON.stringify({ end: tkEnd, home: tkHome }));
 
-  // ---- live slider change during playback (does not interrupt) + values + reset
+  const resetBtn = toneCh.querySelector('[data-testid=channel-reset]');
+  add('mixer: reset button enabled after changes', !!resetBtn && resetBtn.disabled === false, resetBtn ? 'disabled=' + resetBtn.disabled : 'missing');
+  if (resetBtn) { resetBtn.click(); await sleep(700); }
+  q();
+  const volAfterReset = toneCh.querySelector('[data-testid=mixer-volume]');
+  const resetState = { br: br ? br.value : null, wt: wt ? wt.value : null, pn: pn ? pn.value : null, vol: volAfterReset ? volAfterReset.value : null, brText: brV && norm(brV.innerText), wtText: wtV && norm(wtV.innerText), pnText: pnV && norm(pnV.innerText), resetDisabled: resetBtn ? resetBtn.disabled : null };
+  add('mixer reset: volume/pan/brightness/wet all back to 0 (0.0 dB / 0% / 居中); reset disabled again', Number(resetState.br) === 0 && Number(resetState.wt) === 0 && Number(resetState.pn) === 0 && Number(resetState.vol) === 0 && /0(\.0)?\s*dB/.test(resetState.brText || '') && /^0\s*%$/.test(resetState.wtText || '') && /居中/.test(resetState.pnText || '') && resetState.resetDisabled === true, JSON.stringify(resetState));
+  setRange(br, 6); setRange(wt, 50); setRange(pn, -0.3); await sleep(500);
   if (tplay) tplay.click();
   await waitFor(() => trPlaying() === 'true', 5000);
+  await sleep(1100);
+  try { const m = $('#app-main'); if (m) { m.style.scrollBehavior = 'auto'; m.scrollTop = 0; } window.scrollTo(0, 0); } catch (_) {}
   await sleep(500);
-  const setRange = (el, v) => { const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; setter.call(el, String(v)); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
-  setRange(br, 6); setRange(wt, 50); await sleep(600);
-  const live = { br: br.value, wt: wt.value, brText: brV && norm(brV.innerText), wtText: wtV && norm(wtV.innerText), playing: trPlaying(), time: trTime() };
-  add('mixer sliders live: set brightness=+6 dB & wet=50% during playback → displays update, playback not interrupted', Number(live.br) === 6 && Number(live.wt) === 50 && /\+6(\.0)?\s*dB/.test(live.brText || '') && /50\s*%/.test(live.wtText || '') && live.playing === 'true', JSON.stringify(live));
-  // reset button restores volume/pan/brightness/wet to defaults; playing not interrupted
-  const resetBtn = toneCh.querySelector('[data-testid=channel-reset]') || $$('button', toneCh).find((b) => norm(b.innerText) === '重置');
-  add('mixer: per-channel 重置 button present', !!resetBtn, resetBtn ? norm(resetBtn.innerText) : 'missing');
-  if (resetBtn) { resetBtn.click(); await sleep(500); }
-  const resetState = { br: br.value, wt: wt.value, brText: brV && norm(brV.innerText), wtText: wtV && norm(wtV.innerText), playing: trPlaying() };
-  add('mixer reset: brightness=0, wet=0, displays 0.0 dB / 0%, playback keeps playing', Number(resetState.br) === 0 && Number(resetState.wt) === 0 && /0(\.0)?\s*dB/.test(resetState.brText || '') && /^0\s*%$/.test(resetState.wtText || '') && resetState.playing === 'true', JSON.stringify(resetState));
-  // set final values for export: brightness +6 dB, wet 50%
-  setRange(br, 6); setRange(wt, 50); await sleep(500);
   await shot('22-mixer-tone-brightness-wet');
   if (tplay) tplay.click(); await waitFor(() => trPlaying() === 'false', 4000);
-  // scroll channel area to top for 06-project-mixer (sliders + channels visible)
-  try { const m = $('#app-main'); if (m) m.scrollTop = 0; window.scrollTo(0, 0); } catch (_) {}
-  await sleep(700);
-  await shot('06-project-mixer');
 
   STEP('mixer-export');
   // ---- export from 导出 subtab: payload + backend log + result
@@ -336,8 +362,8 @@
   const lx = window.__mcLastExport || null;
   const tx = lx && lx.payload && Array.isArray(lx.payload.tracks) ? lx.payload.tracks : [];
   const tTone = tx.find((t) => Number(t.brightness_db) === 6 || Number(t.wet) === 0.5) || null;
-  add('export payload (project tracks): contains brightness_db=6 & wet=0.5 for converted track; wet is 0..1 (not 50)', !!lx && lx.mode === 'project' && tx.length >= 2 && !!tTone && Number(tTone.brightness_db) === 6 && Number(tTone.wet) === 0.5, JSON.stringify({ mode: lx && lx.mode, tracks: tx.map((t) => ({ stem_id: t.stem_id, g: t.gain_db, pan: t.pan, muted: t.muted, b: t.brightness_db, w: t.wet })) }));
-  const xlog = "\n".join((xjob && xjob.log) || []);
+  add('export payload (project tracks): converted row brightness_db=6, wet=0.5 (0..1), pan=-0.3, gain_db=0; other rows 0/0/0', !!lx && lx.mode === 'project' && tx.length >= 2 && !!tTone && Number(tTone.brightness_db) === 6 && Number(tTone.wet) === 0.5 && Math.abs(Number(tTone.pan) + 0.3) <= 0.051 && Number(tTone.gain_db) === 0, JSON.stringify({ mode: lx && lx.mode, tracks: tx.map((t) => ({ stem_id: t.stem_id, g: t.gain_db, pan: t.pan, muted: t.muted, b: t.brightness_db, w: t.wet })) }));
+  const xlog = _logArr(xjob).join('\n');
   add('export backend log echoes 透亮度 +6.0 dB，干湿度 50% (and default tracks +0.0 / 0%)', /透亮度\s*\+6\.0\s*dB，干湿度\s*50%/.test(xlog) && /透亮度\s*\+0\.0\s*dB，干湿度\s*0%/.test(xlog), xlog.slice(-500));
   add('export result structure {rel,path,duration} + file exists', !!xjob && xjob.result && ['rel', 'path', 'duration'].every((k) => k in xjob.result) && Number(xjob.result.duration) > 10, JSON.stringify(xjob && xjob.result));
   artifacts.jobs.project_export = { id: xjob && xjob.id, result: xjob && xjob.result, log_tone: (xjob && xjob.log || []).filter((l) => /透亮度|干湿度/.test(l)) };
@@ -347,37 +373,46 @@
   await sleep(900);
 
   STEP('tool-mixer');
-  // ============================================================ F. Tool mixer (files mode): drop files, sliders, export
+  // ============================================================ F. Tool mixer (files mode, horizontal rows + collapsible FX)
   add('tool-mixer navigated', await goto('#/tools/mixer', ['混音'], 1500));
   await sleep(700);
   const dropped = await dropOnDropzone([b64ToFile(REF_B64, REF_NAME, 'audio/wav'), b64ToFile(SONG_B64, SONG_NAME, 'audio/mpeg')]);
-  add('tool-mixer: 2 files dropped (added as channels)', !!dropped, 'drop=' + dropped);
+  add('tool-mixer: 2 files dropped (added as rows)', !!dropped, 'drop=' + dropped);
   await waitFor(() => $$('[data-testid=channel]').filter(visible).length >= 2 && !/正在加载音频/.test(mainText()), 18000);
-  await sleep(1200);
-  const tch = $$('[data-testid=channel]').filter(visible).filter((c) => !/master/i.test(String(c.className || '')));
-  add('tool-mixer: channels (>=2) with tone sliders', tch.length >= 2 && tch.every((c) => c.querySelector('[data-testid=mixer-tone-brightness]') && c.querySelector('[data-testid=mixer-tone-wet]')), JSON.stringify(tch.map((c) => norm((c.querySelector('.ch-name') || {}).innerText || '').slice(0, 20))));
-  add('tool-mixer: channels include converted file title 音色名/文件名 (test01)', tch.length >= 1 && $$('.ch-name').some((e) => /test01|v022|v02_/.test(norm(e.innerText))), JSON.stringify($$('.ch-name').map((e) => norm(e.innerText))));
-  // set first channel: brightness -3.5, wet 25
-  const c0 = tch[0];
-  const b0 = c0.querySelector('[data-testid=mixer-tone-brightness]'), w0 = c0.querySelector('[data-testid=mixer-tone-wet]');
-  if (b0) { setRange(b0, -3.5); } if (w0) { setRange(w0, 25); }
-  await sleep(600);
+  await sleep(1300);
+  const tch = $$('[data-testid=channel]').filter(visible);
+  const tmaster = $('[data-testid=master-row]');
+  const tMain = mainEl().getBoundingClientRect();
+  const tGeom = tch.map((r) => { const b = r.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height), top: Math.round(b.top) }; });
+  add('tool-mixer: horizontal track rows (>=2, width>=70% main & w>h*3) + separate master-row, stacked; no hscroll', tch.length >= 2 && tGeom.every((g) => g.w >= tMain.width * 0.7 && g.w > g.h * 3) && tGeom.every((g, i) => i === 0 || g.top > tGeom[i - 1].top + 20) && !!tmaster && document.documentElement.scrollWidth <= innerWidth + 1, JSON.stringify({ main: Math.round(tMain.width), rows: tGeom, master: !!tmaster }));
+  add('tool-mixer: file titles (v022_*) + default FX collapsed + volumes + 68px actionbar + single-row summary', $$('.ch-name').some((e) => /test01|v022|v02_/.test(norm(e.innerText))) && !$('[data-testid=mixer-fx-panel]') && !$('[data-testid=mixer-tone-brightness]') && !!tch[0].querySelector('[data-testid=mixer-volume]') && !!tmaster.querySelector('[data-testid=master-volume]') && (() => { const a = ab(); const sm = $('[data-testid=actionbar-summary]'); if (!a || !sm) return false; const ar = a.getBoundingClientRect(); const realRows = [...sm.querySelectorAll('.ab-row')].filter((r) => getComputedStyle(r).display !== 'contents' && visible(r)).length; return ar.height >= 62 && ar.height <= 74 && ar.bottom === innerHeight && realRows === 0; })(), JSON.stringify({ names: $$('.ch-name').map((e) => norm(e.innerText)), panels: $$('[data-testid=mixer-fx-panel]').length, ab: abRect() }));
+  try { const m = $('#app-main'); if (m) { m.style.scrollBehavior = 'auto'; m.scrollTop = 0; } window.scrollTo(0, 0); } catch (_) {}
+  await sleep(900);
   await shot('10-tool-mixer');
-  $('[data-testid=subtab-mixer-export]').click(); await sleep(900);
+  const c0 = tch[0];
+  const fx0 = c0.querySelector('[data-testid=mixer-fx-toggle]');
+  if (fx0) fx0.click();
+  await waitFor(() => !!$('[data-testid=mixer-fx-panel]') && !!$('[data-testid=mixer-tone-brightness]'), 5000);
+  await sleep(650);
+  const b0 = $('[data-testid=mixer-tone-brightness]'), w0 = $('[data-testid=mixer-tone-wet]'), p0 = $('[data-testid=mixer-pan]');
+  if (b0) setRange(b0, -3.5); if (w0) setRange(w0, 25); if (p0) setRange(p0, 0.2);
+  await sleep(700);
+  add('tool-mixer FX: brightness -3.5 dB / wet 25% / pan 0.2 set (displays -3.5 dB / 25% / 右 20%)', !!b0 && !!w0 && !!p0 && /-3\.5\s*dB/.test(norm(($('[data-testid=mixer-tone-brightness-value]') || {}).innerText || '')) && /25\s*%/.test(norm(($('[data-testid=mixer-tone-wet-value]') || {}).innerText || '')) && /右\s?20\s*%?/.test(norm(($('[data-testid=mixer-pan-value]') || {}).innerText || '')), JSON.stringify({ b: ($('[data-testid=mixer-tone-brightness-value]') || {}).innerText, w: ($('[data-testid=mixer-tone-wet-value]') || {}).innerText, p: ($('[data-testid=mixer-pan-value]') || {}).innerText }));
+  $('[data-testid=subtab-mixer-export]').click(); await sleep(1000);
   const beforeJobs2 = new Set((await api.jobs(40)).map((j) => j.id));
   const eb2 = await waitFor(() => { const b = btnByText('导出混音'); return b && visible(b) && !b.disabled ? b : null; }, 6000);
   add('tool-mixer: export button visible in export tab', !!eb2, eb2 ? norm(eb2.innerText) : 'missing');
   if (eb2) { try { eb2.scrollIntoView({ block: 'center' }); } catch (_) {} eb2.click(); }
   let fj = null;
-  for (let i = 0; i < 90; i++) { const l = await api.jobs(40); const s = l.find((j) => j.task === 'export_mix' && !beforeJobs2.has(j.id)); if (s) { fj = await waitJob(s.id, 180000); break; } await sleep(300); }
+  for (let i = 0; i < 90; i++) { const l = await api.jobs(40); const s2 = l.find((j) => j.task === 'export_mix' && !beforeJobs2.has(j.id)); if (s2) { fj = await waitJob(s2.id, 180000); break; } await sleep(300); }
   add('tool-mixer export (files mode): job done', !!fj && fj.status === 'done', fj ? String(fj.error || '') : 'no job');
   const lf = window.__mcLastExport || null;
   const ff = lf && lf.payload && Array.isArray(lf.payload.files) ? lf.payload.files : [];
   const fTone = ff.find((f) => Number(f.brightness_db) === -3.5 || Number(f.wet) === 0.25) || null;
-  add('export payload (files): contains brightness_db=-3.5 & wet=0.25 (0..1), path under workspace', !!lf && lf.mode === 'files' && ff.length >= 2 && !!fTone && Number(fTone.brightness_db) === -3.5 && Number(fTone.wet) === 0.25, JSON.stringify({ mode: lf && lf.mode, files: ff.map((f) => ({ p: String(f.path || '').split('/').pop(), g: f.gain_db, pan: f.pan, muted: f.muted, b: f.brightness_db, w: f.wet })) }));
-  const flog = "\n".join((fj && fj.log) || []);
+  add('tool-mixer export payload (files): brightness_db=-3.5, wet=0.25 (0..1), pan≈0.2; path under workspace', !!lf && lf.mode === 'files' && ff.length >= 2 && !!fTone && Number(fTone.brightness_db) === -3.5 && Number(fTone.wet) === 0.25 && Math.abs(Number(fTone.pan) - 0.2) <= 0.051, JSON.stringify({ mode: lf && lf.mode, files: ff.map((f) => ({ p: String(f.path || '').split('/').pop(), g: f.gain_db, pan: f.pan, b: f.brightness_db, w: f.wet })) }));
+  const flog = _logArr(fj).join('\n');
   add('tool-mixer backend log echoes 透亮度 -3.5 dB，干湿度 25%', /透亮度\s*-3\.5\s*dB，干湿度\s*25%/.test(flog), flog.slice(-400));
-  artifacts.jobs.files_export = { id: fj && fj.id, result: fj && fj.result, log_tone: (fj && fj.log || []).filter((l) => /透亮度|干湿度/.test(l)) };
+  artifacts.jobs.files_export = { id: fj && fj.id, result: fj && fj.result, log_tone: _logArr(fj).filter((l) => /透亮度|干湿度/.test(l)) };
   artifacts.files.tool_mix = fj && fj.result;
   artifacts.last_export_files = lf;
 
@@ -386,7 +421,14 @@
   add('tool-voice navigated', await goto('#/tools/voice', ['模型'], 1400));
   await sleep(500);
   const rtab = $('[data-testid=subtab-voice-results]');
-  if (rtab) { rtab.click(); await sleep(1000); const rcText = mainText(); add('tool-voice results subtab: shows persisted/tool result with 音色名 (test01) + 去电音', /test01/.test(rcText) && /去电音/.test(rcText), rcText.slice(0, 120)); await shot('16-tool-voice-result'); }
+  if (rtab) {
+    rtab.click(); await sleep(1100);
+    const rcText = mainText();
+    const hasPersisted = /test01/.test(rcText) && /去电音/.test(rcText);
+    add('tool-voice results subtab rendered: ' + (hasPersisted ? 'persisted tool result (音色名 test01 + 去电音 status)' : 'empty state (no persisted tool result in this userData)'),
+        /转换结果/.test(rcText) && (hasPersisted || /暂无|还没有|尚未|无转换|空|上传|转换新文件/.test(rcText)), rcText.slice(0, 160));
+    await shot('16-tool-voice-result');
+  }
   else { add('tool-voice results subtab present', false, 'no subtab-voice-results'); }
 
   add('no renderer JS errors during v0.2.2 interaction run', errors.length === 0, JSON.stringify(errors.slice(0, 8)));

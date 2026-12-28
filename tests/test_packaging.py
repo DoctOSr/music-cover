@@ -234,7 +234,10 @@ class PackagingStaticTest(unittest.TestCase):
         wf = REPO / ".github" / "workflows" / "build.yml"
         self.assertTrue(wf.is_file(), "missing .github/workflows/build.yml")
         txt = wf.read_text("utf-8")
-        self.assertIn("macos-latest", txt)
+        # CI fix f133d8c: macOS runner switched to macos-15-intel (free arm64 runner queue timeouts; x64 runner cross-builds
+        # arm64+x64) — accept macos-latest / macos-15-intel / macos-14 and require a mac-* runner + arm64/x64 refs
+        self.assertRegex(txt, r"macos-(latest|15-intel|14|13)")
+        self.assertRegex(txt, r"runs-on:\s*macos-")
         self.assertIn("windows-latest", txt)
         # CI goes through scripts/run_electron_builder.mjs (the wrapper that avoids Electron-as-Node yargs issues)
         self.assertTrue("electron-builder" in txt or "run_electron_builder" in txt, "CI workflow should invoke electron-builder (directly or via run_electron_builder.mjs)")

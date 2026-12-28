@@ -13,7 +13,7 @@
   --topbar-h: 46px;
   --sidebar-w: 212px;
   /* v0.2.2 layout system: fixed bottom action bar, subtab rows, equal-height grids */
-  --actionbar-h: 60px;
+  --actionbar-h: 68px; /* v0.2.2c: compact single-row bar (42px primary button) */
   --subtab-h: 38px;
   --card-gap: 12px;
   --page-gap: 14px;
@@ -1396,15 +1396,84 @@ button {
   flex: none;
 }
 
+/* v0.2.2c: single-row summary (68px bar). `.ab-row`/`.ab-summary-line` are kept only as a
+   `display: contents` compatibility shim: if any page still wraps chips in a row container, its
+   children join the single summary line seamlessly (no vertical stacking). */
+html .ab-summary .ab-row,
+html .ab-summary .ab-summary-line {
+  display: contents;
+}
+
+html .ab-summary .ab-row > *,
+html .ab-summary .ab-summary-line > * {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* Chip shrink policy for the single-row summary: key chips keep their full value (`.ab-fixed`),
+   name/detail chips ellipsize (`.ab-shrink` + `.ab-ell`). */
+html.has-actionbar .ab-summary .ab-chip.ab-fixed {
+  flex: 0 0 auto;
+}
+
+html.has-actionbar .ab-summary .ab-chip.ab-shrink {
+  flex: 0 1 auto;
+  min-width: 56px;
+}
+
+html.has-actionbar .ab-summary .ab-chip.ab-shrink .ab-ell {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Chips in the compact single-row bar: 24px high / 11px text; long chip text ellipsizes with title.
+   `html.has-actionbar` prefix beats the component-scoped `:deep(.ab-chip)` defaults (0,3,0). */
+html.has-actionbar .ab-summary {
+  gap: 5px;
+}
+
+html.has-actionbar .ab-summary .ab-chip {
+  height: 24px;
+  padding: 0 6px;
+  gap: 4px;
+  font-size: 11px;
+}
+
+html.has-actionbar .ab-summary .ab-chip b {
+  font-size: 11px;
+}
+
+html.has-actionbar .ab-summary .ab-sep {
+  height: 12px;
+}
+
+/* Long chip text that should ellipsize instead of clipping the row. */
+html .ab-summary .ab-ell {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Secondary chips: hidden on narrow content widths (they carry a title for the full value). */
+@media (max-width: 1360px) {
+  /* !important: the scoped `.ab-summary[data-v] .ab-chip { display: inline-flex }` rule has higher
+     specificity than this global helper, so secondary chips need the explicit override. */
+  html .ab-summary .ab-chip.ab-opt {
+    display: none !important;
+  }
+}
+
 /* Fixed action bar present (BottomActionBar toggles html.has-actionbar):
    - reserve bottom space in the scrollable page so content is never hidden behind the bar;
-   - lift Toasts above the bar so they never overlap it. */
+   - lift Toasts above the bar so they never overlap it.
+   With --actionbar-h: 68px → page bottom padding 108px, toast bottom 88px. */
 html.has-actionbar #app .page-wrap {
-  padding-bottom: calc(var(--actionbar-h, 60px) + 40px);
+  padding-bottom: calc(var(--actionbar-h, 68px) + 40px);
 }
 
 html.has-actionbar .toast-host {
-  bottom: calc(var(--actionbar-h, 60px) + 20px);
+  bottom: calc(var(--actionbar-h, 68px) + 20px);
 }
 
 /* Toolbar row above a tab panel / grid (kept for pages that need compact commands). */

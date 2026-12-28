@@ -120,6 +120,13 @@ const optionsSummary = computed(() => {
   return parts.join(' · ')
 })
 
+/* bottom bar second line: source name + duration */
+const sourceTitle = computed(() => {
+  const s = selectedSource.value
+  if (!s) return '未选择'
+  return s.duration ? `${s.name} · ${formatDuration(s.duration)}` : s.name
+})
+
 function persist(extra: Record<string, unknown> = {}): void {
   saveSeparateSession({
     projectId: currentId.value,
@@ -782,20 +789,59 @@ onBeforeUnmount(() => {
       @primary="onStart"
     >
       <template #summary>
-        <span class="ab-chip" :class="selectedSource ? 'ok' : 'off'"><AppIcon name="fileAudio" :size="12" /> <b>原曲</b> {{ selectedSource ? selectedSource.name : '未选择' }}</span>
-        <span class="ab-sep" />
-        <span class="ab-chip"><AppIcon name="sliders" :size="12" /> <b>选项</b> {{ optionsSummary }}</span>
-        <span class="ab-sep" />
-        <span class="ab-chip" :class="hasStems ? 'ok' : 'off'"><AppIcon name="waveform" :size="12" /> <b>结果</b> {{ hasStems ? `${stems.length} 条` : '尚未分离' }}</span>
-        <span v-if="startBlockReason" class="ab-chip warn"><AppIcon name="alert" :size="12" /> <b>{{ startBlockReason }}</b></span>
-        <span v-else-if="project && hasStems" class="ab-chip warn"><AppIcon name="alert" :size="12" /> <b>重新分离会清空当前临时结果（操作前会确认）</b></span>
-        <span v-else class="ab-chip"><AppIcon name="info" :size="12" /> <b>上传新原曲后点击开始：自动导入临时项目 → 分离 → 清理中间文件</b></span>
+        <div class="ab-row">
+          <span class="ab-chip ab-fixed cap-options" :title="`选项：${optionsSummary}`"><AppIcon name="sliders" :size="12" /> <b>选项</b> <span class="ab-ell" :title="optionsSummary">{{ optionsSummary }}</span></span>
+          <span class="ab-sep" />
+          <span class="ab-chip ab-fixed cap-source" :class="selectedSource ? 'ok' : 'off'" :title="`原曲：${sourceTitle}`"><AppIcon name="fileAudio" :size="12" /> <b>原曲</b> <span class="ab-ell" :title="sourceTitle">{{ sourceTitle }}</span></span>
+          <span class="ab-sep" />
+          <span class="ab-chip ab-fixed" :class="hasStems ? 'ok' : 'off'" :title="`已有 ${stems.length} 条分轨`"><AppIcon name="waveform" :size="12" /> <b>已有</b> {{ stems.length }} 条分轨</span>
+          <span class="ab-sep" />
+          <span class="ab-chip ab-fixed" :class="project ? (project.ephemeral ? 'warn' : '') : 'off'" :title="project ? (project.ephemeral ? '临时项目 · 不进入项目列表' : '项目') : '待导入 · 将创建临时项目'"><AppIcon :name="project ? 'eraser' : 'upload'" :size="12" /> <b>{{ project ? (project.ephemeral ? '临时项目' : '项目') : '待导入' }}</b></span>
+          <span class="ab-sep" />
+          <span v-if="startBlockReason" class="ab-chip warn" :title="startBlockReason"><AppIcon name="alert" :size="12" /> <b>{{ startBlockReason }}</b></span>
+          <span v-else-if="project && hasStems" class="ab-chip warn" title="重新分离会清空当前临时结果（操作前会确认）"><AppIcon name="alert" :size="12" /> <b>重新分离会清空当前临时结果（操作前会确认）</b></span>
+          <span v-else class="ab-chip" title="上传新原曲后点击开始：自动导入临时项目 → 分离 → 清理中间文件"><AppIcon name="info" :size="12" /> <b>上传新原曲后点击开始：自动导入临时项目 → 分离 → 清理中间文件</b></span>
+        </div>
       </template>
     </BottomActionBar>
   </div>
 </template>
 
 <style scoped>
+
+/* ---- compact single-row bottom bar (68px, §8.5): protect key chips, cap name chips ---- */
+.ab-row .ab-chip.ab-fixed > b,
+.ab-row .ab-chip.ab-shrink > b {
+  flex: none;
+}
+
+.ab-row .ab-chip.cap-source {
+  max-width: 210px;
+}
+
+.ab-row .ab-chip.cap-options {
+  max-width: 230px;
+}
+
+.ab-row .ab-chip.cap-project,
+.ab-row .ab-chip.cap-model {
+  max-width: 190px;
+}
+
+@media (max-width: 1400px) {
+  .ab-row .ab-chip.cap-source {
+    max-width: 190px;
+  }
+
+  .ab-row .ab-chip.cap-options {
+    max-width: 210px;
+  }
+
+  .ab-row .ab-chip.cap-project,
+  .ab-row .ab-chip.cap-model {
+    max-width: 170px;
+  }
+}
 /* single-column tab panels (no side-by-side unequal columns) */
 .tool-separate .card-pad {
   display: flex;

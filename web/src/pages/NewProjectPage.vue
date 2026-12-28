@@ -171,6 +171,17 @@ const primaryLabel = computed(() => {
   return effectiveAuto.value ? '创建项目并开始分离' : '创建项目'
 })
 
+/* bottom bar (68px single row): target project name + compact option summary */
+const displayName = computed(() => projectName.value.trim() || defaultName.value || '未命名歌曲')
+const barOptionsSummary = computed(() => {
+  const m = UVR_MODEL_OPTIONS.find((o) => o.value === options.value.vocal_model)
+  const parts = [m?.name || options.value.vocal_model]
+  if (options.value.dereverb) parts.push('去混响')
+  if (options.value.denoise) parts.push('降噪')
+  if (options.value.multi_singer && diarReady.value) parts.push('多人声分轨')
+  return parts.join(' · ')
+})
+
 async function onSubmit(): Promise<void> {
   attempted.value = true
   if (submitBlockReason.value) {
@@ -414,12 +425,19 @@ onBeforeUnmount(() => {
       @primary="onSubmit"
     >
       <template #summary>
-        <span class="ab-chip" :class="source ? 'ok' : 'off'"><AppIcon name="fileAudio" :size="12" /> <b>原唱</b> {{ source ? source.name : '未选择' }}</span>
-        <span class="ab-sep" />
-        <span class="ab-chip"><AppIcon name="edit" :size="12" /> <b>项目</b> {{ projectName.trim() || defaultName || '默认名称' }}</span>
-        <span class="ab-sep" />
-        <span class="ab-chip" :class="effectiveAuto ? 'ok' : 'off'"><AppIcon name="separate" :size="12" /> <b>{{ effectiveAuto ? '创建后自动分离' : '仅导入' }}</b></span>
-        <span v-if="submitBlockReason" class="ab-chip warn"><AppIcon name="alert" :size="12" /> <b>{{ submitBlockReason }}</b></span>
+        <div class="ab-row">
+          <span class="ab-chip ab-fixed cap-source" :class="source ? 'ok' : 'off'" :title="source ? `原唱：${source.name}` : '原唱：未选择'"><AppIcon name="fileAudio" :size="12" /> <b>原唱</b> <span class="ab-ell" :title="source ? source.name : '未选择'">{{ source ? source.name : '未选择' }}</span></span>
+          <span class="ab-sep" />
+          <span class="ab-chip ab-fixed cap-project" :title="`项目：${displayName}`"><AppIcon name="edit" :size="12" /> <b>项目</b> <span class="ab-ell" :title="projectName.trim() || defaultName || '默认名称'">{{ projectName.trim() || defaultName || '默认名称' }}</span></span>
+          <span class="ab-sep" />
+          <span class="ab-chip ab-fixed" :class="effectiveAuto ? 'ok' : 'off'"><AppIcon name="separate" :size="12" /> <b>{{ effectiveAuto ? '创建后自动分离' : '仅导入' }}</b></span>
+          <span class="ab-sep" />
+          <span class="ab-chip ab-fixed cap-options" :title="`默认选项：${barOptionsSummary}`"><AppIcon name="sliders" :size="12" /> <b>默认选项</b> <span class="ab-ell" :title="barOptionsSummary">{{ barOptionsSummary }}</span></span>
+          <span class="ab-sep" />
+          <span v-if="submitBlockReason" class="ab-chip warn" :title="submitBlockReason"><AppIcon name="alert" :size="12" /> <b>{{ submitBlockReason }}</b></span>
+          <span v-else-if="!canAutoSeparate" class="ab-chip warn" title="缺少分离所需资源，仅导入不自动分离（可展开默认分离选项调整）"><AppIcon name="alert" :size="12" /> <b>缺少分离资源，仅导入</b></span>
+          <span v-else class="ab-chip ok" :title="`就绪：将创建项目「${displayName}」`"><AppIcon name="check" :size="12" /> <b>就绪 · 将创建项目</b></span>
+        </div>
       </template>
       <template #actions>
         <button type="button" class="btn" :disabled="importing" @click="goBack">取消</button>
@@ -429,6 +447,40 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+
+/* ---- compact single-row bottom bar (68px, §8.5): protect key chips, cap name chips ---- */
+.ab-row .ab-chip.ab-fixed > b,
+.ab-row .ab-chip.ab-shrink > b {
+  flex: none;
+}
+
+.ab-row .ab-chip.cap-source {
+  max-width: 210px;
+}
+
+.ab-row .ab-chip.cap-options {
+  max-width: 230px;
+}
+
+.ab-row .ab-chip.cap-project,
+.ab-row .ab-chip.cap-model {
+  max-width: 190px;
+}
+
+@media (max-width: 1400px) {
+  .ab-row .ab-chip.cap-source {
+    max-width: 190px;
+  }
+
+  .ab-row .ab-chip.cap-options {
+    max-width: 210px;
+  }
+
+  .ab-row .ab-chip.cap-project,
+  .ab-row .ab-chip.cap-model {
+    max-width: 170px;
+  }
+}
 /* single-column groups (full-width cards, stacked — no side-by-side unequal columns) */
 .upload-card,
 .settings-card {
@@ -451,6 +503,8 @@ onBeforeUnmount(() => {
 .settings-card .field {
   max-width: 720px;
 }
+
+
 
 .card-inner {
   background: #1c1c1e;

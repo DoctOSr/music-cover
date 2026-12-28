@@ -1,15 +1,161 @@
-# MusicCover Studio · 前端实现说明（UI Notes · v0.2.1）
+# MusicCover Studio · 前端实现说明（UI Notes · v0.2.2）
 
 > 归属：frontend（task-9 / task-17）｜对应契约：`docs/CONTRACT_V2.md`（含 §6 Logic Pro 视觉规范、§6.5 模型导入）、`docs/PRODUCT.md`、`docs/ACCEPTANCE.md`
 > 源码：`web/`｜生产构建：`web/dist/`（随仓库提交，**已冻结**）｜Mock 构建：`web/dist-mock/`（gitignore）
-> **当前最终冻结产物（v0.2.1，2026-12-27 22:51）**：
-> - `web/dist/index.html`（927 B，sha256 `3162512cbe734e80c26b335412d460475181e298c06eb5a1e15f3e1d60d1fc9d`）
-> - `web/dist/assets/index-C8uay1ls.js`（395,577 B，sha256 `5a4715b5336ef8eb65418c9f98053b53010ca56ab456b16f682cdbf82ada4577`）
-> - `web/dist/assets/style-D20E0S05.css`（129,777 B，sha256 `090df269486bc37d057312d0c37c864b84e7bcbb94eb286eebd07919a49f199d`）
-> - `web/dist/brand-icon.svg`（616 B，md5 `ed5ea1d1…`，极简 5 竖条符号版）= `web/public/brand-icon.svg` = `build/brand-icon.svg`；`web/dist/favicon.svg`（1,014 B，md5 `391a6a46…`，squircle 同款）= `web/public/favicon.svg` = `build/favicon.svg`。
-> - release（infra 已按此 dist 重打并验证）：**`release/MusicCover Studio-0.2.1-arm64.dmg`（131,730,666 B，sha256 `5a567084…`）、`...-arm64.zip`（117,732,109 B，sha256 `99902847…`）**；app 内 dist 与冻结版同 hash（`5a4715b5…`/`090df269…`），旧 0.2.0 包与 22:49 旧构建已清。打包 app 实测 @1280×800：7 路由渲染、无 JS 错误、无横向溢出（5 轨+Master 弹性宽度生效）、无 Python 首启 13/13、顶栏新符号版 brand-icon 正常（截图 `/tmp/mc-preview-v021/`；详见 `docs/ELECTRON.md` §12）。
+> **当前最终冻结产物（v0.2.2 最终，2026-12-28 22:36）**：
+> - `web/dist/index.html`（927 B，sha256 `8df75b079869e66177a3dbc4eb7ef36ac88192c5ca594612eea8c1b3cfedcfa1`）
+> - `web/dist/assets/index-0ukKQ5gD.js`（439,467 B，sha256 `536bd72a20dec40cdac9894edc4347d92aec86a808c30a6151e1ff0ac5a1ece1`）
+> - `web/dist/assets/style-CZO3xZb3.css`（144,689 B，sha256 `9e23544c9baddee13478e70a4d65e533a7157ac63e98d5c7da19d5323bf5fb80`）
+> - `web/dist/brand-icon.svg`（616 B，md5 `ed5ea1d1…`）、`web/dist/favicon.svg`（1,014 B，md5 `391a6a46…`）未变（与 `web/public/*` 同 hash）。
+> - 可复现：`cd web && bun run build` 连跑两次得到相同三个 hash；`bun run build:mock` 同步生成 `web/dist-mock`（gitignore）。
+> - 冻结内容：frontend 的 68px 单行底栏 + 混音台横向轨道行 + Voice/Mix 单行摘要 + frontend-b 的 7 个页面文件（最后落盘 22:35:35，单行摘要/关键 chips 不裁剪）；**最终 dist 仅由 frontend 执行 `bun run build` 生成**。
+> - 发布包由 infra 按此 dist 重打（`release/MusicCover Studio-0.2.2-arm64.{dmg,zip}`；大小/SHA-256 见 `docs/ELECTRON.md` / `docs/RELEASE_NOTES_v0.2.2.md`；**22:36 之前打出的 0.2.2 包/草稿均作废**，以本 dist 为准）。
+> - 说明：下方「v0.2.2 增量」A–G 记录的是 22:14 中间版（竖向通道条 + 84px 两行底栏），其混音台布局与底栏形态已被本节 v0.2.2b/c 取代；其余功能（波形拖动、透亮度/干湿度 DSP、声像同律、子页签、导出等）继续有效。
 >
-> 历史版本：v0.2.0 冻结于 21:22（`index-BiTXgRsq.js` / `style-Bw2FAmVa.css`）；v0.1（pywebview 六页签 / 深色玻璃拟态 / `#/library`）记录已归档到 git 历史。当前以 v0.2.1 为准（增量见下方「v0.2.1 增量」）。
+> 历史版本：v0.2.1 冻结于 2026-12-27 22:51（`index-C8uay1ls.js` / `style-D20E0S05.css`）；v0.2.0 冻结于 2026-12-27 21:22（`index-BiTXgRsq.js` / `style-Bw2FAmVa.css`）；v0.1（pywebview 六页签 / 深色玻璃拟态 / `#/library`）记录已归档到 git 历史。当前以 v0.2.2 为准（增量见下方「v0.2.2 增量」）。
+
+---
+
+## v0.2.2b/c 最终增量（混音台横向轨道行 · 68px 单行底栏 · 单行摘要）
+
+> 用户最终反馈：① 竖向通道条不好看 → 混音台改**横向轨道行**（每轨一行；左侧响度；特效收进左侧下拉、默认折叠不展示；Master 横向行）；② 84px 两行底栏仍偏高 → **68px 单行摘要**，主按钮 42px、次按钮 36px，关键数据一排 chips（1280 下次要 chip 可隐藏）。对应 `docs/CONTRACT_V2.md` §8.5。
+> 改动文件：`web/src/components/MixWorkbench.vue`（横向行/FX 下拉/Master 行/单行摘要）、`BottomActionBar.vue`（68px/42/36/单行）、`main.css`（变量/单行 chips/`.ab-opt`/`.ab-fixed`/`.ab-shrink`/`.ab-row{display:contents}`）、`VoiceWorkbench.vue`（单行摘要）、frontend-b：`NewProjectPage.vue`/`ProjectSeparateStage.vue`/`ToolSeparatePage.vue`/`ToolTrainPage.vue`（单行摘要 + 关键 chip 宽度调优）；`docs/UI_NOTES.md`。
+> **最终 dist：`index-0ukKQ5gD.js` / `style-CZO3xZb3.css` / `index.html` `8df75b07…`（22:36，可复现）**。
+
+### 1) 混音台：横向轨道行（项目 & 工具共用 `MixWorkbench`）
+
+- 结构：`混音` 页签下 `.channels.track-list` 纵向堆叠；每条音轨 = `<article class="track-row channel-strip" data-testid="channel" data-track-id data-kind data-fx-open data-playing aria-label="轨道 X">`；**全宽横向**（1280≈1020×88px；1440≈1180×88px；宽>高×3；纵向无并排；5 轨+Master 可纵向滚动但行完整）、**行高 88px（展开特效约 194px）**；旧竖向 `.ch-fader`/列布局移除；旧 `.channel-strip/.ch-name/.ch-sub/.ch-tags/.kind-badge/.ch-del/.ms-*/.ch-reset` 保留。
+- 左列（`grid-template-columns: clamp(320px, 34%, 370px) minmax(0,1fr)`）：
+  - 行1 `tr-head`：色点 + `.ch-name`（单行省略，title 全名）+ **M**（`.ms-m`，aria `静音/取消静音 X`）+ **S**（`.ms-s`，aria `独奏/取消独奏 X`）+ **试听**（`.ms-play`，aria `独奏试听 X`/`暂停 X`）+ 删除（`.ch-del`）。
+  - 行2 `tr-meta`：`.ch-sub`（来源/保存点/说明，省略+title）+ `.ch-tags`（kind badge、状态 badge：已静音/独奏中/加载中/加载失败/叠加）。
+  - 行3 `tr-vol-row`：`响度` 标签 + **`input[type=range][data-testid="mixer-volume"]`**（min=-60 max=6 step=0.5，value=`gain_db`，`aria-label="<label> 响度（dB）"`，`data-track-id`/`data-value`）+ **`[data-testid="mixer-volume-value"]`**（`0.0 dB`/`-3.0 dB`）+ **`[data-testid="mixer-fx-toggle"]`** + **`[data-testid="channel-reset"]`**（文案「重置」，aria `重置 X 音量、声像、透亮度与干湿度`；重置 4 项；默认时 disabled）。
+- 右列：`.ch-wave` 内 **横向长波形** `[data-testid="waveform"]`（高 **52px**，1280 宽≈637px；`data-seekable="true"`、`role=slider`、`data-track-id/data-kind/data-progress/data-playing/data-dragging/data-duration`）；拖动语义不变（播放中 `data-playing` 保持 true、松手从落点续播；暂停仅移指针；静音行 `.is-muted` 变暗）；加载/失败占位与重试不变。
+- **特效下拉（默认折叠，`v-if` 不渲染）**：
+  - `[data-testid="mixer-fx-toggle"]` 每轨一个：`aria-expanded="false|true"`、`aria-controls="fx-panel-<id>"`、`aria-label="特效 X（…）"`；默认文案 `特效`；非默认（pan≠0 / brightness≠0 / wet>0）时 `.has-fx` + `.fx-dot` + 摘要，如 **`特效 · 声像 左 40% · 透亮 +6.0 dB · 干湿 50%`**（可截断，`title` 全量）；点击展开/收起。
+  - 展开后该轨出现 `[data-testid="mixer-fx-panel"]`（`role=region`、`aria-label="X 特效"`、`id="fx-panel-<id>"`）；**同一时间只开一轨**（开另一轨自动收起；再点/切导出页签/切换项目/删除该轨自动收起）。
+  - 面板内 3 个水平滑块 + 数值（`data-track-id`/`data-value`）：**声像** `[data-testid="mixer-pan"]`（-1..1 步 0.05，默认 0，aria `声像（左 -1 到右 +1）`，`mixer-pan-value` 显示 **`居中`/`左 40%`/`右 30%`**）；**透亮度** `[data-testid="mixer-tone-brightness"]`（-12..12 步 0.5，aria `透亮度（dB）`，`mixer-tone-brightness-value` `+6.0 dB`）；**干湿度** `[data-testid="mixer-tone-wet"]`（UI 0..100 步 1，aria `干湿度（%）`，`mixer-tone-wet-value` `50%`；导出 `wet`=值/100）。
+  - 默认折叠时 `mixer-fx-panel`/`mixer-pan`/`mixer-tone-brightness`/`mixer-tone-wet` **均不在 DOM**。
+- **Master 横向行**：`<article class="track-row master-row" data-testid="master-row" data-kind="master">`（全宽 1020×88；内层 `.tr-main` 另带 `data-testid="channel-master"` 兼容旧选择器）；左列：色点+`Master`+`OUT`/`L / R` + 副标题 + **`[data-testid="master-volume"]`**（主音量 -60..+6 步 0.5，aria `主音量（dB）`，`master-volume-value`）；右列：`导出格式 WAV · 参与导出 N / M 条 · 保存至 项目 exports` + 提示；**无 fx-toggle / M / S / 删除 / 透亮度 / 干湿度**。
+- 实时/导出不变：滑块 `setTargetAtTime` 不重启（真实 Electron：播放中 透亮 +6→+3、干湿 50→40、pan -0.4→-0.2，`data-playing` 保持 true、进度继续）；导出页 `subtab-mixer-export`/`subtab-panel-export`/`action-primary` 不变；`__mcLastExport.tracks[] = {stem_id,gain_db,pan,muted,brightness_db,wet}`（响度→`gain_db`）不变；真实导出实测成功（`exports/mix_20261228_223628.wav`，日志 `音轨「伴奏」… 增益 -3.0 dB，声像 -0.20，透亮度 +3.0 dB，干湿度 40%`）；`resetTrack` 清 4 项；导出页不渲染轨道行（一次一屏）；工具混音台同样横向行、空态无子页签/底栏、添加文件后出现轨道行+Master。
+
+### 2) 底栏：68px 单行摘要 + 42px 主按钮 / 36px 次按钮
+
+- `--actionbar-h: 68px`；`[data-testid=actionbar]`：`position: fixed; left: var(--sidebar-w); right:0; bottom:0; height: 68px`；`bottom===innerHeight`、`left=212`（1280/1440）；opacity-only 入场；**单行摘要**（无第二行；`actionbar-summary-2` 全部移除；`.ab-row` 仅作 `display: contents` 兼容包裹）。
+- 按钮：`[data-testid=action-primary]` **高 42px**（padding 0 18px / font 13.5 / min-width 138 / radius 7）；底栏内 `.ab-actions` 中非 primary 的 `.btn/.btn-sm/.btn-ghost/.icon-btn` **高 36px**（padding 0 12 / font 12.5）。
+- 摘要 chips：**高 24px / 11px 字**，单行 `gap 5px`，`overflow:hidden`；`.ab-chip.ab-fixed` 不压缩（关键数据）；`.ab-chip.ab-shrink`（min-width 56，内 `.ab-ell` 省略 + `title`）；`.ab-chip.ab-opt` 在 **≤1360px 隐藏**（次要数据，1440 显示）；`.ab-ell` 省略 + `title`；行不换行、`scrollWidth<=clientWidth`、无芯片越界、页面无横向溢出。
+- 留白/Toast：`html.has-actionbar #app .page-wrap { padding-bottom: calc(var(--actionbar-h)+40px) }` = **108px**；`html.has-actionbar .toast-host { bottom: calc(var(--actionbar-h)+20px) }` = **88px**（实测 toast.bottom=712 ≤ bar.top=732）。
+- **Voice（项目/工具）单行**：`源 …`、`音色 …`、`保存点 …`、`去电音 开/关`、`参数 变调 0 · 索引 0.75 · 保护 0.33 · rmvpe`（title 含「半音/相似度/保护」全称）、`结果 N 条`（工具 `N 个`）；**≥1361 才显示** `.ab-opt`：`预设 自然`（应用预设时）、`输出 当前项目`/`tools/convert/`、`修复 只修长 S/SH 高频（模型/素材第一）`（转换后变 已修复 N 段 / 未检出长 S/SH 片段 / A/B 关闭（不修复） / 失败已回退（保留原转换））；不可转换时固定 `提示 <blockReason>`。工具转换完成后自动切「转换结果(N)」并 `结果` 更新。
+- **Mix（项目/工具）单行**：`[data-testid=transport]`（播放/停止/时间/进度/EQ；`transport*` 全部保留，高 28 与摘要同行）与 `发声 N/M`、`主音量 0.0 dB`、`格式 WAV/MP3`、`音色 <摘要>` 同排；独奏时 `独奏 N`；**≥1361 才显示** `保存 项目 exports`/`工作区 exports`；音色摘要：无设置 `透亮度/干湿度 0（与旧输出一致）`，有设置如 `伴奏 透亮 +6.0 dB / 干湿 50%`（多轨 `、` 连接，超长省略 + title 全量）。
+- **frontend-b 页面单行**（4 页 22:35:35 版）：新建=`原唱 …`·`项目 …`·`创建后自动分离|仅导入`·`默认选项 …`·状态（阻塞/缺资源/就绪）；分离台=`选项 …`·`原曲 …`·`已有 N 条分轨`·`临时项目|待导入`·状态；项目分离=`选项 …`·`原曲 …`·`已有 N 条分轨`·`正式项目`·状态（**`转换轨 N 条` 为 `.ab-opt`，1440 才显示**；警告长文案 1280 省略+title）；训练=`素材 N 项`·`模型 …`·`N 轮 · 每 N 轮保存 · F0`·`模型库 N`·`已选源 …`·提示；关键 chips `.ab-fixed` 不裁剪（原曲+时长/模型名/选项完整），长警告/提示 1280 省略+title。
+- 首页/项目列表/设置：无底栏（不设 `has-actionbar`）。
+
+### 3) v0.2.2b/c 测试记录（最终 dist `0ukKQ5gD` / `CZO3xZb3`，22:36）
+
+- **Mock E2E（最终 dist + dist-mock）**：**315 断言全 PASS、零 JS 错误**：
+  - `/tmp/mc-e2e-v22e.mjs`（150）：Voice 项目 1280/1440 单行（chips=源/音色/保存点/去电音/参数/结果；1280 隐藏 输出/修复，1440 显示 预设/输出/修复、参数随预设变 0.50/0.50）、工具 Voice（结果 0 个→1 个、1440 输出 tools/convert/）；Mix 项目（transport 与 `发声 2/4`/主音量/格式/音色 同排；设音色后 `音色 伴奏 透亮 +6.0 dB / 干湿 50%`；1440 保存 项目 exports）；工具 Mix（1440 保存 工作区 exports）；bar 68/42/36/摘要单行/无 summary-2/留白 108/Toast 88/无溢出。
+  - `/tmp/mc-e2e-v22d.mjs`（55）：横向行 4 轨 1020×88 + Master 1020×88、全宽/横向/等高/堆叠、`.ch-fader`=0、旧类保留；`mixer-volume`/`master-volume` 属性；行内波形 637×52；FX 默认 DOM 无 pan/tone/panel；展开单开互斥、再点关闭、行高 88→194；设 左 40% / +6.0 dB / 50% → 数值与按钮摘要 `特效 · 声像 左 40% · 透亮 +6.0 dB · 干湿 50%`、底栏音色摘要同步；重置 4 项归零；播放中调 FX 不重启；行波形播放中拖动（落点 0.55、playing 保持 true、续播）；导出 payload `gain_db=-3/pan=-0.2/brightness_db=3/wet=0.4`；Toast 不压 68px 底栏（712≤732）；1440 行 1180×88 无溢出；工具混音台横向行/默认折叠/files payload。
+  - `/tmp/mc-e2e-v22f.mjs`（110）：新建/分离台/项目分离/训练 1280+1440 单行（无 summary-2、chips 同行、无越界、关键数据、bar 68/42/36、留白 108、toast 88、无溢出）；首页/项目/设置无底栏且无溢出。
+  - 截图：`/tmp/mc-shots/v22e-01..05-*.png`、`v22d-01..05-*.png`、`v22f-01..05-*.png`。
+- **真实 Electron（最终 dist，真实后端 0.2.2，隔离 workspace 副本中真实项目「庐州月」5 轨）**：**111 断言全 PASS** —— Voice 68px 单行（`源 人声（已去混响/降噪）| 音色 Naiteiy_music_train | 保存点 naiteiy_best | 去电音 开 | 参数 变调 0 · 索引 0.75 · 保护 0.33 · rmvpe | 结果 3 条`）+ 源声拖动；Mix 5 条横向行 1020×88 + Master 1020×88、无竖推子、FX 默认折叠/展开/互斥/`左 40%`/+6.0 dB/50%/-3.0 dB、播放中滑块不重启（0→0.004 继续）、行波形拖动（中途 0.419 → 松手续播 0.5500、playing 保持 true）、**真实导出成功** `exports/mix_20261228_223628.wav`（payload `gain_db:-3, pan:-0.2, brightness_db:3, wet:0.4`；日志 `音轨「伴奏」：… 增益 -3.0 dB，声像 -0.20，透亮度 +3.0 dB，干湿度 40%`）、导出页签结果卡；项目分离（`选项…|原曲 许嵩 - 庐州月.ncm · 4:16|已有 5 条分轨|正式项目|重新分离会清空…`）、训练（`模型 我的音色 2026-12-28` 完整）、新建 68px 单行；全部页面留白 108/Toast 88/无溢出/无 JS 错误。截图 `/tmp/mc-fe-electron-shots-v22c/fe-v22c-01-voice-68bar-single-row.png`、`02-mixer-rows-5tracks.png`、`03-mixer-fx-open.png`、`04-mixer-playing-fx.png`、`05-mixer-export-result.png`、`06-separate-single-row.png`、`07-train-single-row.png`、`08-new-single-row.png`。
+- **外部**：QA 已按 22:34 候选启动全链路并会在 22:36 最终版重跑；devmgr 第二轮复核（84px 中间版 1280 125/125、1440 全过、可见窗口 8/8）已确认底栏改造，随后按最终 68px 横向行跑 1440+1280+可见窗口；frontend-b 自测 99/99（单行/关键 chips 0 裁剪）。
+
+### 4) 已知事项（v0.2.2b/c）
+
+- 混音通道/transport 拖动仍为「播放中保持播放、松手一次性 seek 到落点」（拖动中音频按旧位置、指针/时间/进度跟手）；暂停时松手仍暂停。预览卡 End=停末尾、Home=从 0 播放。
+- 1280×800 下底栏次要 chip 隐藏（`.ab-opt` ≤1360：预设/输出/修复提示/保存位置/转换轨条数），需完整信息可看 1440 或各 chip 的 `title`/导出页；关键数据（源/音色/保存点/去电音/参数/结果；transport/发声/主音量/格式/音色）始终显示；名称类超长省略+title；长警告/提示 1280 省略+title。
+- 混音台 5 轨+Master 在 1280×800 可视区需纵向滚动（约 6×88+8×5=568px + 上方头部）；不挤压、行完整；1440×920 同。
+- 导出 payload/字段/日志与后端 `export_mix` 完全一致；`window.__mcLastExport` 为调试/QA 只读全局；旧 v0.2.1/v0.2.2 中间版选择器 `.ch-fader`/`channel-master`（根）/`actionbar-summary-2`/84px 两行/竖向通道条已废弃（`channel-master` 作为 Master 行内层保留兼容；`master-row` 为根）。
+- 上一节 A–G 中「竖向通道条、弹性通道条、84px 两行底栏、motion 动画」等描述已被本最终版取代；波形拖动语义、DSP 配方/同律、子页签组件、导出字段等仍以 A–G 为准（其中底栏高度/Toast/留白数值以本节 68/88/108 为准）。
+
+---
+
+## v0.2.2 增量（波形拖动 · 透亮度/干湿度 · 子页签+底栏布局重做）
+
+> 对应 `docs/CONTRACT_V2.md` §8、`docs/MIXER_DSP.md`（前后端同配方）；用户反馈：① 所有预览波形可鼠标拖动进度指针；② 混音台每轨新增「透亮度」与「干湿度」，实时预览 + 导出一致；③ 卡片布局重做（子页签 + 吸底操作栏 + 等高卡片）。
+> 写范围：frontend：`Waveform.vue`、`StemCard.vue`、`VoiceWorkbench.vue`、`MixWorkbench.vue`、`ModelLibrary.vue`、`SubTabs.vue`(新)、`BottomActionBar.vue`(新)、`audition.ts`、`mixer-engine.ts`、`types.ts`、`mock-bridge.ts`、`ToolVoicePage.vue`、`ToolMixerPage.vue`、`ProjectDetailPage.vue`、`main.css`、`docs/UI_NOTES.md`；frontend-b：Home/Projects/NewProject/ToolSeparate/ToolTrain/Settings/ProjectSeparateStage（见其 READY 清单）。
+
+### A. 波形拖动（Waveform + audition + 四类预览 + transport）
+
+- **`Waveform.vue` 重写交互**：`pointerdown`（`setPointerCapture`、立即把指针移到按下位置、`preventDefault`）→ `pointermove`（rAF 节流，`data-progress`/指针跟手）→ `pointerup`（`scrub-end`）/`pointercancel`/`lostpointercapture`（`scrub-cancel`）；`cursor: grab / grabbing`、`touch-action: none`、`user-select: none`、`@click.stop`（拖源声波形不再误切换选中源）。播放指针为独立 `.waveform-head`（`data-testid="waveform-head"`，`left=progress*100%`；canvas 只画柱）。
+- **事件**：`scrub-start(ratio)` / `scrub(ratio)` / `scrub-end(ratio)` / `scrub-cancel()` / `seek(ratio)`（键盘）。**可访问性**：`role="slider"`、`tabindex="0"`、`aria-label`（如「人声 波形（可拖动定位）」）、`aria-valuemin=0`、`aria-valuemax=100`、`aria-valuenow`、`aria-valuetext`（`0:03 / 0:14（42%）`）；键盘 ←/→ ±2%、PageUp/PageDown ±10%、Home→0、End→1（**预览卡 End 停末尾不播放**，见下）。
+- **数据属性（自动化）**：根 `data-testid="waveform"`、`data-waveform-id`、`data-stem-id`（StemCard/Voice 源声/转换轨）、`data-track-id`（Mix 通道）、`data-kind`（`instrumental|vocals|speaker|chorus|converted|file`）、`data-progress`（0..1 三位小数）、`data-duration`（秒）、`data-playing`、`data-dragging`、`data-seekable`（可交互时 `"true"`；conv 卡加载中为 `"false"`）。
+- **预览卡片（`StemCard` 分轨/转换轨、Voice 源声卡、Voice 转换轨卡）**：
+  - 按下：若正在播放先 `pauseAudition()`；拖动期间只移动指针（`data-dragging="true"`、卡片 `data-playing="false"`，时间/`data-progress` 立即跟手）。
+  - 松开：`playStemFrom(pid, stemId, ratio, label)`（`audition.ts` 新增 `startAuditionAt` / `playStemFrom` / `playFileFrom`；未加载则加载后从落点播放）；加载/缓存音频后从落点继续；单例 audition 语义不变。
+  - 卡片根：`.stem-card` / `.source-card` / `.conv-card` 带 `data-playing`、`data-paused`、`data-stem-id`、`data-kind`；时间显示 `[data-testid="audition-time"]`（文本 `0:03 / 0:14`，位于 `.sc-meta` / `.src-dur` / `.conv-dur`；拖动中即跟手）；按钮 `aria-label` 仍为 `试听 X` / `暂停 X`（X=显示名：StemCard 音色名、源声名、转换轨音色名；真实项目源声如 `暂停 人声（已去混响/降噪）`）。
+  - **键盘 End 行为（devmgr 反馈）**：`r >= 0.995` 时只暂停当前播放并把指针停在末尾（`pendingRatio` 保持 5s：`data-progress≈1`、`aria-valuenow=100`、卡片不播放、不会瞬间回到 0）；Home 仍从 0 播放（`StemCard.onWaveSeek`、Voice 源声/转换轨 `onStemSeek`）。
+  - 输入：`StemCard` 与 Voice 源声/转换轨在加载成功后 `interactive=true`；`onScrubStart` 暂停、`onScrub` 更新 pending、`onScrubEnd` 调 `playStemFrom`；`pendingRatio` 在真实播放进度接近落点后让位给真实进度，否则短暂保持（1.6–1.9s）。
+- **混音台（通道波形 + transport 进度条）**：
+  - 通道波形：`@scrub-start` 记录 `scrub={source,ratio}`；`@scrub` 实时更新指针/时间显示；`@scrub-end` 调 `seekTo(ratio*total)`。**播放中 `data-playing` 保持 true（不暂停、不重启页面/通道），松手从落点继续播放；暂停时只移动指针、松手仍暂停**；键盘 `seek`：播放中 `seekRatio`（保持播放），暂停时 `seekTo`。
+  - transport：原 `<input type=range>` 改为自绘进度条 `[data-testid="transport-progress"]`（`role=slider`、`tabindex=0`、`aria-label="播放位置（秒）"`、`aria-valuemin/max/now`、`aria-valuetext`、`data-progress`、`data-dragging`、`data-playing`；真实 pointerdown→move→up 可拖；←→ ±2% / PageUp/Down ±10% / Home / End；播放中保持播放、松手从落点继续；暂停只移指针）。
+  - transport 其余：`[data-testid="transport"]`（根，`data-playing`）、`[data-testid="transport-play"]`（`aria-label="播放"`/`"暂停"`）、`[data-testid="transport-stop"]`、`[data-testid="transport-time"]`（`0:00.0`）、`[data-testid="transport-total"]`、`[data-testid="transport-playing"]`（播放中 EQ 指示）。
+  - 混响尾部：短轨 Convolver 会响到 transport 结束（总时长）再随 `stop()` 停止，与后端 `n_out=total` 截断一致。
+
+### B. 混音台「透亮度 / 干湿度」+ 声像/电平同律（前后端同配方）
+
+- **UI**：每个非 Master 通道条新增两行：
+  - 透亮度 `input[type=range][data-testid="mixer-tone-brightness"]`：`min=-12 max=12 step=0.5`，`value`=dB（默认 0），`aria-label="透亮度（dB）"`，`data-track-id`、`data-value`；显示 `[data-testid="mixer-tone-brightness-value"]`（`+6.0 dB` / `0.0 dB` / `-3.0 dB`）。
+  - 干湿度 `input[type=range][data-testid="mixer-tone-wet"]`：**UI 值=百分比 0..100 整数**（`min=0 max=100 step=1`，默认 0），`aria-label="干湿度（%）"`，`data-track-id`、`data-value`（百分比）；显示 `[data-testid="mixer-tone-wet-value"]`（`40%`）；**导出 payload 的 `wet` = 百分比/100（0..1）**。
+  - 重置按钮 `[data-testid="channel-reset"]`（文案「重置」，`aria-label="重置 X 音量、声像、透亮度与干湿度"`）：同时清音量 0 / 声像 0 / 透亮度 0 / 干湿度 0（`isChannelDefault` 时禁用）；Master 无音色/干湿行（提示「在各轨道调节」）。
+  - 通道根：`article.channel.channel-strip` 带 `data-testid="channel"`、`data-track-id`、`data-kind`、`data-playing`（仅非静音轨发声时为 true）；Master 为 `[data-testid="channel-master"]`、`data-kind="master"`。数值/滑杆 aria 用音色名/轨名。
+- **`mixer-engine.ts` DSP 链（最终实现，与 `backend/mixer.py` 逐点对齐）**：
+  `BufferSource → BiquadFilter(highshelf, 3200 Hz, Q=0.7071, gain=brightnessDb) → GainNode(fader dB, 有效增益) → upmix GainNode（mono: ×0.70710678 且 channelCount=2/explicit/speakers；stereo: ×1）→ ChannelSplitter(2) → GainL(gl)/GainR(gr) → ChannelMerger(2) → dry Gain(1-wet) → master；merger → Convolver(IR, normalize=false) → wet Gain(wet) → master；master Gain(master_gain_db) → destination`。
+  - **声像同律（P1，lead 裁决）**：移除 `StereoPannerNode`（其对立体声中心 −3.01 dB）；改用 `gl=min(1,√2·cos((pan+1)π/4))`、`gr=min(1,√2·sin((pan+1)π/4))`（与后端 `_pan_gains` 同式：pan=0→(1,1)、-1→(1,0)、+1→(0,1)、-0.6→(1.0,0.437)）；mono 先 ×0.7071 上混、stereo 原样；实时拖动 pan 用 `setTargetAtTime` 更新 GainL/GainR（不重启）。devmgr OfflineAudioContext 实测 mono/stereo × pan∈{0,±0.6,±1} 与后端一致。
+  - **混响 IR**（`buildReverbIR(ctx)`）：总长 1.2s（含 20ms 预延迟；44.1k 时 52920 = 882 零 + 52038 噪声）；xorshift32（先推进再取噪声；左 seed `0x4D435631`、右 `0x4D435632`）；`noise = state/2147483648 - 1`；`env = exp(-6.9078*k/n)`；`fade = min(1, k/(0.005*sr))`（浮点比值）；一阶低通 `y += 0.5*(x-y)`；每声道 `sum(y²)=1` 归一化；写入 `[pre+k]`；IR 缓存按 AudioContext 复用；`ConvolverNode.normalize=false`（否则湿声电平与导出不一致）。
+  - **实时**：`tracks` 的 `[gainDb, pan, brightnessDb, wet, muted, solo]` 变化 → `applyLive()` 对 `shelf.gain / gain.gain / gainL.gain / gainR.gain / dry.gain / wetGain.gain` 全部 `setTargetAtTime(…, SMOOTH=0.012)`；**不重启播放**（真实 Electron 实测播放中调滑块 `data-playing` 保持 true、进度继续；devmgr `createBufferSource` 计数不变）。
+  - **导出**：`exportTracks()` 每项新增 `brightness_db`（round 0.1）与 `wet`（0..1，round 0.001），`pan` 仍 -1..1；`resetTrack` 清 4 项；`brightness` clamp [-12,12]、`wet` clamp [0,1]；旧数据/缺省 0 为恒等。
+- **导出 payload 与 mock**：
+  - `MixWorkbench.onExport()` 构造与后端 `export_mix` 一致的 payload，并在提交前写入 **`window.__mcLastExport = { mode:'project'|'files', payload, at }`**（`window.musicCover.api` 冻结，供 QA/诊断读取）；项目模式 `tracks[] = {stem_id, gain_db, pan, muted, brightness_db, wet}`；文件模式 `files[] = {path, gain_db, pan, muted, brightness_db, wet}`；`format`、`master_gain_db` 不变；导出入口在底栏 `[data-testid="action-primary"]`（文案 `导出混音（WAV）` / `导出混音（MP3）`）；点击后自动切到「导出」页签，完成后 `.export-result` 显示文件名/路径/相对路径/在文件夹显示/复制路径/继续调整/返回混音。
+  - mock `runExport`：解析并 clamp `brightness_db`/`wet`（缺省/null/'' → 0；非数字 → 中文错误 `导出失败：音轨 X 的 brightness_db/wet 无效…`）；日志逐轨写 `音轨「X」：透亮度 +3.0 dB，干湿度 55%` + `音色处理：N 轨启用…`（0/0 时写「与旧输出一致，跳过处理」）；result 追加 mock-only `applied_tracks` / `applied_files` 回显；`rel/path/duration/format` 不变。真实后端 `export_mix` 字段/日志同口径（pipeline task-24）。
+
+### C. 布局重做：SubTabs + BottomActionBar + 等高卡片（1280×800 / 1440×920）
+
+- **`SubTabs.vue`（新，共享组件）**：props `{ tabs: {key,label,count?,icon?,badge?,badgeClass?,disabled?,title?,testid?}[], modelValue, ariaLabel?='子页签', variant?:'underline'|'segmented'='underline', testidPrefix? }`；emits `update:modelValue(key)`、`change(key)`；`role=tablist/tab`、`aria-selected`、roving tabindex、←→↑↓/Home/End；容器 `data-testid="subtabs"`；tab `data-testid` = `item.testid` || (`testidPrefix` ? `subtab-${prefix}-${key}` : `subtab-${key}`)；**count 显示为 `(N)`**，以 `data-subtab-count="N"` 暴露（**不再使用 `subtab-*-count` 的 data-testid**，避免与 `[data-testid^=subtab-]` 冲突）；激活态 `.active` + `aria-selected="true"`。父级用 `v-if` 只渲染激活面板：`<section class="subtab-panel" role="tabpanel" :id="'subtab-panel-'+key" :aria-labelledby="'subtab-'+key" :data-testid="'subtab-panel-'+key">`。
+- **`BottomActionBar.vue`（新，共享组件）**：`Teleport to="body"` + `position: fixed; left: var(--sidebar-w); right: 0; bottom: 0; height: var(--actionbar-h)=60px; z-index:45`（**不随滚动/transform 漂移**）；实色 `#2a2a2d` + 顶部 1px 发丝线 + 轻阴影；**入场动画仅 opacity（无 translateY）**，首帧即贴视口底（消除自动化 +6px 瞬态）。props：`summary?`、`primaryLabel?`、`primaryDisabled?`、`primaryLoading?`、`primaryLoadingLabel?`、`primaryTitle?`、`primaryIcon?`、`primaryTestid?='action-primary'`、`primaryClass?`、`ariaLabel?='底部操作栏'`、`testid?='actionbar'`；emits `primary`；slots：`#summary`（左，摘要；全局类 `.ab-chip`/`.ab-chip.ok`/`.ab-chip.warn`/`.ab-chip b`/`.ab-label`/`.ab-sep`；`.ab-summary` 单行溢出省略）、`#actions` 与默认插槽（右，附加按钮，渲染在内置主按钮之前）；传 `primaryLabel` 时组件渲染主按钮 `data-testid="action-primary"`（loading 显示 spinner）；也可自行在 `#actions` 渲染主按钮并加 `data-testid="action-primary"`（不传 `primaryLabel`）。挂载时给 `<html>` 加 `has-actionbar`（计数支持多个）；`main.css`：`html.has-actionbar #app .page-wrap { padding-bottom: calc(var(--actionbar-h) + 40px) }`（内容底部留白，不被遮挡）；`html.has-actionbar .toast-host { bottom: calc(var(--actionbar-h) + 20px) }`（Toast 位于底栏上方：实测 toast.bottom=720 ≤ bar.top=740 @1280×800）。
+- **`main.css` 新增布局层**：`:root { --actionbar-h:60px; --subtab-h:38px; --card-gap:12px; --page-gap:14px; --grid-gap:12px }`；`.subtab-panel`/`[role=tabpanel]`（单列 stack，一次一屏）；`.equal-grid` + `.cols-2/.cols-3/.cols-4`（`align-items: stretch` 等高、`min-width:0`、`height:100%`；≤860 两列、≤560 单列）；`.panel-toolbar`；`#app .page-wrap { gap: var(--page-gap) }`；≤1024 `--sidebar-w: 60px`（与 SidebarNav 折叠一致，底栏左边界跟随）。
+- **Voice 阶段 & 工具音色（`VoiceWorkbench.vue`）**：子页签 `转换 | 模型库 (N) | 转换结果 (N)`（prefix `voice` → `subtab-voice-convert/models/results`；面板 `subtab-panel-convert/models/results`）；一次只渲染一个面板；`转换` 面板单列（源选择/上传 + 参数卡，去电音+自然预设保留；主按钮移至底栏，参数卡仅保留提示行）；`模型库` 面板内 `ModelLibrary` 全宽；`转换结果` 面板含项目结果（去电音横幅 `.de-result`、`.conv-grid`）或文件结果/历史/空态（项目无结果时等高 EmptyState + 「去转换」）。底栏摘要 chips：`源 …`、`音色 …`、`保存点 …`、`去电音 开/关`、`预设 自然（少电音）`（按需）、`提示 <blockReason>`（不可转换时）；主按钮 `转换为所选音色（N 条）` / `转换为新文件`（loading、disabled+title 同旧语义）；`#actions` 加「结果」快捷按钮（带数量 badge）。转换完成自动切到 `转换结果` 页签；**默认模型/保存点自动选择**（因模型库不再常驻挂载：模型加载/项目切换/选择失效时选 preferredModelId（`?model=`）或首个有保存点模型的 active 保存点，`pickDefaultSelection`）；`activeTab` 变化时 `scrollMainToTop()`；切换页面/项目时清理 pending/试听。
+- **`ModelLibrary.vue`**：全宽等高适配：`.ml-list` 改为 `grid-template-columns: repeat(auto-fit, minmax(460px, 1fr))`（≥2 模型在 1280 为 2 列；≤900 单列），`align-items: stretch` + `.ml-model{height:100%}`；保留全部功能/文案/aria（导入、试听、设为当前、删除、保存点单选框 `.ml-cp.selected`、空态、工具栏）。
+- **Mix 阶段 & 工具混音台（`MixWorkbench.vue`）**：子页签 `混音 (N) | 导出`（prefix `mixer` → `subtab-mixer-mix/export`；面板 `subtab-panel-mix/export`）；上方保留互斥/加载/错误提示（全宽）。`混音` 面板：**通道条全宽等高**（`.channels` 占满内容宽；`.channel{flex:1 1 150px; min-width:150px; max-width:270px}`、Master `min-width:136px; max-width:190px`；5 轨+Master → 6 条等高 461px、`scrollWidth=clientWidth=1018` 无需横向滚动；通道内新增透亮度/干湿度行、`.ch-name` 2 行、`.ch-sub` 2 行、`.ch-wave` 内 `Waveform` 可拖动、`.ch-reset`）。`导出` 面板：`.equal-grid.cols-2` 两卡等高——左「导出设置」（格式 WAV/MP3 单选、参与导出/主音量/时长/保存位置统计、独奏/加载失败提示、默认静音轨提示、音色处理说明、`JobProgress`、可导出提示），右「导出结果」（`.export-result`：完成态/路径/复制/在文件夹显示/继续调整/返回混音；空态 `.export-empty` 占位 + 操作提示；`.tips-list`）；导出自动切到导出页签并显示结果。底栏：`#summary` 内嵌 transport 条（`[data-testid=transport]` 播放/停止/时间/进度条/播放 EQ/独奏 chip/发声计数），`#actions`「导出面板/混音面板」切换按钮，主按钮 `导出混音（WAV/MP3）`（`canExport` 禁用 + title 说明原因；loading `正在导出…`）；无音轨时显示 EmptyState 且不渲染底栏。
+- **`ProjectDetailPage.vue`**：头部/阶段条/进度保持；去除标题行重复「已导出」胶囊（阶段胶囊已显示，QA P2）；`.pd-stage` 加 `data-testid="stage-content"`；各阶段组件自带子页签+底栏（分离阶段=frontend-b `ProjectSeparateStage`；音色=VoiceWorkbench；混音=MixWorkbench）；`page-wrap` 底部留白由全局 `has-actionbar` 处理。
+- **工具页**：`ToolVoicePage` 仅 PageHeader + VoiceWorkbench + 提示卡（全宽、无左右列）；`ToolMixerPage` 保留空态 DropZone / `.tm-bar`（添加/清空/文件名）+ MixWorkbench（文件模式）+ 页脚；`data-testid="page-tool-voice"` / `page-tool-mixer`；空态无底栏，加载音轨后出现底栏。
+- **frontend-b 页面（7 文件，同套组件）**：Home 四分区全宽（`home-stats` 4 等宽卡 / `home-recent` / `home-tools` / `home-tasks`）；Projects（`projects-summary`/`projects-grid` 等高网格）；NewProject（`new-upload`/`new-settings` 单列 + 底栏「创建项目并开始分离」）；Settings（`settings-engines` 2×2 等高 + `settings-deps/data/about/advanced`，无底栏）；ToolSeparate/ProjectSeparateStage（`subtab-separate-settings/results`、`separate-options`/`separate-results`/`tool-separate-*` + 底栏「开始/重新分离」）；ToolTrain（`subtab-train-settings/models`、`train-sources`/`train-models` + 底栏「开始训练」）；Home/Projects/Settings 无底栏。`ProjectSeparateStage` 内 StemCard 波形可拖动（本次已接通）。
+
+### D. 版本 / mock / 其它
+
+- 版本 0.2.2：`web/package.json`、`store.ts` 回退、`SidebarNav`/`SettingsPage` 回退、`App.vue` splash/无桥接说明、`mock-bridge` `state.version`/`ping`/`versions.app` 均 0.2.2（根/backend/electron 由 infra 同步）。
+- mock 保留 v0.2.1 hooks；`?delectric`/`?legacy` 仍可用；新增导出 payload 回显与日志（见 B）。
+- 未改 `electron/`、`backend/`、`scripts/`、root `package.json`；未改 frontend-b 的文件。
+
+### E. 测试记录（v0.2.2）
+
+- **Mock 浏览器 E2E（`/tmp/mc-e2e-v22.mjs`，最终 22:14 dist + `dist-mock`）**：**165 断言全 PASS、零 JS 错误**（真实 CDP `Input.dispatchMouseEvent` 鼠标事件）：
+  - A. Voice 项目：3 页签仅渲染激活面板、`(N)` 计数、`data-subtab-count`；底栏 fixed（1280→bottom=800/left=212/h=60；1440→920）、`has-actionbar`、无横向溢出；**源声拖动**（0.25→0.65：拖动中 `data-progress=0.65`/`data-dragging=true`/卡片暂停；松开 playing=true、进度从 0.65 续播、按钮变 `暂停 人声`、时间 `2:11 / 3:06`、选中态未丢）；键盘 → +6%、**End→`data-progress=1`/`aria-valuenow=100`/不播放/时间 `3:06 / 3:06`**、Home→从 0 播放；模型库 2 列等高（283/283）；转换轨拖动（0.3→0.6）→松开续播、单例仅 1 卡播放；1440 布局。
+  - B. 分离阶段：`subtab-separate-results` + 底栏；StemCard 伴奏波形 0.2→0.55 → 松开 playing、`data-progress≈0.61`、`暂停 伴奏`、`0:08 / 0:14`。
+  - C. Mix 项目：5 通道（4 轨+Master）、`data-testid=channel`×4+`channel-master`、等高 461、全宽无滚动；透亮度/干湿度默认/范围/aria/数值/重置（0/0/0/0）；播放中调滑块不重启（progress 0.052→0.118）；transport 拖动（playing 保持 true、落点 0.62、松手续播、之后继续推进）；暂停时 drag 仅移指针（停在 0.48 仍暂停）；通道波形暂停/播放中拖动（播放中保持 true、落点 0.7/0.55 续播）；**导出**：`window.__mcLastExport` payload（`brightness_db=3, wet=0.55` / `-3, 0.25`）、任务 `applied_tracks` 回显、日志含 `透亮度 +3.0 dB，干湿度 55%`、自动切导出页签、`.export-result`；Toast 不压底栏（720≤740）；1440 无溢出。
+  - D. 工具：音色（摘要 `源 新歌 / 音色 星野 · 温柔女声 / 保存点 第 60 轮 · step 1200 / 去电音 开`、`转换为新文件` → 自动切结果页签 `(1)`、结果卡音色名、1440）；混音台（空态无底栏 → 选文件后底栏；导出 `files` payload `brightness_db=4, wet=0.3`、`applied_files`、日志；1440）。
+  - E. 其它：首页 4 等宽卡/无底栏；项目/新建/分离台/训练/设置 1280 无横向溢出；新建/分离/训练 底栏 fixed；分离/训练子页签存在；首页 1440 无溢出。
+  - 截图：`/tmp/mc-shots/v22-01..18-*.png`（Voice tabs/拖动/模型库/结果、StemCard、Mixer 默认/滑块/播放/transport/导出/Toast/1440、工具、首页/各页）。
+- **真实 Electron 自测（最终 22:14 dist，真实后端 0.2.2，隔离 workspace 副本中真实项目「庐州月」5 轨：伴奏 / 人声（已去混响/降噪）/ test01 / Naiteiy_tain_mic / Naiteiy_music_train）**：**41 断言全 PASS** —— Voice 子页签/底栏(bottom=800,left=212,h=60)/源声拖动(0.65→播 2:46/4:16)/转换轨拖动(0.6→播 2:33/4:15)/单例/模型库 3 模型网格；Mix 6 通道等高 461、`sw=cw=1018` 无横向滚动、底栏 transport、透亮度/干湿度滑块(默认/范围/数值)、播放中调滑块不重启、transport 拖动(playing 保持 true、落点 0.62 续播)、通道波形暂停/播放拖动、重置 4 项、导出页签与底栏主按钮；无 JS 错误。截图 `/tmp/mc-fe-electron-shots-v22/fe-v22-01..06-*.png`（`fe-v22-04-mixer-5tracks.png` 5 轨+Master 全宽；`fe-v22-01-voice-source-drag.png`；`fe-v22-05-mixer-playing-tone.png` 透亮度 +6/干湿度 40% + 播放中；`fe-v22-06-mixer-export-tab.png`；`fe-v22-02/03`）。
+- **外部验证**：devmgr 用 OfflineAudioContext 逐值验证 pan 同律（mono/stereo × pan）与 IR/shelf/干湿/链序/applyLive/exportTracks ✓，并独立真实 Electron E2E 通过；pipeline 后端 13/13、QA DSP 8/8 通过；frontend-b 真实 Electron 自测 122/125（3 项为 `ab-in` +6px 瞬态，本最终版已改 opacity-only 消除）；QA 将按最终 `index-BDvP9WaT.js` 重跑 layout/interact 并重拍截图。
+- **`docs/MIXER_DSP.md`**（pipeline）含前后端同配方与 JS 参考实现；本实现 IR/高架/干湿/链序与之逐条对齐；按 lead 裁决的差异：声像用 splitter+GainL/R+merger + mono×0.7071（替代 StereoPanner），与后端 `_pan_gains`/ffmpeg 上混逐值一致。
+
+### F. v0.2.2 选择器 / 文案速查（QA & 自动化）
+
+- 子页签：`[data-testid=subtabs]`、`[data-testid=subtab-<key>]`（`aria-selected=true`+`.active`）；`[data-testid=subtab-panel-<key>]`（仅激活在 DOM）；count 用 `[data-subtab-count]` 或页签 innerText 的 `(N)`。键：Voice `subtab-voice-convert|models|results`；Mix `subtab-mixer-mix|export`；Separate `subtab-separate-settings|results`；Train `subtab-train-settings|models`。**用 `[role=tab]` 计页签数；不要用 `[data-testid^=subtab-]`（会同时命中 `subtab-panel-*`）**。
+- 底栏：`[data-testid=actionbar]`（fixed，bottom=innerHeight，h=60，left=212）、`[data-testid=actionbar-summary]`、`[data-testid=action-primary]`；`<html class="has-actionbar">`；Toast `.toast-host` bottom=80（1280×800）。
+- 波形：`[data-testid=waveform]`（`role=slider`、`data-progress`、`data-dragging`、`data-playing`、`data-seekable`、`data-duration`、`data-stem-id`/`data-track-id`/`data-kind`、`aria-valuenow`/`aria-valuetext`）、`[data-testid=waveform-head]`、`[data-testid=audition-time]`；卡片根 `.stem-card`/`.source-card`/`.conv-card` 的 `data-playing`/`data-paused`/`data-stem-id`/`data-kind`；播放按钮 `aria-label`：`试听 X`/`暂停 X`（StemCard 内按钮；源声 `.play-btn`）。
+- 混音：`[data-testid=channel]`（`data-track-id`/`data-kind`/`data-playing`）、`[data-testid=channel-master]`；`input[data-testid=mixer-tone-brightness]`（`aria-label="透亮度（dB）"`，`data-track-id`/`data-value`）、`input[data-testid=mixer-tone-wet]`（`aria-label="干湿度（%）"`，UI 0..100）；数值 `[data-testid=mixer-tone-brightness-value]` / `[data-testid=mixer-tone-wet-value]`；`[data-testid=channel-reset]`；transport：`[data-testid=transport]`（`data-playing`）、`transport-play`、`transport-stop`、`transport-time`、`transport-total`、`transport-progress`（`data-progress`/`data-dragging`/`data-playing`、`aria-valuenow` 秒）、`transport-playing`；导出：`window.__mcLastExport`、`.export-result`、`.export-empty`、`.format-opt`；日志 `音轨「X」：透亮度 ±x dB，干湿度 n%`、`音色处理：…`；mock result `applied_tracks`/`applied_files`。
+- frontend-b testid：`home-stats/recent/tools/tasks`、`projects-summary/grid`、`new-upload/settings`、`settings-engines/deps/data/about/advanced`（`data-engine`）、`tool-separate-source/options/results`、`separate-recent`、`project-separate-stage`、`separate-options/results`、`train-sources/models`；旧 `.stat-grid/.tool-grid/.project-grid/.engine-grid`、`.ml-list/.ml-model/.ml-cp.selected`、`.ch-name/.ch-sub`、`.rc-list`、`.de-result`、`aria-label="去电音修复（S/SH 电音，实验性）"`、`自然（少电音）`、`重置`、`#app-main` 等全部保留。
+- 版本/图标：`.sb-ver`=`v0.2.2`；`brand-icon.svg`/`favicon.svg` 同 v0.2.1。
+
+### G. 已知事项 / 限制（v0.2.2）
+
+- 混音通道/transport 拖动采用「播放中保持播放、松手时一次性 seek 到落点」（拖动中音频仍按旧位置播放、指针/时间/进度跟手），避免拖动时反复重建音频节点造成卡顿；断言以松手后 `data-playing=true` 且 `data-progress ≈ 落点` 继续推进为准。暂停时松手位置停留落点且仍暂停。
+- 预览卡键盘 `End` 为「停末尾」语义（不触发瞬间播放重置）；鼠标拖到最右端松开仍按正常松开逻辑从落点播放（会立刻播完回到 0）。
+- 预览与导出 DSP 现为同配方（高架 3200Hz/Q0.7071、1.2s 确定性 IR/20ms 预延迟/归一化、干湿线性、声像 `_pan_gains`+mono×0.7071、短轨尾部按总时长截断）；Web Audio float32 与后端 float64 有 ~1e-7 级数值差，属容差；主观音色仍取决于模型/素材（见 `docs/DE_ELECTRIC.md`）。
+- 无底栏页面（首页/项目列表/设置）不设置 `has-actionbar`；`page-wrap` 底部留白与 Toast 抬高仅在底栏存在时生效。切页签会把 `#app-main` 滚回顶部；同页内不同子页签内容高度不同属自然滚动，底栏位置不变。
+- 工具混音台空态不显示底栏；添加音轨后出现；全部移除后回到空态。
+- QA P2「06-project-mixer 头部两次已导出」已修（去重；阶段胶囊保留）；QA 截屏空白帧为 headless 时序，非产品问题。
 
 ---
 

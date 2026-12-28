@@ -257,6 +257,55 @@ const exportButtonTitle = computed(() => (canExport.value ? exportButtonLabel.va
 const revealLabel = computed(() => (isMacPlatform(app.platform || state.value.platform) ? '在 Finder 显示' : '在文件夹中显示'))
 const actionsLocked = computed(() => exportBusy.value || loadingAny.value)
 
+/* v0.2.2b: second summary row — audible count / master / format / save location / per-track tone summary. */
+const toneTracks = computed(() => tracks.value.filter((t) => Math.abs(t.brightnessDb) > 0.001 || t.wet > 0.0005))
+const toneActive = computed(() => toneTracks.value.length > 0)
+const toneSummary = computed(() => {
+  if (!toneTracks.value.length) return '透亮度/干湿度 0（与旧输出一致）'
+  return toneTracks.value.map((t) => `${t.label} 透亮 ${brightnessLabel(t.brightnessDb)} / 干湿 ${wetLabel(t.wet)}`).join('、')
+})
+const toneSummaryTitle = computed(() => {
+  if (!toneTracks.value.length) return '全部音轨 透亮度 0 dB / 干湿度 0%：不启用高架与混响，与旧输出一致'
+  return `已启用音色处理的音轨（${toneTracks.value.length}）：${toneTracks.value.map((t) => `${t.label} 透亮 ${brightnessLabel(t.brightnessDb)} / 干湿 ${wetLabel(t.wet)}`).join('；')}`
+})
+const saveLocation = computed(() => (isProject.value ? '项目 exports' : '工作区 exports'))
+
+/* v0.2.2b horizontal track rows: per-track FX dropdown (closed by default; only one open at a time).
+   `mixer-pan` / `mixer-tone-brightness` / `mixer-tone-wet` exist in the DOM only while that track's
+   panel is open (v-if). */
+const fxOpenId = ref<string | null>(null)
+function toggleFx(id: string): void {
+  fxOpenId.value = fxOpenId.value === id ? null : id
+}
+function closeFx(): void {
+  fxOpenId.value = null
+}
+function hasFx(t: MixerTrack): boolean {
+  return Math.abs(Number(t.pan) || 0) > 0.0001 || Math.abs(Number(t.brightnessDb) || 0) > 0.0005 || (Number(t.wet) || 0) > 0.0005
+}
+function fxParts(t: MixerTrack): string[] {
+  const parts: string[] = []
+  if (Math.abs(Number(t.pan) || 0) > 0.0001) parts.push(`声像 ${formatPan(t.pan)}`)
+  if (Math.abs(Number(t.brightnessDb) || 0) > 0.0005) parts.push(`透亮 ${brightnessLabel(t.brightnessDb)}`)
+  if ((Number(t.wet) || 0) > 0.0005) parts.push(`干湿 ${wetLabel(t.wet)}`)
+  return parts
+}
+function fxText(t: MixerTrack): string {
+  const parts = fxParts(t)
+  return parts.length ? `特效 · ${parts.join(' · ')}` : '特效'
+}
+function fxAria(t: MixerTrack): string {
+  const parts = fxParts(t)
+  return parts.length ? `特效 ${t.label}（${parts.join('，')}）` : `特效 ${t.label}（默认关闭）`
+}
+watch(
+  () => [tracks.value.map((t) => t.id).join('|'), tab.value, props.contextKey].join('#'),
+  () => {
+    if (!fxOpenId.value) return
+    if (tab.value !== 'mix' || !tracks.value.some((t) => t.id === fxOpenId.value)) fxOpenId.value = null
+  },
+)
+
 /* ------------------------------------------------------------ input loading / syncing */
 
 function projectInputs() {
@@ -269,6 +318,7 @@ async function reloadProject(): Promise<void> {
   if (seq !== loadToken) return
   exportResult.value = null
   cancelScrub()
+  fxOpenId.value = null
   await loadInputs(projectInputs())
 }
 
@@ -300,6 +350,7 @@ watch(
     if (old && key !== old) {
       exportResult.value = null
       cancelScrub()
+      fxOpenId.value = null
       tab.value = 'mix'
     }
     if (isProject.value) void reloadProject()
@@ -423,6 +474,7 @@ async function onDeleteTrack(t: MixerTrack): Promise<void> {
     if (!ok) return
     try {
       await call('delete_stem', props.projectId, t.id)
+      if (fxOpenId.value === t.id) fxOpenId.value = null
       await removeTrack(t.id)
       await refreshState({ silent: true, force: true })
       if (!tracks.value.length) onStop()
@@ -431,6 +483,7 @@ async function onDeleteTrack(t: MixerTrack): Promise<void> {
       /* call() already toasted */
     }
   } else {
+    if (fxOpenId.value === t.id) fxOpenId.value = null
     emit('remove-file', t.id)
     toast.success(`已移除音轨「${t.label}」`)
   }
@@ -595,260 +648,308 @@ onBeforeUnmount(() => {
 
       <!-- ============================== MIX PANEL ============================== -->
       <section v-if="tab === 'mix'" id="subtab-panel-mix" class="subtab-panel" role="tabpanel" aria-labelledby="subtab-mix" data-testid="subtab-panel-mix">
-        <div class="channels" role="group" aria-label="混音通道条">
+        <div class="channels track-list" role="group" aria-label="混音轨道">
           <article
             v-for="t in tracks"
             :key="t.id"
-            class="channel channel-strip"
+            class="track-row channel-strip"
             :class="{
               'is-muted': isEffectivelyMuted(t),
               'is-solo': t.solo,
               'is-error': !!t.error,
               'is-loading': t.loading,
+              'is-fx-open': fxOpenId === t.id,
               'is-conv': t.kind === 'converted',
             }"
-            :aria-label="`通道 ${t.label}`"
-            :data-testid="'channel'"
+            :aria-label="`轨道 ${t.label}`"
+            data-testid="channel"
             :data-track-id="t.id"
             :data-kind="t.kind"
+            :data-fx-open="fxOpenId === t.id ? 'true' : 'false'"
             :data-playing="playing && !isEffectivelyMuted(t) ? 'true' : 'false'"
           >
-            <div class="ch-top">
-              <span class="ch-color" :style="{ background: kindMeta(t.kind).color }" aria-hidden="true" />
-              <span class="ch-name" :title="t.label">{{ t.label }}</span>
-              <button
-                type="button"
-                class="ch-del"
-                :disabled="actionsLocked"
-                :aria-label="`${isProject ? '删除音轨' : '移除音轨'} ${t.label}`"
-                :title="actionsLocked ? '任务运行中，暂不能移除' : isProject ? '从项目中删除此音轨' : '从混音移除（文件仍保留在工作区）'"
-                @click="onDeleteTrack(t)"
-              >
-                <AppIcon name="trash" :size="12" />
-              </button>
-            </div>
-            <div class="ch-sub" :title="t.subtitle || kindMeta(t.kind).desc">{{ t.subtitle || kindMeta(t.kind).desc }}</div>
-            <div class="ch-tags">
-              <span class="kind-badge" :style="kindStyle(t)"><span class="kd-dot" />{{ kindMeta(t.kind).label }}</span>
-              <span v-if="trackChip(t)" class="badge" :class="trackChip(t)?.cls">{{ trackChip(t)?.text }}</span>
-              <span v-if="t.defaultMuted && !t.muted" class="badge badge-warn" title="源人声已开启，与转换版本叠加">叠加</span>
-            </div>
-
-            <div class="ch-ms">
-              <button
-                type="button"
-                class="ms-btn ms-m"
-                :class="{ active: t.muted }"
-                :aria-pressed="t.muted"
-                :aria-label="`${t.muted ? '取消静音' : '静音'} ${t.label}`"
-                :title="t.muted ? '取消静音 (M)' : '静音 (M)'"
-                @click="toggleMute(t.id)"
-              >
-                M
-              </button>
-              <button
-                type="button"
-                class="ms-btn ms-s"
-                :class="{ active: t.solo }"
-                :aria-pressed="t.solo"
-                :aria-label="`${t.solo ? '取消独奏' : '独奏'} ${t.label}`"
-                :title="t.solo ? '取消独奏 (S)' : '独奏 (S)'"
-                @click="toggleSolo(t.id)"
-              >
-                S
-              </button>
-              <button
-                type="button"
-                class="ms-btn ms-play"
-                :class="{ active: trackPlayingAlone(t) }"
-                :disabled="playDisabled || t.loading || !!t.error"
-                :aria-label="`${trackPlayingAlone(t) ? '暂停' : '独奏试听'} ${t.label}`"
-                :title="playDisabled ? playDisabledReason : '独奏试听此轨'"
-                @click="toggleTrackPlay(t.id)"
-              >
-                <AppIcon :name="trackPlayingAlone(t) ? 'pause' : 'play'" :size="11" />
-              </button>
-            </div>
-
-            <div class="ch-pan">
-              <span class="ch-mini-label">Pan</span>
-              <input
-                class="range ch-pan-range"
-                type="range"
-                min="-1"
-                max="1"
-                step="0.05"
-                :value="t.pan"
-                :style="{ '--fill': panFill(t.pan) }"
-                :disabled="t.loading"
-                :aria-label="`${t.label} 声像（左 -1 到右 +1）`"
-                @input="onPanInput(t, $event)"
-              />
-              <span class="ch-val num">{{ formatPan(t.pan) }}</span>
-            </div>
-
-            <!-- v0.2.2 tone controls: 透亮度 (-12..+12 dB) / 干湿度 (0..100%) -->
-            <div class="ch-tone">
-              <span class="ch-mini-label ch-tone-label">透亮度</span>
-              <input
-                class="range ch-tone-range"
-                type="range"
-                min="-12"
-                max="12"
-                step="0.5"
-                :value="t.brightnessDb"
-                :style="{ '--fill': brightnessFill(t.brightnessDb) }"
-                :disabled="t.loading"
-                aria-label="透亮度（dB）"
-                data-testid="mixer-tone-brightness"
-                :data-track-id="t.id"
-                :data-value="t.brightnessDb"
-                @input="onBrightnessInput(t, $event)"
-              />
-              <span class="ch-val ch-tone-val num" data-testid="mixer-tone-brightness-value" :data-track-id="t.id">{{ brightnessLabel(t.brightnessDb) }}</span>
-            </div>
-            <div class="ch-tone">
-              <span class="ch-mini-label ch-tone-label">干湿度</span>
-              <input
-                class="range ch-tone-range"
-                type="range"
-                min="0"
-                max="100"
-                step="1"
-                :value="wetPct(t.wet)"
-                :style="{ '--fill': wetFill(t.wet) }"
-                :disabled="t.loading"
-                aria-label="干湿度（%）"
-                data-testid="mixer-tone-wet"
-                :data-track-id="t.id"
-                :data-value="wetPct(t.wet)"
-                @input="onWetInput(t, $event)"
-              />
-              <span class="ch-val ch-tone-val num" data-testid="mixer-tone-wet-value" :data-track-id="t.id">{{ wetLabel(t.wet) }}</span>
-            </div>
-
-            <div class="ch-fader-area">
-              <div class="ch-meter level-meter" :class="{ muted: isEffectivelyMuted(t) }" aria-hidden="true">
-                <span v-for="n in 12" :key="n" class="meter-seg" :class="{ on: meterOn(t, n), hot: n >= 10 && meterOn(t, n) }" />
-              </div>
-              <div class="ch-fader-wrap">
-                <input
-                  class="ch-fader fader"
-                  type="range"
-                  min="-60"
-                  max="6"
-                  step="0.5"
-                  :value="t.gainDb"
-                  :style="{ '--fill': gainFill(t.gainDb) }"
-                  :disabled="t.loading"
-                  :aria-label="`${t.label} 音量（dB）`"
-                  @input="onGainInput(t, $event)"
-                />
-              </div>
-            </div>
-            <div class="ch-db num">{{ formatDb(t.gainDb) }}</div>
-
-            <div class="ch-wave">
-              <template v-if="t.loading">
-                <div class="skeleton" style="height: 34px; width: 100%" />
-              </template>
-              <template v-else-if="t.error">
-                <div class="ch-err">
-                  <AppIcon name="alert" :size="13" />
-                  <span class="ch-err-text" :title="t.error">加载失败</span>
-                  <button type="button" class="ch-retry" @click="retryTrack(t.id)">重试</button>
+            <div class="tr-main">
+              <div class="tr-left">
+                <div class="tr-head">
+                  <span class="ch-color" :style="{ background: kindMeta(t.kind).color }" aria-hidden="true" />
+                  <span class="ch-name" :title="t.label">{{ t.label }}</span>
+                  <button
+                    type="button"
+                    class="ms-btn ms-m"
+                    :class="{ active: t.muted }"
+                    :aria-pressed="t.muted"
+                    :aria-label="`${t.muted ? '取消静音' : '静音'} ${t.label}`"
+                    :title="t.muted ? '取消静音 (M)' : '静音 (M)'"
+                    @click="toggleMute(t.id)"
+                  >
+                    M
+                  </button>
+                  <button
+                    type="button"
+                    class="ms-btn ms-s"
+                    :class="{ active: t.solo }"
+                    :aria-pressed="t.solo"
+                    :aria-label="`${t.solo ? '取消独奏' : '独奏'} ${t.label}`"
+                    :title="t.solo ? '取消独奏 (S)' : '独奏 (S)'"
+                    @click="toggleSolo(t.id)"
+                  >
+                    S
+                  </button>
+                  <button
+                    type="button"
+                    class="ms-btn ms-play"
+                    :class="{ active: trackPlayingAlone(t) }"
+                    :disabled="playDisabled || t.loading || !!t.error"
+                    :aria-label="`${trackPlayingAlone(t) ? '暂停' : '独奏试听'} ${t.label}`"
+                    :title="playDisabled ? playDisabledReason : '独奏试听此轨'"
+                    @click="toggleTrackPlay(t.id)"
+                  >
+                    <AppIcon :name="trackPlayingAlone(t) ? 'pause' : 'play'" :size="11" />
+                  </button>
+                  <button
+                    type="button"
+                    class="ch-del"
+                    :disabled="actionsLocked"
+                    :aria-label="`${isProject ? '删除音轨' : '移除音轨'} ${t.label}`"
+                    :title="actionsLocked ? '任务运行中，暂不能移除' : isProject ? '从项目中删除此音轨' : '从混音移除（文件仍保留在工作区）'"
+                    @click="onDeleteTrack(t)"
+                  >
+                    <AppIcon name="trash" :size="12" />
+                  </button>
                 </div>
-              </template>
-              <Waveform
-                v-else
-                :peaks="t.peaks"
-                :progress="trackProgress(t)"
-                :height="34"
-                :interactive="true"
-                :playing="playing && !isEffectivelyMuted(t)"
-                :duration="t.buffer?.duration || t.duration || duration"
-                :accent="kindMeta(t.kind).color === '#98989d' ? '#6ab4ff' : kindMeta(t.kind).color"
-                :accent2="kindMeta(t.kind).color"
-                :dim="isEffectivelyMuted(t)"
-                :track-id="t.id"
-                :kind="t.kind"
-                :aria-label="`${t.label} 波形（可拖动定位）`"
-                @scrub-start="(r: number) => channelScrubStart(t, r)"
-                @scrub="(r: number) => channelScrub(t, r)"
-                @scrub-end="(r: number) => channelScrubEnd(t, r)"
-                @scrub-cancel="cancelScrub"
-                @seek="(r: number) => channelSeek(t, r)"
-              />
+                <div class="tr-meta">
+                  <span class="ch-sub" :title="t.subtitle || kindMeta(t.kind).desc">{{ t.subtitle || kindMeta(t.kind).desc }}</span>
+                  <span class="ch-tags">
+                    <span class="kind-badge" :style="kindStyle(t)"><span class="kd-dot" />{{ kindMeta(t.kind).label }}</span>
+                    <span v-if="trackChip(t)" class="badge" :class="trackChip(t)?.cls">{{ trackChip(t)?.text }}</span>
+                    <span v-if="t.defaultMuted && !t.muted" class="badge badge-warn" title="源人声已开启，与转换版本叠加">叠加</span>
+                  </span>
+                </div>
+                <div class="tr-vol-row">
+                  <span class="ch-mini-label">响度</span>
+                  <input
+                    class="range tr-vol-range"
+                    type="range"
+                    min="-60"
+                    max="6"
+                    step="0.5"
+                    :value="t.gainDb"
+                    :style="{ '--fill': gainFill(t.gainDb) }"
+                    :disabled="t.loading"
+                    :aria-label="`${t.label} 响度（dB）`"
+                    data-testid="mixer-volume"
+                    :data-track-id="t.id"
+                    :data-value="t.gainDb"
+                    @input="onGainInput(t, $event)"
+                  />
+                  <span class="ch-val num" data-testid="mixer-volume-value" :data-track-id="t.id">{{ formatDb(t.gainDb) }}</span>
+                  <button
+                    type="button"
+                    class="fx-btn"
+                    :class="{ open: fxOpenId === t.id, 'has-fx': hasFx(t) }"
+                    :aria-expanded="fxOpenId === t.id ? 'true' : 'false'"
+                    :aria-controls="`fx-panel-${t.id}`"
+                    :aria-label="fxAria(t)"
+                    :title="`${fxText(t)} —— 声像 / 透亮度 / 干湿度（默认折叠；点击展开）`"
+                    data-testid="mixer-fx-toggle"
+                    :data-track-id="t.id"
+                    @click="toggleFx(t.id)"
+                  >
+                    <span v-if="hasFx(t)" class="fx-dot" aria-hidden="true" />
+                    <AppIcon name="sliders" :size="11" />
+                    <span class="fx-btn-text">{{ fxText(t) }}</span>
+                    <AppIcon name="chevronDown" :size="10" :class="['fx-caret', { open: fxOpenId === t.id }]" />
+                  </button>
+                  <button
+                    type="button"
+                    class="ch-reset"
+                    data-testid="channel-reset"
+                    :disabled="t.loading || isChannelDefault(t)"
+                    :aria-label="`重置 ${t.label} 音量、声像、透亮度与干湿度`"
+                    :title="`重置 ${t.label}：响度 0 dB / 声像居中 / 透亮度 0 dB / 干湿度 0%`"
+                    @click="resetTrack(t.id)"
+                  >
+                    重置
+                  </button>
+                </div>
+              </div>
+              <div class="tr-right">
+                <div class="ch-wave">
+                  <template v-if="t.loading">
+                    <div class="skeleton" style="height: 40px; width: 100%" />
+                  </template>
+                  <template v-else-if="t.error">
+                    <div class="ch-err">
+                      <AppIcon name="alert" :size="13" />
+                      <span class="ch-err-text" :title="t.error">加载失败</span>
+                      <button type="button" class="ch-retry" @click="retryTrack(t.id)">重试</button>
+                    </div>
+                  </template>
+                  <Waveform
+                    v-else
+                    :peaks="t.peaks"
+                    :progress="trackProgress(t)"
+                    :height="52"
+                    :interactive="true"
+                    :playing="playing && !isEffectivelyMuted(t)"
+                    :duration="t.buffer?.duration || t.duration || duration"
+                    :accent="kindMeta(t.kind).color === '#98989d' ? '#6ab4ff' : kindMeta(t.kind).color"
+                    :accent2="kindMeta(t.kind).color"
+                    :dim="isEffectivelyMuted(t)"
+                    :track-id="t.id"
+                    :kind="t.kind"
+                    :aria-label="`${t.label} 波形（可拖动定位）`"
+                    @scrub-start="(r: number) => channelScrubStart(t, r)"
+                    @scrub="(r: number) => channelScrub(t, r)"
+                    @scrub-end="(r: number) => channelScrubEnd(t, r)"
+                    @scrub-cancel="cancelScrub"
+                    @seek="(r: number) => channelSeek(t, r)"
+                  />
+                </div>
+              </div>
             </div>
-            <button
-              type="button"
-              class="ch-reset"
-              data-testid="channel-reset"
-              :disabled="t.loading || isChannelDefault(t)"
-              :aria-label="`重置 ${t.label} 音量、声像、透亮度与干湿度`"
-              :title="`重置 ${t.label}：音量 0 / 声像居中 / 透亮度 0 dB / 干湿度 0%`"
-              @click="resetTrack(t.id)"
+
+            <!-- FX dropdown: only rendered for the currently open track (closed by default). -->
+            <div
+              v-if="fxOpenId === t.id"
+              :id="`fx-panel-${t.id}`"
+              class="fx-panel"
+              data-testid="mixer-fx-panel"
+              role="region"
+              :aria-label="`${t.label} 特效`"
             >
-              重置
-            </button>
+              <div class="fx-panel-head">
+                <span class="eyebrow">FX · 特效</span>
+                <span class="fx-panel-note">实时生效，不重启播放；默认值（居中 / 0 dB / 0%）不改变原声；导出使用相同参数</span>
+                <button type="button" class="icon-btn fx-close" aria-label="收起特效" title="收起特效" @click="closeFx">
+                  <AppIcon name="x" :size="12" />
+                </button>
+              </div>
+              <div class="fx-grid">
+                <div class="fx-item">
+                  <div class="fx-item-head">
+                    <span class="fx-name">声像 Pan</span>
+                    <span class="fx-val num" data-testid="mixer-pan-value" :data-track-id="t.id">{{ formatPan(t.pan) }}</span>
+                  </div>
+                  <input
+                    class="range ch-pan-range fx-range"
+                    type="range"
+                    min="-1"
+                    max="1"
+                    step="0.05"
+                    :value="t.pan"
+                    :style="{ '--fill': panFill(t.pan) }"
+                    :disabled="t.loading"
+                    aria-label="声像（左 -1 到右 +1）"
+                    data-testid="mixer-pan"
+                    :data-track-id="t.id"
+                    :data-value="t.pan"
+                    @input="onPanInput(t, $event)"
+                  />
+                  <div class="fx-hint"><span>左 -1</span><span>居中 0</span><span>右 +1</span></div>
+                </div>
+                <div class="fx-item">
+                  <div class="fx-item-head">
+                    <span class="fx-name">透亮度</span>
+                    <span class="fx-val num" data-testid="mixer-tone-brightness-value" :data-track-id="t.id">{{ brightnessLabel(t.brightnessDb) }}</span>
+                  </div>
+                  <input
+                    class="range fx-range"
+                    type="range"
+                    min="-12"
+                    max="12"
+                    step="0.5"
+                    :value="t.brightnessDb"
+                    :style="{ '--fill': brightnessFill(t.brightnessDb) }"
+                    :disabled="t.loading"
+                    aria-label="透亮度（dB）"
+                    data-testid="mixer-tone-brightness"
+                    :data-track-id="t.id"
+                    :data-value="t.brightnessDb"
+                    @input="onBrightnessInput(t, $event)"
+                  />
+                  <div class="fx-hint"><span>-12 更闷</span><span>0 原声</span><span>+12 更透亮</span></div>
+                </div>
+                <div class="fx-item">
+                  <div class="fx-item-head">
+                    <span class="fx-name">干湿度</span>
+                    <span class="fx-val num" data-testid="mixer-tone-wet-value" :data-track-id="t.id">{{ wetLabel(t.wet) }}</span>
+                  </div>
+                  <input
+                    class="range fx-range"
+                    type="range"
+                    min="0"
+                    max="100"
+                    step="1"
+                    :value="wetPct(t.wet)"
+                    :style="{ '--fill': wetFill(t.wet) }"
+                    :disabled="t.loading"
+                    aria-label="干湿度（%）"
+                    data-testid="mixer-tone-wet"
+                    :data-track-id="t.id"
+                    :data-value="wetPct(t.wet)"
+                    @input="onWetInput(t, $event)"
+                  />
+                  <div class="fx-hint"><span>0% 干声</span><span>50% 平衡</span><span>100% 强混响</span></div>
+                </div>
+              </div>
+            </div>
           </article>
 
-          <!-- master output strip -->
-          <article class="channel channel-strip master" aria-label="主输出通道 Master" data-testid="channel-master" data-kind="master">
-            <div class="ch-top">
-              <span class="ch-color master-dot" aria-hidden="true" />
-              <span class="ch-name">Master</span>
-            </div>
-            <div class="ch-sub">主输出 · 立体声</div>
-            <div class="ch-tags">
-              <span class="badge badge-neutral">OUT</span>
-              <span class="badge badge-neutral">L / R</span>
-            </div>
-            <div class="ch-ms">
-              <span class="master-tag" title="主输出通道不带 M/S；请在各轨道上操作">MASTER</span>
-            </div>
-            <div class="ch-pan">
-              <span class="ch-mini-label">Pan</span>
-              <span class="ch-val">Stereo</span>
-            </div>
-            <div class="ch-tone ch-tone-master">
-              <span class="ch-mini-label ch-tone-label">音色</span>
-              <span class="ch-tone-note">在各轨道调节</span>
-            </div>
-            <div class="ch-tone ch-tone-master">
-              <span class="ch-mini-label ch-tone-label">干湿</span>
-              <span class="ch-tone-note">在各轨道调节</span>
-            </div>
-            <div class="ch-fader-area">
-              <div class="ch-meter level-meter" aria-hidden="true">
-                <span v-for="n in 12" :key="n" class="meter-seg" :class="{ on: masterMeterOn(n), hot: n >= 10 && masterMeterOn(n) }" />
+          <!-- Master output row (horizontal; no tone/FX/M/S) -->
+          <article class="track-row master-row" data-testid="master-row" data-kind="master" aria-label="主输出 Master">
+            <div class="tr-main" data-testid="channel-master">
+              <div class="tr-left">
+                <div class="tr-head">
+                  <span class="ch-color master-dot" aria-hidden="true" />
+                  <span class="ch-name">Master</span>
+                  <span class="ch-tags">
+                    <span class="badge badge-neutral">OUT</span>
+                    <span class="badge badge-neutral">L / R</span>
+                  </span>
+                </div>
+                <div class="tr-meta">
+                  <span class="ch-sub">主输出 · 立体声 · 导出按当前推子与 M/S 状态计算</span>
+                </div>
+                <div class="tr-vol-row">
+                  <span class="ch-mini-label">主音量</span>
+                  <input
+                    class="range tr-vol-range"
+                    type="range"
+                    min="-60"
+                    max="6"
+                    step="0.5"
+                    :value="masterGainDb"
+                    :style="{ '--fill': gainFill(masterGainDb) }"
+                    aria-label="主音量（dB）"
+                    data-testid="master-volume"
+                    :data-value="masterGainDb"
+                    @input="onMasterInput"
+                  />
+                  <span class="ch-val num" data-testid="master-volume-value">{{ formatDb(masterGainDb) }}</span>
+                  <span class="master-vol-spacer" aria-hidden="true" />
+                </div>
               </div>
-              <div class="ch-fader-wrap">
-                <input
-                  class="ch-fader fader"
-                  type="range"
-                  min="-60"
-                  max="6"
-                  step="0.5"
-                  :value="masterGainDb"
-                  :style="{ '--fill': gainFill(masterGainDb) }"
-                  aria-label="主音量（dB）"
-                  @input="onMasterInput"
-                />
+              <div class="tr-right master-right">
+                <div class="master-line">
+                  <span><b>导出格式</b> {{ format.toUpperCase() }}</span>
+                  <span class="ab-sep" aria-hidden="true" />
+                  <span><b>参与导出</b> {{ audibleCount }} / {{ tracks.length }} 条</span>
+                  <span class="ab-sep" aria-hidden="true" />
+                  <span><b>保存至</b> {{ saveLocation }}</span>
+                </div>
+                <div class="master-line faint">
+                  <AppIcon name="info" :size="12" />
+                  响度在每轨左侧调整；声像 / 透亮度 / 干湿度在「特效」中按需展开（默认折叠）；试听与导出使用同一配方（0 dB / 0% 与旧输出一致）。
+                </div>
               </div>
             </div>
-            <div class="ch-db num">{{ formatDb(masterGainDb) }}</div>
-            <div class="ch-wave master-info">
-              <div class="master-time num">{{ formatTime(seekDisplay, true) }}</div>
-              <div class="master-total num">/ {{ formatTime(duration, true) }}</div>
-            </div>
-            <span class="ch-reset master-tip">导出按当前推子与 M/S 状态计算</span>
           </article>
         </div>
 
         <div class="mixer-hint">
           <AppIcon name="info" :size="12" />
-          每轨可「试听」（独奏该轨）、M 静音、S 独奏；拖动推子 / Pan / 透亮度 / 干湿度实时试听；点击或拖动轨道波形跳转播放位置；「重置」一键还原该轨音量 / 声像 / 透亮度 / 干湿度。独奏时仅独奏轨参与导出（所见即所得）。
+          每轨一行：左侧调节「响度」，M 静音 / S 独奏 / 试听；声像、透亮度、干湿度收在「特效」下拉里（默认折叠，点开实时生效）；右侧长波形可点击或拖动跳转播放位置；「重置」一键还原响度 / 声像 / 透亮度 / 干湿度。独奏时仅独奏轨参与导出（所见即所得）。
         </div>
       </section>
 
@@ -1040,9 +1141,13 @@ onBeforeUnmount(() => {
               </div>
             </div>
             <span v-if="playing" class="tp-playing" data-testid="transport-playing"><span class="eq"><i /><i /><i /></span></span>
-            <span v-if="soloActive" class="badge badge-accent tp-chip"><AppIcon name="headphones" :size="11" /> 独奏</span>
-            <span class="tp-count num tp-chip">{{ audibleCount }} / {{ tracks.length }} 条发声</span>
           </div>
+          <span class="ab-chip ab-fixed" title="发声音轨数 / 总音轨数（导出仅包含发声轨）"><b>发声</b> {{ audibleCount }}/{{ tracks.length }}</span>
+          <span class="ab-chip ab-fixed" title="主音量（Master 推子）"><b>主音量</b> {{ formatDb(masterGainDb) }}</span>
+          <span class="ab-chip ab-fixed" title="导出格式（可在「导出」页签切换 WAV / MP3）"><b>格式</b> {{ format.toUpperCase() }}</span>
+          <span v-if="soloActive" class="ab-chip ab-fixed warn" :title="`独奏模式：仅 ${soloCount} 条独奏轨参与导出（所见即所得）`"><b>独奏</b> {{ soloCount }}</span>
+          <span class="ab-chip ab-shrink" :class="toneActive ? 'ok' : ''" :title="toneSummaryTitle"><b>音色</b> <span class="ab-ell">{{ toneSummary }}</span></span>
+          <span class="ab-chip ab-opt" :title="isProject ? '导出文件保存在当前项目的 exports 目录' : '导出文件保存在工作区 exports 目录'"><b>保存</b> {{ saveLocation }}</span>
         </template>
         <template #actions>
           <button type="button" class="btn btn-sm btn-ghost tp-switch" :title="tab === 'mix' ? '查看导出设置与结果' : '返回混音通道'" @click="tab = tab === 'mix' ? 'export' : 'mix'">
@@ -1110,68 +1215,78 @@ onBeforeUnmount(() => {
   flex: none;
 }
 
-/* ------------------------------------------------------------ channels (full width, equal height) */
+/* ------------------------------------------------------------ horizontal track rows (v0.2.2b) */
 
 .channels {
   display: flex;
-  align-items: stretch;
-  gap: 0;
+  flex-direction: column;
+  gap: 8px;
   width: 100%;
+  min-width: 0;
+}
+
+.track-row {
   background: #232326;
   border: 1px solid #3a3a3d;
-  border-radius: 8px;
-  overflow-x: auto;
-  overflow-y: hidden;
-}
-
-.channel {
-  flex: 1 1 150px;
-  min-width: 150px;
-  max-width: 270px;
+  border-radius: 9px;
+  padding: 8px 10px;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 6px;
-  padding: 9px 9px 10px;
-  border-right: 1px solid #3a3a3d;
-  background: #232326;
-  transition: background 0.14s ease;
+  min-width: 0;
+  transition: background 0.14s ease, border-color 0.14s ease;
 }
 
-.channel:hover {
-  background: #27272a;
+.track-row:hover {
+  background: #26262a;
 }
 
-.channel.is-conv {
+.track-row.is-conv {
   background: #242629;
 }
 
-.channel.is-solo {
-  background: #292c31;
-  border-right-color: #4a4a4e;
+.track-row.is-solo {
+  background: #262a2f;
+  border-color: rgba(77, 163, 255, 0.45);
 }
 
-.channel.is-muted:not(.is-solo) {
-  opacity: 0.8;
+.track-row.is-fx-open {
+  background: #25282c;
+  border-color: rgba(77, 163, 255, 0.5);
 }
 
-.channel.is-error {
+.track-row.is-muted .ch-name {
+  color: var(--text-2);
+}
+
+.track-row.is-muted .ch-wave {
+  opacity: 0.62;
+}
+
+.track-row.is-error {
   background: #2a2425;
+  border-color: rgba(255, 69, 58, 0.4);
 }
 
-.channel.master {
-  background: #2a2a2d;
-  border-right: none;
-  border-left: 1px solid #4a4a4e;
-  flex: 1 1 140px;
-  min-width: 136px;
-  max-width: 190px;
+.tr-main {
+  display: grid;
+  grid-template-columns: clamp(320px, 34%, 370px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
 }
 
-.ch-top {
+.tr-left {
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tr-head {
+  display: flex;
+  align-items: center;
   gap: 5px;
+  height: 24px;
   min-width: 0;
 }
 
@@ -1180,7 +1295,6 @@ onBeforeUnmount(() => {
   height: 8px;
   border-radius: 2px;
   flex: none;
-  margin-top: 4px;
 }
 
 .ch-color.master-dot {
@@ -1188,89 +1302,30 @@ onBeforeUnmount(() => {
 }
 
 .ch-name {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   font-size: 12.5px;
   font-weight: 600;
   color: var(--text);
+  white-space: nowrap;
   overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  text-overflow: ellipsis;
   line-height: 1.35;
-  min-height: 34px;
-  word-break: break-word;
-  overflow-wrap: anywhere;
 }
 
-.channel.is-conv .ch-name {
+.track-row.is-conv .ch-name {
   color: #ffffff;
 }
 
-.channel.is-conv .ch-color {
+.track-row.is-conv .ch-color {
   box-shadow: 0 0 0 1px rgba(76, 217, 100, 0.35);
-}
-
-.ch-del {
-  width: 20px;
-  height: 20px;
-  display: grid;
-  place-items: center;
-  border: none;
-  border-radius: 4px;
-  background: transparent;
-  color: var(--faint);
-  cursor: pointer;
-  flex: none;
-}
-
-.ch-del:hover:not(:disabled) {
-  background: var(--danger-soft);
-  color: #ff7a72;
-}
-
-.ch-del:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-
-.ch-sub {
-  font-size: 11px;
-  color: var(--muted);
-  line-height: 1.4;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  white-space: normal;
-  word-break: break-word;
-  min-height: 30px;
-}
-
-.ch-tags {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
-  min-height: 20px;
-}
-
-.ch-tags .kind-badge,
-.ch-tags .badge {
-  height: 19px;
-  font-size: 11px;
-}
-
-.ch-ms {
-  display: flex;
-  align-items: center;
-  gap: 3px;
 }
 
 .ms-btn {
   height: 24px;
-  min-width: 26px;
-  padding: 0 5px;
+  min-width: 24px;
+  width: 24px;
+  padding: 0;
   border-radius: 4px;
   border: 1px solid #4a4a4e;
   background: #303034;
@@ -1282,6 +1337,7 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex: none;
   transition: background 0.13s ease, color 0.13s ease, border-color 0.13s ease;
 }
 
@@ -1307,206 +1363,224 @@ onBeforeUnmount(() => {
   color: #0b0f14;
 }
 
-.ms-btn.ms-play {
-  margin-left: auto;
-}
-
 .ms-btn.ms-play.active {
   background: #e5e5e7;
   border-color: #e5e5e7;
   color: #1c1c1e;
 }
 
-.master-tag {
-  display: inline-flex;
-  align-items: center;
+.ch-del {
+  width: 22px;
   height: 24px;
-  padding: 0 7px;
+  display: grid;
+  place-items: center;
+  border: none;
   border-radius: 4px;
-  border: 1px solid #4a4a4e;
-  background: #1c1c1e;
-  color: var(--muted);
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  background: transparent;
+  color: var(--faint);
+  cursor: pointer;
+  flex: none;
 }
 
-.ch-pan,
-.ch-tone {
+.ch-del:hover:not(:disabled) {
+  background: var(--danger-soft);
+  color: #ff7a72;
+}
+
+.ch-del:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.tr-meta {
   display: flex;
   align-items: center;
-  gap: 4px;
-  min-height: 24px;
+  gap: 6px;
+  height: 16px;
+  min-width: 0;
 }
 
-.ch-mini-label {
+.ch-sub {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ch-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+}
+
+.ch-tags .kind-badge,
+.ch-tags .badge {
+  height: 18px;
+  font-size: 10.5px;
+  padding: 0 5px;
+}
+
+.tr-vol-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  min-width: 0;
+}
+
+.tr-vol-row .ch-mini-label {
   font-size: 11px;
   color: var(--muted);
   flex: none;
   width: 30px;
 }
 
-.ch-tone-label {
-  width: 34px;
+.tr-vol-range {
+  flex: 1 1 auto;
+  min-width: 56px;
+  height: 18px;
 }
 
-.ch-pan-range,
-.ch-tone-range {
-  flex: 1;
-  min-width: 0;
-  height: 16px;
-}
-
-.ch-pan-range::-webkit-slider-thumb,
-.ch-tone-range::-webkit-slider-thumb {
-  width: 10px;
-  height: 10px;
-  margin-top: -3px;
-}
-
-.ch-val {
+.tr-vol-row .ch-val {
   font-family: var(--mono);
   font-size: 11px;
+  font-weight: 500;
   color: var(--text-2);
   flex: none;
-  min-width: 30px;
+  min-width: 44px;
   text-align: right;
-}
-
-.ch-tone-val {
-  min-width: 48px;
   white-space: nowrap;
 }
 
-.ch-tone-note {
-  flex: 1;
-  min-width: 0;
+.fx-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid #4a4a4e;
+  background: #303034;
+  color: var(--text-2);
+  font-family: inherit;
   font-size: 11px;
-  color: var(--faint);
+  font-weight: 500;
+  cursor: pointer;
+  flex: 1 1 auto;
+  min-width: 66px;
+  max-width: 210px;
+  overflow: hidden;
   white-space: nowrap;
+  transition: background 0.13s ease, border-color 0.13s ease, color 0.13s ease;
+}
+
+.fx-btn:hover {
+  background: #3a3a3e;
+  color: var(--text);
+}
+
+.fx-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.fx-btn.open {
+  background: rgba(77, 163, 255, 0.14);
+  border-color: rgba(77, 163, 255, 0.6);
+  color: #cfe6ff;
+}
+
+.fx-btn.has-fx:not(.open) {
+  border-color: rgba(77, 163, 255, 0.5);
+  color: #cfe6ff;
+}
+
+.fx-btn-text {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.ch-fader-area {
-  display: flex;
-  align-items: stretch;
-  justify-content: center;
-  gap: 8px;
-  padding: 2px 0;
-}
-
-.ch-meter {
-  width: 8px;
-  height: 122px;
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 3px;
-  background: #1c1c1e;
-  border: 1px solid #303034;
+.fx-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
   flex: none;
 }
 
-.meter-seg {
-  flex: 1;
-  border-radius: 1px;
-  background: #2c2c2f;
-  transition: background 0.12s ease;
-}
-
-.meter-seg.on {
-  background: var(--ok);
-}
-
-.meter-seg.on.hot {
-  background: var(--warn);
-}
-
-.ch-meter.muted .meter-seg.on {
-  background: #5a5a5f;
-}
-
-.ch-fader-wrap {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 122px;
+.fx-btn svg {
   flex: none;
 }
 
-.ch-fader {
-  -webkit-appearance: none;
-  appearance: none;
-  writing-mode: vertical-lr;
-  direction: rtl;
-  width: 22px;
-  height: 118px;
-  margin: 0;
+.fx-caret {
+  transition: transform 0.14s ease;
+  color: var(--muted);
+}
+
+.fx-caret.open {
+  transform: rotate(180deg);
+  color: #cfe6ff;
+}
+
+.ch-reset {
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 5px;
+  border: 1px solid #3a3a3d;
   background: transparent;
-  cursor: ns-resize;
-  --fill: 0%;
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  flex: none;
+  transition: background 0.13s ease, color 0.13s ease;
 }
 
-.ch-fader::-webkit-slider-runnable-track {
-  width: 4px;
-  height: 100%;
-  border-radius: 2px;
-  background: linear-gradient(to top, var(--accent) 0%, var(--accent) var(--fill, 0%), #3a3a3d var(--fill, 0%), #3a3a3d 100%);
+.ch-reset:hover:not(:disabled) {
+  background: #303034;
+  color: var(--text);
 }
 
-.ch-fader::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 26px;
-  height: 12px;
-  border-radius: 3px;
-  border: 1px solid #161618;
-  background: #e5e5e7;
-  margin-left: -11px;
-}
-
-.ch-fader:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: 4px;
-}
-
-.ch-fader:disabled {
-  opacity: 0.45;
+.ch-reset:disabled {
+  opacity: 0.38;
   cursor: not-allowed;
 }
 
-.ch-db {
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-2);
-  text-align: center;
-  line-height: 1.4;
+.tr-right {
+  min-width: 0;
+  display: flex;
+  align-items: center;
 }
 
 .ch-wave {
-  height: 36px;
-  border-radius: 5px;
+  width: 100%;
+  height: 56px;
+  border-radius: 6px;
   border: 1px solid #303034;
   background: #1f1f21;
-  padding: 1px 3px;
+  padding: 2px 4px;
   overflow: hidden;
   display: flex;
   align-items: center;
+  transition: opacity 0.14s ease;
 }
 
 .ch-err {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   width: 100%;
   color: #ff7a72;
   font-size: 11px;
-  padding: 0 3px;
+  padding: 0 4px;
 }
 
 .ch-err-text {
@@ -1528,79 +1602,174 @@ onBeforeUnmount(() => {
   flex: none;
 }
 
-.ch-reset {
-  height: 24px;
-  border-radius: 5px;
-  border: 1px solid #3a3a3d;
-  background: transparent;
-  color: var(--text-2);
-  font-family: inherit;
-  font-size: 11px;
-  cursor: pointer;
-  transition: background 0.13s ease, color 0.13s ease;
+/* FX dropdown panel (rendered only for the open track) */
+.fx-panel {
+  margin-top: 7px;
+  padding: 7px 9px 8px;
+  border-top: 1px solid #3a3a3d;
+  background: #1f1f21;
+  border-radius: 0 0 7px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  animation: fx-in 0.14s ease both;
 }
 
-.ch-reset:hover:not(:disabled) {
-  background: #303034;
-  color: var(--text);
+@keyframes fx-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
-.ch-reset:disabled {
-  opacity: 0.38;
-  cursor: not-allowed;
+.fx-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
 }
 
-.master-info {
-  flex-direction: row;
-  align-items: baseline;
-  justify-content: center;
-  gap: 3px;
-  text-align: center;
-  padding: 4px;
+.fx-panel-head .eyebrow {
+  margin: 0;
+  flex: none;
 }
 
-.master-time {
-  font-family: var(--mono);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.master-total {
-  font-family: var(--mono);
+.fx-panel-note {
+  flex: 1 1 auto;
+  min-width: 0;
   font-size: 11px;
   color: var(--muted);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.master-tip {
+.fx-close {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+
+.fx-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.fx-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.fx-item-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.fx-name {
+  font-size: 11.5px;
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.fx-val {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.fx-range {
+  width: 100%;
+  height: 18px;
+  margin: 0;
+}
+
+.fx-hint {
   display: flex;
   align-items: center;
-  justify-content: center;
-  border: none;
-  background: transparent;
-  font-size: 11px;
+  justify-content: space-between;
+  font-size: 10.5px;
   color: var(--faint);
-  cursor: default;
-  text-align: center;
-  line-height: 1.4;
-  padding: 0 2px;
-  min-height: 24px;
+  line-height: 1.2;
 }
 
-.mixer-hint {
-  display: flex;
-  align-items: flex-start;
-  gap: 5px;
-  font-size: 11px;
-  color: var(--muted);
-  line-height: 1.5;
-  padding: 0 2px;
+/* Master output row */
+.track-row.master-row {
+  background: #2a2a2d;
+  border-color: #444448;
+  padding: 8px 10px;
 }
 
-.mixer-hint svg {
+.track-row.master-row .tr-main {
+  align-items: center;
+}
+
+.master-row .ch-name {
+  flex: 0 1 auto;
+  color: var(--text);
+}
+
+.master-row .ch-tags {
+  margin-left: 2px;
+}
+
+.master-vol-spacer {
+  width: 32px;
   flex: none;
-  margin-top: 2px;
+}
+
+.master-right {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.master-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: var(--text-2);
+  line-height: 1.5;
+  min-width: 0;
+}
+
+.master-line b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.master-line .ab-sep {
+  width: 1px;
+  height: 12px;
+  background: var(--border);
+  flex: none;
+}
+
+.master-line.faint {
+  color: var(--muted);
+  font-size: 11px;
+  gap: 5px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  width: 100%;
+}
+
+.master-line.faint svg {
+  flex: none;
 }
 
 /* ------------------------------------------------------------ transport inside the bottom bar */
@@ -1608,11 +1777,11 @@ onBeforeUnmount(() => {
 .tp-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex: 1;
-  min-width: 0;
-  width: 100%;
-  height: 100%;
+  gap: 7px;
+  flex: 1 1 250px;
+  min-width: 190px;
+  max-width: 520px;
+  height: 28px;
 }
 
 .tp-buttons {
@@ -2142,4 +2311,32 @@ onBeforeUnmount(() => {
     padding: 11px;
   }
 }
+
+
+/* ------------------------------------------------------------ horizontal rows responsive */
+
+@media (max-width: 1120px) {
+  .tr-main {
+    grid-template-columns: clamp(300px, 36%, 340px) minmax(0, 1fr);
+    gap: 10px;
+  }
+}
+
+@media (max-width: 900px) {
+  .tr-main {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .ch-wave {
+    height: 48px;
+  }
+  .fx-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .fx-panel-note {
+    display: none;
+  }
+}
+
 </style>

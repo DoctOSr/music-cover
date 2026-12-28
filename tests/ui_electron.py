@@ -334,7 +334,7 @@ def _reuse_artifacts(data_dir: Path, legacy: bool = False) -> dict:
     info: dict = {"demo_pid": None, "models": ["test01"], "legacy": bool(legacy)}
     src_ws = None
     demo_src = None
-    for cand in (ROOT / "v021_flow" / "data", Path("/tmp/music-cover-qa/convert/workspace"), Path("/tmp/music-cover-qa/training/workspace")):
+    for cand in (ROOT / "v022_flow" / "data", ROOT / "v021_flow" / "data", Path("/tmp/music-cover-qa/convert/workspace"), Path("/tmp/music-cover-qa/training/workspace")):
         if not (cand / "projects").is_dir():
             continue
         for pd in sorted((cand / "projects").iterdir()):

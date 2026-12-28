@@ -61,9 +61,40 @@
     const out = { label, innerW: innerWidth, innerH: innerHeight, noHScroll: noHScroll(), docSW: document.documentElement.scrollWidth, ab: abRect(), cards: cardAudit() };
     const expectAb = opts.actionbar !== 'none';
     if (expectAb) {
-      out.abOk = !!out.ab && out.ab.bottom === innerHeight && out.ab.h >= 56 && out.ab.h <= 72;
+      // FINAL bottom bar (user feedback): 68px, SINGLE-line summary (no second row / no actionbar-summary-2);
+      // primary 42px, secondary/icon 36px; padding-bottom 68+40=108; toast-host lifted 68+20=88.
+      out.abOk = !!out.ab && out.ab.bottom === innerHeight && out.ab.h >= 62 && out.ab.h <= 74;
       const prim = $('[data-testid=action-primary]');
-      out.primary = prim ? { text: norm(prim.innerText).slice(0, 40), visible: visible(prim), disabled: !!prim.disabled } : null;
+      out.primary = prim ? (() => { const r = prim.getBoundingClientRect(); return { text: norm(prim.innerText).slice(0, 40), visible: visible(prim), disabled: !!prim.disabled, h: Math.round(r.height), w: Math.round(r.width) }; })() : null;
+      const abEl = ab();
+      const secBtns = abEl ? [...abEl.querySelectorAll('.ab-actions button')].filter((b) => b !== prim && visible(b)) : [];
+      out.secondary = secBtns.map((b) => ({ text: norm(b.innerText).slice(0, 16), h: Math.round(b.getBoundingClientRect().height) }));
+      const sumEl = $('[data-testid=actionbar-summary]');
+      let sInfo = null;
+      if (sumEl) {
+        const sr = sumEl.getBoundingClientRect();
+        const rows = [...sumEl.querySelectorAll('.ab-row')];
+        const realRows = rows.filter((r) => getComputedStyle(r).display !== 'contents' && visible(r)).length;
+        const rowOver = rows.filter((r) => r.scrollWidth > r.clientWidth + 2).length;
+        // only direct visible children of the summary (descendants inside .ab-chip are covered by chipsOver; ellipsis
+        // inside a chip is allowed by design)
+        const kids = [...sumEl.children].filter(visible);
+        const overflowKids = kids.filter((k) => { const r = k.getBoundingClientRect(); return r.right > sr.right + 2 || r.bottom > sr.bottom + 2 || r.left < sr.left - 2; }).length;
+        const chips = [...sumEl.querySelectorAll('.ab-chip')].filter(visible);
+        const chipsOver = chips.filter((c) => { const r = c.getBoundingClientRect(); return r.right > sr.right + 2 || r.bottom > sr.bottom + 2; }).length;
+        const chipTops = chips.map((c) => Math.round(c.getBoundingClientRect().top));
+        const chipTopSpread = chipTops.length > 1 ? Math.max(...chipTops) - Math.min(...chipTops) : 0;
+        sInfo = {
+          h: Math.round(sr.height), w: Math.round(sr.width), sw: sumEl.scrollWidth, cw: sumEl.clientWidth,
+          clipped: sumEl.scrollHeight > sumEl.clientHeight + 2, overflowKids, rows: rows.length, realRows, rowOver,
+          chips: chips.length, chipsOver, chipTopSpread, hasRow2Testid: !!sumEl.querySelector('[data-testid=actionbar-summary-2]'),
+          hasTransport: !!sumEl.querySelector('[data-testid=transport]'), text: norm(sumEl.innerText).slice(0, 100),
+        };
+      }
+      out.summary = sInfo;
+      const pw = $('.page-wrap'); const th = $('.toast-host');
+      out.padBottom = pw ? Math.round(parseFloat(getComputedStyle(pw).paddingBottom) || 0) : null;
+      out.toastHostBottom = th ? Math.round(parseFloat(getComputedStyle(th).bottom) || 0) : null;
       // content bottom must not be hidden behind the fixed actionbar (scroll to bottom, inspect last content block)
       const prev = main.scrollTop;
       const prevSB = main.style.scrollBehavior;
@@ -86,8 +117,17 @@
     const badGrids = Object.entries(out.cards.grids).filter(([, g]) => g.spread > 3);
     add(`${tag}: equal-height card grids (${Object.keys(out.cards.grids).join(',') || 'none'})`, badGrids.length === 0, JSON.stringify(out.cards.grids));
     if (expectAb) {
-      add(`${tag}: actionbar fixed at bottom (h 56-72, bottom==innerHeight)`, !!out.abOk, JSON.stringify(out.ab));
-      add(`${tag}: action-primary visible`, !!out.primary && out.primary.visible, JSON.stringify(out.primary));
+      add(`${tag}: actionbar fixed at bottom, 68px (62-74, bottom==innerHeight)`, !!out.abOk, JSON.stringify(out.ab));
+      add(`${tag}: action-primary visible & height 40-44px (42px spec)`, !!out.primary && out.primary.visible && out.primary.h >= 39.5 && out.primary.h <= 44.5, JSON.stringify(out.primary));
+      if (out.secondary && out.secondary.length) {
+        add(`${tag}: actionbar secondary buttons height 33-39px (36px spec)`, out.secondary.every((b) => b.h >= 32.5 && b.h <= 39.5), JSON.stringify(out.secondary));
+      }
+      if (out.summary) {
+        add(`${tag}: actionbar summary SINGLE visual row (no block rows; .ab-row wrappers display:contents allowed), height 18-44 within bar`, out.summary.realRows === 0 && out.summary.h >= 18 && out.summary.h <= 44 && out.summary.h <= out.ab.h - 14, JSON.stringify({ h: out.summary.h, rows: out.summary.rows, realRows: out.summary.realRows, row2testid: out.summary.hasRow2Testid, chipTopSpread: out.summary.chipTopSpread, hasTransport: out.summary.hasTransport, text: out.summary.text.slice(0, 60) }));
+        add(`${tag}: summary key chips single-line & not overflowing/clipped (chips=${out.summary.chips}, chipsOver=${out.summary.chipsOver}, topSpread=${out.summary.chipTopSpread}, no child outside summary, scrollHeight<=clientHeight+2)`, out.summary.rowOver === 0 && !out.summary.clipped && out.summary.overflowKids === 0 && out.summary.chipsOver === 0 && out.summary.chipTopSpread <= 14, JSON.stringify({ chips: out.summary.chips, chipsOver: out.summary.chipsOver, chipTopSpread: out.summary.chipTopSpread, rowOver: out.summary.rowOver, clipped: out.summary.clipped, overflowKids: out.summary.overflowKids, sw: out.summary.sw, cw: out.summary.cw }));
+      }
+      add(`${tag}: padding-bottom for 68px bar (100-116; 68+40=108)`, out.padBottom == null || (out.padBottom >= 100 && out.padBottom <= 116), JSON.stringify({ padBottom: out.padBottom }));
+      add(`${tag}: toast-host lifted above 68px bar (bottom 80-96; 68+20=88)`, out.toastHostBottom == null || (out.toastHostBottom >= 80 && out.toastHostBottom <= 96), JSON.stringify({ toastHostBottom: out.toastHostBottom }));
       add(`${tag}: content not hidden behind actionbar (bottom padding), last block bottom=${out.lastContentBottom} <= bar top ${out.ab ? out.ab.top : '-'}`, out.contentClearOfBar, JSON.stringify({ last: out.lastContentBottom, barTop: out.ab && out.ab.top }));
     } else {
       add(`${tag}: no bottom actionbar on this page (as designed)`, out.abOk, JSON.stringify(out.ab));
@@ -121,6 +161,20 @@
   const raf2 = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
   const shoot = async (name) => { await raf2(); await sleep(750); await raf2(); await shot(name); await sleep(260); await raf2(); await shot(name); await sleep(160); };
 
+  const mixerRowAudit = (label) => {
+    const rows = $$('[data-testid=channel]').filter(visible);
+    const master = $('[data-testid=master-row]');
+    const mainR = mainEl().getBoundingClientRect();
+    const geom = rows.map((r) => { const b = r.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height), top: Math.round(b.top), left: Math.round(b.left) }; });
+    const mg = master ? (() => { const b = master.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height), top: Math.round(b.top), left: Math.round(b.left) }; })() : null;
+    const out = { rows: rows.length, geom, master: mg, mainW: Math.round(mainR.width), collapsed: !$('[data-testid=mixer-fx-panel]') && !$('[data-testid=mixer-tone-brightness]') && !$('[data-testid=mixer-tone-wet]') && !$('[data-testid=mixer-pan]'),
+      toggles: rows.map((r) => { const b = r.querySelector('[data-testid=mixer-fx-toggle]'); return b ? b.getAttribute('aria-expanded') : null; }),
+      volumes: rows.filter((r) => !!r.querySelector('[data-testid=mixer-volume]')).length, masterVol: !!(master && master.querySelector('[data-testid=master-volume]')), masterToggles: master ? master.querySelectorAll('[data-testid=mixer-fx-toggle]').length : -1 };
+    artifacts.mixerRows = artifacts.mixerRows || {}; artifacts.mixerRows[label] = out;
+    add(`${label}: mixer horizontal rows (${rows.length} track rows + master-row): width>=70% main, w>h*3, stacked, no overflow`, rows.length >= 2 && !!master && geom.every((g) => g.w >= mainR.width * 0.7 && g.w > g.h * 3) && !!mg && mg.w >= mainR.width * 0.7 && mg.w > mg.h * 3 && geom.every((g, i) => i === 0 || g.top > geom[i - 1].top + 20) && mg.top > geom[geom.length - 1].top && rows.every((r) => r.scrollWidth <= r.clientWidth + 2), JSON.stringify({ mainW: Math.round(mainR.width), geom, master: mg }));
+    add(`${label}: mixer FX collapsed by default (no panel/pan/brightness/wet in DOM; toggle aria-expanded=false) + per-row 响度 + master-volume; master has no toggle`, out.collapsed && out.toggles.every((v) => v === 'false') && out.volumes === rows.length && out.masterVol && out.masterToggles === 0, JSON.stringify({ collapsed: out.collapsed, toggles: out.toggles, volumes: out.volumes, masterVol: out.masterVol, masterToggles: out.masterToggles }));
+    return out;
+  };
   // ---------------- HOME (1440)
   add('home navigated', await goto('#/', ['新建项目'], 1300));
   const home = await layoutAudit('home', { actionbar: 'none' });
@@ -158,6 +212,7 @@
   await waitFor(() => $$('[data-testid=channel]').filter(visible).length >= 2 && !/正在加载音频/.test(mainText()), 16000);
   await sleep(900);
   await layoutAudit('project-mixer', { actionbar: 'expected' });
+  await mixerRowAudit('project-mixer');
   await subtabAudit('project-mixer', ['mixer-mix', 'mixer-export']);
   $('[data-testid=subtab-mixer-mix]').click(); await sleep(750);
   await shoot('06-project-mixer');
@@ -242,6 +297,7 @@
     if (label === 'project-mixer') await waitFor(() => $$('[data-testid=channel]').filter(visible).length >= 2 && !/正在加载音频/.test(mainText()), 15000);
     const a = await layoutAudit('1280-' + label, { actionbar: expectAb ? 'expected' : 'none' });
     small[label] = a;
+    if (label === 'project-mixer') await mixerRowAudit('1280-project-mixer');
     if (label === 'project-mixer') {
       await sleep(700);
       await shoot('14-1280x800');
