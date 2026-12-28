@@ -318,9 +318,9 @@ npm run dist:win:dir    # release/win-unpacked/
 
 ### 7.3 GitHub Actions
 
-- `.github/workflows/build.yml`：`push`（main、`v*` tag）/`pull_request`/`workflow_dispatch`；`build-macos`（macos-latest）与 `build-windows`（windows-latest）：setup-node 22 + setup-bun 1.4.2 → 根 `npm ci` → web `bun install --frozen-lockfile` → `bun run build` → macOS：`node scripts/run_electron_builder.mjs --mac zip --arm64 --x64 --publish never` + `bash scripts/make_dmg.sh --all`；Windows：`node scripts/run_electron_builder.mjs --win --x64 --publish never` → 上传 artifacts（`musiccover-macos` 的 `release/*.dmg|*.zip` / `musiccover-windows` 的 `release/*.exe|*.zip`，14 天）。
-- 无需 secrets（未签名）；`--publish never` 不自动发布 Release。
-- **状态**：workflow 已落盘并通过 YAML/本地等价命令验证（mac 侧）；**尚未在 GitHub 实际运行**；Windows 构建首次 CI 跑通待确认。
+- `.github/workflows/build.yml`：`push`（main、`v*` tag）/`pull_request`/`workflow_dispatch`；`build-macos`（**`macos-15-intel`**，避开 arm64 runner 排队；交叉产 arm64+x64）与 `build-windows`（`windows-latest`）：setup-node 22 + setup-bun 1.4.2 → 根 `npm ci` → web `bun install --frozen-lockfile` → `bun run build` → macOS：`node scripts/run_electron_builder.mjs --mac zip --arm64 --x64 --publish never` + `bash scripts/make_dmg.sh --all`；Windows：`node scripts/run_electron_builder.mjs --win --x64 --publish never` → 上传 artifacts（`musiccover-macos` 的 `release/*.dmg|*.zip` / `musiccover-windows` 的 `release/*.exe|*.zip`，14 天）。
+- **发布**：推送 `v*` tag 时，`release` job 会下载全部 artifacts 并用内置 `GITHUB_TOKEN` 创建/更新 GitHub Release（`gh release create/upload`；无需额外 secrets；未签名）。
+- **状态**：macOS/Windows 构建已在 GitHub Actions 实跑；`v0.2.1` release 由 tag 触发自动发布（CI 重建产物；与本地验证的 app 内容一致，容器哈希会因打包时间戳不同）。Windows 实机仍未验证。
 
 ### 7.4 分发注意
 
@@ -548,7 +548,7 @@ Electron 关闭窗口即退出应用（macOS 也如此），会终止 Python/UVR
 
 - **Windows 实机**：外壳/脚本/NSIS/zip/CI 仅静态审查与配置；首次实机可能有问题（PowerShell/路径/编码/CUDA/CPU/`taskkill`/杀软等）。
 - **打包版从零安装运行环境**：网络/耗时/权限/中文路径/安装脚本在打包版内的完整流程未在空机器全量验证；引导/`run_setup` 状态机/失败路径按实现与 QA 覆盖记录。
-- **GitHub Actions**：workflow 已落盘并通过本地等价命令/YAML 检查，尚未在 GitHub 实际运行（Windows 首次 CI 跑通待确认）。
+- **GitHub Actions**：macOS/Windows 构建已在 Actions 实跑；`v0.2.1` release 由 tag 自动发布。Windows 产物由 CI 构建但未实机运行验证。
 - **Linux**：源码理论可运行（frame:false + 自绘按钮），无安装包、未验证。
 - **Intel Mac**：`dist:mac:x64` 未验证。
 - **未签名/未公证**：Gatekeeper/SmartScreen 需手动放行；无自动更新。

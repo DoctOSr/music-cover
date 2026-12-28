@@ -19,12 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
----
-
-Third-party components used at runtime (not vendored in this repository):
-- Applio (https://github.com/IAHispano/Applio) - MIT License
-- Ultimate Vocal Remover / audio-separator (https://github.com/nomadkaraoke/python-audio-separator) - MIT License
-- ncmdump (https://pypi.org/project/ncmdump/) - MIT License
-- sherpa-onnx (https://github.com/k2-fsa/sherpa-onnx) - Apache-2.0
-- pywebview (https://github.com/r0x0r/pywebview) - BSD-3-Clause

@@ -82,7 +82,7 @@ make_one() {
     ditto "$app" "$stage/MusicCover Studio.app"
     ln -s /Applications "$stage/Applications"
     rm -f "$out"
-    echo "[dmg] 生成 $out（约 265MB app → 压缩镜像，需几十秒）..."
+    echo "[dmg] 生成 ${out}（约 265MB app → 压缩镜像，需几十秒）..."
     hdiutil create \
         -volname "MusicCover Studio" \
         -srcfolder "$stage" \

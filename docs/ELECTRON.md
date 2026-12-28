@@ -468,11 +468,13 @@ npm run dist:win:dir
 
 ### 10.3 GitHub Actions（`.github/workflows/build.yml`）
 
-- 触发：`push`（main、`v*` tag）、`pull_request`、`workflow_dispatch`；`permissions: contents: read`。
-- `build-macos`（`macos-latest`）：checkout → setup-node@v4（Node 22，npm cache）→ `oven-sh/setup-bun@v2`（bun 1.4.2）→ 根 `npm ci` → `web/` `bun install --frozen-lockfile` → `bun run build` → `node scripts/run_electron_builder.mjs --mac zip --arm64 --x64 --publish never`（electron-builder 出 app+zip；`CSC_IDENTITY_AUTO_DISCOVERY=false`）→ `bash scripts/make_dmg.sh --all`（hdiutil 出 dmg）→ upload-artifact `release/*.dmg`、`release/*.zip`（`musiccover-macos`，保留 14 天）。
+- 触发：`push`（main、`v*` tag）、`pull_request`、`workflow_dispatch`；顶层 `permissions: contents: read`，仅 `release` job 提升为 `contents: write`。
+- `build-macos`（**`macos-15-intel`**）：checkout → setup-node@v4（Node 22，npm cache）→ `oven-sh/setup-bun@v2`（bun 1.4.2）→ 根 `npm ci` → `web/` `bun install --frozen-lockfile` → `bun run build` → `node scripts/run_electron_builder.mjs --mac zip --arm64 --x64 --publish never`（electron-builder 出 app+zip；`CSC_IDENTITY_AUTO_DISCOVERY=false`）→ `bash scripts/make_dmg.sh --all`（hdiutil 出 dmg）→ upload-artifact `release/*.dmg`、`release/*.zip`（`musiccover-macos`，保留 14 天）。
+  - 为什么用 `macos-15-intel` 而不是 `macos-latest`：免费 arm64 runner 在 2026 年频繁排队 15 分钟超时（`The job was not acquired by Runner of type hosted`），且与架构无关——electron-builder 在 x64 runner 上同样交叉产出 arm64 + x64 安装包；`macos-15-intel` 是 GitHub 最后一个 Intel 标准 runner（支持到约 2027-08）。
+  - 修复：`scripts/make_dmg.sh` 中 `$out（` 在 runner 的 C locale 下会被 bash 误当变量名（`out?: unbound variable`），已改为 `${out}（`；`setup_windows.ps1` 同类插值统一加花括号。
 - `build-windows`（`windows-latest`）：同流程 → `node scripts/run_electron_builder.mjs --win --x64 --publish never`（electron-builder nsis+zip）→ upload `release/*.exe`、`release/*.zip`（`musiccover-windows`）。
-- 无需 secrets（未签名构建）；`--publish never` 不发布 Release。tag 构建目前也只上传 artifacts；如需自动发布 GitHub Release，可后续按需加步骤。
-- **CI 状态**：workflow 已落盘并通过 YAML 解析/本地等价命令验证（mac 侧）；**尚未在 GitHub 上实际运行**（Windows 构建首次 CI 跑通待确认）。Windows 实机未验证。
+- `release`（仅 `v*` tag）：下载 macOS + Windows 全部 artifacts → `gh release create "$TAG" dist/* --generate-notes`；若同名 Release 已存在则 `gh release upload --clobber`。使用内置 `GITHUB_TOKEN`，无需额外 secrets。
+- **CI 状态**：macOS / Windows 构建已在 GitHub Actions 实跑；`release` job 在 `v0.2.1` tag 上产出 GitHub Release（附件为 CI 重新构建的安装包；与本地验证产物的 app 内容一致，容器哈希因打包时间戳可能不同）。Windows 实机仍未验证。
 
 ### 10.4 分发注意
 

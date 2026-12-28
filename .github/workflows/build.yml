@@ -6,7 +6,10 @@ name: Build Desktop Apps
 #   Windows：electron-builder 产 nsis + zip → release/MusicCover Studio-<ver>-x64-setup.exe 与 ...-x64-win.zip
 # 说明：macOS 的 DMG 不走 electron-builder 的 dmg 目标（其 dmgbuild 依赖需从 GitHub 下载，受限网络/无 GUI 会话可能卡住）；
 #       用 electron-builder 先出 .app/zip，再用 hdiutil 打包成含 /Applications 快捷方式的标准 DMG。
-# 未签名构建（无 secrets；CSC_IDENTITY_AUTO_DISCOVERY=false），产物通过 Actions Artifacts 上传。
+# 未签名构建（无 secrets；CSC_IDENTITY_AUTO_DISCOVERY=false），产物通过 Actions Artifacts 上传；
+# 推送 v* tag 时，额外把 macOS + Windows 全部产物发布到 GitHub Releases（见 release job）。
+# macOS runner 用 macos-15-intel：GitHub 免费 arm64 runner 常因容量排队超时；构建本身交叉产出
+# arm64 + x64，x64 runner 能稳定分配（macos-15-intel 支持到 ~2027-08）。
 #
 # 依赖管理：
 #   - 根目录：npm ci（package-lock.json）
@@ -30,7 +33,7 @@ concurrency:
 jobs:
   build-macos:
     name: macOS (arm64 + x64)
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - name: Checkout
@@ -120,3 +123,32 @@ jobs:
             release/*.zip
           if-no-files-found: error
           retention-days: 14
+
+  release:
+    name: Publish GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build-macos, build-windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          ls -lh dist
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" \
+              --title "MusicCover Studio ${TAG}" --generate-notes
+          fi

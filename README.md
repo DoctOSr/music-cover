@@ -4,7 +4,7 @@
 
 ![首页](docs/screenshots/01-home.png)
 
-> macOS 12+（Apple Silicon 实机验证）· Windows 10/11 构建配置已提供（未实机验证）· **v0.2.1** · [MIT License](LICENSE)
+> macOS 12+（Apple Silicon 实机验证）· Windows 10/11 构建配置已提供（未实机验证）· **v0.2.1** · [MIT License](LICENSE) · [Releases 下载](https://github.com/Naiteiy/music-cover/releases/latest)
 
 **快速导航**：[能做什么](#能做什么) · [界面与功能](#界面与功能) · [快速开始](#快速开始) · [配置](#配置) · [已知限制](#已知限制) · [文档](#文档)
 
@@ -114,11 +114,11 @@
 
 ### 方式一：安装包（普通用户）
 
-1. 取 **`release/MusicCover Studio-0.2.1-arm64.dmg`**（约 126 MB；`release/` 为本机构建产物、不入库，可用「自己打包」或 GitHub Actions 生成）→ 拖入「应用程序」。
+1. 到 **[Releases](https://github.com/Naiteiy/music-cover/releases/latest)** 下载 **`MusicCover Studio-0.2.1-arm64.dmg`**（约 126 MB；`release/` 下也有本机构建产物，不入库）→ 拖入「应用程序」。
 2. 首次打开：当前构建**未签名/未公证**，在「应用程序」里**右键 → 打开**（或 系统设置 → 隐私与安全性 → 仍要打开）。
 3. 首次启动按引导完成：**安装运行环境**（约 10–40 分钟）→ **下载模型**（约 1.5 GB）；之后即可离线使用。
 
-Windows：安装包/脚本/CI 已提供（NSIS + zip，未实机验证），见 [docs/INSTALL.md](docs/INSTALL.md)。
+Windows：Releases 中提供 `MusicCover Studio-0.2.1-x64-setup.exe` / `MusicCover Studio-0.2.1-x64-win.zip`（NSIS + zip，**未实机验证**，由 CI 构建）；详见 [docs/INSTALL.md](docs/INSTALL.md)。
 
 ### 方式二：源码运行（开发/进阶）
 
@@ -178,4 +178,4 @@ npm run dist:mac:all     # macOS arm64 + x64（x64 未验证）
 
 ## 许可与致谢
 
-本项目以 **MIT** 许可发布（见 [LICENSE](LICENSE)）。基于/使用以下开源项目：Electron、Vue 3、Vite、[Applio](https://github.com/IAHispano/Applio)、[audio-separator](https://github.com/nomadkaraoke/python-audio-separator)/UVR、sherpa-onnx、ncmdump、FFmpeg；去电音后处理适配自 [RVC_natural](https://github.com/yurij-maruda/RVC_natural)（MIT，见 [third_party/](third_party/)）。仅用于处理你合法拥有或已获授权的音频与声音。
+本项目以 **MIT** 许可发布（见 [LICENSE](LICENSE)）。基于/使用以下开源项目：Electron、Vue 3、Vite、[Applio](https://github.com/IAHispano/Applio)、[audio-separator](https://github.com/nomadkaraoke/python-audio-separator)/UVR、sherpa-onnx、ncmdump、FFmpeg；去电音后处理适配自 [RVC_natural](https://github.com/yurij-maruda/RVC_natural)（MIT，见 [third_party/](third_party/)）。完整第三方声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。仅用于处理你合法拥有或已获授权的音频与声音。

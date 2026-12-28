@@ -1,4 +1,4 @@
-﻿<#
+<#
 .SYNOPSIS
   MusicCover Studio - Windows 一键安装脚本（PowerShell 5.1+，Windows 10/11）
 
@@ -312,7 +312,7 @@ if ($FfmpegBin) {
 # ---------------------------------------------------------------------------
 # 3/7 主程序环境 app-venv（Electron 后端 Python 环境）
 # ---------------------------------------------------------------------------
-Step "3/7 主程序环境（$AppVenv）"
+Step "3/7 主程序环境（${AppVenv}）"
 function Install-App {
     if (-not (Test-Path -LiteralPath $AppPy)) {
         if (Test-Path -LiteralPath $AppVenv) {
@@ -346,7 +346,7 @@ if ($SkipApp) {
 # ---------------------------------------------------------------------------
 # 4/7 UVR 环境 uvr-venv
 # ---------------------------------------------------------------------------
-Step "4/7 UVR 人声分离环境（$UvrVenv）"
+Step "4/7 UVR 人声分离环境（${UvrVenv}）"
 function Install-Uvr {
     if (-not (Test-Path -LiteralPath $UvrPy)) {
         if (Test-Path -LiteralPath $UvrVenv) {
@@ -383,7 +383,7 @@ if ($SkipUvr) {
 # ---------------------------------------------------------------------------
 # 5/7 RVC 引擎 Applio
 # ---------------------------------------------------------------------------
-Step "5/7 RVC 引擎（$RvcDir）"
+Step "5/7 RVC 引擎（${RvcDir}）"
 $ApplioState = ""
 $BackendState = ""
 
@@ -432,7 +432,7 @@ if ($SkipApplio) {
         if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
             throw "缺少 git。请先安装 Git for Windows（https://git-scm.com/download/win），重开 PowerShell 后重试。"
         }
-        Info "克隆 Applio 到 $RvcDir（--depth 1）..."
+    Info "克隆 Applio 到 ${RvcDir}（--depth 1）..."
         $env:GIT_TERMINAL_PROMPT = "0"
         & git clone --depth 1 $ApplioRepo $RvcDir
         if ($LASTEXITCODE -ne 0) {
