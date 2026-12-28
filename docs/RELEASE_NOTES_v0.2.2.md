@@ -8,7 +8,7 @@
 
 ## 下载
 
-> 构建由 GitHub Actions 在 `v0.2.2` tag 上完成（[运行记录](<!-- CI_RUN_URL -->)）；GitHub 会把附件名中的空格显示为点（本地构建产物为 `MusicCover Studio-…`）。
+> 构建由 GitHub Actions 在 `v0.2.2` tag 上完成：[运行记录 52319847533](https://github.com/Naiteiy/music-cover/actions/runs/52319847533)（macOS 8m00s + Windows 3m18s + Publish 1m48s，全绿；tag `v0.2.2` → `be582dd`）；GitHub 会把附件名中的空格显示为点（本地构建产物为 `MusicCover Studio-…`）。
 
 | 平台 | Release 附件 | 说明 |
 |---|---|---|
@@ -25,18 +25,20 @@ Release 页面：<https://github.com/Naiteiy/music-cover/releases/tag/v0.2.2>
 ### 校验（SHA-256，CI 产物）
 
 <!-- CI_CHECKSUMS_START -->
-| 附件 | 大小 | SHA-256 |
+| 附件（GitHub Release 文件名） | 大小（bytes） | SHA-256 |
 |---|---|---|
-| `MusicCover.Studio-0.2.2-arm64.dmg` | 待回填 | 待回填 |
-| `MusicCover.Studio-0.2.2-arm64.zip` | 待回填 | 待回填 |
-| `MusicCover.Studio-0.2.2-x64.dmg` | 待回填 | 待回填 |
-| `MusicCover.Studio-0.2.2-x64.zip` | 待回填 | 待回填 |
-| `MusicCover.Studio-0.2.2-x64-setup.exe` | 待回填 | 待回填 |
-| `MusicCover.Studio-0.2.2-x64-win.zip` | 待回填 | 待回填 |
+| `MusicCover.Studio-0.2.2-arm64.dmg` | 131,744,555 | `0c01ff510ae9dd479d9cb549e989571b51932952a7206bb0ca52842166cbe258` |
+| `MusicCover.Studio-0.2.2-arm64.zip` | 117,764,688 | `c928a845e54a0e1dc1558a6ec7022a8cbad3f6ea8eb431cf2a8675d37d52be6b` |
+| `MusicCover.Studio-0.2.2-x64.dmg` | 137,273,881 | `9b44fc862c0ffbc1c8e0b262d6c932ce3600e8594a0e2030f32e68d95b26d176` |
+| `MusicCover.Studio-0.2.2-x64.zip` | 121,916,791 | `a16522e382a9c05c3d507b04490952d04b26f8f46c0d9fbf1c2a4a74c5235f79` |
+| `MusicCover.Studio-0.2.2-x64-setup.exe` | 121,891,598 | `d0ae491bdd2fdd9d6dc0a867fb4da3a1998ab7a00a7732ff12e5dd04092c651c` |
+| `MusicCover.Studio-0.2.2-x64-win.zip` | 153,932,498 | `53f6861e5c14da23aa0b1a18b479ecbae0e8446d3050666fa685c5f72d512afc` |
 <!-- CI_CHECKSUMS_END -->
 
+> 校验示例（macOS）：`shasum -a 256 MusicCover.Studio-0.2.2-arm64.dmg`；Windows PowerShell：`Get-FileHash .\MusicCover.Studio-0.2.2-x64-setup.exe -Algorithm SHA256`。以上 6 项来自 GitHub Release v0.2.2 的附件元数据（发布后复核）。
+
 <!-- CI_SMOKE_START -->
-本机对 CI Release 的 `arm64.dmg` 冒烟：待 CI 完成后回填（只读挂载 → `--app-version` = `MusicCover Studio 0.2.2`；app 内 `web/dist/assets` 与冻结前端一致；`icon.icns` 与 `build/icon.icns` 同 hash；Info.plist 0.2.2 / MusicCover Studio；无 Python 首启引导正常）。Windows 产物由 CI 构建、**未在 Windows 实机运行**。
+本机对 CI Release 的 `MusicCover.Studio-0.2.2-arm64.dmg`（**131,744,555 B**；sha256 `0c01ff510ae9dd479d9cb549e989571b51932952a7206bb0ca52842166cbe258`，与 GitHub Release digest 一致）做了冒烟：只读挂载成功（含 app + `/Applications` 软链）→ 拷出 app（模拟拖入 Applications）→ `--app-version` = `MusicCover Studio 0.2.2`；Info.plist 0.2.2 / Name=DisplayName=Executable=MusicCover Studio / bundleID `com.naiteiy.musiccover`；app 内 `web/dist/assets` = `index-Bx6pT2zf.js`（sha256 `83508af5…`）+ `style-Csk8zdlT.css`（`0d0547cc…`），与冻结前端/仓库一致；`icon.icns` 与 `build/icon.icns` 同 hash（`876f3488…`）；`--print-runtime --no-python`（空 engines → `python_found:false`、app_dir 在 .app 内）；无 Python 首启 `tests/electron_firstrun.js` **13/13**、无 JS 错误；真实桥接 UI@1280×800：7 路由无 JS 错误/无横向溢出、`get_state().version=0.2.2`、`appName/menuFirstLabel=MusicCover Studio`、`zoomFactor=1`、`inner=1280×800`；带真实 Python 运行 6s 后退出：运行中 `rpc_server` PID 消失、无新增残留 rpc_server（退出清理正常）。Windows 产物由 CI 构建、**未在 Windows 实机运行**。
 <!-- CI_SMOKE_END -->
 
 > 构建未签名/未公证：macOS 首次打开请在「应用程序」里**右键 → 打开**（或 系统设置 → 隐私与安全性 → 仍要打开）。
@@ -106,7 +108,7 @@ Release 页面：<https://github.com/Naiteiy/music-cover/releases/tag/v0.2.2>
 
 ## 已知限制与未验证项
 
-- **macOS arm64 已实机验证**；**Windows/Linux 实机、Intel Mac、空机器完整联网首装**未验证；安装包**未签名/未公证**。
+- **macOS arm64 已实机验证**（含 CI Release `arm64.dmg` 本机冒烟：挂载/拷出/`--app-version`/dist/icon/无 Python 首启 13/13/退出清理）；**Windows/Linux 实机、Intel Mac、空机器完整联网首装**未验证；**Intel Mac（x64）由 CI 交叉构建，未实机运行**；安装包**未签名/未公证**。
 - **截图说明**：`docs/screenshots/` 中 01–21 部分旧图为 v0.2.1 布局；v0.2.2 新布局/波形拖动/横向轨道行混音台/透亮度-干湿度截图由 QA 重拍/新增（见 QA 报告与 README 截图说明）。
 - **中间构建作废声明**：v0.2.2 发布前曾出现底栏 60px/84px（两行摘要）、旧竖向通道条混音台、以及 320–370px 宽左控制列的中间构建；这些均**作废**，不提供下载/校验，最终以本说明与 GitHub Release v0.2.2 的附件为准（底栏 68px 单行、主按钮 42px、次按钮 36px；混音台横向轨道行、左控制列约 232–243px、横向波形约 746/895px、FX 按钮 icon+「特效」+caret、行高约 88px）。
 - **dev 源码运行**：菜单栏顶层应用名/Dock/切换器仍显示 Electron（Electron.app bundle 限制）；**打包 app** 菜单栏/Dock/切换器/关于/进程名均为 MusicCover Studio，验收以打包 app 为准。
