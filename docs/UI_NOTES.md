@@ -2,15 +2,14 @@
 
 > 归属：frontend（task-9 / task-17）｜对应契约：`docs/CONTRACT_V2.md`（含 §6 Logic Pro 视觉规范、§6.5 模型导入）、`docs/PRODUCT.md`、`docs/ACCEPTANCE.md`
 > 源码：`web/`｜生产构建：`web/dist/`（随仓库提交，**已冻结**）｜Mock 构建：`web/dist-mock/`（gitignore）
-> **当前最终冻结产物（v0.2.2 最终，2026-12-28 22:36）**：
-> - `web/dist/index.html`（927 B，sha256 `8df75b079869e66177a3dbc4eb7ef36ac88192c5ca594612eea8c1b3cfedcfa1`）
-> - `web/dist/assets/index-0ukKQ5gD.js`（439,467 B，sha256 `536bd72a20dec40cdac9894edc4347d92aec86a808c30a6151e1ff0ac5a1ece1`）
-> - `web/dist/assets/style-CZO3xZb3.css`（144,689 B，sha256 `9e23544c9baddee13478e70a4d65e533a7157ac63e98d5c7da19d5323bf5fb80`）
+> **当前最终冻结产物（v0.2.2d 最终，2026-12-28 22:48）**：
+> - `web/dist/index.html`（927 B，sha256 `37e309792a5d9173e8a5f8014d1ac25c73035b3d0d9284161b9154f80bbd399b`）
+> - `web/dist/assets/index-Bx6pT2zf.js`（439,495 B，sha256 `83508af57013ace4bc8791359d5e9261c13f7b20c293141d37724a8a2ebbe0f7`）
+> - `web/dist/assets/style-Csk8zdlT.css`（144,742 B，sha256 `0d0547cc59f4c6cacea20cf883952ddccb94d4190f2d491757f705a92d679fca`）
 > - `web/dist/brand-icon.svg`（616 B，md5 `ed5ea1d1…`）、`web/dist/favicon.svg`（1,014 B，md5 `391a6a46…`）未变（与 `web/public/*` 同 hash）。
 > - 可复现：`cd web && bun run build` 连跑两次得到相同三个 hash；`bun run build:mock` 同步生成 `web/dist-mock`（gitignore）。
-> - 冻结内容：frontend 的 68px 单行底栏 + 混音台横向轨道行 + Voice/Mix 单行摘要 + frontend-b 的 7 个页面文件（最后落盘 22:35:35，单行摘要/关键 chips 不裁剪）；**最终 dist 仅由 frontend 执行 `bun run build` 生成**。
-> - 发布包由 infra 按此 dist 重打（`release/MusicCover Studio-0.2.2-arm64.{dmg,zip}`；大小/SHA-256 见 `docs/ELECTRON.md` / `docs/RELEASE_NOTES_v0.2.2.md`；**22:36 之前打出的 0.2.2 包/草稿均作废**，以本 dist 为准）。
-> - 说明：下方「v0.2.2 增量」A–G 记录的是 22:14 中间版（竖向通道条 + 84px 两行底栏），其混音台布局与底栏形态已被本节 v0.2.2b/c 取代；其余功能（波形拖动、透亮度/干湿度 DSP、声像同律、子页签、导出等）继续有效。
+> - 冻结内容：frontend 的 68px 单行底栏 + 混音台横向轨道行（v0.2.2d 收窄左列/加长波形/精简特效按钮）+ Voice/Mix 单行摘要 + frontend-b 的 7 个页面文件（22:35:35 落盘）；**最终 dist 仅由 frontend 执行 `bun run build` 生成**。
+> - 发布包由 infra 按此 dist 重打（`release/MusicCover Studio-0.2.2-arm64.{dmg,zip}`）；**22:48 之前打出的 0.2.2 包/草稿均作废**，以本 dist 为准。
 >
 > 历史版本：v0.2.1 冻结于 2026-12-27 22:51（`index-C8uay1ls.js` / `style-D20E0S05.css`）；v0.2.0 冻结于 2026-12-27 21:22（`index-BiTXgRsq.js` / `style-Bw2FAmVa.css`）；v0.1（pywebview 六页签 / 深色玻璃拟态 / `#/library`）记录已归档到 git 历史。当前以 v0.2.2 为准（增量见下方「v0.2.2 增量」）。
 
@@ -22,16 +21,30 @@
 > 改动文件：`web/src/components/MixWorkbench.vue`（横向行/FX 下拉/Master 行/单行摘要）、`BottomActionBar.vue`（68px/42/36/单行）、`main.css`（变量/单行 chips/`.ab-opt`/`.ab-fixed`/`.ab-shrink`/`.ab-row{display:contents}`）、`VoiceWorkbench.vue`（单行摘要）、frontend-b：`NewProjectPage.vue`/`ProjectSeparateStage.vue`/`ToolSeparatePage.vue`/`ToolTrainPage.vue`（单行摘要 + 关键 chip 宽度调优）；`docs/UI_NOTES.md`。
 > **最终 dist：`index-0ukKQ5gD.js` / `style-CZO3xZb3.css` / `index.html` `8df75b07…`（22:36，可复现）**。
 
+### 0) v0.2.2d 最终修订（左控制列收窄 · 波形加长 · 特效按钮精简）
+
+> 用户反馈「混音台左侧太长」：压缩左侧控制列，把右侧横向波形拉长。**仅改 `MixWorkbench.vue`（+ 本文档）**；底栏 68px 单行、其它页面、导出/实时/FX 语义均不变。**最终 dist：`index-Bx6pT2zf.js` / `style-Csk8zdlT.css` / `index.html` `37e30979…`（22:48，可复现）**。
+
+- **列宽**：`.tr-main { grid-template-columns: clamp(232px, 21%, 268px) minmax(0, 1fr); gap: 10px }` → 实测 **1280：左列 232px、波形 746px（行宽 1020）**；**1440：左列 243px、波形 895px（行宽 1180）**；行高保持 **88px**（展开特效约 194px）；Master 行同网格（左列 232/243，右列导出摘要）。
+- **左列 3 行紧凑**（232px 内不溢出/不换行/不裁关键值；控制行 `scrollWidth=clientWidth=232`）：
+  - 行1 `tr-head`：色点 + `.ch-name`（flex 省略 + title）+ **M / S / 试听**（`.ms-btn` 22×22）+ 删除（`.ch-del` 20×22）。
+  - 行2 `tr-meta`：`.ch-sub`（10.5px，省略 + title）+ `.ch-tags`（kind/状态/叠加 badge，17px 高）。
+  - 行3 `tr-vol-row`：`响度` 标签（10.5px，24px 宽；Master `主音量` 32px）+ **`[data-testid="mixer-volume"]`**（-60..+6 步 0.5，flex min-width 40，aria `<label> 响度（dB）`）+ **`[data-testid="mixer-volume-value"]`**（10.5px mono，`0.0 dB`/`-3.0 dB`）+ **`[data-testid="mixer-fx-toggle"]`**（**精简为 icon + `特效` + caret**；非默认保留 `.has-fx` + `.fx-dot`，摘要移入 `title`/`aria-label`：`特效 · 声像 左 40% · 透亮 +6.0 dB · 干湿 50%` / `特效 伴奏（声像 左 40%，透亮 +6.0 dB，干湿 50%）`）+ **`[data-testid="channel-reset"]`**（紧凑文字「重置」）。
+  - Master 行：`主音量` 标签 + `master-volume`（-60..+6/0.5）+ `master-volume-value` + 导出摘要（格式/参与导出/保存位置）+ 提示；无波形/fx/M/S/删除。
+- **不变**：FX 默认折叠（`v-if` 不渲染 `mixer-fx-panel`/`mixer-pan`/`mixer-tone-*`）；点击展开（单开互斥、`aria-expanded`/`aria-controls`、`id="fx-panel-<id>"`）；展开后行高 194；面板内声像 `居中/左 40%/右 30%`、透亮度 `+6.0 dB`、干湿度 `50%`；滑块实时不重启；导出 payload/`__mcLastExport`/日志/结果不变；旧 testid 全保留。
+- **测试（最终 dist）**：mock E2E **211 断言**（v22d 61：左列 232/波形 746/行高 88/控制行不溢出/FX 按钮=`特效`+title+aria+dot/折叠展开互斥/拖动/导出/1440 几何 243/895；v22e 150：68 单行底栏）；真实 Electron **116 断言**（真实「庐州月」5 轨：左列 232、波形 746、行高 88、控制行不溢出；FX 精简 + title/aria/dot；播放中滑块不重启；行波形拖动；**真实导出** `exports/mix_20261228_224834.wav` + 日志 `透亮度 +3.0 dB，干湿度 40%` + payload `gain_db=-3/pan=-0.2/brightness_db=3/wet=0.4`；Voice/分离/训练/新建 68 单行）。截图 `/tmp/mc-fe-electron-shots-v22d/fe-v22c-01..08-*.png`、mock `/tmp/mc-shots/v22d-*.png`、`v22e-*.png`。
+- **旧值说明**：本节之后文本中出现的「左列 clamp(320px,34%,370px)」「波形 637×52」「FX 按钮内联摘要」「v22d 55 断言 / Electron 111 断言」等为 22:36 版（`0ukKQ5gD`）记录，已被本 §0 取代；其余功能/选择器/底栏口径仍适用。
+
 ### 1) 混音台：横向轨道行（项目 & 工具共用 `MixWorkbench`）
 
 - 结构：`混音` 页签下 `.channels.track-list` 纵向堆叠；每条音轨 = `<article class="track-row channel-strip" data-testid="channel" data-track-id data-kind data-fx-open data-playing aria-label="轨道 X">`；**全宽横向**（1280≈1020×88px；1440≈1180×88px；宽>高×3；纵向无并排；5 轨+Master 可纵向滚动但行完整）、**行高 88px（展开特效约 194px）**；旧竖向 `.ch-fader`/列布局移除；旧 `.channel-strip/.ch-name/.ch-sub/.ch-tags/.kind-badge/.ch-del/.ms-*/.ch-reset` 保留。
-- 左列（`grid-template-columns: clamp(320px, 34%, 370px) minmax(0,1fr)`）：
+- 左列（v0.2.2d：`clamp(232px, 21%, 268px) minmax(0,1fr)`；旧 320–370px 已收窄，见 §0）：
   - 行1 `tr-head`：色点 + `.ch-name`（单行省略，title 全名）+ **M**（`.ms-m`，aria `静音/取消静音 X`）+ **S**（`.ms-s`，aria `独奏/取消独奏 X`）+ **试听**（`.ms-play`，aria `独奏试听 X`/`暂停 X`）+ 删除（`.ch-del`）。
   - 行2 `tr-meta`：`.ch-sub`（来源/保存点/说明，省略+title）+ `.ch-tags`（kind badge、状态 badge：已静音/独奏中/加载中/加载失败/叠加）。
   - 行3 `tr-vol-row`：`响度` 标签 + **`input[type=range][data-testid="mixer-volume"]`**（min=-60 max=6 step=0.5，value=`gain_db`，`aria-label="<label> 响度（dB）"`，`data-track-id`/`data-value`）+ **`[data-testid="mixer-volume-value"]`**（`0.0 dB`/`-3.0 dB`）+ **`[data-testid="mixer-fx-toggle"]`** + **`[data-testid="channel-reset"]`**（文案「重置」，aria `重置 X 音量、声像、透亮度与干湿度`；重置 4 项；默认时 disabled）。
-- 右列：`.ch-wave` 内 **横向长波形** `[data-testid="waveform"]`（高 **52px**，1280 宽≈637px；`data-seekable="true"`、`role=slider`、`data-track-id/data-kind/data-progress/data-playing/data-dragging/data-duration`）；拖动语义不变（播放中 `data-playing` 保持 true、松手从落点续播；暂停仅移指针；静音行 `.is-muted` 变暗）；加载/失败占位与重试不变。
+- 右列：`.ch-wave` 内 **横向长波形** `[data-testid="waveform"]`（高 **52px**，v0.2.2d 宽≈746px@1280 / ≈895px@1440；`data-seekable="true"`、`role=slider`、`data-track-id/data-kind/data-progress/data-playing/data-dragging/data-duration`）；拖动语义不变（播放中 `data-playing` 保持 true、松手从落点续播；暂停仅移指针；静音行 `.is-muted` 变暗）；加载/失败占位与重试不变。
 - **特效下拉（默认折叠，`v-if` 不渲染）**：
-  - `[data-testid="mixer-fx-toggle"]` 每轨一个：`aria-expanded="false|true"`、`aria-controls="fx-panel-<id>"`、`aria-label="特效 X（…）"`；默认文案 `特效`；非默认（pan≠0 / brightness≠0 / wet>0）时 `.has-fx` + `.fx-dot` + 摘要，如 **`特效 · 声像 左 40% · 透亮 +6.0 dB · 干湿 50%`**（可截断，`title` 全量）；点击展开/收起。
+  - `[data-testid="mixer-fx-toggle"]` 每轨一个：`aria-expanded="false|true"`、`aria-controls="fx-panel-<id>"`、`aria-label="特效 X（…）"`；默认文案 `特效`；v0.2.2d 起按钮精简为 icon+`特效`+caret（**不再内联摘要**）；非默认（pan≠0 / brightness≠0 / wet>0）时 `.has-fx` + `.fx-dot`，摘要见 `title`/`aria-label`（`特效 · 声像 左 40% · 透亮 +6.0 dB · 干湿 50%` / `特效 伴奏（…）`）；点击展开/收起。
   - 展开后该轨出现 `[data-testid="mixer-fx-panel"]`（`role=region`、`aria-label="X 特效"`、`id="fx-panel-<id>"`）；**同一时间只开一轨**（开另一轨自动收起；再点/切导出页签/切换项目/删除该轨自动收起）。
   - 面板内 3 个水平滑块 + 数值（`data-track-id`/`data-value`）：**声像** `[data-testid="mixer-pan"]`（-1..1 步 0.05，默认 0，aria `声像（左 -1 到右 +1）`，`mixer-pan-value` 显示 **`居中`/`左 40%`/`右 30%`**）；**透亮度** `[data-testid="mixer-tone-brightness"]`（-12..12 步 0.5，aria `透亮度（dB）`，`mixer-tone-brightness-value` `+6.0 dB`）；**干湿度** `[data-testid="mixer-tone-wet"]`（UI 0..100 步 1，aria `干湿度（%）`，`mixer-tone-wet-value` `50%`；导出 `wet`=值/100）。
   - 默认折叠时 `mixer-fx-panel`/`mixer-pan`/`mixer-tone-brightness`/`mixer-tone-wet` **均不在 DOM**。
@@ -51,7 +64,7 @@
 
 ### 3) v0.2.2b/c 测试记录（最终 dist `0ukKQ5gD` / `CZO3xZb3`，22:36）
 
-- **Mock E2E（最终 dist + dist-mock）**：**315 断言全 PASS、零 JS 错误**：
+- **Mock E2E（22:36 版 `0ukKQ5gD`；v0.2.2d 最终版重跑 v22d 61 + v22e 150 = 211 断言全 PASS，v22f 110 于 22:36 版通过，frontend-b 文件未改）：315 断言全 PASS、零 JS 错误**：
   - `/tmp/mc-e2e-v22e.mjs`（150）：Voice 项目 1280/1440 单行（chips=源/音色/保存点/去电音/参数/结果；1280 隐藏 输出/修复，1440 显示 预设/输出/修复、参数随预设变 0.50/0.50）、工具 Voice（结果 0 个→1 个、1440 输出 tools/convert/）；Mix 项目（transport 与 `发声 2/4`/主音量/格式/音色 同排；设音色后 `音色 伴奏 透亮 +6.0 dB / 干湿 50%`；1440 保存 项目 exports）；工具 Mix（1440 保存 工作区 exports）；bar 68/42/36/摘要单行/无 summary-2/留白 108/Toast 88/无溢出。
   - `/tmp/mc-e2e-v22d.mjs`（55）：横向行 4 轨 1020×88 + Master 1020×88、全宽/横向/等高/堆叠、`.ch-fader`=0、旧类保留；`mixer-volume`/`master-volume` 属性；行内波形 637×52；FX 默认 DOM 无 pan/tone/panel；展开单开互斥、再点关闭、行高 88→194；设 左 40% / +6.0 dB / 50% → 数值与按钮摘要 `特效 · 声像 左 40% · 透亮 +6.0 dB · 干湿 50%`、底栏音色摘要同步；重置 4 项归零；播放中调 FX 不重启；行波形播放中拖动（落点 0.55、playing 保持 true、续播）；导出 payload `gain_db=-3/pan=-0.2/brightness_db=3/wet=0.4`；Toast 不压 68px 底栏（712≤732）；1440 行 1180×88 无溢出；工具混音台横向行/默认折叠/files payload。
   - `/tmp/mc-e2e-v22f.mjs`（110）：新建/分离台/项目分离/训练 1280+1440 单行（无 summary-2、chips 同行、无越界、关键数据、bar 68/42/36、留白 108、toast 88、无溢出）；首页/项目/设置无底栏且无溢出。
@@ -65,6 +78,7 @@
 - 1280×800 下底栏次要 chip 隐藏（`.ab-opt` ≤1360：预设/输出/修复提示/保存位置/转换轨条数），需完整信息可看 1440 或各 chip 的 `title`/导出页；关键数据（源/音色/保存点/去电音/参数/结果；transport/发声/主音量/格式/音色）始终显示；名称类超长省略+title；长警告/提示 1280 省略+title。
 - 混音台 5 轨+Master 在 1280×800 可视区需纵向滚动（约 6×88+8×5=568px + 上方头部）；不挤压、行完整；1440×920 同。
 - 导出 payload/字段/日志与后端 `export_mix` 完全一致；`window.__mcLastExport` 为调试/QA 只读全局；旧 v0.2.1/v0.2.2 中间版选择器 `.ch-fader`/`channel-master`（根）/`actionbar-summary-2`/84px 两行/竖向通道条已废弃（`channel-master` 作为 Master 行内层保留兼容；`master-row` 为根）。
+- **已知次要外观（P3，不阻塞，不重建）**：1440 下 `project-separate` 的 `转换轨 N 条`（`.ab-chip.ab-opt`，未加 `.ab-fixed`）可能被压缩为 `转… N 条`，同时长警告在 1440/1280 下按可用宽度省略（如 `…操作前会再…`）；二者均带 `title` 全文，所有关键数据（原曲+时长/模型名/选项/分轨数/正式项目/模型库/已选源）在 1440 与 1280 均完整显示；后续如需一致优化可在该 chip 补 `.ab-fixed`（需重建 dist，本次冻结不做）。
 - 上一节 A–G 中「竖向通道条、弹性通道条、84px 两行底栏、motion 动画」等描述已被本最终版取代；波形拖动语义、DSP 配方/同律、子页签组件、导出字段等仍以 A–G 为准（其中底栏高度/Toast/留白数值以本节 68/88/108 为准）。
 
 ---

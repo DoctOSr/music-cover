@@ -499,7 +499,9 @@ class PackagingRuntimeTest(unittest.TestCase):
             for ln in pg.stdout.splitlines():
                 if not ln.strip() or "test_packaging" in ln:
                     continue
-                if str(ROOT) in ln or str(self.app_dir) in ln or "MusicCover Studio.app" in ln:
+                # Only THIS test's isolated QA root or the built app under test. Do NOT match a generic
+                # "MusicCover Studio.app": infra may concurrently run an installed copy for DMG verification.
+                if str(ROOT) in ln or str(self.app_dir) in ln:
                     mine.append(ln)
             return mine
         before = procs()

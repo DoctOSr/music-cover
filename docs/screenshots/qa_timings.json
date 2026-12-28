@@ -243,24 +243,24 @@
     "note": "machine reboot cleared /tmp/music-cover-qa (v0.2 raw evidence/archive); v0.2 report/screenshots/report JSON preserved in repo; v0.2.0 release hashes obsolete"
   },
   "v0_2_2": {
-    "window": "2026-12-28 22:00–22:45",
+    "window": "2026-12-28 22:00–23:54",
     "version": "0.2.2",
     "dist": {
-      "js": "index-0ukKQ5gD.js",
-      "js_sha256": "536bd72a20dec40cdac9894edc4347d92aec86a808c30a6151e1ff0ac5a1ece1",
-      "css": "style-CZO3xZb3.css",
-      "css_sha256": "9e23544c9baddee13478e70a4d65e533a7157ac63e98d5c7da19d5323bf5fb80",
-      "html_sha256": "8df75b079869e66177a3dbc4eb7ef36ac88192c5ca594612eea8c1b3cfedcfa1",
-      "frozen_at": "22:38/22:38"
+      "js": "index-Bx6pT2zf.js",
+      "js_sha256": "83508af57013ace4bc8791359d5e9261c13f7b20c293141d37724a8a2ebbe0f7",
+      "css": "style-Csk8zdlT.css",
+      "css_sha256": "0d0547cc59f4c6cacea20cf883952ddccb94d4190f2d491757f705a92d679fca",
+      "html_sha256": "37e309792a5d9173e8a5f8014d1ac25c73035b3d0d9284161b9154f80bbd399b",
+      "frozen_at": "22:51"
     },
     "release": {
       "app": "release/mac-arm64/MusicCover Studio.app",
       "dmg": "MusicCover Studio-0.2.2-arm64.dmg",
-      "dmg_bytes": 131772937,
-      "dmg_sha256": "935445868b20904467efb24279f2ac6020b25999abca108f109aa0ec4f7d17b0",
+      "dmg_bytes": 131773121,
+      "dmg_sha256": "fc1dcea2d874d3be991bdddfebc08a1499661582f16f024f8ba9c276fec0a445",
       "zip": "MusicCover Studio-0.2.2-arm64.zip",
-      "zip_bytes": 117764035,
-      "zip_sha256": "ce390dfc15f5a8b765c0be261d7151ad62b2dc1be4e5d1dd881ca624ea730a3f"
+      "zip_bytes": 117764697,
+      "zip_sha256": "6909d83e76ec06a05a0b5ef7663e21fa67f62293c0076c1d71b658128a266382"
     },
     "tests": {
       "test_v022_dsp": "PASS 8/8 36.8s",
@@ -273,12 +273,12 @@
       "test_packaging": "PASS 13/13 20.2s"
     },
     "electron": {
-      "v022_flow": "run 563/563 PASS 77.43s (prefix 37/37)",
-      "v022_layout": "run 814/814 PASS 89.88s (prefix 227/227)",
-      "v022_interact": "917/920 -> merged 917/917 (prefix 74/74, 52.57s; 3 stale script-residue fails dropped)",
-      "desktop": "PASS ~14s (13 + 21 re-shot)",
-      "packaged": "PASS firstrun_nopy 4.33s + real_env 10.28s (new 0.2.2 package)",
-      "merged_report": "917/917 checks, 26 screenshots (shot_quality 24)"
+      "v022_flow": "run ? (prefix 37/37)",
+      "v022_layout": "run ? (prefix 229/229)",
+      "v022_interact": "run ? (prefix 76/76)",
+      "desktop": "PASS (13 + 21 re-shot)",
+      "packaged": "PASS firstrun_nopy 4.43s + real_env 10.37s",
+      "merged_report": "912/912 checks, 26 screenshots (shot_quality 24)"
     },
     "screenshots_new": [
       "22-mixer-tone-brightness-wet.png",
@@ -317,6 +317,6 @@
       "19-new-icon",
       "20-menubar-appname"
     ],
-    "note": "FINAL UI: bottom bar 68px single-line (primary 42, secondary 36, padding-bottom 108, toast 88); mixer horizontal rows + collapsible FX + volume; old 60px/84px/vertical-channel dists & packages & old tag superseded; CI tag v0.2.2 (f363d2e, run 52317567614) artifacts/smoke by infra; Windows/Linux real-machine not verified; 15/18/19/20 kept from v0.2.1"
+    "note": "FINAL (round 4): bottom bar 68px single-line (primary 42, secondary 36, padding-bottom 108, toast 88); mixer horizontal track rows with COMPACT left column 232-268px (1280~232 / 1440~248), long waveform (1280~760 / 1440~900), collapsible FX (button icon+特效+caret+dot; summary in aria/title/panel), Master row; old 60px/84px/vertical-channel/wide-left-column(0ukKQ5gD) dists & packages & old tags superseded; Windows/Linux real-machine not verified; 15/18/19/20 kept from v0.2.1"
   }
 }
