@@ -20,7 +20,7 @@
 
 Release 页面：<https://github.com/Naiteiy/music-cover/releases/tag/v0.2.2>
 
-> 说明：上文/下表以 **CI 构建的 Release 附件**为准（下载请从 Release 页面取）；本地验证包与 CI 产物的 app 内容一致，但容器哈希会因打包时间戳不同。本地验证（macOS arm64，main `d1b355a`，最终冻结 dist `index-0ukKQ5gD.js`/`style-CZO3xZb3.css`）：dmg `131,772,937 B`（sha256 `93544586…`）、zip `117,764,035 B`（sha256 `ce390dfc…`）；DMG 挂载/拷出启动、zip 解压、无 Python 首启 13/13、真实桥接 UI 7 路由@1280×800 无 JS 错误/无横向溢出、子页签+底栏标记、底栏实测（68px/主按钮 42px/次按钮 36px/单行摘要/108px 留白）均已实测；横向轨道行/特效折叠/导出由 QA/devmgr/frontend 真实 Electron 验证。
+> 说明：上文/下表以 **CI 构建的 Release 附件**为准（下载请从 Release 页面取）；本地验证包与 CI 产物的 app 内容一致，但容器哈希会因打包时间戳不同。本地验证（macOS arm64，main `edee1b8`，最终冻结 dist `index-Bx6pT2zf.js`/`style-Csk8zdlT.css`）：dmg `131,773,121 B`（sha256 `fc1dcea2…`）、zip `117,764,697 B`（sha256 `6909d83e…`）；DMG 挂载/拷出启动、zip 解压、无 Python 首启 13/13、真实桥接 UI 7 路由@1280×800 无 JS 错误/无横向溢出、子页签+底栏标记、底栏实测（68px/主按钮 42px/次按钮 36px/单行摘要/108px 留白）均已实测；横向轨道行/特效折叠/导出由 QA/devmgr/frontend 真实 Electron 验证。
 
 ### 校验（SHA-256，CI 产物）
 
@@ -108,7 +108,7 @@ Release 页面：<https://github.com/Naiteiy/music-cover/releases/tag/v0.2.2>
 
 - **macOS arm64 已实机验证**；**Windows/Linux 实机、Intel Mac、空机器完整联网首装**未验证；安装包**未签名/未公证**。
 - **截图说明**：`docs/screenshots/` 中 01–21 部分旧图为 v0.2.1 布局；v0.2.2 新布局/波形拖动/横向轨道行混音台/透亮度-干湿度截图由 QA 重拍/新增（见 QA 报告与 README 截图说明）。
-- **中间构建作废声明**：v0.2.2 发布前曾出现底栏 60px、84px（两行摘要）与旧竖向通道条混音台的中间构建；这些均**作废**，不提供下载/校验，最终以本说明与 GitHub Release v0.2.2 的附件为准（底栏 68px 单行、主按钮 42px、次按钮 36px；混音台横向轨道行）。
+- **中间构建作废声明**：v0.2.2 发布前曾出现底栏 60px/84px（两行摘要）、旧竖向通道条混音台、以及 320–370px 宽左控制列的中间构建；这些均**作废**，不提供下载/校验，最终以本说明与 GitHub Release v0.2.2 的附件为准（底栏 68px 单行、主按钮 42px、次按钮 36px；混音台横向轨道行、左控制列约 232–243px、横向波形约 746/895px、FX 按钮 icon+「特效」+caret、行高约 88px）。
 - **dev 源码运行**：菜单栏顶层应用名/Dock/切换器仍显示 Electron（Electron.app bundle 限制）；**打包 app** 菜单栏/Dock/切换器/关于/进程名均为 MusicCover Studio，验收以打包 app 为准。
 - 透亮度/干湿度为确定性 DSP（高架 EQ + 卷积混响），**不是 AI 音质修复/降噪/修音/去电音**，不能修复劣质录音或模型机械感；听感与效果因素材/模型/设备而异，未做大规模盲测。
 - 波形拖动依赖指针/触控与键盘；在极小窗口或超长音频下拖动定位精度受波形像素密度限制（仍可配合时间显示/键盘微调）。
