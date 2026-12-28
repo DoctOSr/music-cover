@@ -36,7 +36,7 @@
 |---|---|
 | 验收日期 / 验收人 | |
 | 机器 / 系统 / 芯片 / 内存 | 例：MacBook Air M4 / 16 GB / macOS xx |
-| 应用版本 / 构建 | **v0.2.1**（v0.2.0 基线）；`web/dist` 最终 `index-C8uay1ls.js` / `style-D20E0S05.css`（22:52，frontend 冻结）；Electron 版本；打包产物 `release/…-0.2.1-arm64.dmg`/`…-0.2.1-arm64.zip`（大小/哈希以 `release/` 与 INSTALL/ELECTRON 为准） |
+| 应用版本 / 构建 | **v0.2.2**（v0.2.0/v0.2.1 基线）；`web/dist` 最终 hash（v0.2.2 构建，待 QA/RELEASE_NOTES 冻结记录）；Electron 版本；打包产物 `release/…-0.2.2-arm64.dmg`/`…-0.2.2-arm64.zip`（大小/哈希以 `release/`、RELEASE_NOTES_v0.2.2 与 INSTALL/ELECTRON 为准） |
 | 启动方式 | dev：`npm run electron:dev`；打包：`*.dmg`/`.app`；`scripts/start_macos.command` |
 | 数据目录 | dev：`repo/workspace`；打包：`<userData>/workspace`（记录实际路径）；`MUSIC_COVER_DATA` |
 | 引擎目录 | dev：`repo/engines`（或本机探测布局）；打包：`<userData>/engines`；`MUSIC_COVER_ENGINES_DIR` |
@@ -44,7 +44,7 @@
 | 模型 | UVR 5 类 + 索引；RVC 模型（`test01` / 自训练）；多人声离线模型 |
 | 素材 | 真实 `.ncm`（如 `~/Music/网易云音乐/颜人中 - 夏夜最后的烟火.ncm`）、mp3（`~/Downloads/...`）、合成双人音频（多人声）、工具用短片段 |
 | 自动化 | Electron `--test-js/--test-wait/--headless`（按 infra 实现）；截图机制（`capturePage`/桌面） |
-| 截图/报告 | `docs/screenshots/`（QA：`01-home.png` … `18-import-model-result.png`；**v0.2.1 涉及混音台音色名/去电音复选框与预设/新图标/应用名，由 QA 在 v0.2.1 最终 dist 上重拍**）；`ui_electron_report.json`；`docs/QA_REPORT.md`（v0.2 基线 + v0.2.1 章节）；`docs/DE_ELECTRIC.md`；`docs/screenshots/qa_timings.json`、`state_sample.json` |
+| 截图/报告 | `docs/screenshots/`（QA：`01-home.png` … `21-menubar-dev-electron.png`；**v0.2.2 重做子页签/底栏/通道条控件/等高卡片，截图由 QA 在 v0.2.2 最终包上重拍/新增；当前 01–21 为 v0.2.1 旧布局图，待替换**）；`ui_electron_report.json`；`docs/QA_REPORT.md`（v0.2 基线 + v0.2.1 章节）；`docs/DE_ELECTRIC.md`；`docs/screenshots/qa_timings.json`、`state_sample.json` |
 
 ### 1.2 验收目录与启动（参考；以 infra 的 README/INSTALL/ELECTRON 为准）
 
@@ -58,7 +58,7 @@ MUSIC_COVER_DATA=/tmp/music-cover-pm-v02/workspace MUSIC_COVER_ENGINES_DIR=/tmp/
   npm run electron:dev
 # 2) 打包（macOS 实机；Windows 静态/CI）
 npm run dist:mac      # build:web → electron-builder zip → make_dmg.sh(hdiutil) → release/…-arm64.dmg + …-arm64.zip（实测 app≈265MB/zip≈113MB/dmg≈126MB；最终以 INSTALL/ELECTRON §12 为准）
-npm run dist:win      # 产出 release/MusicCover Studio-0.2.1-x64-setup.exe + -x64-win.zip（以实际构建为准；在 Windows/CI 构建；本机 mac 不产）
+npm run dist:win      # 产出 release/MusicCover Studio-0.2.2-x64-setup.exe + -0.2.2-x64-win.zip（以实际构建为准；在 Windows/CI 构建；本机 mac 不产）
 # 3) 开发机已有引擎可复用：settings.json 指向本机 envs/uvr、rvc/Applio、models/*（见 INSTALL/ELECTRON）
 # 4) 验收/自动化参数（electron/main.js）：--test-js/--test-wait/--test-timeout、--headless、--screenshot DIR、--qa（__musicCoverQA.shot）、
 #    --data-dir/--engines-dir/--user-data-dir、--python/--rpc-script/--no-python（无 Python 首启）、--allow-multiple-instances、--print-runtime
@@ -127,6 +127,7 @@ npm run dist:win      # 产出 release/MusicCover Studio-0.2.1-x64-setup.exe + -
 | **V2-9** | 新后端能力：ephemeral import、files 混音、convert_file、train files、audio_file、get_project、cleanup_tool_projects、路径校验 | P1–P14、O13–O14 |
 | **V2-10** | 文档 v0.2（PRODUCT/ACCEPTANCE/README/QUICKSTART/INSTALL/QA_REPORT/REVIEW/ELECTRON）；截图替换/归档旧 v0.1；v0.1 回归 | R1–R12、T1–T8 |
 | **V2-11** | **导入自己的 RVC 模型**（用户补充需求）：3 入口（训练模型列表/工具音色转换/项目音色阶段）+ `import_model` + 可选 `.index`/参考音频 + 试听/设当前/转换 + 同名不可覆盖 + 版权提示 | G15–G18、J13–J14、K17–K18、P15–P18、S1–S16、R13 |
+| **V2-13** | **v0.2.2 增量**：① 所有预览波形支持鼠标拖动进度指针（含混音通道/transport；键盘/aria；预览卡片暂停→拖动→落点播放；混音实时 seek）；② 混音台每轨「透亮度」（-12…+12 dB，3200 Hz 高架）与「干湿度」（0–100%，1.2 s 确定性卷积混响；实时预览与导出同配方、尾部截断、重置；默认逐位一致；**非 AI 音质修复**）；③ 卡片布局重做：子页签 + 底部固定操作栏 + 等高卡片；④ 版本 0.2.2 / Release 说明 | V1–V20、H4/H5/H6/L3/L4/L5/L6、N19、M2、P13、R12、§7 |
 | **V2-12** | **v0.2.1 增量**：① converted 轨/结果以**音色名**命名（混音通道条/结果列表/选择器统一；旧数据回退）；② **去电音修复（S/SH 电音，实验性）**默认开/可关 + 「自然（少电音）」预设（`protect 0.5` / `index_rate 0.5` / `rmvpe`）+ A/B 步骤与局限；③ 应用名 **MusicCover Studio**（菜单栏/关于/打包 Dock/任务栏）；④ 极简石墨图标；版本 0.2.1 | G6/G10/H4/J4/J6、U1–U14、N20、A3、M2、P13、R12、§7 |
 
 ---
@@ -148,8 +149,8 @@ npm run dist:win      # 产出 release/MusicCover Studio-0.2.1-x64-setup.exe + -
 | ☐ | A7 | P1 | **Windows 启动脚本（静态）**：`scripts/start_windows.bat` 启动 Electron/给出指引；CRLF/编码；无 pywebview；路径使用 `%~dp0`；未实机标注。 | ⬜ | |
 | ☐ | A8 | P1 | **dev 与打包路径隔离**：dev 用 `repo/workspace`+`repo/engines`（或 `MUSIC_COVER_DATA`/`MUSIC_COVER_ENGINES_DIR` 覆盖）；打包版用 `<userData>/workspace`+`<userData>/engines`；`MUSIC_COVER_APP_DIR` 指向 app 根；`runtime_info` 返回一致；不会把 dev 数据混入打包版（或明确共享规则）。 | ⬜ | |
 | ☐ | A9 | P1 | **Python 探测顺序**：`MUSIC_COVER_PYTHON` → `<engines_dir>/app-venv` → `<engines_dir>/uvr-venv` → `<app_dir>/engines/...` → dev fallback（`../envs/uvr` 等）；探测不依赖 pywebview（如 `import ncmdump/sherpa_onnx/numpy/soundfile/requests`）；可用 `MUSIC_COVER_PYTHON` 覆盖；探测结果与 `runtime_info` 一致。 | ⬜ | |
-| ☐ | A10 | P1 | **打包（macOS，实机）**：`npm run dist:mac` 成功（build:web → electron-builder zip → `scripts/make_dmg.sh`（`hdiutil`）→ dmg）；**v0.2.1 最终产物（`release/` 仅 0.2.1，旧 0.2.0 已清）**：`MusicCover Studio-0.2.1-arm64.dmg` 131,730,666B / 126 MiB（sha256 `5a56708418437125f799680742b0157e071726891f329e76a48d704e2ce1c982`，已挂载/拷出启动验证）+ `…-0.2.1-arm64.zip` 117,732,109B / 112 MiB（sha256 `999028474855ea5578def77df6c4ee23a37fa29ed0b2c38029e042b8a21a3d51`）+ `release/mac-arm64/MusicCover Studio.app`（约 265MB；Info.plist 0.2.1 / CFBundleName=DisplayName=Executable=MusicCover Studio / icon.icns=新极简图标）+ `--app-version`=`MusicCover Studio 0.2.1`；`dist:mac:zip`/`make:dmg`/`dist:mac:eb-dmg`（原生 dmg 可选，受限网络可能卡 dmgbuild）/`dist:mac:all`（x64 未验证）；`.app` 含 electron/backend/web/dist/scripts/package.json/build 图标/docs；**不含** engines/workspace/models/tests/`backend/main.py`；`asar:false`；`.app`/dmg 内应用可启动、图标/窗口/桥接可用（或注明打包版环境探测问题）；未签名（`identity:null`）说明 Gatekeeper 处理；**应用名/Info.plist/Dock 为 MusicCover Studio、图标为极简新图标**；dio.app`（约 265MB）；`dist:mac:zip`/`make:dmg`/`dist:mac:eb-dmg`（原生 dmg 可选，受限网络可能卡 dmgbuild）/`dist:mac:all`（x64 未验证）；`.app` 含 electron/backend/web/dist/scripts/package.json/build 图标/docs；**不含** engines/workspace/models/tests/`backend/main.py`；`asar:false`；`.app`/dmg 内应用可启动、图标/窗口/桥接可用（或注明打包版环境探测问题）；未签名（`identity:null`）说明 Gatekeeper 处理；**最终产物已按最终 dist `index-BiTXgRsq.js` 重建并记录**：dmg 132,567,935B（126 MiB，sha256 `0848c0f2…`，只读挂载含 app+Applications 软链）、zip 118,524,965B（113 MiB，sha256 `6829f84d…`）、app≈265MB；静态 `test_packaging` 7/7（infra/QA 报告）。 | ⬜ | |
-| ☐ | A11 | P1 | **Windows 打包/CI（静态）**：`npm run dist:win` 配置（nsis+zip）产出 `release/MusicCover Studio-0.2.1-x64-setup.exe` + `MusicCover Studio-0.2.1-x64-win.zip`（以实际构建为准），NSIS 配置（`oneClick:false`、可选安装目录、桌面/开始菜单快捷方式、`runAfterFinish`、`deleteAppDataOnUninstall:false`）合理；`.github/workflows/build.yml`（macos-latest + windows-latest，npm ci/build web/electron-builder/artifacts）存在且合理；Windows 未实机验证（本机 mac 不产 win；CI 首次跑通待确认）须声明。 | ⬜ | |
+| ☐ | A10 | P1 | **打包（macOS，实机）**：`npm run dist:mac` 成功（build:web → electron-builder zip → `scripts/make_dmg.sh`（`hdiutil`）→ dmg）；**v0.2.1 基线产物（历史）**：`MusicCover Studio-0.2.1-arm64.dmg` 131,730,666B / 126 MiB（sha256 `5a56708418437125f799680742b0157e071726891f329e76a48d704e2ce1c982`，已挂载/拷出启动验证）+ `…-0.2.1-arm64.zip` 117,732,109B / 112 MiB（sha256 `999028474855ea5578def77df6c4ee23a37fa29ed0b2c38029e042b8a21a3d51`）+ `release/mac-arm64/MusicCover Studio.app`（约 265MB；Info.plist 0.2.1 / CFBundleName=DisplayName=Executable=MusicCover Studio / icon.icns=新极简图标）+ `--app-version`=`MusicCover Studio 0.2.1`；`dist:mac:zip`/`make:dmg`/`dist:mac:eb-dmg`（原生 dmg 可选，受限网络可能卡 dmgbuild）/`dist:mac:all`（x64 未验证）；`.app` 含 electron/backend/web/dist/scripts/package.json/build 图标/docs；**不含** engines/workspace/models/tests/`backend/main.py`；`asar:false`；`.app`/dmg 内应用可启动、图标/窗口/桥接可用（或注明打包版环境探测问题）；未签名（`identity:null`）说明 Gatekeeper 处理；**应用名/Info.plist/Dock 为 MusicCover Studio、图标为极简新图标**；dio.app`（约 265MB）；`dist:mac:zip`/`make:dmg`/`dist:mac:eb-dmg`（原生 dmg 可选，受限网络可能卡 dmgbuild）/`dist:mac:all`（x64 未验证）；`.app` 含 electron/backend/web/dist/scripts/package.json/build 图标/docs；**不含** engines/workspace/models/tests/`backend/main.py`；`asar:false`；`.app`/dmg 内应用可启动、图标/窗口/桥接可用（或注明打包版环境探测问题）；未签名（`identity:null`）说明 Gatekeeper 处理；**最终产物已按最终 dist `index-BiTXgRsq.js` 重建并记录**：dmg 132,567,935B（126 MiB，sha256 `0848c0f2…`，只读挂载含 app+Applications 软链）、zip 118,524,965B（113 MiB，sha256 `6829f84d…`）、app≈265MB；静态 `test_packaging` 7/7（infra/QA 报告）。 | ⬜ | |
+| ☐ | A11 | P1 | **Windows 打包/CI（静态）**：`npm run dist:win` 配置（nsis+zip）产出 `release/MusicCover Studio-0.2.2-x64-setup.exe` + `MusicCover Studio-0.2.2-x64-win.zip`（以实际构建/RELEASE_NOTES_v0.2.2 为准），NSIS 配置（`oneClick:false`、可选安装目录、桌面/开始菜单快捷方式、`runAfterFinish`、`deleteAppDataOnUninstall:false`）合理；`.github/workflows/build.yml`（macos-latest + windows-latest，npm ci/build web/electron-builder/artifacts）存在且合理；Windows 未实机验证（本机 mac 不产 win；CI 首次跑通待确认）须声明。 | ⬜ | |
 | ☐ | A12 | P1 | **安全基线**（可验证项）：`contextIsolation:true`、`nodeIntegration:false`、`sandbox`（按实现）、`preload` 仅暴露白名单 `window.musicCover` 且冻结；不暴露 `require/process/ipcRenderer`；`setWindowOpenHandler` 拒绝新窗口；外部导航被阻止；`--test-js/--headless` 不经 IPC 暴露；CSP（若有）。静态审阅 + DevTools 抽查 `window.musicCover` 键。 | ⬜ | |
 | ☐ | A13 | P1 | **主进程/子进程健壮性**：Python 启动失败/崩溃/RPC 异常 → 应用不白屏，显示可读错误/重连/重试；RPC 大 payload（audio base64）与并发请求正常；stdout 仅协议行（无污染）；中文错误透传；请求超时/取消不挂死（`get_state` 长时可 loading）。 | ⬜ | |
 | ☐ | A14 | P1 | **退出与子进程清理**：运行中关闭应用/退出 → 子进程（audio-separator/Applio/python/rpc）被清理（`ps` 无残留；正常退出必测，强杀/崩溃按实现记录）；已完成的 stems/保存点/模型保留；未完成任务中断；`.tmp_sep`/半成品说明；`before-quit/will-quit` 行为符合文档；运行任务时提示不要关闭。 | ⬜ | |
@@ -265,9 +266,9 @@ npm run dist:win      # 产出 release/MusicCover Studio-0.2.1-x64-setup.exe + -
 | ☐ | H1 | P0 | **自动载入**：进入混音阶段 → 当前项目全部 stems 载入为音轨（伴奏/人声/speaker/chorus/转换轨）；波形显示；加载完成可播放；未分离空状态引导分离。 | ⬜ | |
 | ☐ | H2 | P0 | **默认互斥**：有转换轨 → 默认启用伴奏+最新转换轨、静音源人声，提示条说明；多转换轨仅默认启用最新；无转换轨启用全部；可手动调整；提示互斥/叠加风险。 | ⬜ | |
 | ☐ | H3 | P0 | **实时播放**：播放/暂停/停止正常；多轨同步、播放头/时间推进；点击波形跳转；无爆音/重叠播放。 | ⬜ | |
-| ☐ | H4 | P0 | **实时控件（Logic 通道条）**：轨道名/M/S/声像/竖直推子+电平条/Master 主音量实时生效；**转换轨轨道名=音色名（模型名，如 `test01`）**、源人声信息在子标题（旧数据含 `→` 自动取箭头后音色名、无 `model_label` 回退 `model_id`/「转换轨」；长音色名换行/省略可辨）；独奏时仅独奏轨发声；轨道试听（独奏试听）可用；重置可用；transport bar 播放/暂停/停止/跳转正常。 | ⬜ | |
-| ☐ | H5 | P0 | **导出 WAV/MP3**：选 WAV/MP3 → 导出 → 进度 → 结果卡（文件名/路径/相对路径/时长/在 Finder 显示/继续调整）；文件在项目 `exports/mix_<ts>.<ext>`；格式符合（WAV 44.1k/16-bit/立体声；MP3 320kbps）；可播放；重复导出新文件不覆盖。 | ⬜ | |
-| ☐ | H6 | P0 | **导出一致性**：导出遵循 mute/solo（solo 时非 solo 按 muted）/gain/pan/master；验证：静音某轨、独奏某轨、增益/声像变化；数值/波形核对（导出 ≈ 预期和，误差小）；单声道轨 -3 dB 上混与预览同口径（若可验证）。 | ⬜ | |
+| ☐ | H4 | P0 | **实时控件（Logic 通道条）**：轨道名/M/S/声像/竖直推子+电平条/Master 主音量实时生效；**转换轨轨道名=音色名（模型名，如 `test01`）**、源人声信息在子标题（旧数据含 `→` 自动取箭头后音色名、无 `model_label` 回退 `model_id`/「转换轨」；长音色名换行/省略可辨）；独奏时仅独奏轨发声；轨道试听（独奏试听）可用；**v0.2.2：每轨新增「透亮度」「干湿度」实时生效且数值显示；重置同时清零音量/声像/透亮度/干湿度；通道波形与 transport 进度条可按住拖动实时 seek（播放中继续/暂停仅移指针）**；transport bar 播放/暂停/停止/跳转正常（详见 V4/V6–V9/V12–V16）。 | ⬜ | |
+| ☐ | H5 | P0 | **导出 WAV/MP3**：选 WAV/MP3 → 导出 → 进度 → 结果卡（文件名/路径/相对路径/时长/在 Finder 显示/继续调整）；文件在项目 `exports/mix_<ts>.<ext>`；格式符合（WAV 44.1k/16-bit/立体声；MP3 320kbps）；可播放；重复导出新文件不覆盖；**v0.2.2：导出带上当前透亮度/干湿度（payload `brightness_db`/`wet`），与实时预览同配方、混响尾部按总时长截断（详见 V10/V11）**。 | ⬜ | |
+| ☐ | H6 | P0 | **导出一致性**：导出遵循 mute/solo（solo 时非 solo 按 muted）/gain/pan/master；验证：静音某轨、独奏某轨、增益/声像变化；数值/波形核对（导出 ≈ 预期和，误差小）；单声道轨 -3 dB 上混与预览同口径（若可验证）；**v0.2.2：再验证透亮度 +12/-12 高频能量变化、干湿度 0.5 混响衰减/干湿比、默认 0/0 与旧输出逐位一致、尾部截断（详见 V10/V11）**。 | ⬜ | |
 | ☐ | H7 | P1 | **全静音/无轨拦截**：全部静音/无有效轨 → 导出按钮禁用 + 原因；不生成静音文件；取消静音恢复。 | ⬜ | |
 | ☐ | H8 | P1 | **轨道操作**：删除音轨（确认/级联，按实现）；移除后混音/导出与 stems 一致；删除源人声级联 converted（项目级）。 | ⬜ | |
 | ☐ | H9 | P1 | **导出失败/缺 FFmpeg**：MP3 缺 FFmpeg/磁盘不足/超时 → 可读错误 + 建议（导 WAV/装 FFmpeg）；不丢当前参数；重试成功。 | ⬜ | |
@@ -343,10 +344,10 @@ npm run dist:win      # 产出 release/MusicCover Studio-0.2.1-x64-setup.exe + -
 |---|---|---|---|---|---|
 | ☐ | L1 | P0 | **独立上下文**：`#/tools/mixer` 不依赖项目/不显示项目选择器；面包屑 `工具 / 混音台`；说明临时混音、不写项目、导出到 `workspace/exports`。 | ⬜ | |
 | ☐ | L2 | P0 | **添加音频**：多选文件/拖拽添加音轨；显示文件名/加载状态/波形；可添加多轨（如伴奏+人声+转换）；空状态引导。 | ⬜ | |
-| ☐ | L3 | P0 | **实时播放（Logic transport bar）**：混音区上方 transport 条（深灰/黑底、圆角小按钮、等宽数字）；播放/暂停/停止、时间/播放头、点击波形跳转；多轨同步；无爆音/重叠。 | ⬜ | |
-| ☐ | L4 | P0 | **每轨通道条控件**：轨道名/颜色点、`M`（静音）/`S`（独奏）小按钮、声像小条、**竖直推子（音量）+ 电平条**、试听、移除、重置；实时生效；独奏语义正确（仅独奏轨发声/导出）；主音量（Master 通道条）。 | ⬜ | |
-| ☐ | L5 | P0 | **导出 files 模式**：选 WAV/MP3 → 导出 → 进度 → 结果卡（文件名/路径/相对 workspace/时长/在 Finder 显示/继续调整）；输出 `workspace/exports/mix_<ts>.<ext>`（不写项目目录）；可播放；格式正确；重复导出新文件不覆盖。 | ⬜ | |
-| ☐ | L6 | P0 | **导出一致性**：mute/gain/pan/master/solo 生效；全静音/无轨拦截并提示；导出与监听同口径；单声道轨上混约定一致（若可验证）。 | ⬜ | |
+| ☐ | L3 | P0 | **实时播放（Logic transport bar）**：混音区上方 transport 条（深灰/黑底、圆角小按钮、等宽数字）；播放/暂停/停止、时间/播放头、点击波形跳转；多轨同步；无爆音/重叠；**v0.2.2：transport 进度条/通道波形可按住拖动实时 seek（播放中继续/暂停仅移指针/不重启页面）**。 | ⬜ | |
+| ☐ | L4 | P0 | **每轨通道条控件**：轨道名/颜色点、`M`（静音）/`S`（独奏）小按钮、声像小条、**竖直推子（音量）+ 电平条**、试听、移除、重置；实时生效；独奏语义正确（仅独奏轨发声/导出）；主音量（Master 通道条）；**v0.2.2：每轨新增「透亮度」（-12…+12 dB 高架 3200 Hz）与「干湿度」（0–100% 卷积混响），重置同时清零；实时预览不重启播放（详见 V6–V9）**。 | ⬜ | |
+| ☐ | L5 | P0 | **导出 files 模式**：选 WAV/MP3 → 导出 → 进度 → 结果卡（文件名/路径/相对 workspace/时长/在 Finder 显示/继续调整）；输出 `workspace/exports/mix_<ts>.<ext>`（不写项目目录）；可播放；格式正确；重复导出新文件不覆盖；**v0.2.2：files 条目支持 `brightness_db`/`wet`，导出与预览同配方、尾部截断、默认逐位一致（详见 V10/V11）**。 | ⬜ | |
+| ☐ | L6 | P0 | **导出一致性**：mute/gain/pan/master/solo 生效；全静音/无轨拦截并提示；导出与监听同口径；单声道轨上混约定一致（若可验证）；**v0.2.2：透亮度/干湿度导出与实时预览同配方（高架→推子/声像→干湿），混响尾部按总时长截断；默认 0/0 与旧版逐位一致**。 | ⬜ | |
 | ☐ | L7 | P1 | **移除/清空**：移除单轨（按实现确认）；清空音轨（确认）；列表/波形更新；导出参与数更新；不删源文件（按实现/文档说明）。 | ⬜ | |
 | ☐ | L8 | P1 | **加载失败隔离**：文件丢失/解码失败 → 单轨错误/重试/移除，其他轨可播；导出前提示（按实现）；不崩溃。 | ⬜ | |
 | ☐ | L9 | P1 | **导出失败**：全静音/无轨、FFmpeg 缺失、磁盘不足、超时 → 可读错误 + 建议 + 重试；不丢参数。 | ⬜ | |
@@ -363,7 +364,7 @@ npm run dist:win      # 产出 release/MusicCover Studio-0.2.1-x64-setup.exe + -
 | ☐ | ID | P | 验收项（操作 → 预期） | 结果 | 证据/备注 |
 |---|---|---|---|---|---|
 | ☐ | M1 | P0 | **页面与路由**：`#/settings`；面包屑 `设置`；顶部胶囊/横幅「去设置」可直达；加载不白屏；错误可重试。 | ⬜ | |
-| ☐ | M2 | P0 | **应用信息**：应用名 **MusicCover Studio**（非 Electron）/版本 **`0.2.1`**/Electron/Chrome/Node 版本/平台；workspace/engines/app_dir 路径（与 `runtime_info` 一致）；可刷新/重新检测；关于面板显示图标/版本。 | ⬜ | |
+| ☐ | M2 | P0 | **应用信息**：应用名 **MusicCover Studio**（非 Electron）/版本 **`0.2.2`**/Electron/Chrome/Node 版本/平台；workspace/engines/app_dir 路径（与 `runtime_info` 一致）；可刷新/重新检测；关于面板显示图标/版本。 | ⬜ | |
 | ☐ | M3 | P0 | **运行环境状态**：Python 是否找到/路径；UVR/RVC/多人声/FFmpeg 就绪状态与缺失原因；与引擎胶囊/首页一致。 | ⬜ | |
 | ☐ | M4 | P0 | **运行环境安装/修复**：Python 未找到或环境缺失 → 显示原因/安装命令/「安装/修复运行环境」按钮（`run_setup`）→ 状态（running/done/error）+ 日志尾部（`setup_status`）+ 预计耗时/网络提示；完成后自动重探测/惰性重连（见 B3/B4）；防重入；`run_setup` 不可用时显示手动命令/INSTALL 链接。 | ⬜ | |
 | ☐ | M5 | P0 | **缺失依赖列表**：`缺失依赖（N 项）`：名称/模块/大小/总大小；与 `deps` 一致；已存在不列出；缺失项与功能影响说明。 | ⬜ | |
@@ -401,7 +402,7 @@ npm run dist:win      # 产出 release/MusicCover Studio-0.2.1-x64-setup.exe + -
 | ☐ | N16 | P2 | **关闭/退出提示**：运行中任务时关闭窗口的行为有说明/确认（按实现）；不产生“以为没退出”的孤儿进程（见 A14/O10）。 | ⬜ | |
 | ☐ | N17 | P0 | **字体清晰度/最小字号（用户可见）**：系统字体栈（SF Pro/PingFang SC/Segoe UI/Microsoft YaHei…）；正文 12.5–13.5px、**无 10–10.5px 正文/标签（最小 11px）**；数字/时间 `tabular-nums`；**无 `-webkit-font-smoothing: antialiased` / `text-rendering: optimizeLegibility`**；文字祖先无 `transform/scale/zoom/filter/backdrop-filter/will-change`；抽查各页（首页/项目/新建/详情三阶段/4 工具/设置/顶栏/弹窗）在 100% 下截图放大检查：小字清晰不虚、不糊、不裁切、无锯齿异常；中文/数字/英文混排正常。 | ⬜ | |
 | ☐ | N18 | P0 | **缩放与 1280×800（用户可见）**：Electron `zoomFactor:1`；加载/导航/`zoom-changed` 复位 `setZoomFactor(1)`；`setVisualZoomLevelLimits(1,1)` + `disable-pinch`；`before-input-event` 拦截 `Cmd/Ctrl + +/-/=/0`（含小键盘），`--mc-debug` 下也锁（`--debug` 由启动器自动映射；Electron 自身拒绝 `--debug`）；按快捷键/捏合后界面尺寸与字号不变（可用 `__musicCoverQA.triggerZoom("in"/"out"/"reset")` + `info()` 复核）；高 DPI 保持（不设 device-scale-factor）；**100% 系统缩放下 1280×800 窗口全部主要页面可用、无横向滚动、无文字/按钮被裁切**；`14-1280x800.png` 截图核对；页面不依赖 `zoom`/`transform: scale()` 适配。 | ⬜ | |
-| ☐ | N19 | P1 | **混音台 Logic 通道条**：每轨一列通道条（轨道名/颜色点、M/S 小按钮、声像小条、**竖直推子 fader + 电平条**、波形/信息区）；**转换轨标题=音色名（模型名）**、源人声在子标题（v0.2.1；旧数据回退）；**Master 输出通道条**（主音量/电平）；上方 transport bar（播放/暂停/停止/时间/跳转、等宽数字）；波形 Logic 蓝/灰、背景 `#1F1F21`、播放头白/蓝细线；**无大圆角卡片+紫青渐变**；M/S/推子/声像/电平/主音量交互正常；1280×800 下多轨可滚动不溢出。 | ⬜ | |
+| ☐ | N19 | P1 | **混音台 Logic 通道条**：每轨一列通道条（轨道名/颜色点、M/S 小按钮、声像小条、**竖直推子 fader + 电平条**、波形/信息区）；**转换轨标题=音色名（模型名）**、源人声在子标题（v0.2.1；旧数据回退）；**Master 输出通道条**（主音量/电平）；上方 transport bar（播放/暂停/停止/时间/跳转、等宽数字）；波形 Logic 蓝/灰、背景 `#1F1F21`、播放头白/蓝细线；**无大圆角卡片+紫青渐变**；M/S/推子/声像/电平/主音量交互正常；1280×800 下多轨可滚动不溢出；**v0.2.2：每轨含透亮度/干湿度控件与数值；通道波形/transport 进度条可拖动；混音阶段为 `混音 | 导出` 子页签 + 底部 transport/导出栏 + 通道全宽等高（详见 V 节）**。 | ⬜ | |
 | ☐ | N20 | P1 | **应用图标（v0.2.1 极简版）**：Dock/任务栏/窗口/关于图标为深石墨圆角 squircle + **银白 5 栏等宽圆角竖条声波（中间最高、对称递减，仅中间一根 Logic 蓝 `#4DA3FF`）**；**无圆环/星芒/蓝弧/投影/发光**；1024 透明外缘、mac 圆角规范；**32/64 小尺寸清晰可辨**；顶栏/侧边栏/空状态/`brand-icon.svg`/`favicon.svg` 同源；深浅背景均可辨（详见 U11）。 | ⬜ | |
 
 ### O. 数据、清理、安全与并发（V2-9、R15、R8）
@@ -439,7 +440,7 @@ npm run dist:win      # 产出 release/MusicCover Studio-0.2.1-x64-setup.exe + -
 | ☐ | P10 | P1 | **路径校验统一**：所有新增入口（convert_file/train files/export_mix files/audio_file）均 `resolve()` + 工作区 containment；Windows 大小写/盘符处理（静态/说明）；错误文案「路径无效」中文可读。 | ⬜ | |
 | ☐ | P11 | P1 | **`HEAVY_TASKS`**：`convert_file` 纳入重任务串行；`train/separate/convert/preview_checkpoints` 保持；**`import_model` 已纳入 HEAVY_TASKS**（有参考音频时生成试听/复用串行）；`export_mix`/下载不占重任务槽；同项目/同模型互斥按实现；不因工具页并发卡死 MPS。 | ⬜ | |
 | ☐ | P12 | P1 | **v0.1 后端回归**：v0.1 的 state/import/separate/convert/training/mixer/robustness 测试在 v0.2 下通过/更新（TASKS 9 项、ephemeral 字段、旧项目兼容、`bridge.py` 仍可被测试直接 import）；`backend/main.py` 删除后无引用。 | ⬜ | |
-| ☐ | P13 | P1 | **版本/清理**：`app_version()=0.2.1`（`get_state().version` 一致）；`package.json`/关于/README/QUICKSTART/PRODUCT 版本一致；`requirements.txt` 无 pywebview；无旧 `ui_smoke.py`/pywebview 测试残留（归档/删除说明）。 | ⬜ | |
+| ☐ | P13 | P1 | **版本/清理**：`app_version()=0.2.2`（`get_state().version` 一致）；`package.json`/关于/README/QUICKSTART/PRODUCT 版本一致；`requirements.txt` 无 pywebview；无旧 `ui_smoke.py`/pywebview 测试残留（归档/删除说明）。 | ⬜ | |
 | ☐ | P14 | P2 | **工具产物管理**：`WORKSPACE/tools/convert`、`WORKSPACE/exports`、`uploads/` 增长可控/可清理（文档说明/设置清理）；不误删用户显式保留的文件。 | ⬜ | |
 | ☐ | P15 | P0 | **`import_model` 后端（`submit("import_model", ...)` 任务；已纳入 HEAVY_TASKS）**：`{paths, index_path?, name?, reference_path?}` → 校验 workspace 内路径（`..`/外部绝对/软链/目录/非 `.pth`/`.index` 拒绝、中文可读）；每个 pth 过 `is_valid_checkpoint_file` 且**拒绝 `G_*`/`D_*` 训练断点**；name 空取首个 pth 主干（去 `.pth`/常见 `_e_...s` 后缀）并走模型名合法化（非法字符/长度/`.`/保留名/`G_`/`D_`）；模型目录已存在 → 报错「模型已存在」（不覆盖）；**原子性**：先全部校验→复制到临时目录→rename；失败清理临时/不残留半成品/不写 state；并发同名保护；创建 `rvc_models_dir/<id>/`，pth 按原名复制（重名加后缀）、可选 index（保留文件名/`index_rel`）、可选 `reference.wav`（转码/可被参考解析）；`source="imported"` 写 `rvc_state`；结果 `{model_id,name,checkpoints:[{id,label,filename}]}`；`TASKS` 含 `import_model`（9 项）。 | ⬜ | |
 | ☐ | P16 | P0 | **扫描器兼容导入模型**：导入模型内任意推理 pth 识别为保存点（排除 `G_*`/`D_*`）；`*_e_*s.pth` 保持「第 N 轮 · step M」label，其他 pth 用文件名主干；`source="imported"`、`incomplete=false`、元数据默认 40k/rmvpe、`index_rel`/`imported_from` 正确；手动放入模型的旧路径仍可用。 | ⬜ | |
@@ -478,7 +479,7 @@ npm run dist:win      # 产出 release/MusicCover Studio-0.2.1-x64-setup.exe + -
 | ☐ | R9 | P1 | **截图（Logic 风格重拍）**：`docs/screenshots/` 为 **Logic Pro 风格最终版** Electron 图（QA 在最终 Logic 皮肤 dist `index-BiTXgRsq.js` 上重拍并定稿：`01-home`…`18-import-model-result` 共 18 张 + `ui_electron_report.json`/`state_sample.json`/`qa_timings.json`）；旧 v0.1/早期多彩版/含 `.pd-cover-fmt` 8.5px 的图已删除并归档 `/tmp/music-cover-qa/archive-v01/`；README/QUICKSTART/PRODUCT/ACCEPTANCE 仅引用 01–18（PM 过程图注明 `/tmp/pm-v02-evidence` 不入库）；link check 无死链；截图内容与最终 UI 一致（扫码：`06-project-mixer` 通道条、`05-project-voice` 听/设当前、`16-tool-voice-result`、`17/18` 导入模型）。 | ⬜ | |
 | ☐ | R10 | P1 | **QA_REPORT/REVIEW v0.2**：QA 报告以 v0.2 为主体（结论/证据/性能/风险/截图索引 + v0.1 历史基线）；REVIEW 第二部分 v0.2 结论；未验证项明确（Windows/真实对唱/打包从零安装/长训练等）。 | ⬜ | |
 | ☐ | R11 | P1 | **合规一致**：应用内提示（新建项目/工具/训练/设置）与 README/QUICKSTART/PRODUCT 一致（合法音频、个人 `.ncm`、授权声音、发布标注、免责、开源许可、Electron/组件许可）；单实例/MPS 并发风险说明。 | ⬜ | |
-| ☐ | R12 | P1 | **仓库/提交**：最终提交推送 GitHub main；tag/版本一致（0.2.1）；无未跟踪运行产物/大文件（按任务要求由 lead 执行，验收核对）；`LICENSE`/致谢。 | ⬜ | |
+| ☐ | R12 | P1 | **仓库/提交**：最终提交推送 GitHub main；tag/版本一致（0.2.2；v0.2.1 为上一 tag）；无未跟踪运行产物/大文件（按任务要求由 lead 执行，验收核对）；`LICENSE`/致谢。 | ⬜ | |
 | ☐ | R13 | P1 | **导入模型版权/合规**：导入弹窗/训练页/音色转换/项目音色阶段与 README/QUICKSTART/PRODUCT/设置均提示「仅导入自己训练或已获明确授权的 RVC 模型，不得导入/使用他人未授权音色」；与第 8 节版权口径一致。 | ⬜ | |
 
 ### S. RVC 模型导入（v0.2 用户补充需求，CONTRACT_V2 §6.5）
@@ -540,7 +541,35 @@ npm run dist:win      # 产出 release/MusicCover Studio-0.2.1-x64-setup.exe + -
 
 ---
 
-## 4. 关键判定标准（P0 通过的硬性口径）
+### V. v0.2.2 增量（波形拖动 / 混音透亮度与干湿度 / 卡片布局）
+
+> 对应 CONTRACT_V2 §8、`docs/MIXER_DSP.md`、`docs/RELEASE_NOTES_v0.2.2.md` 与用户 v0.2.2 反馈。**v0.2.0/v0.2.1 基线项（A–U）继续有效。**
+
+| ☐ | ID | P | 验收项（操作 → 预期） | 结果 | 证据/备注 |
+|---|---|---|---|---|---|
+| ☐ | V1 | P0 | **波形拖动范围**：StemCard 分轨/转换轨/结果卡片、VoiceWorkbench 源人声与转换轨卡片、MixWorkbench 每个通道条波形、混音 transport 进度条均可按住拖动；**ModelLibrary 无波形（仅试听按钮）不在列**；Master 通道条无波形。 | ⬜ | |
+| ☐ | V2 | P0 | **指针语义**：`pointerdown` 立即定位 + `setPointerCapture`；按住拖动连续跟随（rAF 节流）；`pointerup/pointercancel` 结束；点击仍可定位；`cursor: grab/grabbing`、`touch-action: none`、拖动不选中文本；不重启页面/通道。 | ⬜ | PM 轻量实测：源人声波形 0.000→down 0.200(dragging=true)→move 0.650→up 0.649(dragging=false)；QA 真实指针用例待落盘 |
+| ☐ | V3 | P0 | **预览卡片拖动**：播放中按下先暂停；拖动期间只移动指针（进度/时间显示立即跟随）；**松开后从新位置播放**；此前未加载/未播放→加载后从落点开始；同一时刻只有一个试听（audition 单例）；试听按钮行为不破坏。 | ⬜ | |
+| ☐ | V4 | P0 | **混音台实时 seek**：按住通道波形或 transport 进度条拖动 → 播放中从新位置继续（不重启页面/通道/不爆音）；暂停时只移动指针；松手后保持当前播放状态；进度/时间显示一致。 | ⬜ | |
+| ☐ | V5 | P1 | **键盘与 aria**：波形/进度条为 `role="slider"`、`tabindex="0"`，带 `aria-label`/`aria-valuetext`/`aria-valuenow` 与 `data-progress`/`data-dragging`；聚焦后 `←/→`（或 `↑/↓`）±2%、`PageUp/PageDown` ±10%、`Home/End` 到开头/结尾；`data-testid="waveform"`、`transport-progress` 可用；原点击/试听无障碍不退化。 | ⬜ | |
+| ☐ | V6 | P0 | **透亮度控件**：每个非 Master 通道条有「透亮度」`-12…+12 dB`（默认 0，步进 0.5）；标签/数值/aria 明确（如「透亮度（dB）」）；正值提亮/负值更闷；`data-testid="mixer-tone-brightness"`。 | ⬜ | PM 实测 3 轨均 min=-12/max=12/step=0.5/value=0/aria「透亮度（dB）」；设 +6 → 值显示 `+6.0 dB`；Master 无此控件 |
+| ☐ | V7 | P0 | **干湿度控件**：每个非 Master 通道条有「干湿度」`0–100%`（默认 0，步进 1%）；标签/数值/aria 明确（如「干湿度（%）」）；`data-testid="mixer-tone-wet"`；Master 不参与。 | ⬜ | PM 实测 3 轨均 min=0/max=100/step=1/value=0/aria「干湿度（%）」；设 30% → 显示 `30%`；Master 仅显示「音色/干湿 在各轨道调节」 |
+| ☐ | V8 | P0 | **重置**：每轨重置同时还原音量/声像/透亮度/干湿度为 0/0/0/0（UI 数值与内部状态一致）；不影响其他轨/Master。 | ⬜ | |
+| ☐ | V9 | P0 | **实时预览链**：`高架 3200 Hz/Q 0.7071 → 推子 → pan → dry(1−wet)/wet(Convolver, normalize=false, 同配方 IR) → master`；拖滑块 `setTargetAtTime` 实时生效且不重启播放；M/S/推子/声像语义不变；仅发声轨计入导出。 | ⬜ | |
+| ☐ | V10 | P0 | **导出字段/兼容/错误**：`tracks[]` 与 `files[]` 支持可选 `brightness_db`（默认 0，clamp [-12,12]）与 `wet`（默认 0，clamp [0,1]）；**缺省/0/null 与旧输出逐位一致**（WAV SHA 相同）；非法数值（非数字/`bool`/NaN/Inf）中文可读错误、数字字符串接受；`muted` 轨仍校验但不参与混音/日志；日志含每条「透亮度 ±x dB，干湿度 n%」；返回结构仍 `{rel,path,duration}`；旧项目/旧工具/旧 API 不带新字段行为不变。 | ⬜ | pipeline 已实测（`MIXER_DSP.md`/`tests/test_mixer.py::MixerDspTest`）：默认/0/null SHA 相同、clamp 99/-99→±12 与 5/-3→1/0、非法值中文错误、tracks+files 同源同参 SHA 相同、mp3 输入输出可用；QA/UI 复核待落盘 |
+| ☐ | V11 | P0 | **导出 DSP 验证**：`brightness +12/-12` 高频段能量显著升/降；`wet=0.5` 出现可测混响衰减（脉冲/尾部能量）且 `dry=1−wet`；时长/采样率/声道不变；**混响尾部按总时长截断**（短轨湿声响到总时长，与预览一致）；WAV/MP3 可播放；实时预览与导出同配方（客观：RBJ 参考误差 ≤1.4e-7/IR 误差 2e-9；主观听感一致方向）。 | ⬜ | pipeline 实测：+12≈14.9×/+11.73 dB、+6≈3.9×、-6≈0.26×、-12≈0.067×、200 Hz 变化<3%；wet=0.5 干脉冲 0.25/湿尾 0.0625/线性；wet=1 尾≈2×；1.0s 短轨(wet=1)+2.0s 长轨→2.0s 且 1–2s 有混响尾；3min 立体声 +6dB/wet40% 导出 1.03s（DSP 0.66s）；`MIXER_DSP.md`；QA 频谱/导出验证待落盘 |
+| ☐ | V12 | P0 | **子页签**：分离阶段/分离台 `分离设置 \| 分离结果(N)`（`subtab-separate-settings`/`subtab-separate-results`）；音色阶段/音色转换 `转换 \| 模型库 \| 转换结果(N)`（`subtab-voice-convert`/`subtab-voice-models`/`subtab-voice-results`）；混音阶段/混音台 `混音 \| 导出`（`subtab-mixer-mix`/`subtab-mixer-export`）；训练 `训练设置 \| 模型与保存点`（`subtab-train-settings`/`subtab-train-models`）；容器 `data-testid="subtabs"`、面板 `subtab-panel-<key>`；一次只显示一个（`aria-selected`）、带数量 badge；切页签不丢状态、不跳布局/不滚动跳动。 | ⬜ | |
+| ☐ | V13 | P0 | **底部固定操作栏**：sticky 固定于视口底部、实色+顶部分隔线（实测高 56–70px）；`actionbar-summary` 显示当前摘要 + 右侧 `action-primary` 主按钮；不遮挡内容（`html.has-actionbar` 底部留白，滚到底最后内容不被盖）；Toast 不与底栏重叠；滚动/切页签时 `actionbar` 位置不变；1280×800 与 1440×920 主操作始终可见；**存在页**：新建、项目详情三阶段、4 工具；**无底栏**：首页、项目列表、设置（按设计）。 | ⬜ | |
+| ☐ | V14 | P0 | **等高卡片/无不对称列**：首页 4 等宽统计/工具卡；最近项目/任务全宽等高；新建/分离/音色/混音/训练/混音台/设置/列表无并排不等高列（同排卡片高度差 ≤3px、顶对齐；等高网格行高一致）；EmptyState 等高；切页签/加载后下方不漂移、无高度突变。 | ⬜ | |
+| ☐ | V15 | P1 | **各页页签/底栏映射**：项目详情三阶段、4 工具、新建、首页、项目列表、设置与 3.11 表一致；主按钮语义正确（创建项目并开始分离/开始分离/重新分离/转换为所选音色/转换为新文件/开始训练/导出混音）；工具页与项目页同构。 | ⬜ | |
+| ☐ | V16 | P1 | **响应式/自动化**：1280×800 与 1440×920 无横向滚动（`scrollWidth<=innerWidth+1`）；主操作可见；切页签不跳动；`subtabs`/`subtab-*`/`subtab-panel-*`/`actionbar`/`actionbar-summary`/`action-primary`/`waveform`/`mixer-tone-brightness`/`mixer-tone-wet`/`transport-progress` 存在；旧选择器/文案/aria 保留。 | ⬜ | |
+| ☐ | V17 | P0 | **版本 0.2.2/兼容**：`package.json`/`web/package.json`/`get_state().version`/`app_version()`/关于/Info.plist=0.2.2；旧项目/旧工具输出/旧转换轨可正常显示；`export_mix` 返回结构不变。 | ⬜ | |
+| ☐ | V18 | P1 | **Release/CI**：`docs/RELEASE_NOTES_v0.2.2.md`（新特性/下载表/CI 大小与 SHA-256/冒烟/升级兼容/限制/链接）；tag `v0.2.2` 触发 GitHub Release；6 附件；本机+CI arm64 dmg 冒烟；未签名说明。 | ⬜ | |
+| ☐ | V19 | P1 | **文档/截图**：README/QUICKSTART/PRODUCT/ACCEPTANCE 更新（波形拖动/透亮度与干湿度/布局/子页签+底栏/版本/Release）；引用 `DE_ELECTRIC`/`MIXER_DSP`/`RELEASE_NOTES_v0.2.2`；QA v0.2.2 新布局截图重拍/新增并替换旧图说明；无死链。 | ⬜ | PM 已更新 4 份文档（link check 0 缺失）；QA 早期布局图 05/08/09/11/17 空白/重复帧已反馈重拍（PM 延时等待后同页内容正常，疑截图时序）；待 QA 最终图与 QA_REPORT v0.2.2 |
+| ☐ | V20 | P0 | **不夸大/边界**：文档与 UI 明确透亮度=高架 EQ、干湿度=确定性卷积混响，**不是 AI 音质修复/降噪/修音/去电音**；不能修复劣质录音/模型机械感；效果主观（建议 A/B、15–40% 湿起步）；混响尾部截断；0/0 默认与旧版一致。 | ⬜ | |
+
+---
+
 ## 4. 关键判定标准（P0 通过的硬性口径）
 
 1. **Electron 应用可交**：dev 启动 + macOS 打包产物可启动；自绘顶栏/窗口/图标/单实例/退出清理可用；无 pywebview/自建 HTTP 服务；安全基线达标。
@@ -582,6 +611,10 @@ npm run dist:win      # 产出 release/MusicCover Studio-0.2.1-x64-setup.exe + -
 | ☐ | G15、G16、J13、K17、P15、P16 | 项目/工具/训练入口 + import_model 后端 + 扫描兼容 |
 | ☐ | R1、R2、R5、R9、R11 | 文档 v0.2、教程、PRODUCT、截图、合规 |
 | ☐ | T1、T2、T3、T5 | 后端测试、Electron UI 自动化、真实流程、回归 |
+| ☐ | V1–V5 | 波形拖动（范围/指针/预览卡片/混音 seek/键盘 aria） |
+| ☐ | V6–V11 | 透亮度/干湿度（UI/重置/实时链/导出字段兼容/DSP 验证） |
+| ☐ | V12–V16 | 子页签/底部操作栏/等高卡片/映射/1280×800 与 data-testid |
+| ☐ | V17–V20 | 版本 0.2.2/Release/文档截图/非 AI 修复边界 |
 
 ---
 
@@ -613,13 +646,17 @@ npm run dist:win      # 产出 release/MusicCover Studio-0.2.1-x64-setup.exe + -
 | `pick_files` 外部路径 vs workspace 校验（V2-01） | 已解决（staging；原生对话框未自动化） | Electron `pick_files(kind)` 把选中文件复制到 `workspace/uploads/picked_<id>/` 后返回工作区内路径；`reveal` 仅允许 DATA_DIR/ENGINES_DIR 内；原生对话框无法被脚本点击（QA/PM 以弹窗字段+任务/暂存+导入后刷新验证） | A9/I2/J2/K1/L2；INSTALL/README 说明实际行为；§7 原生对话框行 |
 | Electron 无签名/Gatekeeper | 视打包 | 首次打开可能被拦 | README/QUICKSTART/INSTALL 说明；A15 |
 | RPC 大 payload 写完整性（V2-16） | 已修复/验证（以 REVIEW/QA 为准） | 曾发现 `os.write` 短写风险；lead 已改为循环写；devmgr 实测大 payload 8.95MB 完整、错误传播正常；QA/PM 的 audio/保存点试听正常（PM 工具音色转换/项目转换验证） | A13/P9/长音频试听；如再遇请求挂起/JSON 解析错，记录并复测 |
-| QA 最终 flow/回归结果 | **已全部通过**（QA_REPORT v0.2 §0 PASS；0 占位符） | `docs/QA_REPORT.md`（110,593B，21:39:35）§0 结论 **PASS**；UI 最终合并报告 **434/434 checks、0 error、18 张最终截图**（flow 170.92s：项目全流程+4 工具+导入模型自动试听/UI+清理+退出无残留；`test_packaging` 13/13、`v02_visual` 7/7）；**回归全 PASS**：`v02_backend 7/7`（164.9s）、`v02_import_model 4/4`（49.0s）、`convert 6/6`（31.7s）、`training 4/4`（334.8s）、`mixer 6/6`（19.7s）、`robustness 12/12`（70.9s）、`separate 5/5`（207.6s；首轮 3 FAIL 为旧测试断言 `allowed_top` 未含 `workspace/tools`，修正后通过，非产品回归）；回归链 745.8s；项目全流程+4 工具+导入模型自动试听/UI/清理/任务中心/退出无残留；全量回归全部 PASS；`docs/QA_REPORT.md` v0.2 已定稿（110,593B，0 占位符） | `docs/screenshots/ui_electron_report.json`（21:26:42）、`docs/QA_REPORT.md`、`docs/REVIEW.md` |
+| QA 最终 flow/回归结果（v0.2 基线） | **已全部通过**（QA_REPORT v0.2 §0 PASS；0 占位符） | `docs/QA_REPORT.md`（110,593B，21:39:35）§0 结论 **PASS**；UI 最终合并报告 **434/434 checks、0 error、18 张最终截图**（flow 170.92s：项目全流程+4 工具+导入模型自动试听/UI+清理+退出无残留；`test_packaging` 13/13、`v02_visual` 7/7）；**回归全 PASS**：`v02_backend 7/7`（164.9s）、`v02_import_model 4/4`（49.0s）、`convert 6/6`（31.7s）、`training 4/4`（334.8s）、`mixer 6/6`（19.7s）、`robustness 12/12`（70.9s）、`separate 5/5`（207.6s；首轮 3 FAIL 为旧测试断言 `allowed_top` 未含 `workspace/tools`，修正后通过，非产品回归）；回归链 745.8s；项目全流程+4 工具+导入模型自动试听/UI/清理/任务中心/退出无残留；全量回归全部 PASS；`docs/QA_REPORT.md` v0.2 已定稿（110,593B，0 占位符） | `docs/screenshots/ui_electron_report.json`（21:26:42）、`docs/QA_REPORT.md`、`docs/REVIEW.md` |
 | PM 重任务独立复核范围 | 见说明 | 因 QA 最终 flow/全量回归独占 MPS/UVR，PM 未并行跑 H2（工具分离台/音色转换/混音 files/设置清理）与 H3（训练 90s/10 轮）；PM 以轻量流程（MP3/NCM 建项目→项目详情→删除）、首启 `--no-python`、import_model API 9 项、H1 前两段（自动分离 20.2s + test01 转换）、字体/缩放审计作为独立交叉证据；完整流程/工具/训练/导入 UI/清理/退出由 QA 最终 flow + 回归、devmgr 独立真实 UI 全链路、infra 打包覆盖 | 以 `docs/QA_REPORT.md`（v0.2）与 `docs/REVIEW.md`（V2-S*/V2-30）为准；PM 证据在 `docs/PRODUCT.md` §9.1 与 `/tmp/pm-v02-evidence/` |
 | 去电音效果/边界（v0.2.1） | 已验收（QA §0.1.2；主观听感未盲测） | 只修长 S/SH 擦音（≥80ms、质心≥6kHz）高频电音；**不消除模型/训练素材造成的整体机械感**（模型/素材仍是第一因素）；无 S/SH 无影响；`segments=0` 合法（未检出，非失败）；方言/特殊唱法可能不检出；效果因曲/模型而异，以主观试听为准；大幅变调放大伪影 | QA §0.1.2/§0.1.7：默认 false 与旧输出一致、true 时长/采样率一致且有可测差异、失败回退保留输出+`de_electric_error`；UI 默认开/可关 A/B/自然预设 PASS；**未做听感盲测**；`docs/DE_ELECTRIC.md`；不夸大 |
 | v0.2.1 应用名/图标/截图/产物 | 已验收（QA §0.1.3/0.1.4；About 面板未截图） | **打包 app** 菜单栏顶层=`MusicCover Studio 编辑 窗口 帮助`（`20-menubar-appname.png`）、`lsappinfo`=MusicCover Studio、Info.plist 0.2.1、Dock/切换器/关于/进程名均 MusicCover Studio；**dev 源码运行**菜单栏顶层/Dock/切换器仍 Electron（`21-menubar-dev-electron.png`；仅自定义菜单子项/About 为 MusicCover Studio）——bundle 限制，验收以打包 app 为准；极简图标 32/64 清晰（`19-new-icon.png`、`test_v021_assets` 5/5）；dmg 131,730,666B/`5a567084…`、zip 117,732,109B/`99902847…`、dist `C8uay1ls`/`D20E0S05`；截图 21 张（01–21；03/04/07/09/10/15/18 沿用 v0.2.0 页脚；About 未截图） | U10–U14；`docs/QA_REPORT.md` §0.1.3/§0.1.4/§0.1.6/§0.1.7；`docs/REVIEW.md` v0.2.1；INSTALL/ELECTRON |
 | v0.2.1 回归范围/残留 | 已验收（附残留） | `v021_flow` 60/60（74.06s）、`test_v021` 5/5、`test_v021_assets` 5/5、`v02_import_model` 4/4、`test_packaging` 13/13、`v02_visual` 7/7、rvc 定向 test_12/03/09 PASS；**v0.2 长回归链未在 v0.2.1 重跑**（后端未改路径，沿用 v0.2 基线）；rvc full selftest 报告定稿时运行中（rvc 另报）；去电音未盲测；About 未截图；03/04/07/09/10/15/18 页脚 v0.2.0 | `docs/QA_REPORT.md` §0.1.5/§0.1.7；U13/U14 |
 | v0.2.1 命名旧数据兼容 | 已设计 | 旧 workspace 转换轨 label 含「→」→ 自动取箭头后音色名（无 `model_label` 回退 `model_id`/「转换轨」）；新转换=音色名（模型名）；不同模型并存可区分；同源同模型仍替换 | U1–U3；QA 回归 convert/convert_file/混音导出 |
-| 视觉改版（Logic 风格）/字体清晰度/截图重拍 | 已完成（v0.2.0 基线；v0.2.1 增量图待重拍） | 用户反馈要求从「玻璃/渐变」改为 Apple Logic Pro 风格（中性深灰/单一蓝/扁平面板/通道条混音台/新图标）；**QA 发现项目详情封面 MP3 徽标 `.pd-cover-fmt` 8.5px（<11px）→ frontend 已修；PM 轻量流程实测真实项目页 `.pd-cover-fmt` = 11px（21:10）复核通过；QA 已按最终 dist 重拍 01–18（含 15/16/18、12 打包版首启）并定稿；旧 v0.1/多彩图已删除并归档 `/tmp/music-cover-qa/archive-v01/`；`docs/QA_REPORT.md` v0.2 已落盘（§0 PASS、§11.1 截图索引）**；PM 字体审计（1280×800 9 页面）：minFont=11px、无 <11px、无横向溢出、font-smoothing=auto、text-rendering=auto、无 transform/zoom/filter；PM 缩放审计：`triggerZoom(in/out/reset)` 后 zoomFactor 恒 1、blockedCount 1/2/3、visualScale 1；PM CSS 审计：无 backdrop-filter/无 font-smoothing/无 text-rendering、无 <11px 字号；仅滑块填充用 linear-gradient、eq 动画 scaleY(.45)（功能性，非主背景/文字）。 | N12/N17–N20、A3、R9 逐项验收；重拍后复核 `.pd-cover-fmt` 字号 ≥11px；旧多彩/含小字缺陷截图不得作为最终交付图 |
+| 混音 DSP 效果/边界（v0.2.2） | 后端已实测（pipeline）；听感未盲测 | 透亮度=3200 Hz 高架、干湿度=1.2 s 确定性卷积混响；**不是 AI 音质修复/降噪/修音/去电音**；不能修复劣质录音/模型机械感；效果因曲风/素材/监听设备而异；未做听感盲测时只记录客观指标（高频能量/混响衰减/时长/干湿比/默认逐位一致） | QA/REVIEW v0.2.2；`docs/MIXER_DSP.md`；UI 与文档不夸大；A/B 建议 |
+| 波形拖动精度/设备（v0.2.2） | 设计边界 | 定位精度受波形像素密度限制（极小窗口/超长音频）；键盘 ←/→/Home/End 可微调；鼠标/触控/触控笔按 Pointer Events；拖动不改音频；不承诺样本级精确定位 | V1–V5；README/QUICKSTART 小提示；`UI_NOTES.md` |
+| 布局重做回归（v0.2.2） | 待验证 | 子页签/底栏/等高卡片改动面大：需回归项目三阶段/4 工具/设置/导入模型/去电音/试听/导出/1280×800 与 1440×920；旧选择器/aria/自动化兼容；切页签不漂移 | V12–V16；QA 回归；REVIEW v0.2.2 |
+| v0.2.2 截图/产物/回归范围 | 进行中（QA 重拍/CI 待落盘） | 旧截图 01–21 为 v0.2.1 布局，QA v0.2.2 重拍/新增；v0.2.2 dist/产物/hashes/Release；v0.2 长回归链与 rvc full selftest 是否在 v0.2.2 窗口重跑（否则沿用基线/另报）；波形拖动为指针交互，需真实指针事件验证 | `QA_REPORT.md` v0.2.2、`REVIEW.md` v0.2.2、`RELEASE_NOTES_v0.2.2.md`、INSTALL/ELECTRON；V18/V19 |
+| 视觉改版（Logic 风格）/字体清晰度/截图重拍 | 已完成（v0.2.0/v0.2.1 基线；v0.2.2 新布局图待重拍） | 用户反馈要求从「玻璃/渐变」改为 Apple Logic Pro 风格（中性深灰/单一蓝/扁平面板/通道条混音台/新图标）；**QA 发现项目详情封面 MP3 徽标 `.pd-cover-fmt` 8.5px（<11px）→ frontend 已修；PM 轻量流程实测真实项目页 `.pd-cover-fmt` = 11px（21:10）复核通过；QA 已按最终 dist 重拍 01–18（含 15/16/18、12 打包版首启）并定稿；旧 v0.1/多彩图已删除并归档 `/tmp/music-cover-qa/archive-v01/`；`docs/QA_REPORT.md` v0.2 已落盘（§0 PASS、§11.1 截图索引）**；PM 字体审计（1280×800 9 页面）：minFont=11px、无 <11px、无横向溢出、font-smoothing=auto、text-rendering=auto、无 transform/zoom/filter；PM 缩放审计：`triggerZoom(in/out/reset)` 后 zoomFactor 恒 1、blockedCount 1/2/3、visualScale 1；PM CSS 审计：无 backdrop-filter/无 font-smoothing/无 text-rendering、无 <11px 字号；仅滑块填充用 linear-gradient、eq 动画 scaleY(.45)（功能性，非主背景/文字）。 | N12/N17–N20、A3、R9 逐项验收；重拍后复核 `.pd-cover-fmt` 字号 ≥11px；旧多彩/含小字缺陷截图不得作为最终交付图 |
 | 原生文件选择器（pick_files 对话框） | 自动化不可点选 | 系统原生对话框无法由脚本点击；QA/PM 以弹窗字段/禁用态 + `import_model`/暂存路径 + 导入后 UI 刷新验证；真实点击由人工/桌面截图覆盖 | S3、E2、I2、J2、K1、L2 说明；不做“自动化点过原生对话框”的夸大 |
 | DMG 打包方案变更 | 已处理 | electron-builder 原生 dmg 在受限网络卡 `dmgbuild`；改为 electron-builder zip + `scripts/make_dmg.sh`（`hdiutil`，约 10 秒）；`dist:mac:eb-dmg` 保留可选；CI 同方案；本机 dmg 已挂载验证（约 126MB） | A10/A11、R3、INSTALL §3/§7、ELECTRON §10；frontend 最终 dist 后 infra 重建并记录最终大小/哈希 |
 | 导入模型兼容性/来源 | 有限验证 | 仅验证常见 RVC 推理 pth（如 test01/自训练）；非标准/旧版/损坏/超大模型可能无法加载；`G_*`/`D_*` 不作为推理模型；`.index` 与模型可能不匹配 | S4–S12 实测记录；失败可读；不承诺任意来源模型；版权/授权提示；不提供模型格式转换 |
@@ -635,14 +672,14 @@ npm run dist:win      # 产出 release/MusicCover Studio-0.2.1-x64-setup.exe + -
 
 | 项目 | 结论 |
 |---|---|
-| 验收版本 / 构建 | **v0.2.1**（v0.2.0 基线）/ web dist hash / Electron 版本 / 打包产物（以 `release/` 实际为准） |
+| 验收版本 / 构建 | **v0.2.2**（v0.2.0/v0.2.1 基线）/ web dist hash / Electron 版本 / 打包产物（以 `release/`、RELEASE_NOTES_v0.2.2 实际为准） |
 | P0 结果 | 通过 __ / 共 __；失败/阻塞： |
 | P1 结果 | 通过 __ / 共 __；豁免项： |
 | P2 结果 | 通过 __ / 共 __；记录项： |
 | 缺陷统计 | Blocker __ / Major __ / Minor __；未关闭： |
 | v0.1 回归（Q 节） | 通过 __ / 共 __ |
 | 未验证项（§7） | |
-| **最终结论** | ☑ 通过（**v0.2.0 基线**：QA_REPORT v0.2 §0 PASS，UI 434/434、回归全 PASS、`test_packaging` 13/13）＋ **v0.2.1 增量：PASS**——QA_REPORT §0.1（127,148B/22:57:54/0 占位）：合并 UI **517/517**、21 图、`test_v021` 5/5、`test_v021_assets` 5/5、`v021_flow` 60/60、`test_packaging` 13/13、`v02_import_model` 4/4、`v02_visual` 7/7、rvc 定向 PASS；最终 dist `C8uay1ls`/`D20E0S05`、dmg 131,730,666B/`5a567084…`、zip 117,732,109B/`99902847…`；残留：v0.2 长回归链沿用基线、rvc full selftest 另报、去电音主观未盲测、About 面板未截图、03/04/07/09/10/15/18 页脚 v0.2.0（QA §0.1.7）；macOS arm64 本机；Windows 实机/空机器完整联网安装等未验证项见 §7 与 QA_REPORT §10；P2 遗留见 PRODUCT §9.1/§9.3 |
+| **最终结论** | ☑ 通过（**v0.2.0 基线**：QA_REPORT v0.2 §0 PASS，UI 434/434、回归全 PASS、`test_packaging` 13/13）＋ **v0.2.1 增量：PASS**——QA_REPORT §0.1（127,148B/22:57:54/0 占位）：合并 UI **517/517**、21 图、`test_v021` 5/5、`test_v021_assets` 5/5、`v021_flow` 60/60、`test_packaging` 13/13、`v02_import_model` 4/4、`v02_visual` 7/7、rvc 定向 PASS；最终 dist `C8uay1ls`/`D20E0S05`、dmg 131,730,666B/`5a567084…`、zip 117,732,109B/`99902847…`；残留：v0.2 长回归链沿用基线、rvc full selftest 另报、去电音主观未盲测、About 面板未截图、03/04/07/09/10/15/18 页脚 v0.2.0（QA §0.1.7）；macOS arm64 本机；Windows 实机/空机器完整联网安装等未验证项见 §7 与 QA_REPORT §10；P2 遗留见 PRODUCT §9.1/§9.3；**v0.2.2 增量**：验收项见 V1–V20，结果以 `docs/QA_REPORT.md` v0.2.2 与 `docs/REVIEW.md` v0.2.2 为准（本文档更新时待 QA/Release 落盘；不写成已通过） |
 | 验收人 / 日期 | |
 | lead 确认 / 日期 | |
 

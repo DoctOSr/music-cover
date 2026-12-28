@@ -38,6 +38,27 @@ Shared behaviour:
 - An empty or all-muted track list raises a readable error; providing both ``tracks`` and
   ``files`` raises a readable error.
 
+v0.2.2 tone controls (CONTRACT_V2 §8.2; full recipe in ``docs/MIXER_DSP.md``)
+---------------------------------------------------------------------------
+Every ``tracks[]`` / ``files[]`` item may also carry:
+
+- ``brightness_db``: high-shelf gain, clamped to [-12, 12], default 0.  RBJ high-shelf
+  (fc=3200 Hz, shelf slope S=1 == Q 0.7071, A=10^(dB/40)), applied per channel before the
+  track fader/pan.
+- ``wet``: reverb send, clamped to [0, 1], default 0.  Linear dry/wet mix
+  ``out = (1-wet)*sig + wet*conv(sig, IR)``; the IR is a deterministic stereo impulse
+  response (1.2 s total incl. 20 ms pre-delay, xorshift32 seeds 0x4D435631 / 0x4D435632,
+  exp(-6.9078*n/N) envelope, 5 ms fade-in, one-pole low-pass 0.5, unit energy per channel).
+  The wet tail is truncated to the **total mix duration** (``total_len`` = longest track),
+  never extending the export: a short track's reverb keeps ringing into the remaining
+  timeline, matching the Web Audio preview where a short source's ConvolverNode rings
+  until transport end.  Equal-length tracks therefore behave as if truncated per-track.
+
+Per-track order: high-shelf -> gain_db -> equal-power pan -> dry/wet -> sum -> master_gain.
+A track with ``brightness_db == 0`` and ``wet == 0`` (missing / null / 0) takes the exact
+legacy code path, so old exports stay bit-identical.  Only numpy is used (FFT/OLA
+convolution; no scipy).
+
 numpy is imported lazily inside the task so importing this module never blocks the bridge.
 """
 from __future__ import annotations
@@ -55,7 +76,25 @@ from . import config, media, store
 SR = 44100
 CHANNELS = 2
 GAIN_LIMIT_DB = (-80.0, 24.0)
+BRIGHTNESS_LIMIT_DB = (-12.0, 12.0)
+WET_LIMIT = (0.0, 1.0)
+
+# High-shelf / reverb constants locked by CONTRACT_V2 §8.2 (frontend mirrors this recipe).
+SHELF_FC = 3200.0
+SHELF_Q = 0.7071  # RBJ shelf slope S=1 == Q 0.7071 (alpha = sin(w0)/(2*Q) = sin(w0)/sqrt(2))
+SHELF_KERNEL_LEN = 4096  # poles decay < 1e-200 within 2048 samples for all |dB| <= 12
+IR_SECONDS = 1.2
+IR_PREDELAY_SECONDS = 0.02
+IR_FADE_SECONDS = 0.005
+IR_DECAY_NEPERS = 6.9078  # ln(1000): -60 dB at the end of the tail
+IR_SEED_LEFT = 0x4D435631
+IR_SEED_RIGHT = 0x4D435632
+_CONV_BLOCK = 1 << 17  # OLA block size for FFT convolution
+
 _EXPORT_LOCK = threading.Lock()
+_DSP_CACHE_LOCK = threading.Lock()
+_IR_CACHE: dict[int, "object"] = {}
+_SHELF_CACHE: dict[tuple[int, float, float, int], "object"] = {}
 
 TASK_ID = "export_mix"
 
@@ -96,6 +135,235 @@ def _pan_gains(pan: float) -> tuple[float, float]:
     gl = min(1.0, root2 * math.cos(theta))
     gr = min(1.0, root2 * math.sin(theta))
     return gl, gr
+
+
+# --------------------------------------------------------------------------- DSP (§8.2)
+def _num_dsp(item: dict, key: str, index: int, default: float) -> float:
+    """Parse an optional per-track DSP field.
+
+    Missing key or explicit ``None`` -> ``default``.  Numbers and numeric strings are
+    accepted (finite only); ``bool``, non-numeric strings and non-finite floats raise a
+    readable Chinese error.  Range clamping happens in the caller.
+    """
+    if key not in item or item[key] is None:
+        return float(default)
+    value = item[key]
+    if isinstance(value, bool):
+        raise RuntimeError(f"参数无效：第 {index} 条音轨 {key} 必须是数字（收到 {value!r}）")
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        raise RuntimeError(f"参数无效：第 {index} 条音轨 {key} 必须是数字（收到 {value!r}）") from None
+    if not math.isfinite(v):
+        raise RuntimeError(f"参数无效：第 {index} 条音轨 {key} 必须是有限数字")
+    return v
+
+
+def highshelf_coefficients(
+    brightness_db: float, sr: int = SR, fc: float = SHELF_FC
+) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
+    """RBJ high-shelf biquad (shelf slope S=1, equivalent to Q=0.7071), normalised a0=1.
+
+    ``A = 10^(dB/40)``, ``w0 = 2*pi*fc/sr``,
+    ``alpha = sin(w0)/2 * sqrt((A + 1/A)*(1/S - 1) + 2) = sin(w0)/sqrt(2)``.
+    Returns ``((b0, b1, b2), (1.0, a1, a2))``.  At 0 dB it is the identity.
+    """
+    a_lin = 10.0 ** (float(brightness_db) / 40.0)
+    w0 = 2.0 * math.pi * float(fc) / float(sr)
+    cos_w0 = math.cos(w0)
+    sin_w0 = math.sin(w0)
+    alpha = sin_w0 / math.sqrt(2.0)
+    sqrt_a = math.sqrt(a_lin)
+    b0 = a_lin * ((a_lin + 1.0) + (a_lin - 1.0) * cos_w0 + 2.0 * sqrt_a * alpha)
+    b1 = -2.0 * a_lin * ((a_lin - 1.0) + (a_lin + 1.0) * cos_w0)
+    b2 = a_lin * ((a_lin + 1.0) + (a_lin - 1.0) * cos_w0 - 2.0 * sqrt_a * alpha)
+    a0 = (a_lin + 1.0) - (a_lin - 1.0) * cos_w0 + 2.0 * sqrt_a * alpha
+    a1 = 2.0 * ((a_lin - 1.0) - (a_lin + 1.0) * cos_w0)
+    a2 = (a_lin + 1.0) - (a_lin - 1.0) * cos_w0 - 2.0 * sqrt_a * alpha
+    return (b0 / a0, b1 / a0, b2 / a0), (1.0, a1 / a0, a2 / a0)
+
+
+def _biquad_impulse_response(
+    b: tuple[float, float, float], a: tuple[float, float, float], length: int
+):
+    """Time-domain DF2T biquad impulse response (unit impulse at n=0), ``length`` samples."""
+    import numpy as np
+
+    b0, b1, b2 = b
+    _, a1, a2 = a
+    out = np.empty(length, dtype=np.float64)
+    s1 = 0.0
+    s2 = 0.0
+    for n in range(length):
+        xn = 1.0 if n == 0 else 0.0
+        yn = b0 * xn + s1
+        s1 = b1 * xn - a1 * yn + s2
+        s2 = b2 * xn - a2 * yn
+        out[n] = yn
+    return out
+
+
+def highshelf_kernel(
+    brightness_db: float, sr: int = SR, fc: float = SHELF_FC, length: int = SHELF_KERNEL_LEN
+):
+    """Cached FIR kernel (impulse response) of the RBJ high-shelf.
+
+    For |dB| <= 12 at 3200 Hz / 44.1 kHz the poles decay below 1e-200 within 2048
+    samples, so convolving with this 4096-sample kernel is numerically identical to the
+    recursive biquad (max error ~1e-15) while allowing FFT/OLA processing.
+    """
+    import numpy as np
+
+    key = (int(sr), float(fc), float(brightness_db), int(length))
+    with _DSP_CACHE_LOCK:
+        cached = _SHELF_CACHE.get(key)
+        if cached is not None:
+            return cached
+        b, a = highshelf_coefficients(brightness_db, sr, fc)
+        kernel = _biquad_impulse_response(b, a, int(length))
+        kernel.setflags(write=False)
+        _SHELF_CACHE[key] = kernel
+        return kernel
+
+
+def _fft_convolve_truncated(x, ir, n_out: int):
+    """OLA FFT convolution of 1-D ``x`` with ``ir``; returns ``n_out`` samples (zero-padded).
+
+    numpy-only (no scipy).  Works on float64 internally; the linear convolution is
+    truncated to ``n_out`` (reverb tails never extend the export).  If ``n_out`` is longer
+    than the linear convolution (``n + m - 1``) the remainder is zero-padded, so callers
+    can ask for the whole mix duration even when the track is shorter.
+    """
+    import numpy as np
+
+    x = np.asarray(x, dtype=np.float64)
+    ir = np.asarray(ir, dtype=np.float64)
+    n = int(x.size)
+    m = int(ir.size)
+    n_out = int(n_out)
+    if n_out <= 0 or n == 0 or m == 0:
+        return np.zeros(max(0, n_out), dtype=np.float64)
+    conv_len = min(n_out, n + m - 1)
+    block = _CONV_BLOCK
+    if n <= block:
+        size = 1 << int(math.ceil(math.log2(max(2, n + m - 1))))
+        conv = np.fft.irfft(np.fft.rfft(x, size) * np.fft.rfft(ir, size), size)
+        out = np.zeros(n_out, dtype=np.float64)
+        out[:conv_len] = conv[:conv_len]
+        return out
+    size = 1 << int(math.ceil(math.log2(block + m - 1)))
+    ir_f = np.fft.rfft(ir, size)
+    out = np.zeros(n_out, dtype=np.float64)
+    for start in range(0, n, block):
+        seg = x[start:start + block]
+        conv = np.fft.irfft(np.fft.rfft(seg, size) * ir_f, size)
+        end = min(start + size, conv_len)
+        if end <= start:
+            break
+        out[start:end] += conv[:end - start]
+    return out
+
+
+def _apply_highshelf(x, brightness_db: float, sr: int = SR):
+    """Apply the RBJ high-shelf to a 1-D signal (returns float64; 0 dB -> unchanged copy)."""
+    import numpy as np
+
+    x = np.asarray(x, dtype=np.float64)
+    n = int(x.size)
+    if n == 0 or brightness_db == 0.0:
+        return np.array(x, dtype=np.float64, copy=True)
+    kernel = highshelf_kernel(brightness_db, sr)
+    return _fft_convolve_truncated(x, kernel, n)
+
+
+def _build_reverb_ir(sr: int = SR):
+    """Build the deterministic stereo reverb impulse response (CONTRACT_V2 §8.2)."""
+    import numpy as np
+
+    sr = int(sr)
+    total = int(round(IR_SECONDS * sr))  # 1.2 s total, pre-delay included
+    pre = int(round(IR_PREDELAY_SECONDS * sr))  # 20 ms leading zeros
+    n = max(1, total - pre)  # noise / envelope length (52038 @ 44.1 kHz)
+    k_arr = np.arange(n, dtype=np.float64)
+    env = np.exp(-IR_DECAY_NEPERS * k_arr / float(n))  # -60 dB at the end
+    fade = np.minimum(1.0, k_arr / (IR_FADE_SECONDS * sr))  # 5 ms linear fade-in (float ratio)
+    out = np.zeros((total, CHANNELS), dtype=np.float64)
+    for c, seed in enumerate((IR_SEED_LEFT, IR_SEED_RIGHT)):
+        state = seed & 0xFFFFFFFF
+        noise = np.empty(n, dtype=np.float64)
+        for k in range(n):
+            # xorshift32 (Marsaglia): x ^= x<<13; x ^= x>>17; x ^= x<<5 (all mod 2^32)
+            state ^= (state << 13) & 0xFFFFFFFF
+            state ^= state >> 17
+            state ^= (state << 5) & 0xFFFFFFFF
+            state &= 0xFFFFFFFF
+            noise[k] = state / 2147483648.0 - 1.0  # uniform in [-1, 1)
+        x = noise * env * fade
+        y = np.empty(n, dtype=np.float64)
+        prev = 0.0
+        for k in range(n):
+            prev = prev + 0.5 * (x[k] - prev)  # one-pole low-pass: y += 0.5*(x - y)
+            y[k] = prev
+        energy = float(np.sqrt(np.sum(y * y)))
+        if energy > 0.0:
+            y = y / energy  # per-channel unit energy: sum(y^2) == 1
+        out[pre:pre + n, c] = y
+    return out
+
+
+def reverb_ir(sr: int = SR):
+    """Cached stereo reverb IR, shape ``(L, 2)`` float64 (read-only), unit energy/channel."""
+    key = int(sr)
+    with _DSP_CACHE_LOCK:
+        cached = _IR_CACHE.get(key)
+        if cached is not None:
+            return cached
+        ir = _build_reverb_ir(key)
+        ir.setflags(write=False)
+        _IR_CACHE[key] = ir
+        return ir
+
+
+def _apply_track_dsp(
+    data,
+    *,
+    brightness_db: float,
+    wet: float,
+    gain_db: float,
+    pan: float,
+    n_out: int | None = None,
+    sr: int = SR,
+):
+    """Per-track chain per §8.2: high-shelf -> gain -> equal-power pan -> dry/wet.
+
+    Returns a new float32 array (the input is never modified).  Without reverb (``wet==0``)
+    the output has the track's own length ``n``.  With reverb the output length is
+    ``max(n, n_out)`` where ``n_out`` is the total mix duration: the dry signal only
+    occupies ``[:n]`` while the wet tail rings on (truncated at ``n_out``, never beyond).
+    ``wet`` reverb is computed from the post-gain/post-pan signal.
+    """
+    import numpy as np
+
+    n = int(data.shape[0])
+    sig = np.array(data, dtype=np.float64, copy=True)
+    if brightness_db != 0.0:
+        for c in range(CHANNELS):
+            sig[:, c] = _apply_highshelf(sig[:, c], brightness_db, sr)
+    gain = 10.0 ** (gain_db / 20.0)
+    gl, gr = _pan_gains(pan)
+    sig[:, 0] *= gain * gl
+    sig[:, 1] *= gain * gr
+    if wet > 0.0:
+        out_len = max(n, int(n_out) if n_out is not None else n)
+        ir = reverb_ir(sr)
+        dry = 1.0 - wet
+        out = np.zeros((out_len, CHANNELS), dtype=np.float64)
+        out[:n] = dry * sig
+        for c in range(CHANNELS):
+            conv = _fft_convolve_truncated(sig[:, c], ir[:, c], out_len)
+            out[:, c] += wet * conv
+        sig = out
+    return np.ascontiguousarray(sig, dtype=np.float32)
 
 
 def _workspace_root() -> Path:
@@ -185,11 +453,17 @@ def _detect_mode(params: dict) -> str:
     raise RuntimeError("没有可导出的音轨，请先在混音台添加至少一条音轨。")
 
 
-def _gain_pan_mute(item: dict, index: int) -> tuple[float, float, bool]:
-    gain_db = _clamp(_num(item.get("gain_db", 0.0), f"第 {index} 条音轨 gain_db"), *GAIN_LIMIT_DB)
-    pan = _clamp(_num(item.get("pan", 0.0), f"第 {index} 条音轨 pan"), -1.0, 1.0)
-    muted = _as_bool(item.get("muted", False))
-    return gain_db, pan, muted
+def _track_params(item: dict, index: int) -> dict:
+    """Parse per-track mixer parameters (v0.1 gain/pan/mute + v0.2.2 brightness/wet)."""
+    return {
+        "gain_db": _clamp(_num(item.get("gain_db", 0.0), f"第 {index} 条音轨 gain_db"), *GAIN_LIMIT_DB),
+        "pan": _clamp(_num(item.get("pan", 0.0), f"第 {index} 条音轨 pan"), -1.0, 1.0),
+        "muted": _as_bool(item.get("muted", False)),
+        "brightness_db": _clamp(
+            _num_dsp(item, "brightness_db", index, 0.0), *BRIGHTNESS_LIMIT_DB
+        ),
+        "wet": _clamp(_num_dsp(item, "wet", index, 0.0), *WET_LIMIT),
+    }
 
 
 def _track_specs(project: dict, tracks) -> list[dict]:
@@ -204,16 +478,13 @@ def _track_specs(project: dict, tracks) -> list[dict]:
         stem = store.get_stem(project, sid)
         if not stem:
             raise RuntimeError(f"音轨不存在：{sid}（第 {i} 条）")
-        gain_db, pan, muted = _gain_pan_mute(t, i)
         label = str(stem.get("label") or stem.get("rel") or stem.get("id"))
         specs.append(
             {
                 "label": label,
                 "path": store.stem_path(project, stem),
                 "missing": f"音轨文件已丢失：{label}，请重新分离或删除该音轨后再导出。",
-                "gain_db": gain_db,
-                "pan": pan,
-                "muted": muted,
+                **_track_params(t, i),
             }
         )
     return specs
@@ -226,15 +497,12 @@ def _file_specs(files) -> list[dict]:
         if not isinstance(t, dict):
             raise RuntimeError(f"第 {i} 条音轨参数格式错误（应为对象）")
         resolved = _resolve_workspace_file(t.get("path"), f"第 {i} 条音轨")
-        gain_db, pan, muted = _gain_pan_mute(t, i)
         specs.append(
             {
                 "label": resolved.name or f"音轨 {i}",
                 "path": resolved,
                 "missing": f"音频文件不存在：{resolved.name}（路径无效或文件已被删除）",
-                "gain_db": gain_db,
-                "pan": pan,
-                "muted": muted,
+                **_track_params(t, i),
             }
         )
     return specs
@@ -311,7 +579,11 @@ def export_mix_task(job, params: dict) -> dict:
         data = media.decode_audio(path, sr=SR, channels=CHANNELS)
         decoded.append((spec, data))
         total_len = max(total_len, int(data.shape[0]))
-        job.log(f"[混音] 音轨「{label}」：{data.shape[0] / SR:.2f}s，增益 {spec['gain_db']:+.1f} dB，声像 {spec['pan']:+.2f}")
+        job.log(
+            f"[混音] 音轨「{label}」：{data.shape[0] / SR:.2f}s，"
+            f"增益 {spec['gain_db']:+.1f} dB，声像 {spec['pan']:+.2f}，"
+            f"透亮度 {spec['brightness_db']:+.1f} dB，干湿度 {int(round(spec['wet'] * 100))}%"
+        )
         job.report(progress=hi)
 
     if total_len <= 0:
@@ -320,16 +592,40 @@ def export_mix_task(job, params: dict) -> dict:
     # ---------------------------------------------------------------- mix
     job.report(progress=48, stage="混音计算", message="混合音轨…")
     _guard()
+    dsp_tracks = [s for s in audible if s["brightness_db"] != 0.0 or s["wet"] > 0.0]
+    if dsp_tracks:
+        job.log(
+            "[混音] DSP：高架 3200 Hz（RBJ S=1，0 dB 跳过）→ 增益 → 等功率声像 → 干湿混合"
+            "（IR 1.2s/20ms 预延迟/单位能量；wet=0 不卷积；0/0 轨走原始路径）"
+        )
     mix = np.zeros((total_len, CHANNELS), dtype=np.float32)
     for spec, data in decoded:
         n = int(data.shape[0])
         if n <= 0:
             continue
-        gain = 10.0 ** (spec["gain_db"] / 20.0)
-        gl, gr = _pan_gains(spec["pan"])
-        mix[:n, 0] += data[:, 0] * np.float32(gain * gl)
-        mix[:n, 1] += data[:, 1] * np.float32(gain * gr)
-        del data
+        if spec["brightness_db"] == 0.0 and spec["wet"] == 0.0:
+            # Legacy path (bit-identical to v0.1/v0.2): no DSP copy, exact same float ops.
+            gain = 10.0 ** (spec["gain_db"] / 20.0)
+            gl, gr = _pan_gains(spec["pan"])
+            mix[:n, 0] += data[:, 0] * np.float32(gain * gl)
+            mix[:n, 1] += data[:, 1] * np.float32(gain * gr)
+            del data
+            continue
+        t_dsp = time.time()
+        processed = _apply_track_dsp(
+            data,
+            brightness_db=spec["brightness_db"],
+            wet=spec["wet"],
+            gain_db=spec["gain_db"],
+            pan=spec["pan"],
+            # Reverb tail runs to the end of the whole mix (short tracks ring on).
+            n_out=total_len if spec["wet"] > 0.0 else None,
+        )
+        m = int(processed.shape[0])
+        mix[:m, 0] += processed[:, 0]
+        mix[:m, 1] += processed[:, 1]
+        job.log(f"[混音] DSP 音轨「{spec['label']}」用时 {time.time() - t_dsp:.2f}s")
+        del data, processed
     master = 10.0 ** (master_gain_db / 20.0)
     if abs(master - 1.0) > 1e-9:
         mix *= np.float32(master)

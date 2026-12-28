@@ -5,10 +5,12 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import BottomActionBar from '@/components/BottomActionBar.vue'
 import DropZone from '@/components/DropZone.vue'
 import JobProgress from '@/components/JobProgress.vue'
 import ModelLibrary from '@/components/ModelLibrary.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import SubTabs from '@/components/SubTabs.vue'
 import {
   fileAuditionKey,
   isAuditionLoading,
@@ -231,6 +233,27 @@ const highlightModelId = ref('')
 const modelsRef = ref<HTMLElement | null>(null)
 const attemptSubmit = ref(false)
 
+/* ------------------------------------------------------------ sub-tabs (训练设置 | 模型与保存点) */
+
+type TabKey = 'settings' | 'models'
+const tab = ref<TabKey>('settings')
+const tabs = computed(() => [
+  { key: 'settings', label: '训练设置', icon: 'sliders' },
+  { key: 'models', label: '模型与保存点', icon: 'disc', count: models.value.length },
+])
+
+function scrollMainTop(): void {
+  const el = document.getElementById('app-main')
+  if (el) el.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+}
+
+function setTab(key: string): void {
+  const k = key === 'models' ? 'models' : 'settings'
+  if (tab.value === k) return
+  tab.value = k
+  scrollMainTop()
+}
+
 const trainRunner = useTaskRunner({
   task: 'train',
   autoRefreshMs: 4000,
@@ -240,8 +263,9 @@ const trainRunner = useTaskRunner({
     highlightModelId.value = modelId
     const name = trainingName.value || modelId || '新模型'
     if (form.name.trim() === name) form.name = defaultModelName()
-    toast.success(`训练完成，模型「${name}」已就绪`, '已为保存点生成试听；可在右侧模型库逐个试听并设为当前，然后去转换音色')
-    void nextTick(() => modelsRef.value?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+    toast.success(`训练完成，模型「${name}」已就绪`, '已为保存点生成试听；可在「模型与保存点 · 模型库」逐个试听并设为当前，然后去转换音色')
+    setTab('models')
+    void nextTick(() => scrollMainTop())
   },
 })
 
@@ -249,6 +273,15 @@ const trainJob = computed(() => trainRunner.job.value)
 const training = computed(() => trainRunner.isBusy.value)
 const uploading = computed(() => intake.uploading.value || intake.upload.active)
 const busy = computed(() => training.value || uploading.value)
+
+// A newly imported / externally refreshed model should be visible immediately: when the model count grows
+// while we are idle (e.g. import_model submitted from another entry point), reveal the 模型与保存点 tab.
+watch(
+  () => models.value.length,
+  (n, prev) => {
+    if (n > prev && !training.value) setTab('models')
+  },
+)
 
 const trainEpochInfo = computed(() => {
   const j = trainJob.value
@@ -332,7 +365,7 @@ function preloadFromQuery(): void {
     : vocals.filter((v) => v.kind !== 'chorus').map((v) => `${p.id}:${v.id}`)
   const base = keys.length ? keys : vocals.map((v) => `${p.id}:${v.id}`)
   selectedStems.value = Array.from(new Set([...selectedStems.value, ...base]))
-  toast.info(`已从项目「${p.name}」预载入 ${base.length} 条人声素材`, '可在左侧调整选择；训练完成后可返回项目页转换音色')
+  toast.info(`已从项目「${p.name}」预载入 ${base.length} 条人声素材`, '可在当前页调整选择；训练完成后可返回项目页转换音色')
 }
 
 // Re-run when the route query changes while staying on this page (e.g. #/tools/train → #/tools/train?from=...)
@@ -417,7 +450,7 @@ void formError
     <PageHeader
       eyebrow="TOOL · 独立使用"
       title="人声训练"
-      :desc="fromProject ? `从项目《${fromProject.name}》进入：已预载入该项目的人声素材。训练完成后可返回项目页选择新模型进行转换。` : '用干净人声训练专属 RVC 音色：上传多个人声文件（或从已有项目添加人声），一键训练，每个保存点自动生成试听并设为当前。'"
+      :desc="fromProject ? `从项目《${fromProject.name}》进入：已预载入该项目的人声素材。训练完成后可返回项目页选择新模型进行转换；模型会进入「模型与保存点」模型库。` : '用干净人声训练专属 RVC 音色：上传多个人声文件（或从已有项目添加人声），一键训练，每个保存点自动生成试听并设为当前；训练完成后模型进入「模型与保存点」模型库。'"
       :back-label="fromProject ? `返回项目《${fromProject.name}》` : '返回首页'"
       @back="goBack"
     >
@@ -446,12 +479,21 @@ void formError
       <div class="callout-body">本地后端尚未就绪，暂时无法训练模型。</div>
     </div>
 
+    <!-- task progress pinned on top (always visible while a training job exists) -->
     <JobProgress v-if="trainJob" :job="trainJob" title="训练任务" />
 
-    <div class="train-grid">
-      <!-- left: sources + config -->
-      <div class="train-left">
-        <section class="card card-pad sources-card">
+    <SubTabs :tabs="tabs" :model-value="tab" testid-prefix="train" aria-label="人声训练子页签" @update:model-value="setTab" />
+
+    <!-- ============================ tab: 训练设置 ============================ -->
+    <section
+      v-if="tab === 'settings'"
+      id="subtab-panel-settings"
+      class="subtab-panel"
+      role="tabpanel"
+      aria-labelledby="subtab-settings"
+      data-testid="subtab-panel-settings"
+    >
+        <section class="card card-pad sources-card" data-testid="train-sources">
           <div class="page-section-head">
             <div>
               <div class="eyebrow">STEP 1 · 训练素材</div>
@@ -601,7 +643,7 @@ void formError
               spellcheck="false"
             />
             <div v-if="nameError" class="field-error"><AppIcon name="alert" :size="11" /> {{ nameError }}</div>
-            <div v-else class="field-hint">支持中文；不能包含路径分隔符；重名会被阻止。训练完成后会自动出现在右侧模型库。</div>
+            <div v-else class="field-hint">支持中文；不能包含路径分隔符；重名会被阻止。训练完成后会自动出现在「模型与保存点」模型库。</div>
           </div>
 
           <div class="form-grid">
@@ -679,30 +721,26 @@ void formError
             </div>
           </div>
 
-          <div class="start-area">
-            <button type="button" class="btn btn-primary btn-lg btn-block" :disabled="!canStart" :title="blockReason || '开始训练'" @click="onTrain">
-              <span v-if="training" class="spinner" />
-              <AppIcon v-else name="train" :size="17" />
-              {{ startLabel }}
-            </button>
-            <div class="start-hint">
-              <template v-if="training">
-                <span class="spinner" style="width: 11px; height: 11px" /> 预处理 → 特征提取 → 训练 → 索引 → 生成试听，全程自动完成；每 4 秒自动刷新模型
-              </template>
-              <template v-else-if="blockReason">
-                <AppIcon name="alert" :size="12" /> {{ blockReason }}
-              </template>
-              <template v-else>
-                <AppIcon name="info" :size="12" /> 训练期间可切换到其他页面，任务在后台继续；完成后会在任务中心提示
-              </template>
-            </div>
+          <div class="start-note">
+            <AppIcon name="info" :size="12" />
+            <span>
+              点击底部「{{ startLabel }}」开始：预处理 → 特征提取 → 训练 → 索引 → 生成试听，全程自动完成；训练期间可切换到其他页面，任务在后台继续，完成后会在任务中心提示，模型自动进入「模型与保存点」模型库。
+            </span>
           </div>
         </section>
-      </div>
+    </section>
 
-      <!-- right: models -->
-      <div ref="modelsRef" class="train-right">
-        <section class="card card-pad models-card">
+    <!-- ============================ tab: 模型与保存点 ============================ -->
+    <section
+      v-else
+      id="subtab-panel-models"
+      class="subtab-panel"
+      role="tabpanel"
+      aria-labelledby="subtab-models"
+      data-testid="subtab-panel-models"
+    >
+      <div ref="modelsRef" class="train-models">
+        <section class="card card-pad models-card" data-testid="train-models">
           <div class="page-section-head">
             <div>
               <div class="eyebrow">STEP 3 · 模型与保存点</div>
@@ -727,7 +765,7 @@ void formError
               <div class="ml-empty-icon"><AppIcon name="train" :size="22" /></div>
               <div class="ml-empty-title">还没有训练好的模型</div>
               <div class="ml-empty-desc">
-                完成左侧首次训练后，模型会出现在这里；每个保存点都可以试听并设为当前，然后去音色转换页使用。
+                完成一次训练后，模型会出现在这里；每个保存点都可以试听并设为当前，然后去音色转换页使用。
                 已有自己的 RVC 模型？也可以直接导入（.pth 可多个 + 可选 .index 与参考音频）。
               </div>
               <div class="ml-empty-actions">
@@ -746,7 +784,7 @@ void formError
           <AppIcon name="check" :size="16" class="callout-icon" />
           <div class="callout-body">
             <div class="callout-title">训练完成，可以回到项目继续换声</div>
-            <div>返回项目《{{ fromProject.name }}》的「音色」阶段，选择新模型与保存点进行转换；也可以先在右侧逐个试听保存点并设为当前。</div>
+            <div>返回项目《{{ fromProject.name }}》的「音色」阶段，选择新模型与保存点进行转换；也可以在「模型与保存点」逐个试听保存点并设为当前。</div>
             <div style="margin-top: 7px; display: flex; gap: 6px; flex-wrap: wrap">
               <button type="button" class="btn btn-sm btn-primary" @click="goBack">
                 <AppIcon name="arrowLeft" :size="13" /> 返回项目《{{ fromProject.name }}》
@@ -768,41 +806,55 @@ void formError
           </ul>
         </div>
       </div>
-    </div>
+    </section>
+
+    <!-- fixed bottom action bar: summary + primary "开始训练" (same on both tabs) -->
+    <BottomActionBar
+      :primary-label="startLabel"
+      primary-icon="train"
+      :primary-loading="training"
+      :primary-loading-label="startLabel"
+      :primary-disabled="!canStart"
+      :primary-title="blockReason || '开始训练'"
+      aria-label="训练操作栏"
+      @primary="onTrain"
+    >
+      <template #summary>
+        <span class="ab-chip" :class="selectedCount ? 'ok' : 'off'">
+          <AppIcon name="waveform" :size="12" /> <b>素材</b> {{ selectedCount }} 项<span v-if="files.length"> · 文件 {{ files.length }}</span><span v-if="selectedSourceItems.length"> · 项目人声 {{ selectedSourceItems.length }}</span>
+        </span>
+        <span class="ab-sep" />
+        <span class="ab-chip"><AppIcon name="disc" :size="12" /> <b>模型</b> {{ form.name.trim() || '未命名' }}</span>
+        <span class="ab-sep" />
+        <span class="ab-chip"><AppIcon name="sliders" :size="12" /> <b>{{ Number(form.epochs) || 0 }} 轮</b> · 每 {{ form.save_every_epoch }} 轮保存 · {{ String(form.f0_method || '').toUpperCase() }}</span>
+        <span v-if="blockReason" class="ab-chip warn"><AppIcon name="alert" :size="12" /> <b>{{ blockReason }}</b></span>
+      </template>
+    </BottomActionBar>
   </div>
 </template>
 
 <style scoped>
-.train-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-  gap: 14px;
-  align-items: start;
+/* single-column tab panels (no side-by-side unequal columns) */
+.train-page .card-pad {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
 }
 
-.train-left,
-.train-right {
+.train-page .page-section-head {
+  margin-bottom: 0;
+}
+
+.train-page .eyebrow {
+  margin-bottom: 3px;
+}
+
+.train-models {
   display: flex;
   flex-direction: column;
   gap: 12px;
   min-width: 0;
-}
-
-.train-left .card,
-.train-right .card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.train-left .page-section-head,
-.train-right .page-section-head {
-  margin-bottom: 0;
-}
-
-.train-left .eyebrow,
-.train-right .eyebrow {
-  margin-bottom: 3px;
 }
 
 .row-wrap {
@@ -1087,22 +1139,18 @@ void formError
   padding: 8px 10px;
 }
 
-.start-area {
+.start-note {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-top: 0;
+  align-items: flex-start;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--faint);
+  line-height: 1.55;
 }
 
-.start-hint {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  justify-content: center;
-  font-size: 11px;
-  color: var(--faint);
-  line-height: 1.5;
-  text-align: center;
+.start-note svg {
+  flex: none;
+  margin-top: 2px;
 }
 
 .models-card {
@@ -1180,12 +1228,6 @@ void formError
 .tip-list b {
   color: var(--text-2);
   font-weight: 700;
-}
-
-@media (max-width: 1120px) {
-  .train-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 @media (max-width: 640px) {

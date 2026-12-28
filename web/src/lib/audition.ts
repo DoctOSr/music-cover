@@ -196,6 +196,49 @@ export async function toggleAudition(
   }
 }
 
+/**
+ * Start (or restart) a preview at `ratio` (0..1) of the audio, loading it first when needed.
+ * Used by waveform scrubbing / keyboard seeking (v0.2.2): preview cards pause on press, move the
+ * pointer while dragging, then play from the drop position on release.
+ */
+export async function startAuditionAt(
+  key: string,
+  loader: () => Promise<AudioBuffer>,
+  ratio: number,
+  opts: { label?: string } = {},
+): Promise<void> {
+  const myToken = ++token
+  clearSource()
+  clearRaf()
+  currentBuffer = null
+  audition.key = key
+  audition.label = opts.label || ''
+  audition.state = 'loading'
+  audition.position = 0
+  audition.duration = 0
+  let buf: AudioBuffer
+  try {
+    buf = await loader()
+  } catch (err) {
+    if (myToken !== token) return
+    resetState()
+    toast.error(`试听失败：${humanizeError(err)}`)
+    return
+  }
+  if (myToken !== token) return
+  currentBuffer = buf
+  audition.duration = buf.duration
+  const safe = clamp(ratio, 0, 1) * Math.max(0, buf.duration - 0.02)
+  audition.position = safe
+  try {
+    await startPlayback(safe)
+  } catch (err) {
+    if (myToken !== token) return
+    resetState()
+    toast.error(`播放失败：${humanizeError(err)}`)
+  }
+}
+
 export function stemAuditionKey(pid: string, sid: string): string {
   return `stem:${pid}:${sid}`
 }
@@ -216,6 +259,32 @@ export function toggleStemAudition(pid: string, sid: string, label?: string): Pr
       const payload = await loadStemPayload(pid, sid)
       return decodePayload(payload)
     },
+    { label },
+  )
+}
+
+/** Play a stem preview starting at `ratio` (0..1); used by waveform drag-release / keyboard seek. */
+export function playStemFrom(pid: string, sid: string, ratio: number, label?: string): Promise<void> {
+  return startAuditionAt(
+    stemAuditionKey(pid, sid),
+    async () => {
+      const payload = await loadStemPayload(pid, sid)
+      return decodePayload(payload)
+    },
+    ratio,
+    { label },
+  )
+}
+
+/** Play a workspace audio file starting at `ratio` (0..1). */
+export function playFileFrom(path: string, ratio: number, label?: string): Promise<void> {
+  return startAuditionAt(
+    fileAuditionKey(path),
+    async () => {
+      const payload = await loadFilePayload(path)
+      return decodePayload(payload)
+    },
+    ratio,
     { label },
   )
 }

@@ -111,7 +111,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="page-stack tool-mixer">
+  <div class="page-stack tool-mixer" data-testid="page-tool-mixer">
     <PageHeader
       eyebrow="TOOL · 独立使用"
       title="混音台"

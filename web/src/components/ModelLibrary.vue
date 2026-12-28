@@ -636,10 +636,22 @@ onMounted(() => {
   margin-top: 6px;
 }
 
+/* v0.2.2: full-width equal-height grid (2 columns on wide pages; 1 column on narrow). */
 .ml-list {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+  gap: 10px;
+  align-items: stretch;
+}
+
+.ml-list > .ml-model {
+  height: 100%;
+}
+
+@media (max-width: 900px) {
+  .ml-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .ml-model {

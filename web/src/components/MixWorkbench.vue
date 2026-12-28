@@ -1,16 +1,22 @@
 <script setup lang="ts">
 /**
- * Multi-track mixer workbench shared by project detail "混音" stage and the standalone 混音台 tool.
- * - project mode: tracks from project stems (`audio`), export via `export_mix.tracks`, exports in project/exports
- * - files mode:   tracks from workspace files (`audio_file`), export via `export_mix.files`, exports in workspace/exports
- * Web Audio realtime preview (gain/pan/mute/solo/master/seek), default mutual exclusion for converted
- * tracks, WYSIWYG export (solo → muted), reveal + cleanup.
+ * Logic-style multi-track mixer (v0.2.2): sub-tabs `混音 | 导出`, full-width channel strips,
+ * fixed bottom action bar (transport + export), per-track 透亮度 (brightness_db) & 干湿度 (wet).
+ *
+ * - project mode: tracks from project stems (`audio`), export via `export_mix.tracks`
+ * - files mode:   tracks from workspace files (`audio_file`), export via `export_mix.files`
+ * - Channel waveform / transport progress support real pointer scrubbing (v0.2.2): while playing the
+ *   transport keeps playing and resumes from the drop point; while paused only the pointer moves.
+ * - Export payload is written to `window.__mcLastExport` right before submit for QA/diagnostics; it is
+ *   the exact `export_mix` payload (`tracks[]`/`files[]` include `brightness_db` and `wet` 0..1).
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
+import BottomActionBar from './BottomActionBar.vue'
 import JobProgress from './JobProgress.vue'
+import SubTabs from './SubTabs.vue'
 import Waveform from './Waveform.vue'
-import { call, callSilent } from '@/lib/bridge'
+import { call } from '@/lib/bridge'
 import { confirmDialog } from '@/lib/confirm'
 import { buildFileTrackInputs, buildProjectTrackInputs } from '@/lib/mix-inputs'
 import { useMixerEngine, type MixerTrack } from '@/lib/mixer-engine'
@@ -63,6 +69,8 @@ const {
   seekRatio,
   setGainDb,
   setPan,
+  setBrightnessDb,
+  setWet,
   toggleMute,
   toggleSolo,
   toggleTrackPlay,
@@ -73,11 +81,146 @@ const {
   exportTracks,
 } = engine
 
+/* ------------------------------------------------------------ tabs & layout state */
+
+const tab = ref<'mix' | 'export'>('mix')
+const tabs = computed(() => [
+  { key: 'mix', label: '混音', count: tracks.value.length ? tracks.value.length : undefined, icon: 'sliders' },
+  { key: 'export', label: '导出', badge: exportResult.value ? '新' : undefined, badgeClass: 'badge-ok' },
+])
+
 const format = ref<'wav' | 'mp3'>('wav')
 const exportResult = ref<{ path: string; rel: string; duration: number; format: string } | null>(null)
 const revealing = ref(false)
-const seekDrag = ref<number | null>(null)
 let loadToken = 0
+const tpBar = ref<HTMLDivElement | null>(null)
+
+/* ------------------------------------------------------------ scrubbing state */
+
+/** Pointer scrub state: transport progress or a channel waveform. While set, the time/pointer uses `ratio`. */
+const scrub = ref<{ source: string; ratio: number } | null>(null)
+let scrubEndTimer = 0
+
+const seekDisplay = computed(() => {
+  if (scrub.value && duration.value > 0) return clamp(scrub.value.ratio, 0, 1) * duration.value
+  return position.value
+})
+const seekPct = computed(() => (duration.value > 0 ? clamp(seekDisplay.value / duration.value, 0, 1) * 100 : 0))
+const seekAriaText = computed(() => `${formatTime(seekDisplay.value, true)} / ${formatTime(duration.value, true)}`)
+
+function clearScrubTimer(): void {
+  if (scrubEndTimer) {
+    window.clearTimeout(scrubEndTimer)
+    scrubEndTimer = 0
+  }
+}
+
+function beginScrub(source: string, ratio: number): void {
+  clearScrubTimer()
+  scrub.value = { source, ratio: clamp(ratio, 0, 1) }
+}
+function updateScrub(source: string, ratio: number): void {
+  if (!scrub.value || scrub.value.source !== source) beginScrub(source, ratio)
+  else scrub.value = { source, ratio: clamp(ratio, 0, 1) }
+}
+function cancelScrub(): void {
+  clearScrubTimer()
+  scrub.value = null
+}
+
+/** Finish a scrub: seek to the drop point; playing state is preserved (play continues from there). */
+async function endScrub(source: string, ratio: number): Promise<void> {
+  const r = clamp(ratio, 0, 1)
+  const total = duration.value
+  if (!total) {
+    cancelScrub()
+    return
+  }
+  clearScrubTimer()
+  scrub.value = { source, ratio: r }
+  try {
+    await seekTo(r * total)
+  } catch {
+    /* seekTo already toasts */
+  }
+  scrubEndTimer = window.setTimeout(() => {
+    scrubEndTimer = 0
+    if (scrub.value && scrub.value.source === source) scrub.value = null
+  }, 140)
+}
+
+function channelScrubStart(t: MixerTrack, r: number): void {
+  beginScrub(t.id, r)
+}
+function channelScrub(t: MixerTrack, r: number): void {
+  updateScrub(t.id, r)
+}
+function channelScrubEnd(t: MixerTrack, r: number): void {
+  void endScrub(t.id, r)
+}
+/** Keyboard seek on a channel waveform: playing → seek & keep playing; paused → move pointer only. */
+function channelSeek(t: MixerTrack, r: number): void {
+  if (playing.value) void seekRatio(r)
+  else void seekTo(clamp(r, 0, 1) * duration.value)
+}
+
+/* ------------------------------------------------------------ transport bar */
+
+function ratioFromEl(el: HTMLElement | null, clientX: number): number {
+  if (!el) return 0
+  const rect = el.getBoundingClientRect()
+  if (rect.width <= 0) return 0
+  return clamp((clientX - rect.left) / rect.width, 0, 1)
+}
+
+function onTpPointerDown(e: PointerEvent): void {
+  if (playDisabled.value || e.button > 0) return
+  e.preventDefault()
+  try {
+    tpBar.value?.setPointerCapture(e.pointerId)
+  } catch {
+    /* ignore */
+  }
+  beginScrub('transport', ratioFromEl(tpBar.value, e.clientX))
+}
+function onTpPointerMove(e: PointerEvent): void {
+  if (!scrub.value || scrub.value.source !== 'transport') return
+  e.preventDefault()
+  updateScrub('transport', ratioFromEl(tpBar.value, e.clientX))
+}
+function onTpPointerUp(e: PointerEvent): void {
+  if (!scrub.value || scrub.value.source !== 'transport') return
+  try {
+    tpBar.value?.releasePointerCapture(e.pointerId)
+  } catch {
+    /* ignore */
+  }
+  void endScrub('transport', ratioFromEl(tpBar.value, e.clientX))
+}
+function onTpPointerCancel(): void {
+  if (scrub.value && scrub.value.source === 'transport') cancelScrub()
+}
+function onTpLostCapture(): void {
+  if (scrub.value && scrub.value.source === 'transport') cancelScrub()
+}
+function onTpKeydown(e: KeyboardEvent): void {
+  if (playDisabled.value || !duration.value) return
+  const cur = clamp(seekDisplay.value / duration.value, 0, 1)
+  let next: number | null = null
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') next = clamp(cur - 0.02, 0, 1)
+  else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') next = clamp(cur + 0.02, 0, 1)
+  else if (e.key === 'PageDown') next = clamp(cur - 0.1, 0, 1)
+  else if (e.key === 'PageUp') next = clamp(cur + 0.1, 0, 1)
+  else if (e.key === 'Home') next = 0
+  else if (e.key === 'End') next = 1
+  if (next == null) return
+  e.preventDefault()
+  // Playing: seek in place (stays playing); paused: only move the pointer.
+  if (playing.value) void seekRatio(next)
+  else void seekTo(next * duration.value)
+}
+
+/* ------------------------------------------------------------ export */
 
 const exportRunner = useTaskRunner({
   task: 'export_mix',
@@ -88,7 +231,6 @@ const exportRunner = useTaskRunner({
 const exportJob = computed(() => exportRunner.job.value)
 const exportBusy = computed(() => exportRunner.isBusy.value)
 const soloCount = computed(() => tracks.value.filter((t) => t.solo).length)
-const seekDisplay = computed(() => seekDrag.value ?? position.value)
 const playDisabled = computed(() => loadingAny.value || playableCount.value === 0)
 const playDisabledReason = computed(() => {
   if (loadingAny.value) return `正在加载音频（${tracks.value.length - loadingCount.value} / ${tracks.value.length}），请稍候`
@@ -110,6 +252,8 @@ const exportBlockReason = computed(() => {
   return ''
 })
 const canExport = computed(() => !exportBlockReason.value)
+const exportButtonLabel = computed(() => `导出混音（${format.value.toUpperCase()}）`)
+const exportButtonTitle = computed(() => (canExport.value ? exportButtonLabel.value : exportBlockReason.value || exportButtonLabel.value))
 const revealLabel = computed(() => (isMacPlatform(app.platform || state.value.platform) ? '在 Finder 显示' : '在文件夹中显示'))
 const actionsLocked = computed(() => exportBusy.value || loadingAny.value)
 
@@ -124,7 +268,7 @@ async function reloadProject(): Promise<void> {
   const seq = ++loadToken
   if (seq !== loadToken) return
   exportResult.value = null
-  seekDrag.value = null
+  cancelScrub()
   await loadInputs(projectInputs())
 }
 
@@ -138,6 +282,7 @@ async function syncFiles(): Promise<void> {
   if (!nextIds.length) {
     stop()
     exportResult.value = null
+    cancelScrub()
     await loadInputs([])
     return
   }
@@ -154,7 +299,8 @@ watch(
   (key, old) => {
     if (old && key !== old) {
       exportResult.value = null
-      seekDrag.value = null
+      cancelScrub()
+      tab.value = 'mix'
     }
     if (isProject.value) void reloadProject()
   },
@@ -168,28 +314,15 @@ watch(
   },
 )
 
-/* ------------------------------------------------------------ transport */
+/* ------------------------------------------------------------ transport actions */
 
 function trackProgress(t: MixerTrack): number {
   const total = t.buffer?.duration || t.duration || duration.value || 0
   if (total <= 0) return 0
   return clamp(position.value / total, 0, 1)
 }
-function onSeek(t: MixerTrack, ratio: number): void {
-  if (t.loading || t.error) return
-  seekDrag.value = null
-  void seekRatio(ratio)
-}
-function onSeekInput(e: Event): void {
-  seekDrag.value = Number((e.target as HTMLInputElement).value)
-}
-function onSeekCommit(e: Event): void {
-  const v = Number((e.target as HTMLInputElement).value)
-  seekDrag.value = null
-  void seekTo(v)
-}
 function onStop(): void {
-  seekDrag.value = null
+  cancelScrub()
   stop()
 }
 async function onPlayPause(): Promise<void> {
@@ -206,6 +339,13 @@ function onGainInput(t: MixerTrack, e: Event): void {
 function onPanInput(t: MixerTrack, e: Event): void {
   setPan(t.id, Number((e.target as HTMLInputElement).value))
 }
+function onBrightnessInput(t: MixerTrack, e: Event): void {
+  setBrightnessDb(t.id, Number((e.target as HTMLInputElement).value))
+}
+/** UI slider is 0..100 %; engine/export store 0..1. */
+function onWetInput(t: MixerTrack, e: Event): void {
+  setWet(t.id, Number((e.target as HTMLInputElement).value) / 100)
+}
 function onMasterInput(e: Event): void {
   setMasterGainDb(Number((e.target as HTMLInputElement).value))
 }
@@ -215,9 +355,24 @@ function gainFill(db: number): string {
 function panFill(pan: number): string {
   return `${clamp(((pan + 1) / 2) * 100, 0, 100)}%`
 }
-function seekFill(): string {
-  const d = duration.value
-  return d > 0 ? `${clamp((seekDisplay.value / d) * 100, 0, 100)}%` : '0%'
+function brightnessFill(db: number): string {
+  return `${clamp(((db + 12) / 24) * 100, 0, 100)}%`
+}
+function brightnessLabel(db: number): string {
+  const n = Math.round((Number(db) || 0) * 10) / 10
+  return `${n > 0 ? '+' : ''}${n.toFixed(1)} dB`
+}
+function wetPct(wet: number): number {
+  return Math.round(clamp(Number(wet) || 0, 0, 1) * 100)
+}
+function wetFill(wet: number): string {
+  return `${wetPct(wet)}%`
+}
+function wetLabel(wet: number): string {
+  return `${wetPct(wet)}%`
+}
+function isChannelDefault(t: MixerTrack): boolean {
+  return t.gainDb === 0 && t.pan === 0 && t.brightnessDb === 0 && t.wet === 0
 }
 function trackPlayingAlone(t: MixerTrack): boolean {
   return playing.value && t.solo && soloCount.value === 1
@@ -234,6 +389,18 @@ function kindStyle(t: MixerTrack) {
   const m = kindMeta(t.kind)
   return { color: m.color, background: `${m.color}1f`, borderColor: `${m.color}45` }
 }
+function meterOn(t: MixerTrack, seg: number): boolean {
+  if (isEffectivelyMuted(t)) return false
+  const eff = effectiveGain(t)
+  const base = clamp((eff + 60) / 66, 0, 1)
+  const lift = playing.value ? 0.22 : 0.08
+  return seg / 12 <= clamp(base * 0.78 + lift, 0, 1)
+}
+function masterMeterOn(seg: number): boolean {
+  const base = clamp((masterGainDb.value + 60) / 66, 0, 1)
+  const lift = playing.value ? 0.22 : 0.08
+  return seg / 12 <= clamp(base * 0.78 + lift, 0, 1)
+}
 
 /* ------------------------------------------------------------ remove track */
 
@@ -246,9 +413,10 @@ async function onDeleteTrack(t: MixerTrack): Promise<void> {
     if (!props.projectId) return
     const ok = await confirmDialog({
       title: `删除音轨「${t.label}」？`,
-      message: t.kind === 'converted'
-        ? '该转换版本会从项目中移除，且无法恢复；源人声不受影响。'
-        : '音频文件会从项目与磁盘移除，且无法恢复；由它转换出的版本也会一并删除。',
+      message:
+        t.kind === 'converted'
+          ? '该转换版本会从项目中移除，且无法恢复；源人声不受影响。'
+          : '音频文件会从项目与磁盘移除，且无法恢复；由它转换出的版本也会一并删除。',
       confirmText: '删除音轨',
       danger: true,
     })
@@ -290,6 +458,7 @@ function handleExportDone(job: Job): void {
   if (isProject.value && props.projectId) markExported(props.projectId)
   emit('exported', exportResult.value!)
   toast.success('混音导出完成', path || rel)
+  tab.value = 'export'
   void nextTick(() => document.getElementById(`export-result-${props.contextKey}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
 }
 
@@ -299,27 +468,55 @@ async function onExport(): Promise<void> {
     return
   }
   exportResult.value = null
-  const payload = exportTracks()
+  const payloadTracks = exportTracks()
   const master = Math.round(masterGainDb.value * 10) / 10
+  let payload: Record<string, unknown>
   if (isProject.value) {
     if (!props.projectId) return
-    await exportRunner.submit({
+    payload = {
       project_id: props.projectId,
-      tracks: payload.map((t) => ({ stem_id: t.id, gain_db: t.gain_db, pan: t.pan, muted: t.muted })),
+      tracks: payloadTracks.map((t) => ({
+        stem_id: t.id,
+        gain_db: t.gain_db,
+        pan: t.pan,
+        muted: t.muted,
+        brightness_db: t.brightness_db,
+        wet: t.wet,
+      })),
       format: format.value,
       master_gain_db: master,
-    })
+    }
   } else {
     const pathById = new Map((props.files || []).map((f) => [f.id, f.path]))
-    const files = payload
-      .map((t) => ({ path: pathById.get(t.id) || '', gain_db: t.gain_db, pan: t.pan, muted: t.muted }))
+    const files = payloadTracks
+      .map((t) => ({
+        path: pathById.get(t.id) || '',
+        gain_db: t.gain_db,
+        pan: t.pan,
+        muted: t.muted,
+        brightness_db: t.brightness_db,
+        wet: t.wet,
+      }))
       .filter((f) => !!f.path)
     if (!files.length) {
       toast.warning('没有可导出的音频文件')
       return
     }
-    await exportRunner.submit({ files, format: format.value, master_gain_db: master })
+    payload = { files, format: format.value, master_gain_db: master }
   }
+  // QA/diagnostics: exact export_mix payload (window.musicCover.api is frozen, so expose it here).
+  try {
+    ;(window as unknown as { __mcLastExport?: unknown }).__mcLastExport = {
+      mode: props.mode,
+      payload,
+      at: new Date().toISOString(),
+    }
+  } catch {
+    /* ignore */
+  }
+  tab.value = 'export'
+  await exportRunner.submit(payload)
+  void nextTick(() => document.getElementById(`export-result-${props.contextKey}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
 }
 
 async function onReveal(): Promise<void> {
@@ -348,27 +545,6 @@ async function copyPath(): Promise<void> {
   }
 }
 
-async function onCopyFail() {
-  await callSilent('ping', [], { timeoutMs: 1000 }).catch(() => {})
-}
-void onCopyFail
-
-
-/* ------------------------------------------------------------ Logic-style meters */
-
-function meterOn(t: MixerTrack, seg: number): boolean {
-  if (isEffectivelyMuted(t)) return false
-  const eff = effectiveGain(t)
-  const base = clamp((eff + 60) / 66, 0, 1)
-  const lift = playing.value ? 0.22 : 0.08
-  return seg / 12 <= clamp(base * 0.78 + lift, 0, 1)
-}
-function masterMeterOn(seg: number): boolean {
-  const base = clamp((masterGainDb.value + 60) / 66, 0, 1)
-  const lift = playing.value ? 0.22 : 0.08
-  return seg / 12 <= clamp(base * 0.78 + lift, 0, 1)
-}
-
 onMounted(() => {
   if (isProject.value) void reloadProject()
   else void syncFiles()
@@ -376,14 +552,14 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   loadToken++
-  seekDrag.value = null
+  cancelScrub()
   exportResult.value = null
 })
 </script>
 
 <template>
   <div class="mix-wb">
-    <!-- project mutex notice -->
+    <!-- project mutex notice (full width, above tabs) -->
     <div v-if="isProject && hasConverted" class="callout accent conv-notice">
       <AppIcon name="info" :size="15" class="callout-icon" />
       <div class="callout-body">
@@ -413,61 +589,12 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <!-- Logic transport bar -->
-    <section v-if="tracks.length" class="transport" aria-label="播放控制">
-      <div class="tp-buttons">
-        <button
-          type="button"
-          class="tp-btn tp-play"
-          :class="{ playing }"
-          :disabled="playDisabled"
-          :aria-label="playing ? '暂停' : '播放'"
-          :title="playDisabled ? playDisabledReason : playing ? '暂停播放' : '播放混音预览'"
-          @click="onPlayPause"
-        >
-          <AppIcon :name="playing ? 'pause' : 'play'" :size="15" />
-        </button>
-        <button
-          type="button"
-          class="tp-btn"
-          :disabled="!playing && position === 0"
-          aria-label="停止并回到开头"
-          title="停止并回到开头"
-          @click="onStop"
-        >
-          <AppIcon name="stop" :size="12" />
-        </button>
-      </div>
-      <div class="tp-time" aria-label="播放时间">
-        <span class="tp-now num">{{ formatTime(seekDisplay, true) }}</span>
-        <span class="tp-sep">/</span>
-        <span class="tp-total num">{{ formatTime(duration, true) }}</span>
-      </div>
-      <div class="tp-seek">
-        <input
-          class="range seek-range"
-          type="range"
-          min="0"
-          :max="Math.max(0.01, duration)"
-          step="0.05"
-          :value="seekDisplay"
-          :style="{ '--fill': seekFill() }"
-          :disabled="playDisabled"
-          aria-label="播放位置（秒）"
-          @input="onSeekInput"
-          @change="onSeekCommit"
-        />
-      </div>
-      <div class="tp-meta">
-        <span v-if="soloActive" class="badge badge-accent"><AppIcon name="headphones" :size="11" /> 独奏：仅独奏轨发声 / 导出</span>
-        <span v-if="playing" class="tp-playing"><span class="eq"><i /><i /><i /></span> 播放中</span>
-        <span class="tp-count num">{{ audibleCount }} / {{ tracks.length }} 条发声</span>
-      </div>
-    </section>
+    <template v-if="tracks.length">
+      <!-- sub tabs: 混音 | 导出 -->
+      <SubTabs v-model="tab" :tabs="tabs" testid-prefix="mixer" aria-label="混音子页签" />
 
-    <div v-if="tracks.length" class="mixer-grid">
-      <!-- left: Logic channel strips -->
-      <div class="mixer-main">
+      <!-- ============================== MIX PANEL ============================== -->
+      <section v-if="tab === 'mix'" id="subtab-panel-mix" class="subtab-panel" role="tabpanel" aria-labelledby="subtab-mix" data-testid="subtab-panel-mix">
         <div class="channels" role="group" aria-label="混音通道条">
           <article
             v-for="t in tracks"
@@ -481,6 +608,10 @@ onBeforeUnmount(() => {
               'is-conv': t.kind === 'converted',
             }"
             :aria-label="`通道 ${t.label}`"
+            :data-testid="'channel'"
+            :data-track-id="t.id"
+            :data-kind="t.kind"
+            :data-playing="playing && !isEffectivelyMuted(t) ? 'true' : 'false'"
           >
             <div class="ch-top">
               <span class="ch-color" :style="{ background: kindMeta(t.kind).color }" aria-hidden="true" />
@@ -496,9 +627,7 @@ onBeforeUnmount(() => {
                 <AppIcon name="trash" :size="12" />
               </button>
             </div>
-            <div class="ch-sub" :title="t.subtitle || kindMeta(t.kind).desc">
-              {{ t.subtitle || kindMeta(t.kind).desc }}
-            </div>
+            <div class="ch-sub" :title="t.subtitle || kindMeta(t.kind).desc">{{ t.subtitle || kindMeta(t.kind).desc }}</div>
             <div class="ch-tags">
               <span class="kind-badge" :style="kindStyle(t)"><span class="kd-dot" />{{ kindMeta(t.kind).label }}</span>
               <span v-if="trackChip(t)" class="badge" :class="trackChip(t)?.cls">{{ trackChip(t)?.text }}</span>
@@ -558,6 +687,46 @@ onBeforeUnmount(() => {
               <span class="ch-val num">{{ formatPan(t.pan) }}</span>
             </div>
 
+            <!-- v0.2.2 tone controls: 透亮度 (-12..+12 dB) / 干湿度 (0..100%) -->
+            <div class="ch-tone">
+              <span class="ch-mini-label ch-tone-label">透亮度</span>
+              <input
+                class="range ch-tone-range"
+                type="range"
+                min="-12"
+                max="12"
+                step="0.5"
+                :value="t.brightnessDb"
+                :style="{ '--fill': brightnessFill(t.brightnessDb) }"
+                :disabled="t.loading"
+                aria-label="透亮度（dB）"
+                data-testid="mixer-tone-brightness"
+                :data-track-id="t.id"
+                :data-value="t.brightnessDb"
+                @input="onBrightnessInput(t, $event)"
+              />
+              <span class="ch-val ch-tone-val num" data-testid="mixer-tone-brightness-value" :data-track-id="t.id">{{ brightnessLabel(t.brightnessDb) }}</span>
+            </div>
+            <div class="ch-tone">
+              <span class="ch-mini-label ch-tone-label">干湿度</span>
+              <input
+                class="range ch-tone-range"
+                type="range"
+                min="0"
+                max="100"
+                step="1"
+                :value="wetPct(t.wet)"
+                :style="{ '--fill': wetFill(t.wet) }"
+                :disabled="t.loading"
+                aria-label="干湿度（%）"
+                data-testid="mixer-tone-wet"
+                :data-track-id="t.id"
+                :data-value="wetPct(t.wet)"
+                @input="onWetInput(t, $event)"
+              />
+              <span class="ch-val ch-tone-val num" data-testid="mixer-tone-wet-value" :data-track-id="t.id">{{ wetLabel(t.wet) }}</span>
+            </div>
+
             <div class="ch-fader-area">
               <div class="ch-meter level-meter" :class="{ muted: isEffectivelyMuted(t) }" aria-hidden="true">
                 <span v-for="n in 12" :key="n" class="meter-seg" :class="{ on: meterOn(t, n), hot: n >= 10 && meterOn(t, n) }" />
@@ -595,19 +764,29 @@ onBeforeUnmount(() => {
                 :peaks="t.peaks"
                 :progress="trackProgress(t)"
                 :height="34"
-                interactive
+                :interactive="true"
+                :playing="playing && !isEffectivelyMuted(t)"
+                :duration="t.buffer?.duration || t.duration || duration"
                 :accent="kindMeta(t.kind).color === '#98989d' ? '#6ab4ff' : kindMeta(t.kind).color"
                 :accent2="kindMeta(t.kind).color"
                 :dim="isEffectivelyMuted(t)"
-                :aria-label="`${t.label} 波形（点击或方向键跳转）`"
-                @seek="(r: number) => onSeek(t, r)"
+                :track-id="t.id"
+                :kind="t.kind"
+                :aria-label="`${t.label} 波形（可拖动定位）`"
+                @scrub-start="(r: number) => channelScrubStart(t, r)"
+                @scrub="(r: number) => channelScrub(t, r)"
+                @scrub-end="(r: number) => channelScrubEnd(t, r)"
+                @scrub-cancel="cancelScrub"
+                @seek="(r: number) => channelSeek(t, r)"
               />
             </div>
             <button
               type="button"
               class="ch-reset"
-              :disabled="t.loading || (t.gainDb === 0 && t.pan === 0)"
-              title="重置音量与声像"
+              data-testid="channel-reset"
+              :disabled="t.loading || isChannelDefault(t)"
+              :aria-label="`重置 ${t.label} 音量、声像、透亮度与干湿度`"
+              :title="`重置 ${t.label}：音量 0 / 声像居中 / 透亮度 0 dB / 干湿度 0%`"
               @click="resetTrack(t.id)"
             >
               重置
@@ -615,7 +794,7 @@ onBeforeUnmount(() => {
           </article>
 
           <!-- master output strip -->
-          <article class="channel channel-strip master" aria-label="主输出通道 Master">
+          <article class="channel channel-strip master" aria-label="主输出通道 Master" data-testid="channel-master" data-kind="master">
             <div class="ch-top">
               <span class="ch-color master-dot" aria-hidden="true" />
               <span class="ch-name">Master</span>
@@ -631,6 +810,14 @@ onBeforeUnmount(() => {
             <div class="ch-pan">
               <span class="ch-mini-label">Pan</span>
               <span class="ch-val">Stereo</span>
+            </div>
+            <div class="ch-tone ch-tone-master">
+              <span class="ch-mini-label ch-tone-label">音色</span>
+              <span class="ch-tone-note">在各轨道调节</span>
+            </div>
+            <div class="ch-tone ch-tone-master">
+              <span class="ch-mini-label ch-tone-label">干湿</span>
+              <span class="ch-tone-note">在各轨道调节</span>
             </div>
             <div class="ch-fader-area">
               <div class="ch-meter level-meter" aria-hidden="true">
@@ -661,106 +848,217 @@ onBeforeUnmount(() => {
 
         <div class="mixer-hint">
           <AppIcon name="info" :size="12" />
-          每轨可「试听」（独奏该轨）、M 静音、S 独奏；拖动推子 / Pan 实时试听；点击轨道波形跳转播放位置。独奏时仅独奏轨参与导出（所见即所得）。
+          每轨可「试听」（独奏该轨）、M 静音、S 独奏；拖动推子 / Pan / 透亮度 / 干湿度实时试听；点击或拖动轨道波形跳转播放位置；「重置」一键还原该轨音量 / 声像 / 透亮度 / 干湿度。独奏时仅独奏轨参与导出（所见即所得）。
         </div>
-      </div>
+      </section>
 
-      <!-- right: export -->
-      <aside class="mixer-side">
-        <section class="card card-pad export-card">
-          <div class="eyebrow">EXPORT · 导出</div>
-          <div class="page-section-title"><AppIcon name="download" :size="15" /> 导出混音</div>
-          <div class="panel-sub">
-            {{ isProject ? '由本地引擎用原始音轨做硬性混音，保存在当前项目的 exports 目录。' : '由本地引擎把工作区音频文件做硬性混音，保存在工作区 exports 目录。' }}
-            按当前音量 / 声像 / 静音 / 独奏 / 主音量计算，与试听一致。
-          </div>
+      <!-- ============================== EXPORT PANEL ============================== -->
+      <section v-else id="subtab-panel-export" class="subtab-panel export-panel" role="tabpanel" aria-labelledby="subtab-export" data-testid="subtab-panel-export">
+        <div class="equal-grid cols-2 export-grid">
+          <!-- export settings -->
+          <section class="card card-pad export-card">
+            <div class="eyebrow">EXPORT · 导出设置</div>
+            <div class="page-section-title"><AppIcon name="download" :size="15" /> 导出格式与范围</div>
+            <div class="panel-sub">
+              {{ isProject ? '由本地引擎用原始音轨做硬性混音，保存在当前项目的 exports 目录。' : '由本地引擎把工作区音频文件做硬性混音，保存在工作区 exports 目录。' }}
+              按当前音量 / 声像 / 透亮度 / 干湿度 / 静音 / 独奏 / 主音量计算，与试听一致。
+            </div>
 
-          <div class="format-row" role="radiogroup" aria-label="导出格式">
-            <label class="format-opt" :class="{ selected: format === 'wav' }">
-              <input v-model="format" class="sr-only" type="radio" name="export-format" value="wav" />
-              <span class="fo-radio" aria-hidden="true" />
-              <span class="fo-body">
-                <span class="fo-title">WAV <span class="fo-tag">无损</span></span>
-                <span class="fo-desc">16-bit PCM，音质最好，体积较大</span>
-              </span>
-            </label>
-            <label class="format-opt" :class="{ selected: format === 'mp3' }">
-              <input v-model="format" class="sr-only" type="radio" name="export-format" value="mp3" />
-              <span class="fo-radio" aria-hidden="true" />
-              <span class="fo-body">
-                <span class="fo-title">MP3 <span class="fo-tag">体积小</span></span>
-                <span class="fo-desc">便于分享，需本机 FFmpeg 可用</span>
-              </span>
-            </label>
-          </div>
+            <div class="format-row" role="radiogroup" aria-label="导出格式">
+              <label class="format-opt" :class="{ selected: format === 'wav' }">
+                <input v-model="format" class="sr-only" type="radio" name="export-format" value="wav" />
+                <span class="fo-radio" aria-hidden="true" />
+                <span class="fo-body">
+                  <span class="fo-title">WAV <span class="fo-tag">无损</span></span>
+                  <span class="fo-desc">16-bit PCM，音质最好，体积较大</span>
+                </span>
+              </label>
+              <label class="format-opt" :class="{ selected: format === 'mp3' }">
+                <input v-model="format" class="sr-only" type="radio" name="export-format" value="mp3" />
+                <span class="fo-radio" aria-hidden="true" />
+                <span class="fo-body">
+                  <span class="fo-title">MP3 <span class="fo-tag">体积小</span></span>
+                  <span class="fo-desc">便于分享，需本机 FFmpeg 可用</span>
+                </span>
+              </label>
+            </div>
 
-          <div class="export-stats">
-            <div class="es-row"><span>参与导出</span><span class="num">{{ audibleCount }} / {{ tracks.length }} 条音轨</span></div>
-            <div class="es-row"><span>主音量</span><span class="num">{{ formatDb(masterGainDb) }}</span></div>
-            <div class="es-row"><span>导出时长</span><span class="num">{{ formatDuration(duration) }}</span></div>
-            <div class="es-row"><span>保存位置</span><span>{{ isProject ? '项目内 exports 目录' : '工作区 exports 目录' }}</span></div>
-          </div>
+            <div class="export-stats">
+              <div class="es-row"><span>参与导出</span><span class="num">{{ audibleCount }} / {{ tracks.length }} 条音轨</span></div>
+              <div class="es-row"><span>主音量</span><span class="num">{{ formatDb(masterGainDb) }}</span></div>
+              <div class="es-row"><span>导出时长</span><span class="num">{{ formatDuration(duration) }}</span></div>
+              <div class="es-row"><span>保存位置</span><span>{{ isProject ? '项目内 exports 目录' : '工作区 exports 目录' }}</span></div>
+            </div>
 
-          <div v-if="soloActive" class="callout warn">
-            <AppIcon name="headphones" :size="14" class="callout-icon" />
-            <div class="callout-body">当前处于独奏模式：未独奏的音轨会按静音导出（所见即所得）。如需导出全部音轨，请先取消独奏。</div>
-          </div>
-          <div v-else-if="errorCount > 0 && playableCount > 0" class="callout warn">
-            <AppIcon name="alert" :size="14" class="callout-icon" />
-            <div class="callout-body">{{ errorCount }} 条音轨未能加载预览，仍会按当前参数参与导出；若导出失败请重试或重新分离。</div>
-          </div>
-          <div v-if="isProject && mutedSourceNames.length" class="export-note">
-            <AppIcon name="info" :size="12" /> 默认静音的轨道（{{ [...mutedSourceNames, ...mutedOlderConverted].join('、') }}）不会参与导出。
-          </div>
+            <div v-if="soloActive" class="callout warn">
+              <AppIcon name="headphones" :size="14" class="callout-icon" />
+              <div class="callout-body">当前处于独奏模式：未独奏的音轨会按静音导出（所见即所得）。如需导出全部音轨，请先取消独奏。</div>
+            </div>
+            <div v-else-if="errorCount > 0 && playableCount > 0" class="callout warn">
+              <AppIcon name="alert" :size="14" class="callout-icon" />
+              <div class="callout-body">{{ errorCount }} 条音轨未能加载预览，仍会按当前参数参与导出；若导出失败请重试或重新分离。</div>
+            </div>
+            <div v-if="isProject && mutedSourceNames.length" class="export-note">
+              <AppIcon name="info" :size="12" /> 默认静音的轨道（{{ [...mutedSourceNames, ...mutedOlderConverted].join('、') }}）不会参与导出。
+            </div>
+            <div class="export-tone-note">
+              <AppIcon name="sliders" :size="12" />
+              <span>透亮度（高架滤波 3200 Hz，±12 dB）与干湿度（确定性卷积混响，0–100%）在「混音」页每轨调节；0 dB / 0% 时与旧输出一致。</span>
+            </div>
 
-          <button type="button" class="btn btn-primary btn-lg btn-block" :disabled="!canExport" :title="exportBlockReason || '导出混音'" @click="onExport">
-            <span v-if="exportBusy" class="spinner on-solid" />
-            <AppIcon v-else name="download" :size="15" />
-            {{ exportBusy ? '正在导出…' : `导出混音（${format.toUpperCase()}）` }}
-          </button>
-          <div v-if="exportBlockReason" class="export-block-hint"><AppIcon name="alert" :size="12" /> {{ exportBlockReason }}</div>
-          <div v-else class="export-block-hint ok"><AppIcon name="info" :size="12" /> 每次导出都会生成新文件，不会覆盖旧导出</div>
+            <JobProgress v-if="exportJob" :job="exportJob" title="导出混音" compact />
 
-          <JobProgress v-if="exportJob" :job="exportJob" title="导出混音" compact />
+            <div class="export-block-hint" :class="{ ok: canExport }">
+              <AppIcon :name="canExport ? 'info' : 'alert'" :size="12" />
+              {{ canExport ? '点击右下角「导出混音」开始；每次导出都会生成新文件，不会覆盖旧导出' : exportBlockReason }}
+            </div>
+          </section>
 
-          <div v-if="exportResult" :id="`export-result-${contextKey}`" class="export-result">
-            <div class="er-head">
-              <div class="er-icon"><AppIcon name="check" :size="14" :stroke-width="2.4" /></div>
-              <div class="er-title-wrap">
-                <div class="er-title">导出完成</div>
-                <div class="er-sub">时长 {{ formatDuration(exportResult.duration) }} · {{ exportResult.format.toUpperCase() }}</div>
+          <!-- export result -->
+          <section class="card card-pad export-result-card">
+            <div class="eyebrow">RESULT · 导出结果</div>
+            <div class="page-section-title">
+              <AppIcon name="check" :size="15" /> 导出文件
+              <span v-if="exportResult" class="badge badge-ok">已导出</span>
+            </div>
+
+            <div v-if="exportResult" :id="`export-result-${contextKey}`" class="export-result">
+              <div class="er-head">
+                <div class="er-icon"><AppIcon name="check" :size="14" :stroke-width="2.4" /></div>
+                <div class="er-title-wrap">
+                  <div class="er-title">导出完成</div>
+                  <div class="er-sub">时长 {{ formatDuration(exportResult.duration) }} · {{ exportResult.format.toUpperCase() }}</div>
+                </div>
+              </div>
+              <div class="er-file mono" :title="exportResult.path">{{ fileNameOf(exportResult.path) }}</div>
+              <div class="path-box">
+                <div class="path-text">{{ exportResult.path || exportResult.rel }}</div>
+                <button type="button" class="icon-btn btn-sm" aria-label="复制导出路径" title="复制完整路径" @click="copyPath">
+                  <AppIcon name="copy" :size="12" />
+                </button>
+              </div>
+              <div v-if="exportResult.rel" class="er-rel">相对{{ isProject ? '项目' : '工作区' }}：<span class="mono break">{{ exportResult.rel }}</span></div>
+              <div class="er-actions">
+                <button type="button" class="btn btn-primary btn-sm" :disabled="revealing" @click="onReveal">
+                  <span v-if="revealing" class="spinner on-solid" />
+                  <AppIcon v-else name="folderOpen" :size="12" /> {{ revealLabel }}
+                </button>
+                <button type="button" class="btn btn-sm" @click="exportResult = null">继续调整</button>
+                <button type="button" class="btn btn-sm btn-ghost" @click="tab = 'mix'">
+                  <AppIcon name="mixer" :size="12" /> 返回混音
+                </button>
               </div>
             </div>
-            <div class="er-file mono" :title="exportResult.path">{{ fileNameOf(exportResult.path) }}</div>
-            <div class="path-box">
-              <div class="path-text">{{ exportResult.path || exportResult.rel }}</div>
-              <button type="button" class="icon-btn btn-sm" aria-label="复制导出路径" title="复制完整路径" @click="copyPath">
-                <AppIcon name="copy" :size="12" />
-              </button>
+            <div v-else class="export-empty">
+              <div class="export-empty-icon"><AppIcon name="download" :size="24" /></div>
+              <div class="empty-title">还没有导出文件</div>
+              <div class="empty-desc">
+                在「混音」页调好各轨音量、声像、透亮度与干湿度后，点击右下角「{{ exportButtonLabel }}」生成混音文件；导出完成后会显示在这里，可复制路径、在文件夹中显示。
+              </div>
+              <div class="empty-actions">
+                <button type="button" class="btn" @click="tab = 'mix'">
+                  <AppIcon name="mixer" :size="14" /> 返回混音调整
+                </button>
+              </div>
             </div>
-            <div v-if="exportResult.rel" class="er-rel">相对{{ isProject ? '项目' : '工作区' }}：<span class="mono break">{{ exportResult.rel }}</span></div>
-            <div class="er-actions">
-              <button type="button" class="btn btn-primary btn-sm" :disabled="revealing" @click="onReveal">
-                <span v-if="revealing" class="spinner on-solid" />
-                <AppIcon v-else name="folderOpen" :size="12" /> {{ revealLabel }}
-              </button>
-              <button type="button" class="btn btn-sm" @click="exportResult = null">继续调整</button>
-            </div>
-          </div>
-        </section>
 
-        <section class="card card-pad tips-card">
-          <div class="page-section-title" style="font-size: 13px"><AppIcon name="info" :size="14" /> 混音小贴士</div>
-          <ul class="tips-list">
-            <li v-if="isProject"><b>互斥</b>：转换轨与原人声内容重叠，默认静音源人声；对比时可用「S」独奏。</li>
-            <li v-else><b>文件模式</b>：音轨来自你添加的音频文件；移除音轨不会删除工作区原文件。</li>
-            <li><b>试听</b>：点击轨道上的 ▶ 会独奏该轨并开始播放，再次点击暂停。</li>
-            <li><b>所见即所得</b>：独奏时只有独奏轨参与导出；静音轨会被跳过。</li>
-            <li><b>防削波</b>：多轨叠加过响时，适当降低轨道或 Master 推子后再导出。</li>
-            <li><b>内存</b>：切换页面或项目时会停止播放并释放已解码音频。</li>
-          </ul>
-        </section>
-      </aside>
+            <ul class="tips-list">
+              <li v-if="isProject"><b>互斥</b>：转换轨与原人声内容重叠，默认静音源人声；对比时可用「S」独奏。</li>
+              <li v-else><b>文件模式</b>：音轨来自你添加的音频文件；移除音轨不会删除工作区原文件。</li>
+              <li><b>所见即所得</b>：独奏时只有独奏轨参与导出；静音轨会被跳过；透亮度/干湿度与试听使用同一配方。</li>
+              <li><b>防削波</b>：多轨叠加过响时，适当降低轨道或 Master 推子后再导出。</li>
+              <li><b>内存</b>：切换页面或项目时会停止播放并释放已解码音频。</li>
+            </ul>
+          </section>
+        </div>
+      </section>
+
+      <!-- ============================== FIXED BOTTOM ACTION BAR ============================== -->
+      <BottomActionBar
+        :primary-label="exportButtonLabel"
+        :primary-loading="exportBusy"
+        primary-loading-label="正在导出…"
+        :primary-disabled="!canExport"
+        :primary-title="exportButtonTitle"
+        primary-icon="download"
+        @primary="onExport"
+      >
+        <template #summary>
+          <div class="tp-bar" data-testid="transport" :data-playing="playing ? 'true' : 'false'">
+            <button
+              type="button"
+              class="tp-btn tp-play"
+              data-testid="transport-play"
+              :class="{ playing }"
+              :disabled="playDisabled"
+              :aria-label="playing ? '暂停' : '播放'"
+              :title="playDisabled ? playDisabledReason : playing ? '暂停播放' : '播放混音预览'"
+              @click="onPlayPause"
+            >
+              <AppIcon :name="playing ? 'pause' : 'play'" :size="15" />
+            </button>
+            <button
+              type="button"
+              class="tp-btn"
+              data-testid="transport-stop"
+              :disabled="!playing && position === 0"
+              aria-label="停止并回到开头"
+              title="停止并回到开头"
+              @click="onStop"
+            >
+              <AppIcon name="stop" :size="12" />
+            </button>
+            <div class="tp-time">
+              <span class="tp-now num" data-testid="transport-time">{{ formatTime(seekDisplay, true) }}</span>
+              <span class="tp-sep">/</span>
+              <span class="tp-total num" data-testid="transport-total">{{ formatTime(duration, true) }}</span>
+            </div>
+            <div
+              ref="tpBar"
+              class="tp-seek"
+              data-testid="transport-progress"
+              role="slider"
+              tabindex="0"
+              aria-label="播放位置（秒）"
+              aria-valuemin="0"
+              :aria-valuemax="Number(duration.toFixed(2))"
+              :aria-valuenow="Number(seekDisplay.toFixed(2))"
+              :aria-valuetext="seekAriaText"
+              :data-progress="duration > 0 ? (seekDisplay / duration).toFixed(3) : '0.000'"
+              :data-dragging="scrub && scrub.source === 'transport' ? 'true' : 'false'"
+              :data-playing="playing ? 'true' : 'false'"
+              @pointerdown="onTpPointerDown"
+              @pointermove="onTpPointerMove"
+              @pointerup="onTpPointerUp"
+              @pointercancel="onTpPointerCancel"
+              @lostpointercapture="onTpLostCapture"
+              @keydown="onTpKeydown"
+            >
+              <div class="tp-track">
+                <div class="tp-fill" :style="{ width: `${seekPct}%` }" />
+                <div class="tp-knob" :style="{ left: `${seekPct}%` }" />
+              </div>
+            </div>
+            <span v-if="playing" class="tp-playing" data-testid="transport-playing"><span class="eq"><i /><i /><i /></span></span>
+            <span v-if="soloActive" class="badge badge-accent tp-chip"><AppIcon name="headphones" :size="11" /> 独奏</span>
+            <span class="tp-count num tp-chip">{{ audibleCount }} / {{ tracks.length }} 条发声</span>
+          </div>
+        </template>
+        <template #actions>
+          <button type="button" class="btn btn-sm btn-ghost tp-switch" :title="tab === 'mix' ? '查看导出设置与结果' : '返回混音通道'" @click="tab = tab === 'mix' ? 'export' : 'mix'">
+            <AppIcon :name="tab === 'mix' ? 'download' : 'mixer'" :size="13" /> {{ tab === 'mix' ? '导出面板' : '混音面板' }}
+          </button>
+        </template>
+      </BottomActionBar>
+    </template>
+
+    <!-- empty (project stems all removed while mounted) -->
+    <div v-else class="card card-pad">
+      <div class="empty">
+        <div class="empty-icon"><AppIcon name="mixer" :size="24" /></div>
+        <div class="empty-title">还没有可混合的音轨</div>
+        <div class="empty-desc">请先完成分离，或在混音台工具中添加音频文件。</div>
+      </div>
     </div>
   </div>
 </template>
@@ -812,214 +1110,29 @@ onBeforeUnmount(() => {
   flex: none;
 }
 
-/* ------------------------------------------------------------ transport bar */
-
-.transport {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 10px;
-  border-radius: 8px;
-  border: 1px solid #3a3a3d;
-  background: #2a2a2d;
-  flex-wrap: wrap;
-}
-
-.tp-buttons {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex: none;
-}
-
-.tp-btn {
-  width: 30px;
-  height: 28px;
-  display: grid;
-  place-items: center;
-  border-radius: 6px;
-  border: 1px solid #4a4a4e;
-  background: #343438;
-  color: var(--text-2);
-  cursor: pointer;
-  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
-}
-
-.tp-btn:hover:not(:disabled) {
-  background: #3f3f44;
-  color: var(--text);
-}
-
-.tp-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.tp-btn.tp-play {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #0b0f14;
-}
-
-.tp-btn.tp-play:hover:not(:disabled) {
-  background: var(--accent-2);
-  border-color: var(--accent-2);
-  color: #0b0f14;
-}
-
-.tp-btn.tp-play.playing {
-  background: #e5e5e7;
-  border-color: #e5e5e7;
-  color: #1c1c1e;
-}
-
-.tp-time {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-  flex: none;
-  padding: 0 2px;
-}
-
-.tp-now {
-  font-family: var(--mono);
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text);
-  letter-spacing: -0.01em;
-}
-
-.tp-sep {
-  color: var(--faint);
-  font-size: 12px;
-}
-
-.tp-total {
-  font-family: var(--mono);
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.tp-seek {
-  flex: 1;
-  min-width: 140px;
-  display: flex;
-  align-items: center;
-}
-
-.tp-seek .seek-range {
-  flex: 1;
-}
-
-.tp-meta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  flex: none;
-  font-size: 11.5px;
-  color: var(--muted);
-}
-
-.tp-playing {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--ok);
-  font-weight: 500;
-}
-
-.eq {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 11px;
-}
-
-.eq i {
-  width: 2px;
-  background: var(--ok);
-  border-radius: 1px;
-  animation: eq-bounce 0.8s ease-in-out infinite;
-}
-
-.eq i:nth-child(1) {
-  height: 5px;
-}
-
-.eq i:nth-child(2) {
-  height: 10px;
-  animation-delay: 0.18s;
-}
-
-.eq i:nth-child(3) {
-  height: 7px;
-  animation-delay: 0.34s;
-}
-
-@keyframes eq-bounce {
-  0%,
-  100% {
-    transform: scaleY(0.45);
-  }
-  50% {
-    transform: scaleY(1);
-  }
-}
-
-.tp-count {
-  white-space: nowrap;
-}
-
-/* ------------------------------------------------------------ layout */
-
-.mixer-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 270px;
-  gap: 10px;
-  align-items: start;
-}
-
-.mixer-main {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-}
-
-.mixer-side {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  position: sticky;
-  top: 8px;
-  min-width: 0;
-}
-
-/* ------------------------------------------------------------ channel strips */
+/* ------------------------------------------------------------ channels (full width, equal height) */
 
 .channels {
   display: flex;
   align-items: stretch;
   gap: 0;
+  width: 100%;
   background: #232326;
   border: 1px solid #3a3a3d;
   border-radius: 8px;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 0;
 }
 
 .channel {
-  /* v0.2.1: flexible strips so 5 tracks + Master fit fully at 1280×800 (long tone names still wrap to 2 lines). */
-  flex: 1 1 122px;
-  min-width: 122px;
-  max-width: 168px;
+  flex: 1 1 150px;
+  min-width: 150px;
+  max-width: 270px;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 6px;
-  padding: 8px 7px 9px;
+  padding: 9px 9px 10px;
   border-right: 1px solid #3a3a3d;
   background: #232326;
   transition: background 0.14s ease;
@@ -1039,7 +1152,7 @@ onBeforeUnmount(() => {
 }
 
 .channel.is-muted:not(.is-solo) {
-  opacity: 0.78;
+  opacity: 0.8;
 }
 
 .channel.is-error {
@@ -1050,9 +1163,9 @@ onBeforeUnmount(() => {
   background: #2a2a2d;
   border-right: none;
   border-left: 1px solid #4a4a4e;
-  flex: 1 1 108px;
-  min-width: 108px;
-  max-width: 128px;
+  flex: 1 1 140px;
+  min-width: 136px;
+  max-width: 190px;
 }
 
 .ch-top {
@@ -1090,7 +1203,6 @@ onBeforeUnmount(() => {
   overflow-wrap: anywhere;
 }
 
-/* converted tracks: tone name is the primary identity; long model names (test01 / Naiteiy_*...) wrap cleanly. */
 .channel.is-conv .ch-name {
   color: #ffffff;
 }
@@ -1122,7 +1234,6 @@ onBeforeUnmount(() => {
   cursor: not-allowed;
 }
 
-/* v0.2.1: converted title = tone name (2 lines); source + checkpoint go on the 2-line subtitle. */
 .ch-sub {
   font-size: 11px;
   color: var(--muted);
@@ -1150,7 +1261,6 @@ onBeforeUnmount(() => {
   font-size: 11px;
 }
 
-/* M / S / solo-listen */
 .ch-ms {
   display: flex;
   align-items: center;
@@ -1222,27 +1332,34 @@ onBeforeUnmount(() => {
   letter-spacing: 0.04em;
 }
 
-/* pan */
-.ch-pan {
+.ch-pan,
+.ch-tone {
   display: flex;
   align-items: center;
   gap: 4px;
+  min-height: 24px;
 }
 
 .ch-mini-label {
   font-size: 11px;
   color: var(--muted);
   flex: none;
-  width: 22px;
+  width: 30px;
 }
 
-.ch-pan-range {
+.ch-tone-label {
+  width: 34px;
+}
+
+.ch-pan-range,
+.ch-tone-range {
   flex: 1;
   min-width: 0;
   height: 16px;
 }
 
-.ch-pan-range::-webkit-slider-thumb {
+.ch-pan-range::-webkit-slider-thumb,
+.ch-tone-range::-webkit-slider-thumb {
   width: 10px;
   height: 10px;
   margin-top: -3px;
@@ -1257,18 +1374,32 @@ onBeforeUnmount(() => {
   text-align: right;
 }
 
-/* vertical fader + level meter */
+.ch-tone-val {
+  min-width: 48px;
+  white-space: nowrap;
+}
+
+.ch-tone-note {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  color: var(--faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .ch-fader-area {
   display: flex;
   align-items: stretch;
   justify-content: center;
   gap: 8px;
-  padding: 4px 0 2px;
+  padding: 2px 0;
 }
 
 .ch-meter {
   width: 8px;
-  height: 132px;
+  height: 122px;
   display: flex;
   flex-direction: column-reverse;
   gap: 2px;
@@ -1302,7 +1433,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 132px;
+  height: 122px;
   flex: none;
 }
 
@@ -1312,7 +1443,7 @@ onBeforeUnmount(() => {
   writing-mode: vertical-lr;
   direction: rtl;
   width: 22px;
-  height: 128px;
+  height: 118px;
   margin: 0;
   background: transparent;
   cursor: ns-resize;
@@ -1335,7 +1466,6 @@ onBeforeUnmount(() => {
   border: 1px solid #161618;
   background: #e5e5e7;
   margin-left: -11px;
-  box-shadow: none;
 }
 
 .ch-fader:focus-visible {
@@ -1473,15 +1603,236 @@ onBeforeUnmount(() => {
   margin-top: 2px;
 }
 
+/* ------------------------------------------------------------ transport inside the bottom bar */
+
+.tp-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.tp-buttons {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.tp-btn {
+  width: 30px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  border: 1px solid #4a4a4e;
+  background: #343438;
+  color: var(--text-2);
+  cursor: pointer;
+  flex: none;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.tp-btn:hover:not(:disabled) {
+  background: #3f3f44;
+  color: var(--text);
+}
+
+.tp-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tp-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.tp-btn.tp-play {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #0b0f14;
+}
+
+.tp-btn.tp-play:hover:not(:disabled) {
+  background: var(--accent-2);
+  border-color: var(--accent-2);
+  color: #0b0f14;
+}
+
+.tp-btn.tp-play.playing {
+  background: #e5e5e7;
+  border-color: #e5e5e7;
+  color: #1c1c1e;
+}
+
+.tp-time {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  flex: none;
+  padding: 0 1px;
+}
+
+.tp-now {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  letter-spacing: -0.01em;
+  min-width: 46px;
+  text-align: right;
+}
+
+.tp-sep {
+  color: var(--faint);
+  font-size: 11px;
+}
+
+.tp-total {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  min-width: 38px;
+}
+
+.tp-seek {
+  flex: 1;
+  min-width: 110px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  border-radius: 6px;
+}
+
+.tp-seek:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tp-track {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: #3a3a3d;
+}
+
+.tp-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.tp-knob {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: #e5e5e7;
+  border: 1px solid #161618;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.tp-seek:hover .tp-knob,
+.tp-seek[data-dragging='true'] .tp-knob {
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(77, 163, 255, 0.28);
+}
+
+.tp-seek[data-dragging='true'] .tp-fill {
+  background: var(--accent-2);
+}
+
+.tp-playing {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 11px;
+}
+
+.eq i {
+  width: 2px;
+  background: var(--ok);
+  border-radius: 1px;
+  animation: eq-bounce 0.8s ease-in-out infinite;
+}
+
+.eq i:nth-child(1) {
+  height: 5px;
+}
+
+.eq i:nth-child(2) {
+  height: 10px;
+  animation-delay: 0.18s;
+}
+
+.eq i:nth-child(3) {
+  height: 7px;
+  animation-delay: 0.34s;
+}
+
+@keyframes eq-bounce {
+  0%,
+  100% {
+    transform: scaleY(0.45);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.tp-chip {
+  flex: none;
+}
+
+.tp-count {
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+  flex: none;
+}
+
+.tp-switch {
+  flex: none;
+}
+
 /* ------------------------------------------------------------ export panel */
 
-.export-card {
+.export-grid {
+  align-items: stretch;
+}
+
+.export-card,
+.export-result-card {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  height: 100%;
 }
 
-.export-card .eyebrow {
+.export-card .eyebrow,
+.export-result-card .eyebrow {
   margin-bottom: -3px;
 }
 
@@ -1596,7 +1947,8 @@ onBeforeUnmount(() => {
   font-weight: 500;
 }
 
-.export-note {
+.export-note,
+.export-tone-note {
   display: flex;
   align-items: flex-start;
   gap: 5px;
@@ -1605,7 +1957,8 @@ onBeforeUnmount(() => {
   line-height: 1.5;
 }
 
-.export-note svg {
+.export-note svg,
+.export-tone-note svg {
   flex: none;
   margin-top: 2px;
 }
@@ -1614,11 +1967,11 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: flex-start;
   gap: 5px;
-  justify-content: center;
-  font-size: 11px;
+  font-size: 11.5px;
   color: #ffc94d;
   line-height: 1.5;
-  text-align: center;
+  margin-top: auto;
+  padding-top: 4px;
 }
 
 .export-block-hint.ok {
@@ -1626,7 +1979,7 @@ onBeforeUnmount(() => {
 }
 
 .export-result {
-  padding: 9px 10px;
+  padding: 10px;
   border-radius: 8px;
   border: 1px solid rgba(76, 217, 100, 0.4);
   background: #23282a;
@@ -1688,15 +2041,35 @@ onBeforeUnmount(() => {
   margin-top: 1px;
 }
 
-.tips-card {
+.export-empty {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  text-align: center;
+  gap: 7px;
+  padding: 20px 14px;
+  border-radius: 8px;
+  border: 1px dashed var(--border);
+  background: #1f1f21;
+  flex: 1;
+  justify-content: center;
+}
+
+.export-empty-icon {
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  margin-bottom: 2px;
 }
 
 .tips-list {
   list-style: none;
-  margin: 0;
+  margin: 4px 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
@@ -1727,28 +2100,46 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 
+/* ------------------------------------------------------------ responsive */
+
 @media (max-width: 1120px) {
-  .mixer-grid {
+  .export-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .mixer-side {
-    position: static;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
+  .tp-count {
+    display: none;
+  }
+}
+
+@media (max-width: 980px) {
+  .tp-switch {
+    display: none;
   }
 }
 
 @media (max-width: 860px) {
-  .mixer-side {
-    grid-template-columns: minmax(0, 1fr);
+  .channel {
+    flex-basis: 140px;
+    min-width: 140px;
+  }
+  .tp-time .tp-total {
+    display: none;
+  }
+  .tp-sep {
+    display: none;
+  }
+  .tp-chip {
+    display: none;
   }
 }
 
 @media (max-width: 640px) {
-  .channel {
-    flex-basis: 138px;
-    min-width: 138px;
+  .tp-seek {
+    min-width: 70px;
+  }
+  .export-card,
+  .export-result-card {
+    padding: 11px;
   }
 }
 </style>

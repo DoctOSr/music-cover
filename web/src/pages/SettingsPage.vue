@@ -260,7 +260,7 @@ async function savePaths(reset = false): Promise<void> {
 
 /* ------------------------------------------------------------ about */
 
-const versionText = computed(() => state.value.version || '0.2.1')
+const versionText = computed(() => state.value.version || '0.2.2')
 const modeText = computed(() => (app.mock ? '浏览器 Mock 演示模式（非真实后端）' : 'Electron 桌面应用'))
 const platformText = computed(() => platformLabel(state.value.platform || app.platform))
 const versionsText = computed(() => {
@@ -327,8 +327,8 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <!-- engines -->
-    <section class="card card-pad">
+    <!-- engines (full-width group, 2x2 equal-height cards) -->
+    <section class="card card-pad" data-testid="settings-engines">
       <div class="page-section-head">
         <div>
           <div class="eyebrow">ENGINES · 引擎状态</div>
@@ -337,7 +337,7 @@ onBeforeUnmount(() => {
         <span class="page-section-sub">检测结果来自本地后端；缺失项可在下方「缺失依赖」一键下载</span>
       </div>
       <div class="engine-grid">
-        <div v-for="e in engineCards" :key="e.key" class="engine-card" :class="{ ok: e.ok, optional: e.optional }">
+        <div v-for="e in engineCards" :key="e.key" class="engine-card" :class="{ ok: e.ok, optional: e.optional }" :data-engine="e.key">
           <div class="ec-head">
             <span class="ec-icon" :class="{ ok: e.ok }"><AppIcon :name="e.icon" :size="18" /></span>
             <div class="ec-title-wrap">
@@ -365,8 +365,8 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <!-- missing deps -->
-    <section class="card card-pad">
+    <!-- missing deps (full-width group) -->
+    <section class="card card-pad" data-testid="settings-deps">
       <div class="page-section-head">
         <div>
           <div class="eyebrow">DEPENDENCIES · 模型资源</div>
@@ -409,9 +409,8 @@ onBeforeUnmount(() => {
       </div>
     </section>
 
-    <div class="settings-grid">
-      <!-- data & workspace -->
-      <section class="card card-pad">
+    <!-- data & workspace (full-width group) -->
+    <section class="card card-pad" data-testid="settings-data">
         <div class="page-section-head">
           <div>
             <div class="eyebrow">DATA · 数据与工作区</div>
@@ -460,10 +459,10 @@ onBeforeUnmount(() => {
         <div class="field-hint">
           说明：使用「选择文件」会先把文件复制到 <code class="inline-code">uploads/picked_*</code> 再交给后端；拖拽上传与模型导入也会复制到 <code class="inline-code">uploads/</code>。这些副本不会自动删除，可定期在设置中打开工作区手动清理。
         </div>
-      </section>
+    </section>
 
-      <!-- about -->
-      <section class="card card-pad">
+    <!-- about (full-width group) -->
+    <section class="card card-pad" data-testid="settings-about">
         <div class="page-section-head">
           <div>
             <div class="eyebrow">ABOUT · 关于</div>
@@ -511,11 +510,10 @@ onBeforeUnmount(() => {
           <span>音乐翻唱本地工作台 · 全部处理在本机完成</span>
           <span class="faint">文档：docs/INSTALL.md · docs/ELECTRON.md · docs/CONTRACT_V2.md</span>
         </div>
-      </section>
-    </div>
+    </section>
 
-    <!-- advanced paths -->
-    <section class="card card-pad">
+    <!-- advanced paths (full-width group) -->
+    <section class="card card-pad" data-testid="settings-advanced">
       <button type="button" class="adv-head" :aria-expanded="advOpen" @click="advOpen = !advOpen">
         <div class="adv-head-main">
           <div class="eyebrow">ADVANCED · 高级</div>
@@ -579,9 +577,12 @@ onBeforeUnmount(() => {
   word-break: break-word;
 }
 
+/* 2x2 equal-height engine cards: equal tracks so all four cards stay aligned */
 .engine-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  align-items: stretch;
   gap: 9px;
 }
 
@@ -593,6 +594,9 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  height: 100%;
+  min-height: 92px;
+  min-width: 0;
 }
 
 .engine-card.ok {
@@ -750,13 +754,6 @@ onBeforeUnmount(() => {
   background: rgba(76, 217, 100, 0.06);
   font-size: 12px;
   color: #8bea95;
-}
-
-.settings-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  align-items: start;
 }
 
 .data-block {
@@ -1010,12 +1007,6 @@ onBeforeUnmount(() => {
   font-size: 11px;
   color: #ffd166;
   margin-left: auto;
-}
-
-@media (max-width: 1024px) {
-  .settings-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 @media (max-width: 720px) {

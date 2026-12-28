@@ -1,16 +1,20 @@
 <script setup lang="ts">
-/** Project detail "分离" stage: options + (re)separate + job progress/log + stem cards. */
+/** Project detail "分离" stage: sub-tabs (分离设置 | 分离结果(N)) + options + (re)separate + job progress/log + stem cards.
+ *  v0.2.2 layout: progress pinned on top, one tab visible at a time (no side-by-side unequal columns),
+ *  fixed bottom action bar with summary + primary action. */
 import { computed, onMounted, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
+import BottomActionBar from './BottomActionBar.vue'
+import EmptyState from './EmptyState.vue'
 import JobProgress from './JobProgress.vue'
 import SeparateOptions from './SeparateOptions.vue'
 import StemCard from './StemCard.vue'
+import SubTabs from './SubTabs.vue'
 import { call } from '@/lib/bridge'
 import { confirmDialog } from '@/lib/confirm'
 import {
   convertedCheckpointName,
   convertedChildrenOf,
-  convertedSourceIds,
   convertedToneName,
   diarizationStatus,
   findStem,
@@ -47,6 +51,37 @@ const convertedCount = computed(() => stems.value.filter((s) => s.kind === 'conv
 const vocalCount = computed(() => stems.value.filter((s) => ['vocals', 'speaker', 'chorus'].includes(s.kind)).length)
 const otherJobs = computed(() => runningJobCount())
 
+/* ------------------------------------------------------------ sub-tabs */
+
+type TabKey = 'settings' | 'results'
+const tab = ref<TabKey>(stems.value.length ? 'results' : 'settings')
+const tabs = computed(() => [
+  { key: 'settings', label: '分离设置', icon: 'sliders' },
+  { key: 'results', label: '分离结果', icon: 'waveform', count: stems.value.length },
+])
+
+function scrollMainTop(): void {
+  const el = document.getElementById('app-main')
+  if (el) el.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+}
+
+function setTab(key: string): void {
+  const k = key === 'results' ? 'results' : 'settings'
+  if (tab.value === k) return
+  tab.value = k
+  // Tab switch must not drift: bring the scroll container back to the top of the stage.
+  scrollMainTop()
+}
+
+const optionsSummary = computed(() => {
+  const modelLabel = options.value.vocal_model === 'kim' ? 'Kim' : options.value.vocal_model === 'karaoke' ? 'Karaoke' : 'HQ3'
+  const parts = [modelLabel]
+  if (options.value.dereverb) parts.push('去混响')
+  if (options.value.denoise) parts.push('降噪')
+  parts.push(options.value.multi_singer && diarReady.value ? '多人声分轨' : '单人声')
+  return parts.join(' · ')
+})
+
 function loadOptions(): void {
   const o = props.project.options || {}
   const model = o.vocal_model
@@ -60,12 +95,21 @@ function loadOptions(): void {
 
 watch(
   () => props.project.id,
-  () => loadOptions(),
+  () => {
+    loadOptions()
+    tab.value = stems.value.length ? 'results' : 'settings'
+  },
   { immediate: true },
 )
 
 watch(diarReady, (ready) => {
   if (!ready && options.value.multi_singer) options.value = { ...options.value, multi_singer: false }
+})
+
+// Stems arriving from a background / auto separate job (e.g. mounted mid-job, or resumed via state refresh)
+// should reveal the 分离结果 tab; the settings tab remains one click away and the bottom bar stays put.
+watch(hasStems, (now, prev) => {
+  if (now && !prev) setTab('results')
 })
 
 const runner = useTaskRunner({
@@ -74,6 +118,7 @@ const runner = useTaskRunner({
     const res = (job.result || {}) as { stem_ids?: string[] }
     const n = Array.isArray(res.stem_ids) ? res.stem_ids.length : stems.value.length
     toast.success(`分离完成，已生成 ${n} 个音频片段`, '中间文件已自动清理，只保留最终结果')
+    setTab('results')
   },
 })
 
@@ -172,11 +217,22 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="sep-stage">
+  <div class="sep-stage" data-testid="project-separate-stage">
+    <!-- task progress pinned on top (always visible while a separate job exists) -->
     <JobProgress v-if="job" :job="job" title="分离任务" />
 
-    <div class="ss-grid">
-      <section class="card card-pad options">
+    <SubTabs :tabs="tabs" :model-value="tab" testid-prefix="separate" aria-label="分离阶段子页签" @update:model-value="setTab" />
+
+    <!-- ============================ tab: 分离设置 ============================ -->
+    <section
+      v-if="tab === 'settings'"
+      id="subtab-panel-settings"
+      class="subtab-panel"
+      role="tabpanel"
+      aria-labelledby="subtab-settings"
+      data-testid="subtab-panel-settings"
+    >
+      <section class="card card-pad options" data-testid="separate-options">
         <div class="page-section-head">
           <div>
             <div class="eyebrow">SEPARATE · 分离选项</div>
@@ -187,31 +243,14 @@ onMounted(() => {
 
         <SeparateOptions v-model="options" :disabled="busy" :show-blockers="true" />
 
-        <div class="start-area">
-          <button type="button" class="btn btn-primary btn-lg btn-block" :disabled="!canStart" :title="startBlockReason || '开始分离'" @click="onStart">
-            <span v-if="busy" class="spinner" />
-            <AppIcon v-else :name="hasStems ? 'refresh' : 'separate'" :size="17" />
-            {{ startLabel }}
-          </button>
-          <div class="start-hint">
-            <template v-if="busy">
-              <span class="spinner" style="width: 11px; height: 11px" /> 正在分离，可切换页面，任务会在后台继续
-            </template>
-            <template v-else-if="startBlockReason">
-              <AppIcon name="alert" :size="12" /> {{ startBlockReason }}
-            </template>
-            <template v-else-if="hasStems">
-              <AppIcon name="alert" :size="12" /> 重新分离会清空当前 {{ stems.length }} 个片段（含转换版本），操作前会再次确认
-            </template>
-            <template v-else>
-              <AppIcon name="info" :size="12" /> 一键完成 UVR 分离 → 去混响 → 降噪 → 多人声分轨 → 清理中间文件
-            </template>
-          </div>
+        <div class="start-note">
+          <AppIcon name="info" :size="12" /> 一键完成 UVR 分离 → 去混响 → 降噪 → 多人声分轨 → 清理中间文件；分离期间可切换页面，任务会在后台继续。
         </div>
       </section>
 
-      <div class="ss-side">
-        <div v-if="hasStems && !busy" class="callout ok">
+      <div class="equal-grid cols-2 ss-info-grid">
+        <!-- left: next-step / guidance -->
+        <div v-if="hasStems && !busy" class="callout ok ss-next">
           <AppIcon name="check" :size="16" class="callout-icon" />
           <div class="callout-body">
             <div class="callout-title">分离完成，中间文件已自动清理</div>
@@ -227,7 +266,12 @@ onMounted(() => {
           </div>
         </div>
 
-        <div v-else-if="!hasStems && !job" class="card card-pad guidance">
+        <div v-else-if="!hasStems && job && job.status === 'done'" class="callout info ss-next">
+          <AppIcon name="info" :size="16" class="callout-icon" />
+          <div class="callout-body">任务已完成，正在等待结果刷新；若列表未更新，可点击右上角刷新按钮。</div>
+        </div>
+
+        <div v-else class="card card-pad guidance">
           <div class="guidance-art" aria-hidden="true">
             <div class="ga-bar" v-for="i in 20" :key="i" :style="{ height: `${10 + Math.abs(Math.sin(i * 0.7)) * 40}px` }" />
           </div>
@@ -242,11 +286,7 @@ onMounted(() => {
           <div class="guidance-note">所有中间文件（原始人声、去混响/降噪中间产物）都会自动清理，只保留最终结果。分离完成后可直接在本页继续转换音色与混音。</div>
         </div>
 
-        <div v-if="!hasStems && job && job.status === 'done'" class="callout info">
-          <AppIcon name="info" :size="16" class="callout-icon" />
-          <div class="callout-body">任务已完成，正在等待结果刷新；若列表未更新，可点击右上角刷新按钮。</div>
-        </div>
-
+        <!-- right: environment + project facts -->
         <div class="card card-pad env-card">
           <div class="page-section-head" style="margin-bottom: 0">
             <div class="page-section-title" style="font-size: 13px"><AppIcon name="cpu" :size="15" /> 当前引擎与项目</div>
@@ -270,43 +310,94 @@ onMounted(() => {
           </div>
         </div>
       </div>
-    </div>
+    </section>
 
-    <section v-if="hasStems" class="stems-section">
-      <div class="page-section-head">
-        <div class="page-section-title">
-          <AppIcon name="waveform" :size="17" /> 分轨结果
-          <span class="badge badge-neutral">{{ stems.length }} 条</span>
+    <!-- ============================ tab: 分离结果 ============================ -->
+    <section
+      v-else
+      id="subtab-panel-results"
+      class="subtab-panel"
+      role="tabpanel"
+      aria-labelledby="subtab-results"
+      data-testid="subtab-panel-results"
+    >
+      <section v-if="hasStems" class="card card-pad stems-card" data-testid="separate-results">
+        <div class="page-section-head">
+          <div>
+            <div class="eyebrow">RESULT · 结果分轨</div>
+            <div class="page-section-title">
+              <AppIcon name="waveform" :size="16" /> 分轨结果
+              <span class="badge badge-neutral">{{ stems.length }} 条</span>
+            </div>
+          </div>
+          <div class="row-wrap">
+            <button type="button" class="btn btn-sm btn-ghost" @click="goVoice()">
+              <AppIcon name="wand" :size="13" /> 去转换音色
+            </button>
+            <button type="button" class="btn btn-sm btn-primary" @click="goMixer">
+              <AppIcon name="mixer" :size="13" /> 去混音台
+            </button>
+          </div>
         </div>
-        <div class="row-wrap">
-          <span class="page-section-sub"><AppIcon name="info" :size="12" /> 仅保留最终片段，中间文件已清理</span>
-          <button type="button" class="btn btn-sm btn-ghost" @click="goVoice()">
-            <AppIcon name="wand" :size="13" /> 去转换音色
-          </button>
-          <button type="button" class="btn btn-sm btn-primary" @click="goMixer">
-            <AppIcon name="mixer" :size="13" /> 去混音台
-          </button>
+        <div class="result-hint">
+          <AppIcon name="check" :size="13" /> 仅保留最终片段，中间文件已清理；每轨可试听、拖动波形定位、在 Finder 显示或删除。
         </div>
-      </div>
-      <div class="stem-grid">
-        <StemCard
-          v-for="s in stems"
-          :key="s.id"
-          :stem="s"
-          :project-id="project.id"
-          :entry="entries[s.id]"
-          :busy="actionsLocked"
-          :source-label="sourceLabelOf(s)"
-          :model-label="modelLabelOf(s)"
-          :converted-children="childrenOf(s)"
-          revealable
-          @delete="onDeleteStem"
-          @retry="retry"
-          @go-voice="goVoice"
-          @reveal="onReveal"
-        />
+        <div class="stem-grid">
+          <StemCard
+            v-for="s in stems"
+            :key="s.id"
+            :stem="s"
+            :project-id="project.id"
+            :entry="entries[s.id]"
+            :busy="actionsLocked"
+            :source-label="sourceLabelOf(s)"
+            :model-label="modelLabelOf(s)"
+            :converted-children="childrenOf(s)"
+            revealable
+            @delete="onDeleteStem"
+            @retry="retry"
+            @go-voice="goVoice"
+            @reveal="onReveal"
+          />
+        </div>
+      </section>
+
+      <div v-else class="card empty-result">
+        <EmptyState
+          icon="waveform"
+          title="还没有分离结果"
+          desc="先在「分离设置」选择分离方式并点击底部「开始分离」，完成后这里会列出伴奏、人声（或多人声分轨）卡片，可逐个试听、查看波形、在 Finder 显示与删除。"
+        >
+          <button type="button" class="btn btn-primary" @click="setTab('settings')">
+            <AppIcon name="sliders" :size="14" /> 前往分离设置
+          </button>
+          <button v-if="job" type="button" class="btn" @click="scrollMainTop">
+            <AppIcon name="refresh" :size="13" /> 查看任务进度
+          </button>
+        </EmptyState>
       </div>
     </section>
+
+    <!-- fixed bottom action bar: summary + primary "开始/重新分离" -->
+    <BottomActionBar
+      :primary-label="startLabel"
+      :primary-icon="hasStems ? 'refresh' : 'separate'"
+      :primary-loading="busy"
+      :primary-loading-label="startLabel"
+      :primary-disabled="!canStart"
+      :primary-title="startBlockReason || startLabel"
+      aria-label="分离操作栏"
+      @primary="onStart"
+    >
+      <template #summary>
+        <span class="ab-chip" :class="hasStems ? 'ok' : 'off'"><AppIcon name="waveform" :size="12" /> <b>分离结果</b> {{ hasStems ? `${stems.length} 条` : '尚未分离' }}</span>
+        <span class="ab-sep" />
+        <span class="ab-chip"><AppIcon name="sliders" :size="12" /> <b>选项</b> {{ optionsSummary }}</span>
+        <span v-if="startBlockReason" class="ab-chip warn"><AppIcon name="alert" :size="12" /> <b>{{ startBlockReason }}</b></span>
+        <span v-else-if="hasStems" class="ab-chip warn"><AppIcon name="alert" :size="12" /> <b>重新分离会清空当前 {{ stems.length }} 个片段{{ convertedCount ? `（含 ${convertedCount} 个转换版本）` : '' }}，操作前会再次确认</b></span>
+        <span v-else class="ab-chip"><AppIcon name="info" :size="12" /> <b>默认参数即可开始</b></span>
+      </template>
+    </BottomActionBar>
   </div>
 </template>
 
@@ -314,20 +405,15 @@ onMounted(() => {
 .sep-stage {
   display: flex;
   flex-direction: column;
-  gap: 13px;
-}
-
-.ss-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
-  gap: 14px;
-  align-items: start;
+  gap: 12px;
+  min-width: 0;
 }
 
 .options {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
 }
 
 .options .page-section-head {
@@ -338,11 +424,31 @@ onMounted(() => {
   margin-bottom: 3px;
 }
 
-.ss-side {
+.start-note {
   display: flex;
-  flex-direction: column;
-  gap: 11px;
+  align-items: flex-start;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--faint);
+  line-height: 1.55;
+}
+
+.start-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.ss-info-grid {
+  align-items: stretch;
+}
+
+.ss-info-grid > * {
   min-width: 0;
+  height: 100%;
+}
+
+.ss-next {
+  align-items: flex-start;
 }
 
 .next-actions {
@@ -464,19 +570,61 @@ onMounted(() => {
   flex-wrap: wrap;
 }
 
-.stems-section .page-section-head {
-  margin-bottom: 9px;
+.stems-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
 }
 
+.stems-card .page-section-head {
+  margin-bottom: 0;
+}
+
+.stems-card .eyebrow {
+  margin-bottom: 3px;
+}
+
+.result-hint {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: #8bea95;
+  line-height: 1.5;
+}
+
+/* full-width equal-height results grid */
 .stem-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-auto-rows: 1fr;
+  align-items: stretch;
   gap: 11px;
 }
 
+.stem-grid > * {
+  min-width: 0;
+  height: 100%;
+}
+
+.empty-result {
+  min-height: 300px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.empty-result > .empty {
+  width: 100%;
+}
+
 @media (max-width: 1024px) {
-  .ss-grid {
+  .ss-info-grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .stem-grid {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   }
 }
 

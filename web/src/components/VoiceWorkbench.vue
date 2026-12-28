@@ -5,11 +5,13 @@
  * - Standalone 音色转换 tool (`mode="file"`): uploaded vocal file → `convert_file` task
  * Both get the full model library with checkpoint audition / generate preview / set active / import.
  */
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import DropZone from './DropZone.vue'
+import BottomActionBar from './BottomActionBar.vue'
 import JobProgress from './JobProgress.vue'
 import ModelLibrary, { type ModelSelection } from './ModelLibrary.vue'
+import SubTabs from './SubTabs.vue'
 import Waveform from './Waveform.vue'
 import {
   auditionProgress,
@@ -17,6 +19,8 @@ import {
   isAuditionLoading,
   isAuditionPaused,
   isAuditionPlaying,
+  pauseAudition,
+  playStemFrom,
   stemAuditionKey,
   stopAudition,
   toggleFileAudition,
@@ -44,6 +48,7 @@ import {
   clamp,
   fileNameOf,
   formatDuration,
+  formatTime,
   formatTimeAgo,
   kindMeta,
   sortStems,
@@ -54,6 +59,7 @@ import {
   markExported,
   navigateTo,
   refreshState,
+  scrollMainToTop,
   state,
 } from '@/lib/store'
 import { toast } from '@/lib/toast'
@@ -86,6 +92,36 @@ const selectedCheckpoint = computed(() => findCheckpoint(selectedModel.value, se
 const hasUsableModels = computed(() => (state.value.models || []).some((m) => m.checkpoints.length > 0))
 const indexAvailable = computed(() => !!selectedModel.value?.index_rel)
 const preferredModelId = ref(typeof app.route.query.model === 'string' ? app.route.query.model : '')
+
+/* v0.2.2: the model library now lives in its own `模型库` tab (v-if), so auto-select a sensible
+   default (preferred model / first model → its active checkpoint) when models load or the current
+   selection becomes invalid. Keeps file mode / project mode one-click convert without opening the
+   library first. */
+function pickDefaultSelection(): ModelSelection | null {
+  const models = (state.value.models || []).filter((m) => (m.checkpoints || []).length > 0)
+  if (!models.length) return null
+  const pref = preferredModelId.value ? findModel(state.value, preferredModelId.value) : null
+  const m = pref && pref.checkpoints.length ? pref : models[0]
+  const cp = activeCheckpoint(m) || m.checkpoints[0]
+  return cp ? { modelId: m.id, checkpointId: cp.id } : null
+}
+watch(
+  () =>
+    [
+      (state.value.models || [])
+        .map((m) => `${m.id}:${m.active_checkpoint_id || ''}:${(m.checkpoints || []).map((c) => c.id).join(',')}`)
+        .join('|'),
+      pid.value || '',
+    ].join('#'),
+  () => {
+    const cur = selection.value
+    const stillValid = cur && (findModel(state.value, cur.modelId)?.checkpoints || []).some((c) => c.id === cur.checkpointId)
+    if (stillValid) return
+    const next = pickDefaultSelection()
+    if (next) selection.value = next
+  },
+  { immediate: true },
+)
 
 // Staying on this page while only `?model=` changes (e.g. "用它去转换" from another view): switch selection.
 watch(
@@ -224,7 +260,7 @@ watch(pid, (id, old) => {
     stopAudition()
     highlightIds.value = []
     deResult.value = null
-    selection.value = null
+    selection.value = pickDefaultSelection()
   }
 })
 
@@ -281,6 +317,73 @@ function stemKeyOf(stem: Stem): string {
   return sourceKey(stem)
 }
 
+/* v0.2.2 waveform scrubbing (source + converted cards): pause on press → pointer follows →
+   release plays from the drop position. Pending ratios keep the time/wave pointer at the drop
+   point until audition progress catches up. */
+const pendingRatios = reactive<Record<string, number>>({})
+const pendingTimers = new Map<string, number>()
+function setPendingRatio(id: string, r: number | null, holdMs = 1700): void {
+  const t = pendingTimers.get(id)
+  if (t) {
+    window.clearTimeout(t)
+    pendingTimers.delete(id)
+  }
+  if (r == null) {
+    delete pendingRatios[id]
+    return
+  }
+  pendingRatios[id] = r
+  pendingTimers.set(id, window.setTimeout(() => {
+    pendingTimers.delete(id)
+    delete pendingRatios[id]
+  }, holdMs))
+}
+function clearAllPending(): void {
+  for (const t of pendingTimers.values()) window.clearTimeout(t)
+  pendingTimers.clear()
+  for (const k of Object.keys(pendingRatios)) delete pendingRatios[k]
+}
+onBeforeUnmount(clearAllPending)
+
+function stemShownProgress(stem: Stem): number {
+  const p = pendingRatios[stem.id]
+  if (p == null) return stemProgress(stem)
+  if (stemPlaying(stem) && Math.abs(stemProgress(stem) - p) < 0.14) {
+    setPendingRatio(stem.id, null)
+    return stemProgress(stem)
+  }
+  return p
+}
+function stemDisplayNameFor(stem: Stem): string {
+  return stem.kind === 'converted' ? convertedToneName(stem) : stem.label
+}
+function onStemScrubStart(stem: Stem, r: number): void {
+  if (stemPlaying(stem) || isAuditionPlaying(fileSourceKey.value)) pauseAudition()
+  setPendingRatio(stem.id, r)
+}
+function onStemScrub(stem: Stem, r: number): void {
+  setPendingRatio(stem.id, r)
+}
+function onStemScrubEnd(stem: Stem, r: number): void {
+  setPendingRatio(stem.id, r, 1900)
+  if (!pid.value || entries[stem.id]?.status !== 'ok') return
+  void playStemFrom(pid.value, stem.id, r, stemDisplayNameFor(stem))
+}
+function onStemScrubCancel(stem: Stem): void {
+  setPendingRatio(stem.id, null)
+}
+function onStemSeek(stem: Stem, r: number): void {
+  // End (≈1.0): park the pointer at the end (no zero-length playback that would reset to 0).
+  if (r >= 0.995) {
+    if (stemPlaying(stem)) pauseAudition()
+    setPendingRatio(stem.id, r, 5000)
+    return
+  }
+  setPendingRatio(stem.id, r, 1900)
+  if (!pid.value || entries[stem.id]?.status !== 'ok') return
+  void playStemFrom(pid.value, stem.id, r, stemDisplayNameFor(stem))
+}
+
 /* ------------------------------------------------------------ file mode: upload */
 
 const intake = useFileIntake({ multiple: false })
@@ -317,6 +420,7 @@ async function onDropSource(files: File[]): Promise<void> {
 
 function clearSource(): void {
   if (busy.value) return
+  clearAllPending()
   stopAudition()
   sourcePath.value = ''
   sourceName.value = ''
@@ -333,6 +437,26 @@ const sourceFilePlaying = computed(() => isAuditionPlaying(fileSourceKey.value))
 const sourceFileLoading = computed(() => isAuditionLoading(fileSourceKey.value))
 const sourceFilePaused = computed(() => isAuditionPaused(fileSourceKey.value))
 
+/* ------------------------------------------------------------ v0.2.2 sub-tabs + bottom action bar */
+
+const activeTab = ref<'convert' | 'models' | 'results'>('convert')
+const resultsCount = computed(() => (isProject.value ? converted.value.length : results.value.length))
+const tabs = computed(() => [
+  { key: 'convert', label: '转换', icon: 'wand' },
+  { key: 'models', label: '模型库', count: state.value.models.length, icon: 'disc' },
+  { key: 'results', label: '转换结果', count: resultsCount.value, icon: 'waveform' },
+])
+const sourceSummary = computed(() => {
+  if (isProject.value) {
+    const names = selectedSources.value.map((s) => s.label)
+    return names.length ? names.join('、') : '未选择'
+  }
+  return sourceName.value || '未选择'
+})
+watch(activeTab, () => {
+  scrollMainToTop()
+})
+
 /* ------------------------------------------------------------ runners & submit */
 
 const convertRunner = useTaskRunner({
@@ -343,6 +467,7 @@ const convertRunner = useTaskRunner({
     const de = parseDeResult(res)
     highlightIds.value = ids
     deResult.value = { ...de, mode: 'project', modelName: selectedModel.value?.name || '' }
+    activeTab.value = 'results'
     const n = ids.length || selectedStems.value.length
     if (de.error) {
       toast.warning(`转换完成，已生成 ${n} 个转换版本，但去电音修复失败`, `已保留原始转换结果：${de.error}`)
@@ -385,6 +510,7 @@ const fileRunner = useTaskRunner({
     currentResult.value = item
     highlightFile.value = item.path
     deResult.value = { ...de, mode: 'file', modelName }
+    activeTab.value = 'results'
     // Move to front / dedupe by path.
     results.value = [item, ...results.value.filter((r) => r.path !== item.path)].slice(0, 10)
     saveVoiceResults(results.value)
@@ -603,9 +729,11 @@ onMounted(() => {
   <div class="voice-wb">
     <JobProgress v-if="job" :job="job" title="音色转换任务" />
 
-    <div class="voice-grid">
-      <!-- left: sources + params -->
-      <div class="voice-left">
+    <SubTabs v-model="activeTab" :tabs="tabs" testid-prefix="voice" aria-label="音色子页签" />
+
+    <!-- ============================== CONVERT PANEL ============================== -->
+    <section v-if="activeTab === 'convert'" id="subtab-panel-convert" class="subtab-panel" role="tabpanel" aria-labelledby="subtab-convert" data-testid="subtab-panel-convert">
+      <div class="voice-convert-col">
         <!-- project mode sources -->
         <section v-if="isProject" class="card card-pad">
           <div class="page-section-head">
@@ -637,6 +765,10 @@ onMounted(() => {
               :key="s.id"
               class="source-card"
               :class="{ selected: selectedSet.has(s.id), busy }"
+              :data-playing="stemPlaying(s) ? 'true' : 'false'"
+              :data-paused="stemPaused(s) ? 'true' : 'false'"
+              :data-stem-id="s.id"
+              :data-kind="s.kind"
               @click="toggleSource(s)"
             >
               <div class="src-head">
@@ -660,7 +792,7 @@ onMounted(() => {
                   <span class="kd-dot" />{{ kindMeta(s.kind).label }}
                 </span>
                 <span class="src-label" :title="s.label">{{ s.label }}</span>
-                <span class="src-dur"><AppIcon name="clock" :size="11" /> {{ formatDuration(s.duration) }}</span>
+                <span class="src-dur num" data-testid="audition-time" :title="`当前播放位置 / 总时长（可拖动波形定位）`"><AppIcon name="clock" :size="11" /> {{ formatTime(stemShownProgress(s) * (s.duration || 0)) }} / {{ formatDuration(s.duration) }}</span>
                 <button
                   type="button"
                   class="icon-btn btn-sm play-btn"
@@ -678,10 +810,21 @@ onMounted(() => {
                 <Waveform
                   v-if="entries[s.id]?.status === 'ok'"
                   :peaks="entries[s.id]?.peaks || []"
-                  :progress="stemProgress(s)"
+                  :progress="stemShownProgress(s)"
                   :height="34"
                   :accent="kindMeta(s.kind).color"
                   :accent2="kindMeta(s.kind).color2"
+                  :interactive="true"
+                  :playing="stemPlaying(s)"
+                  :duration="s.duration || 0"
+                  :stem-id="s.id"
+                  :kind="s.kind"
+                  :aria-label="`${s.label} 波形（可拖动定位）`"
+                  @scrub-start="(r: number) => onStemScrubStart(s, r)"
+                  @scrub="(r: number) => onStemScrub(s, r)"
+                  @scrub-end="(r: number) => onStemScrubEnd(s, r)"
+                  @scrub-cancel="onStemScrubCancel(s)"
+                  @seek="(r: number) => onStemSeek(s, r)"
                 />
                 <div v-else-if="entries[s.id]?.status === 'error'" class="src-wave-err">
                   <AppIcon name="alert" :size="13" /> 波形/试听加载失败
@@ -907,17 +1050,6 @@ onMounted(() => {
           </div>
 
           <div class="start-area">
-            <button
-              type="button"
-              class="btn btn-primary btn-lg btn-block"
-              :disabled="!canConvert"
-              :title="blockReason || '开始转换'"
-              @click="onSubmit"
-            >
-              <span v-if="busy" class="spinner" />
-              <AppIcon v-else name="wand" :size="17" />
-              {{ convertLabel }}
-            </button>
             <div class="start-hint">
               <template v-if="busy">
                 <span class="spinner" style="width: 11px; height: 11px" /> 正在转换，可切换页面，任务会在后台继续
@@ -932,10 +1064,11 @@ onMounted(() => {
           </div>
         </section>
       </div>
+    </section>
 
-      <!-- right: model library -->
-      <div class="voice-right">
-        <section class="card card-pad">
+      <!-- ============================== MODELS PANEL ============================== -->
+      <section v-else-if="activeTab === 'models'" id="subtab-panel-models" class="subtab-panel" role="tabpanel" aria-labelledby="subtab-models" data-testid="subtab-panel-models">
+        <section class="card card-pad voice-models-panel">
           <div class="page-section-head">
             <div>
               <div class="eyebrow">STEP 2 · 音色与保存点</div>
@@ -976,11 +1109,12 @@ onMounted(() => {
             </template>
           </ModelLibrary>
         </section>
-      </div>
-    </div>
+      </section>
 
-    <!-- results: project mode -->
-    <section v-if="isProject && converted.length" ref="resultsRef" class="results-section">
+      <!-- ============================== RESULTS PANEL ============================== -->
+      <section v-else id="subtab-panel-results" class="subtab-panel" role="tabpanel" aria-labelledby="subtab-results" data-testid="subtab-panel-results">
+        <!-- results: project mode -->
+        <section v-if="isProject && converted.length" ref="resultsRef" class="results-section results-block">
       <div class="page-section-head">
         <div class="page-section-title">
           <AppIcon name="wand" :size="17" /> 转换结果
@@ -1005,7 +1139,16 @@ onMounted(() => {
         </div>
       </div>
       <div class="conv-grid">
-        <article v-for="c in [...converted].reverse()" :key="c.id" class="conv-card card" :class="{ highlighted: highlightIds.includes(c.id) }">
+        <article
+          v-for="c in [...converted].reverse()"
+          :key="c.id"
+          class="conv-card card"
+          :class="{ highlighted: highlightIds.includes(c.id) }"
+          :data-playing="stemPlaying(c) ? 'true' : 'false'"
+          :data-paused="stemPaused(c) ? 'true' : 'false'"
+          :data-stem-id="c.id"
+          :data-kind="c.kind"
+        >
           <div class="conv-head">
             <div class="conv-title-wrap">
               <span
@@ -1036,23 +1179,45 @@ onMounted(() => {
           <div class="conv-label" :title="convertedToneName(c)">{{ convertedToneName(c) }}</div>
           <Waveform
             :peaks="entries[c.id]?.peaks || []"
-            :progress="stemProgress(c)"
+            :progress="stemShownProgress(c)"
             :height="40"
             :accent="kindMeta('converted').color"
             :accent2="kindMeta('converted').color2"
             :loading="!entries[c.id] || entries[c.id]?.status === 'loading'"
-            :aria-label="`${convertedToneName(c)} 波形`"
+            :interactive="entries[c.id]?.status === 'ok'"
+            :disabled="entries[c.id]?.status !== 'ok'"
+            :playing="stemPlaying(c)"
+            :duration="c.duration || 0"
+            :stem-id="c.id"
+            :kind="c.kind"
+            :aria-label="`${convertedToneName(c)} 波形（可拖动定位）`"
+            @scrub-start="(r: number) => onStemScrubStart(c, r)"
+            @scrub="(r: number) => onStemScrub(c, r)"
+            @scrub-end="(r: number) => onStemScrubEnd(c, r)"
+            @scrub-cancel="onStemScrubCancel(c)"
+            @seek="(r: number) => onStemSeek(c, r)"
           />
           <div class="conv-meta">
             <span class="conv-rel"><AppIcon name="link" :size="12" /> {{ relationOf(c) }}</span>
-            <span class="conv-dur"><AppIcon name="clock" :size="12" /> {{ formatDuration(c.duration) }}</span>
+            <span class="conv-dur num" data-testid="audition-time" :title="`当前播放位置 / 总时长（可拖动波形定位）`"><AppIcon name="clock" :size="12" /> {{ formatTime(stemShownProgress(c) * (c.duration || 0)) }} / {{ formatDuration(c.duration) }}</span>
           </div>
         </article>
       </div>
     </section>
 
-    <!-- results: file mode -->
-    <section v-if="!isProject" ref="resultsRef" class="results-section">
+        <div v-if="isProject && !converted.length" class="card results-empty">
+          <div class="empty">
+            <div class="empty-icon"><AppIcon name="wand" :size="24" /></div>
+            <div class="empty-title">还没有转换结果</div>
+            <div class="empty-desc">在「转换」页签选择源人声、模型与保存点，然后点击底部「转换为所选音色」；生成的结果会显示在这里，可试听、去混音或删除。</div>
+            <div class="empty-actions">
+              <button type="button" class="btn btn-primary" @click="activeTab = 'convert'"><AppIcon name="wand" :size="14" /> 去转换</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- results: file mode -->
+        <section v-if="!isProject" ref="resultsRef" class="results-section">
       <div class="page-section-head">
         <div class="page-section-title">
           <AppIcon name="wand" :size="17" /> 转换结果
@@ -1170,6 +1335,32 @@ onMounted(() => {
         <AppIcon name="info" :size="12" /> 结果文件位于工作区 <code class="inline-code">tools/convert/</code>；清理请到设置页打开工作区手动管理（不会自动删除）。
       </div>
     </section>
+      </section>
+
+      <BottomActionBar
+        :primary-label="convertLabel"
+        :primary-loading="busy"
+        primary-loading-label="正在转换…"
+        :primary-disabled="!canConvert"
+        :primary-title="blockReason || convertLabel"
+        primary-icon="wand"
+        @primary="onSubmit"
+      >
+        <template #summary>
+          <span class="ab-chip" title="当前源人声"><b>源</b> {{ sourceSummary }}</span>
+          <span class="ab-chip" title="目标音色"><b>音色</b> {{ selectedModel?.name || '未选择' }}</span>
+          <span class="ab-chip" title="保存点"><b>保存点</b> {{ selectedCheckpoint?.label || '—' }}</span>
+          <span class="ab-chip" :class="deElectric ? 'ok' : 'off'" title="去电音修复（S/SH 电音，实验性）"><b>去电音</b> {{ deElectric ? '开' : '关' }}</span>
+          <span v-if="presetActive" class="ab-chip"><b>预设</b> 自然（少电音）</span>
+          <span v-if="blockReason" class="ab-chip warn" :title="blockReason"><b>提示</b> {{ blockReason }}</span>
+        </template>
+        <template #actions>
+          <button type="button" class="btn btn-sm btn-ghost" title="查看转换结果" @click="activeTab = 'results'">
+            <AppIcon name="waveform" :size="13" /> 结果
+            <span v-if="resultsCount" class="badge badge-neutral" style="margin-left: 2px">{{ resultsCount }}</span>
+          </button>
+        </template>
+      </BottomActionBar>
   </div>
 </template>
 
@@ -2052,6 +2243,53 @@ onMounted(() => {
   -webkit-box-orient: vertical;
   overflow: hidden;
   line-height: 1.35;
+}
+
+
+
+/* ------------------------------------------------------------ v0.2.2 sub-tabs + action bar layout */
+
+.voice-convert-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--card-gap, 12px);
+  min-width: 0;
+}
+
+.voice-models-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.results-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.results-empty {
+  padding: 8px;
+}
+
+.voice-wb .subtab-panel .page-section-head {
+  margin-bottom: 0;
+}
+
+.voice-wb .subtab-panel .eyebrow {
+  margin-bottom: 3px;
+}
+
+.voice-wb .subtab-panel > .card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+@media (max-width: 720px) {
+  .voice-convert-col {
+    gap: 10px;
+  }
 }
 
 </style>

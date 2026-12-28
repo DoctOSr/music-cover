@@ -1006,6 +1006,162 @@ def mode_v021_flow() -> None:
         _check_shot_quality(n, (1440, 920), dpr=dpr)
 
 
+def _v022_retained_case(name: str) -> dict:
+    """Retained real project workspace produced by the v0.2.1 flow (kept in /tmp), reused read/write for v0.2.2:
+    real separated project + converted test01 + models (previews) + uploads + persisted tool session."""
+    flow = ROOT / "v022_flow"
+    if not (flow / "data" / "projects").is_dir():
+        flow = ROOT / "v021_flow"
+    if not (flow / "data" / "projects").is_dir():
+        raise RuntimeError(f"retained workspace missing: {flow / 'data'} (run v022_flow / v021_flow first)")
+    # own userdata copy (avoid single-instance/lock conflicts between v0.2.2 runs); the data workspace is shared
+    # read/write but v0.2.2 modes are run sequentially by QA.
+    ud = ROOT / name / "userdata"
+    if not ud.is_dir():
+        if (flow / "userdata").is_dir():
+            shutil.copytree(flow / "userdata", ud)
+        else:
+            ud.mkdir(parents=True, exist_ok=True)
+    case = {"data": flow / "data", "userdata": ud, "engines": flow / "engines",
+            "base": ROOT / name, "shots": ROOT / name / "shots"}
+    case["shots"].mkdir(parents=True, exist_ok=True)
+    return case
+
+
+def mode_v022_flow() -> None:
+    """v0.2.2 fresh real E2E flow (final dist, real UVR/RVC): new project -> auto separate -> voice (模型库 subtab,
+    preset + de_electric default on, actionbar primary, results subtab 音色名) -> mixer (tone sliders +6/50,
+    transport, 导出 subtab export payload/log) -> tool voice convert_file -> results subtab. Fresh workspace
+    (/tmp/music-cover-qa/ui_electron/v022_flow) is then reused by layout/interact/desktop modes."""
+    case = _case_dirs("v022_flow")
+    data = case["data"]
+    _seed_models(data, clones=("test01",))
+    song = _media("v02_short_15.mp3")
+    ref = _media("v02_ref_12.wav")
+    subs = {
+        "__SONG_NAME__": json.dumps("v02_short_15.mp3"),
+        "__SONG_B64__": json.dumps(base64.b64encode(song.read_bytes()).decode("ascii")),
+        "__REF_NAME__": json.dumps("v02_ref_12.wav"),
+        "__REF_B64__": json.dumps(base64.b64encode(ref.read_bytes()).decode("ascii")),
+    }
+    js = _js("electron_v022_flow.js", subs, case["base"])
+    r = run_electron(js, flags=_base_flags(case, headless=False, extra=["--test-wait", "3", "--test-timeout", "420"]), timeout=520, label="v022_flow")
+    res = r.get("result") if isinstance(r.get("result"), dict) else None
+    if not isinstance(res, dict):
+        print(f"[ui] v022_flow debug: stdout={str(r.get('stdout_tail'))[-800:]!r}", flush=True)
+    check("v0.2.2 flow ran (rc=0, JS result)", r["rc"] == 0 and r["js_error"] is None and isinstance(res, dict), r["js_error"] or r["stdout_tail"][-500:])
+    if not isinstance(res, dict):
+        return
+    REPORT["modes"]["v022_flow"] = res.get("artifacts", {})
+    for cname, okv, detail in res.get("checks", []):
+        check(f"v0.2.2-flow: {cname}", okv, detail)
+    errs = res.get("errors", [])
+    REPORT["errors"] += [str(e) for e in errs]
+    check("v0.2.2-flow: no renderer JS errors", not errs, json.dumps(errs[:8], ensure_ascii=False))
+    produced = r.get("shots", []) + list(res.get("shots", []))
+    _shot_ok(produced, res.get("shots_expected", []), case["shots"])
+    arts = res.get("artifacts") or {}
+    pid = arts.get("project_id")
+    pm = (arts.get("files") or {}).get("project_mix") or {}
+    if pid and pm.get("path"):
+        p = Path(pm["path"])
+        info = H.ffprobe(p) if H is not None else {}
+        check("v0.2.2-flow artifact: project export exists under project exports, 44.1k/2ch, ~15s",
+              p.is_file() and str(p.resolve()).startswith(str((data / "projects" / pid / "exports").resolve())) and info.get("sample_rate") == 44100 and info.get("channels") == 2 and abs((info.get("duration") or 0) - 15.0) < 0.6,
+              json.dumps({k: info.get(k) for k in ("codec_name", "sample_rate", "channels", "duration", "size")}))
+    tc = (arts.get("files") or {}).get("tool_convert") or {}
+    if tc.get("path"):
+        p = Path(tc["path"])
+        info = H.ffprobe(p) if H is not None else {}
+        check("v0.2.2-flow artifact: tool convert_file exists under tools/convert, 44.1k, ~12s",
+              p.is_file() and str(p.resolve()).startswith(str((data / "tools" / "convert").resolve())) and info.get("sample_rate") == 44100 and abs((info.get("duration") or 0) - 12.0) < 0.6,
+              json.dumps({k: info.get(k) for k in ("codec_name", "sample_rate", "channels", "duration", "size")}))
+    for n in ("05-project-voice.png", "06-project-mixer.png", "16-tool-voice-result.png"):
+        _check_shot_quality(n, (1440, 920), dpr=None)
+
+
+def mode_v022_layout() -> None:
+    """v0.2.2 layout acceptance on the retained real workspace (final dist): 1440x920 + 1280x800, card/subtab/
+    actionbar audits; re-shoots 01/02/03/04/05/06/07/08/09/11/14/17 + new 26 (1280 voice)."""
+    case = _v022_retained_case("v022_layout")
+    REPORT["modes"]["v022_layout_case"] = {"data": str(case["data"]), "userdata": str(case["userdata"])}
+    js = _js("electron_v022_layout.js", {}, case["base"])
+    r = run_electron(js, flags=_base_flags(case, headless=False, extra=["--test-wait", "3", "--test-timeout", "300"]), timeout=360, label="v022_layout")
+    res = r.get("result") if isinstance(r.get("result"), dict) else None
+    check("v0.2.2 layout run (rc=0, JS result)", r["rc"] == 0 and r["js_error"] is None and isinstance(res, dict), r["js_error"] or r["stdout_tail"][-500:])
+    if not isinstance(res, dict):
+        return
+    REPORT["modes"]["v022_layout"] = res.get("artifacts", {})
+    for cname, okv, detail in res.get("checks", []):
+        check(f"v0.2.2-layout: {cname}", okv, detail)
+    errs = res.get("errors", [])
+    REPORT["errors"] += [str(e) for e in errs]
+    check("v0.2.2-layout: no renderer JS errors", not errs, json.dumps(errs[:8], ensure_ascii=False))
+    produced = r.get("shots", []) + list(res.get("shots", []))
+    _shot_ok(produced, res.get("shots_expected", []), case["shots"])
+    for n in ("01-home.png", "02-projects.png", "03-new-project.png", "04-project-separate.png", "05-project-voice.png", "06-project-mixer.png", "07-tool-separate.png", "08-tool-voice.png", "09-tool-train.png", "11-settings.png"):
+        _check_shot_quality(n, (1440, 920), dpr=None)
+    _check_shot_quality("14-1280x800.png", (1280, 800), dpr=None)
+    _check_shot_quality("26-1280x800-voice.png", (1280, 800), dpr=None)
+
+
+def mode_v022_interact() -> None:
+    """v0.2.2 interaction acceptance (final dist, retained real project): waveform dragging on StemCard/Voice
+    source/converted/Mix channel/transport, mixer brightness/wet sliders (range/default/live/reset), export payload
+    + backend log + files-mode; re-shoots 22/23/24/25/06/10/16."""
+    case = _v022_retained_case("v022_interact")
+    ref = _media("v02_ref_12.wav")
+    song = _media("v02_short_15.mp3")
+    subs = {
+        "__REF_NAME__": json.dumps("v022_ref_12.wav"),
+        "__REF_B64__": json.dumps(base64.b64encode(ref.read_bytes()).decode("ascii")),
+        "__SONG_NAME__": json.dumps("v022_short_15.mp3"),
+        "__SONG_B64__": json.dumps(base64.b64encode(song.read_bytes()).decode("ascii")),
+    }
+    js = _js("electron_v022_interact.js", subs, case["base"])
+    r = run_electron(js, flags=_base_flags(case, headless=False, extra=["--test-wait", "3", "--test-timeout", "420"]), timeout=480, label="v022_interact")
+    res = r.get("result") if isinstance(r.get("result"), dict) else None
+    if not isinstance(res, dict):
+        print(f"[ui] v022_interact debug: stdout_tail={r.get('stdout_tail')!r}", flush=True)
+        print(f"[ui] v022_interact debug: stderr_tail={r.get('stderr_tail')!r}", flush=True)
+    check("v0.2.2 interaction run (rc=0, JS result)", r["rc"] == 0 and r["js_error"] is None and isinstance(res, dict), r["js_error"] or r["stdout_tail"][-500:])
+    if not isinstance(res, dict):
+        return
+    if res.get("fatal"):
+        print(f"[ui] v022_interact fatal: step={res.get('step')!r} fatal={str(res.get('fatal'))[:1200]}", flush=True)
+        check("v0.2.2-interact: no fatal JS exception", False, f"step={res.get('step')!r} :: {str(res.get('fatal'))[:500]}")
+    arts = res.get("artifacts") or {}
+    REPORT["modes"]["v022_interact"] = arts
+    for cname, okv, detail in res.get("checks", []):
+        check(f"v0.2.2-interact: {cname}", okv, detail)
+    errs = res.get("errors", [])
+    REPORT["errors"] += [str(e) for e in errs]
+    check("v0.2.2-interact: no renderer JS errors", not errs, json.dumps(errs[:8], ensure_ascii=False))
+    produced = r.get("shots", []) + list(res.get("shots", []))
+    _shot_ok(produced, res.get("shots_expected", []), case["shots"])
+    pm = (arts.get("files") or {}).get("project_mix") or {}
+    pid = arts.get("project_id")
+    if pid and pm.get("path"):
+        p = Path(pm["path"])
+        info = H.ffprobe(p) if H is not None else {}
+        check("v0.2.2-interact artifact: project mix export exists under project exports, 44.1k/2ch, ~15s",
+              p.is_file() and str(p.resolve()).startswith(str((case["data"] / "projects" / pid / "exports").resolve())) and info.get("sample_rate") == 44100 and info.get("channels") == 2 and abs((info.get("duration") or 0) - 15.0) < 0.6,
+              json.dumps({k: info.get(k) for k in ("codec_name", "sample_rate", "channels", "duration", "size")}))
+    else:
+        check("v0.2.2-interact artifact: project mix export returned", False, json.dumps(pm)[:200])
+    tm = (arts.get("files") or {}).get("tool_mix") or {}
+    if tm.get("path"):
+        p = Path(tm["path"])
+        info = H.ffprobe(p) if H is not None else {}
+        check("v0.2.2-interact artifact: tool files export exists under workspace/exports, 44.1k/2ch, ~15s",
+              p.is_file() and str(p.resolve()).startswith(str((case["data"] / "exports").resolve())) and info.get("sample_rate") == 44100 and info.get("channels") == 2 and abs((info.get("duration") or 0) - 15.0) < 0.7,
+              json.dumps({k: info.get(k) for k in ("codec_name", "sample_rate", "channels", "duration", "size")}))
+    else:
+        check("v0.2.2-interact artifact: tool files export returned", False, json.dumps(tm)[:200])
+    for n in ("22-mixer-tone-brightness-wet.png", "23-waveform-drag.png", "24-subtabs-actionbar.png", "25-voice-subtabs.png", "06-project-mixer.png", "10-tool-mixer.png", "16-tool-voice-result.png"):
+        _check_shot_quality(n, (1440, 920), dpr=None)
+
+
 def mode_desktop() -> None:
     """Visible Electron window + desktop screencapture; crops the capture to the Electron window.
 
@@ -1345,7 +1501,7 @@ def _packaged_paths() -> dict:
 # =========================================================================== main
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", default="all", choices=["discover", "static", "probe", "display", "flow", "v021_flow", "firstrun", "desktop", "lock", "packaged", "voice_verify", "flow_recheck", "shots_final", "mixer_shot", "all", "light"])
+    ap.add_argument("--mode", default="all", choices=["discover", "static", "probe", "display", "flow", "v021_flow", "firstrun", "desktop", "lock", "packaged", "voice_verify", "flow_recheck", "shots_final", "mixer_shot", "v022_flow", "v022_layout", "v022_interact", "all", "light"])
     ap.add_argument("--merge", action="store_true", help="merge into existing ui_electron_report.json instead of replacing it (use after --mode flow)")
     ap.add_argument("--app", default=None, help="path to packaged app binary (default: auto-discover)")
     args = ap.parse_args(argv)
@@ -1403,6 +1559,12 @@ def main(argv=None) -> int:
                 mode_v021_flow()
             elif m == "mixer_shot":
                 mode_mixer_shot()
+            elif m == "v022_flow":
+                mode_v022_flow()
+            elif m == "v022_layout":
+                mode_v022_layout()
+            elif m == "v022_interact":
+                mode_v022_interact()
         except Exception as exc:  # noqa: BLE001
             REPORT["errors"].append(f"{m}: {type(exc).__name__}: {exc}")
             print(f"[ui] mode {m} exception: {exc}\n{traceback.format_exc()[-1200:]}", flush=True)

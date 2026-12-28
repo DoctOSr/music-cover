@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Stem result card: waveform + audition + metadata + relation + delete/reveal/convert links. */
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import Waveform from './Waveform.vue'
 import {
@@ -8,11 +8,13 @@ import {
   isAuditionLoading,
   isAuditionPaused,
   isAuditionPlaying,
+  pauseAudition,
+  playStemFrom,
   stemAuditionKey,
   toggleStemAudition,
 } from '@/lib/audition'
 import { convertedToneName } from '@/lib/derived'
-import { formatDuration, kindMeta } from '@/lib/format'
+import { formatDuration, formatTime, kindMeta } from '@/lib/format'
 import type { Stem } from '@/lib/types'
 import type { StemPayloadEntry } from '@/lib/use-stem-payloads'
 
@@ -66,14 +68,82 @@ const sourceText = computed(() => props.sourceLabel || '源人声已删除')
 const displayName = computed(() => (props.stem.kind === 'converted' ? convertedToneName(props.stem) : props.stem.label))
 const childNames = computed(() => props.convertedChildren.map((c) => convertedToneName(c)).join('、'))
 
+/* v0.2.2 waveform scrubbing: pause on press → pointer follows → release plays from drop position. */
+const pendingRatio = ref<number | null>(null)
+let pendingTimer = 0
+function clearPendingTimer(): void {
+  if (pendingTimer) {
+    window.clearTimeout(pendingTimer)
+    pendingTimer = 0
+  }
+}
+function setPending(r: number | null, holdMs = 1600): void {
+  clearPendingTimer()
+  pendingRatio.value = r
+  if (r != null) {
+    pendingTimer = window.setTimeout(() => {
+      pendingTimer = 0
+      pendingRatio.value = null
+    }, holdMs)
+  }
+}
+function clearPending(): void {
+  clearPendingTimer()
+  pendingRatio.value = null
+}
+const shownProgress = computed(() => pendingRatio.value ?? progress.value)
+watch([progress, playing], ([pr, pl]) => {
+  if (pendingRatio.value == null) return
+  if (pl && Math.abs(pr - pendingRatio.value) < 0.12) clearPending()
+})
+watch(progress, (pr) => {
+  if (pendingRatio.value != null && Math.abs(pr - pendingRatio.value) < 0.06) clearPending()
+})
+onBeforeUnmount(clearPendingTimer)
+
+function onScrubStart(r: number): void {
+  if (playing.value) pauseAudition()
+  setPending(r)
+}
+function onScrub(r: number): void {
+  setPending(r)
+}
+function onScrubEnd(r: number): void {
+  setPending(r, 1800)
+  if (!props.projectId) return
+  void playStemFrom(props.projectId, props.stem.id, r, displayName.value)
+}
+function onScrubCancel(): void {
+  clearPending()
+}
+function onWaveSeek(r: number): void {
+  // End (≈1.0): park the pointer at the end instead of playing a zero-length tail (would reset to 0).
+  if (r >= 0.995) {
+    if (playing.value) pauseAudition()
+    setPending(r, 5000)
+    return
+  }
+  setPending(r, 1800)
+  if (!props.projectId) return
+  void playStemFrom(props.projectId, props.stem.id, r, displayName.value)
+}
+
 function onPlay(): void {
   if (!waveOk.value) return
+  clearPending()
   void toggleStemAudition(props.projectId, props.stem.id, displayName.value)
 }
 </script>
 
 <template>
-  <article class="stem-card card" :class="{ playing: playing || paused, 'is-error': waveErr }">
+  <article
+    class="stem-card card"
+    :class="{ playing: playing || paused, 'is-error': waveErr }"
+    :data-playing="playing ? 'true' : 'false'"
+    :data-paused="paused ? 'true' : 'false'"
+    :data-stem-id="stem.id"
+    :data-kind="stem.kind"
+  >
     <div class="sc-head">
       <div class="sc-title-wrap">
         <span class="kind-badge" :style="kindStyle"><span class="kd-dot" />{{ meta.label }}</span>
@@ -120,11 +190,21 @@ function onPlay(): void {
       <Waveform
         v-if="waveOk"
         :peaks="entry?.peaks || []"
-        :progress="progress"
+        :progress="shownProgress"
         :height="48"
         :accent="meta.color"
         :accent2="meta.color2"
-        :aria-label="`${displayName} 波形`"
+        :interactive="true"
+        :playing="playing"
+        :duration="duration || 0"
+        :stem-id="stem.id"
+        :kind="stem.kind"
+        :aria-label="`${displayName} 波形（可拖动定位）`"
+        @scrub-start="onScrubStart"
+        @scrub="onScrub"
+        @scrub-end="onScrubEnd"
+        @scrub-cancel="onScrubCancel"
+        @seek="onWaveSeek"
       />
       <div v-else-if="waveErr" class="sc-wave-err">
         <AppIcon name="alert" :size="14" />
@@ -137,7 +217,9 @@ function onPlay(): void {
     </div>
 
     <div class="sc-meta">
-      <span class="sc-meta-item"><AppIcon name="clock" :size="12" /> {{ formatDuration(duration) }}</span>
+      <span class="sc-meta-item sc-time num" data-testid="audition-time" :title="`当前播放位置 / 总时长（可拖动波形定位）`">
+        <AppIcon name="clock" :size="12" /> {{ formatTime(shownProgress * (duration || 0)) }} / {{ formatDuration(duration) }}
+      </span>
       <span v-if="stem.sample_rate" class="sc-meta-item">{{ (stem.sample_rate / 1000).toFixed(1) }} kHz</span>
       <span v-if="stem.channels" class="sc-meta-item">{{ stem.channels === 1 ? '单声道' : '立体声' }}</span>
       <span v-if="stem.kind === 'speaker'" class="sc-meta-item faint">非本人片段已静音，时间轴与原曲对齐</span>
@@ -258,6 +340,12 @@ function onPlay(): void {
   align-items: center;
   gap: 4px;
   font-variant-numeric: tabular-nums;
+}
+
+.sc-time {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  min-width: 92px;
 }
 
 .sc-rel {

@@ -149,7 +149,7 @@ void formatDuration
       </section>
 
       <!-- stats -->
-      <section class="stat-grid">
+      <section class="stat-grid" data-testid="home-stats">
         <button type="button" class="stat-card card card-hover" @click="navigateTo('projects')">
           <span class="stat-icon"><AppIcon name="projects" :size="18" /></span>
           <span class="stat-body">
@@ -185,7 +185,7 @@ void formatDuration
       </section>
 
       <!-- recent projects -->
-      <section>
+      <section class="home-section" data-testid="home-recent">
         <div class="page-section-head">
           <div class="page-section-title">
             <AppIcon name="projects" :size="17" /> 最近项目
@@ -215,36 +215,35 @@ void formatDuration
         </div>
       </section>
 
-      <!-- tools + tasks -->
-      <div class="home-grid">
-        <section>
-          <div class="page-section-head">
-            <div class="page-section-title"><AppIcon name="briefcase" :size="17" /> 独立工具</div>
-            <span class="page-section-sub">不依赖当前项目，随用随走</span>
-          </div>
-          <div class="tool-grid">
-            <button v-for="t in toolCards" :key="t.key" type="button" class="tool-card card card-hover" @click="navigateTo(t.route)">
-              <span class="tool-icon"><AppIcon :name="t.icon" :size="19" /></span>
-              <span class="tool-body">
-                <span class="tool-title">{{ t.label }} <AppIcon name="arrowRight" :size="12" class="tool-arrow" /></span>
-                <span class="tool-desc">{{ t.meta }}</span>
-              </span>
-            </button>
-          </div>
-        </section>
+      <!-- tools (full-width, 4 equal cards) -->
+      <section class="home-section" data-testid="home-tools">
+        <div class="page-section-head">
+          <div class="page-section-title"><AppIcon name="briefcase" :size="17" /> 独立工具</div>
+          <span class="page-section-sub">不依赖当前项目，随用随走</span>
+        </div>
+        <div class="tool-grid">
+          <button v-for="t in toolCards" :key="t.key" type="button" class="tool-card card card-hover" @click="navigateTo(t.route)">
+            <span class="tool-icon"><AppIcon :name="t.icon" :size="19" /></span>
+            <span class="tool-body">
+              <span class="tool-title">{{ t.label }} <AppIcon name="arrowRight" :size="12" class="tool-arrow" /></span>
+              <span class="tool-desc">{{ t.meta }}</span>
+            </span>
+          </button>
+        </div>
+      </section>
 
-        <section>
-          <div class="page-section-head">
-            <div class="page-section-title"><AppIcon name="history" :size="17" /> 最近任务</div>
-            <button type="button" class="link-text" @click="openPanel">
-              打开任务中心 <AppIcon name="arrowRight" :size="13" />
-            </button>
-          </div>
-          <div class="card card-pad tasks-card">
-            <TaskList :limit="5" />
-          </div>
-        </section>
-      </div>
+      <!-- recent tasks (full-width card, no side-by-side column) -->
+      <section class="home-section" data-testid="home-tasks">
+        <div class="page-section-head">
+          <div class="page-section-title"><AppIcon name="history" :size="17" /> 最近任务</div>
+          <button type="button" class="link-text" @click="openPanel">
+            打开任务中心 <AppIcon name="arrowRight" :size="13" />
+          </button>
+        </div>
+        <div class="card card-pad tasks-card">
+          <TaskList :limit="5" />
+        </div>
+      </section>
     </template>
   </div>
 </template>
@@ -305,9 +304,16 @@ void formatDuration
   margin-left: 4px;
 }
 
+.home-section {
+  min-width: 0;
+}
+
+/* 4 equal-width, equal-height stat cards (single row, stretch) */
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  align-items: stretch;
   gap: 10px;
 }
 
@@ -320,6 +326,8 @@ void formatDuration
   cursor: pointer;
   font-family: inherit;
   color: inherit;
+  height: 100%;
+  min-height: 72px;
 }
 
 .stat-card.warn {
@@ -383,38 +391,51 @@ void formatDuration
   white-space: nowrap;
 }
 
+/* full-width equal-height grid: every row shares the same track height */
 .project-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(272px, 1fr));
+  grid-auto-rows: 1fr;
+  align-items: stretch;
   gap: 10px;
+}
+
+.project-grid > * {
+  min-width: 0;
+}
+
+.project-grid :deep(.pcard) {
+  height: 100%;
 }
 
 .empty-card {
   padding: 8px;
 }
 
-.home-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-  gap: 14px;
-  align-items: start;
-}
-
+/* full-width 4 equal-width, equal-height tool cards */
 .tool-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.tool-grid > * {
+  min-width: 0;
 }
 
 .tool-card {
   display: flex;
   align-items: flex-start;
   gap: 9px;
-  padding: 10px 11px;
+  padding: 11px 12px;
   text-align: left;
   cursor: pointer;
   font-family: inherit;
   color: inherit;
+  height: 100%;
+  min-height: 62px;
 }
 
 .tool-icon {
@@ -522,14 +543,9 @@ void formatDuration
 }
 
 @media (max-width: 1120px) {
-  .stat-grid {
+  .stat-grid,
+  .tool-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 900px) {
-  .home-grid {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 

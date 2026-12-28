@@ -2,8 +2,18 @@
  * Multi-track Web Audio preview engine (track-source agnostic).
  *
  * Used by both the embedded project mixer (stems via `audio(pid, sid)`) and the standalone mixer
- * tool (workspace audio files via `audio_file(path)`). Each track:
- *   AudioBufferSourceNode → GainNode(dB) → StereoPannerNode(pan) → master GainNode → destination.
+ * tool (workspace audio files via `audio_file(path)`). Each track (v0.2.2, CONTRACT_V2 §8.2):
+ *   BufferSource → BiquadFilter(highshelf 3200 Hz, Q 0.7071, gain=brightness_db)
+ *     → GainNode(fader dB) → upmix GainNode (mono: ×0.7071, explicit 2ch speakers; stereo: ×1)
+ *     → ChannelSplitter(2) → GainL(gl) / GainR(gr) → ChannelMerger(2)
+ *     → split: dry Gain(1-wet) → master; wet → Convolver(deterministic IR, normalize=false) → wet Gain(wet) → master
+ *   master GainNode(master_gain_db) → destination.
+ * Pan follows the backend `_pan_gains` law exactly (equal-power, unity at centre, capped at 1):
+ *   gl = min(1, √2·cos((pan+1)·π/4)), gr = min(1, √2·sin((pan+1)·π/4))  → pan=0 → (1,1), pan=-1 → (1,0), pan=+1 → (0,1).
+ * This replaces StereoPannerNode (whose stereo centre is −3.01 dB and whose law differs) so the live
+ * preview matches the exported mix for mono/stereo tracks at any pan value.
+ * The reverb IR is generated deterministically (same recipe as backend/mixer.py) so preview and the
+ * exported mix agree. 0 dB / wet=0 is identity for the tone controls.
  *
  * - Sources are scheduled at the same AudioContext timestamp for sync playback.
  * - Gain / pan / mute / solo / master changes apply live via AudioParam.setTargetAtTime.
@@ -30,6 +40,9 @@ export interface MixerTrackInput {
   duration?: number
   defaultMuted?: boolean
   hasConverted?: boolean
+  /** v0.2.2 tone controls (default 0 = identity). */
+  brightnessDb?: number
+  wet?: number
   /** Fetch a compressed audio payload (workspace / bridge); engine decodes it. */
   load: () => Promise<AudioPayload>
   /** Called after successful decode so callers can release compressed payload caches. */
@@ -49,6 +62,10 @@ export interface MixerTrack {
   duration: number
   gainDb: number
   pan: number
+  /** v0.2.2 high-shelf gain in dB (-12..+12, default 0). */
+  brightnessDb: number
+  /** v0.2.2 reverb wet amount 0..1 (UI 0..100%, default 0). */
+  wet: number
   muted: boolean
   solo: boolean
   defaultMuted: boolean
@@ -60,12 +77,23 @@ export interface MixerExportTrack {
   gain_db: number
   pan: number
   muted: boolean
+  /** v0.2.2 tone controls (0 = identity; export payload fields match CONTRACT_V2 §8.2). */
+  brightness_db: number
+  wet: number
 }
 
 interface LiveNode {
   src: AudioBufferSourceNode
+  shelf: BiquadFilterNode
   gain: GainNode
-  pan: StereoPannerNode
+  upmix: GainNode
+  splitter: ChannelSplitterNode
+  gainL: GainNode
+  gainR: GainNode
+  merger: ChannelMergerNode
+  dry: GainNode
+  wetGain: GainNode
+  convolver: ConvolverNode
 }
 
 const SMOOTH = 0.012
@@ -73,6 +101,81 @@ const LOAD_CONCURRENCY = 3
 const SLOW_LOAD_MS = 7000
 const GAIN_MIN = -60
 const GAIN_MAX = 6
+/* v0.2.2 tone controls (CONTRACT_V2 §8.2) */
+const BRIGHTNESS_MIN = -12
+const BRIGHTNESS_MAX = 12
+const WET_MIN = 0
+const WET_MAX = 1
+const SHELF_FREQ = 3200
+const SHELF_Q = 0.7071
+const IR_SECONDS = 1.2
+const IR_PREDELAY_SECONDS = 0.02
+const IR_FADE_SECONDS = 0.005
+const IR_DECAY_NEPERS = 6.9078
+const IR_SEED_LEFT = 0x4d435631
+const IR_SEED_RIGHT = 0x4d435632
+/** Mono→stereo upmix gain (backend `_pan_gains` convention: mono tracks are ×0.7071 per channel). */
+const MONO_UPGAIN = Math.SQRT1_2
+
+/** Equal-power pan gains, identical to backend/mixer.py `_pan_gains`. */
+function panGains(pan: number): [number, number] {
+  const p = clamp(Number.isFinite(Number(pan)) ? Number(pan) : 0, -1, 1)
+  const theta = ((p + 1) * Math.PI) / 4
+  const gl = Math.min(1, Math.SQRT2 * Math.cos(theta))
+  const gr = Math.min(1, Math.SQRT2 * Math.sin(theta))
+  return [gl, gr]
+}
+
+/** xorshift32 (Marsaglia): x ^= x<<13; x ^= x>>17; x ^= x<<5 (mod 2^32) — mirrors backend/mixer.py. */
+function xorshift32(state: number): number {
+  let x = state >>> 0
+  x = (x ^ ((x << 13) >>> 0)) >>> 0
+  x = (x ^ (x >>> 17)) >>> 0
+  x = (x ^ ((x << 5) >>> 0)) >>> 0
+  return x >>> 0
+}
+
+let irCache: { ctx: AudioContext; buffer: AudioBuffer } | null = null
+
+/**
+ * Deterministic stereo reverb IR (CONTRACT_V2 §8.2, locked with backend/mixer.py):
+ * 1.2 s total incl. 20 ms pre-delay; xorshift32 seeds L=0x4D435631 / R=0x4D435632; uniform [-1,1);
+ * exp(-6.9078*k/n) envelope on the noise part (n = total - pre); 5 ms linear fade-in;
+ * one-pole low-pass y += 0.5*(x-y); per-channel unit energy (sum y^2 = 1).
+ */
+export function buildReverbIR(ctx: AudioContext): AudioBuffer {
+  if (irCache && irCache.ctx === ctx) return irCache.buffer
+  const sr = ctx.sampleRate
+  const total = Math.round(IR_SECONDS * sr)
+  const pre = Math.round(IR_PREDELAY_SECONDS * sr)
+  const n = Math.max(1, total - pre)
+  const fadeLen = IR_FADE_SECONDS * sr
+  const buffer = ctx.createBuffer(2, total, sr)
+  for (let ch = 0; ch < 2; ch++) {
+    let state = (ch === 0 ? IR_SEED_LEFT : IR_SEED_RIGHT) >>> 0
+    const x = new Float64Array(n)
+    for (let k = 0; k < n; k++) {
+      state = xorshift32(state)
+      const noise = state / 2147483648.0 - 1.0
+      const env = Math.exp((-IR_DECAY_NEPERS * k) / n)
+      const fade = Math.min(1, k / fadeLen)
+      x[k] = noise * env * fade
+    }
+    const y = new Float64Array(n)
+    let prev = 0
+    let energy = 0
+    for (let k = 0; k < n; k++) {
+      prev = prev + 0.5 * (x[k] - prev)
+      y[k] = prev
+      energy += prev * prev
+    }
+    const norm = energy > 0 ? Math.sqrt(energy) : 1
+    const data = buffer.getChannelData(ch)
+    for (let k = 0; k < n; k++) data[pre + k] = y[k] / norm
+  }
+  irCache = { ctx, buffer }
+  return buffer
+}
 
 export function useMixerEngine() {
   const tracks = ref<MixerTrack[]>([])
@@ -151,15 +254,12 @@ export function useMixerEngine() {
       } catch {
         /* ignore */
       }
-      try {
-        node.gain.disconnect()
-      } catch {
-        /* ignore */
-      }
-      try {
-        node.pan.disconnect()
-      } catch {
-        /* ignore */
+      for (const n of [node.shelf, node.gain, node.upmix, node.splitter, node.gainL, node.gainR, node.merger, node.dry, node.wetGain, node.convolver]) {
+        try {
+          n.disconnect()
+        } catch {
+          /* ignore */
+        }
       }
     }
     liveNodes.clear()
@@ -171,8 +271,13 @@ export function useMixerEngine() {
     for (const [id, node] of liveNodes) {
       const t = findTrack(id)
       if (!t) continue
+      node.shelf.gain.setTargetAtTime(clamp(t.brightnessDb, BRIGHTNESS_MIN, BRIGHTNESS_MAX), now, SMOOTH)
       node.gain.gain.setTargetAtTime(effectiveGain(t), now, SMOOTH)
-      node.pan.pan.setTargetAtTime(clamp(t.pan, -1, 1), now, SMOOTH)
+      const [gl, gr] = panGains(t.pan)
+      node.gainL.gain.setTargetAtTime(gl, now, SMOOTH)
+      node.gainR.gain.setTargetAtTime(gr, now, SMOOTH)
+      node.dry.gain.setTargetAtTime(1 - clamp(t.wet, WET_MIN, WET_MAX), now, SMOOTH)
+      node.wetGain.gain.setTargetAtTime(clamp(t.wet, WET_MIN, WET_MAX), now, SMOOTH)
     }
     masterNode.gain.setTargetAtTime(dbToGain(masterGainDb.value), now, SMOOTH)
   }
@@ -197,6 +302,7 @@ export function useMixerEngine() {
     }
     const c = await ensureAudioContextRunning()
     const { master } = ensureGraph()
+    const ir = buildReverbIR(c)
     stopNodes()
     const total = duration.value
     let offset = clamp(from, 0, Math.max(0, total - 0.02))
@@ -208,26 +314,59 @@ export function useMixerEngine() {
       if (offset >= t.buffer.duration - 0.02) continue
       const src = c.createBufferSource()
       src.buffer = t.buffer
+      // v0.2.2 tone chain: highshelf → fader → upmix → splitter → gainL/gainR → merger → (dry + convolver wet) → master
+      const shelf = c.createBiquadFilter()
+      shelf.type = 'highshelf'
+      shelf.frequency.value = SHELF_FREQ
+      shelf.Q.value = SHELF_Q
+      shelf.gain.value = clamp(t.brightnessDb, BRIGHTNESS_MIN, BRIGHTNESS_MAX)
       const gain = c.createGain()
       gain.gain.value = effectiveGain(t)
-      const pan = c.createStereoPanner()
-      pan.pan.value = clamp(t.pan, -1, 1)
-      src.connect(gain)
-      gain.connect(pan)
-      pan.connect(master)
+      // Backend parity: mono sources are up-mixed at ×0.7071 per channel; stereo passes through.
+      const upmix = c.createGain()
+      upmix.channelCount = 2
+      upmix.channelCountMode = 'explicit'
+      upmix.channelInterpretation = 'speakers'
+      upmix.gain.value = (t.buffer?.numberOfChannels || 1) === 1 ? MONO_UPGAIN : 1
+      const splitter = c.createChannelSplitter(2)
+      const [gl, gr] = panGains(t.pan)
+      const gainL = c.createGain()
+      gainL.gain.value = gl
+      const gainR = c.createGain()
+      gainR.gain.value = gr
+      const merger = c.createChannelMerger(2)
+      const wet = clamp(t.wet, WET_MIN, WET_MAX)
+      const dry = c.createGain()
+      dry.gain.value = 1 - wet
+      const convolver = c.createConvolver()
+      convolver.normalize = false
+      convolver.buffer = ir
+      const wetGain = c.createGain()
+      wetGain.gain.value = wet
+      src.connect(shelf)
+      shelf.connect(gain)
+      gain.connect(upmix)
+      upmix.connect(splitter)
+      splitter.connect(gainL, 0)
+      splitter.connect(gainR, 1)
+      gainL.connect(merger, 0, 0)
+      gainR.connect(merger, 0, 1)
+      merger.connect(dry)
+      dry.connect(master)
+      merger.connect(convolver)
+      convolver.connect(wetGain)
+      wetGain.connect(master)
       try {
         src.start(startTime, offset)
       } catch {
         try {
-          src.disconnect()
-          gain.disconnect()
-          pan.disconnect()
+          for (const n of [src, shelf, gain, upmix, splitter, gainL, gainR, merger, dry, convolver, wetGain]) n.disconnect()
         } catch {
           /* ignore */
         }
         continue
       }
-      liveNodes.set(t.id, { src, gain, pan })
+      liveNodes.set(t.id, { src, shelf, gain, upmix, splitter, gainL, gainR, merger, dry, wetGain, convolver })
       scheduled++
     }
     if (scheduled === 0) {
@@ -333,6 +472,8 @@ export function useMixerEngine() {
       duration: input.duration || 0,
       gainDb: 0,
       pan: 0,
+      brightnessDb: clamp(Number(input.brightnessDb) || 0, BRIGHTNESS_MIN, BRIGHTNESS_MAX),
+      wet: clamp(Number(input.wet) || 0, WET_MIN, WET_MAX),
       muted: !!input.defaultMuted,
       solo: false,
       defaultMuted: !!input.defaultMuted,
@@ -487,6 +628,22 @@ export function useMixerEngine() {
     t.pan = clamp(Number(pan) || 0, -1, 1)
   }
 
+  /** v0.2.2: 透亮度 (-12..+12 dB high-shelf @ 3200 Hz). */
+  function setBrightnessDb(id: string, db: number): void {
+    const t = findTrack(id)
+    if (!t) return
+    const n = Number(db)
+    t.brightnessDb = clamp(Number.isFinite(n) ? n : 0, BRIGHTNESS_MIN, BRIGHTNESS_MAX)
+  }
+
+  /** v0.2.2: 干湿度 (0..1 linear dry/wet with the deterministic reverb IR). */
+  function setWet(id: string, wet: number): void {
+    const t = findTrack(id)
+    if (!t) return
+    const n = Number(wet)
+    t.wet = clamp(Number.isFinite(n) ? n : 0, WET_MIN, WET_MAX)
+  }
+
   function toggleMute(id: string): void {
     const t = findTrack(id)
     if (!t) return
@@ -522,8 +679,11 @@ export function useMixerEngine() {
   function resetTrack(id: string): void {
     const t = findTrack(id)
     if (!t) return
+    // v0.2.2: reset volume / pan / brightness / wet together (0/0/0/0).
     t.gainDb = 0
     t.pan = 0
+    t.brightnessDb = 0
+    t.wet = 0
   }
 
   function setMasterGainDb(db: number): void {
@@ -537,6 +697,8 @@ export function useMixerEngine() {
       pan: Math.round(t.pan * 100) / 100,
       // Solo is honoured on export: non-solo tracks are exported muted (what you hear is what you get).
       muted: t.muted || (soloActive.value && !t.solo),
+      brightness_db: Math.round(clamp(t.brightnessDb, BRIGHTNESS_MIN, BRIGHTNESS_MAX) * 10) / 10,
+      wet: Math.round(clamp(t.wet, WET_MIN, WET_MAX) * 1000) / 1000,
     }))
   }
 
@@ -560,7 +722,7 @@ export function useMixerEngine() {
   /* ------------------------------------------------------------ watchers & lifecycle */
 
   watch(
-    () => tracks.value.map((t) => [t.id, t.gainDb, t.pan, t.muted, t.solo] as const),
+    () => tracks.value.map((t) => [t.id, t.gainDb, t.pan, t.brightnessDb, t.wet, t.muted, t.solo] as const),
     () => {
       if (playing.value) applyLive()
     },
@@ -613,6 +775,8 @@ export function useMixerEngine() {
     seekRatio,
     setGainDb,
     setPan,
+    setBrightnessDb,
+    setWet,
     toggleMute,
     toggleSolo,
     toggleTrackPlay,
@@ -624,5 +788,9 @@ export function useMixerEngine() {
     release,
     GAIN_MIN,
     GAIN_MAX,
+    BRIGHTNESS_MIN,
+    BRIGHTNESS_MAX,
+    WET_MIN,
+    WET_MAX,
   }
 }

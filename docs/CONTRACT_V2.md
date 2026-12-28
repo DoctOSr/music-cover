@@ -239,7 +239,8 @@ window.musicCover = {
   - **透亮度** `brightness_db`：范围 **-12 … +12 dB**（默认 0，步进 0.5 dB）；高架滤波（high-shelf），中心频率 **3200 Hz**，`Q=0.7071`（RBJ shelf S=1）；正值提亮/更透，负值更闷。
   - **干湿度** `wet`：范围 **0 … 1**（UI 0–100%，默认 0，步进 1%）；线性干湿比 `dry=(1-wet)`、`wet=wet`，混响为确定性立体声卷积混响（recipe 见下）。
   - 重置按钮同时还原音量/声像/透亮度/干湿度（0/0/0/0）。控制值与 `aria-label` 明确（如“透亮度（dB）”“干湿度（%）”），通道条显示当前数值。
-- **实时预览**：`mixer-engine` 每轨 Web Audio 链：`BufferSource → BiquadFilter(highshelf 3200Hz, gain=brightness_db) → GainNode(推子) → StereoPanner(pan) → 分支：dry Gain(1-wet) → master；wet → Convolver(IR, normalize=false) → wet Gain(wet) → master`。拖滑块用 `setTargetAtTime` 实时生效（不重启播放）；静音/独奏/推子/声像语义不变；导出仅统计发声轨。
+- **实时预览**：`mixer-engine` 每轨 Web Audio 链：`BufferSource → BiquadFilter(highshelf 3200Hz, gain=brightness_db) → GainNode(推子) → 声像/上混 → 分支：dry Gain(1-wet) → master；wet → Convolver(IR, normalize=false) → wet Gain(wet) → master`。拖滑块用 `setTargetAtTime` 实时生效（不重启播放）；静音/独奏/推子/声像语义不变；导出仅统计发声轨。
+- **声像/电平必须与后端同律（v0.2.2 修复 P1）**：不再用 `StereoPannerNode`。前端：单声道轨先等功率上混为立体声 `L=R=mono×0.70710678`（与后端 ffmpeg `-ac 2` 一致）；立体声轨保持；随后与后端相同的平衡声像 `θ=(pan+1)·π/4`、`gl=min(1,√2cosθ)`、`gr=min(1,√2sinθ)`（`pan=0 → 1,1` 即 0 dB；硬左/硬右只留一侧），用 `ChannelSplitter(2)→GainL/GainR→ChannelMerger(2)` 实现，实时更新两增益。目标：任一 mono/stereo 轨在任意 `gain_db/pan` 下，预览与导出电平/声像逐点一致（中心立体声 0 dB、单声道中心 −3.01 dB；硬左/右与中间声像与 `_pan_gains` 一致）。旧导出 `_pan_gains` 不变（保持旧输出逐位一致）。
 - **导出（后端 `export_mix`）**：`tracks[]` 与 `files[]` 每项新增可选字段 `brightness_db`（默认 0，clamp [-12,12]）、`wet`（默认 0，clamp [0,1]）；`master_gain_db` 不变。缺省/0 时必须与旧输出逐位一致（跳过处理，保证旧测试与行为不变）。非法数值给中文可读错误（沿用 `_num` 风格）。日志记录每条 `透亮度 ±x dB，干湿度 n%`。
 - **DSP recipe（前后端必须按同一配方实现）**：
   - 高架：Web Audio `highshelf` 3200 Hz / Q 0.7071 / gain dB；Python 用 RBJ 高架（S=1, fc=3200, A=10^(dB/40)），可经 FFT/OLA 施加；0 dB 时恒等。

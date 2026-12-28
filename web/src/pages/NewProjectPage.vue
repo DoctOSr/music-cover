@@ -7,6 +7,7 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import BottomActionBar from '@/components/BottomActionBar.vue'
 import DropZone from '@/components/DropZone.vue'
 import JobProgress from '@/components/JobProgress.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -164,6 +165,12 @@ const submitBlockReason = computed(() => {
 })
 const canSubmit = computed(() => !submitBlockReason.value)
 
+const primaryLabel = computed(() => {
+  if (intake.upload.active) return `正在上传原唱（${intake.upload.done + 1}/${intake.upload.total}）…`
+  if (importRunner.isBusy.value) return '正在导入原唱…'
+  return effectiveAuto.value ? '创建项目并开始分离' : '创建项目'
+})
+
 async function onSubmit(): Promise<void> {
   attempted.value = true
   if (submitBlockReason.value) {
@@ -231,207 +238,204 @@ onBeforeUnmount(() => {
       <div class="callout-body">本地后端尚未就绪，无法导入原唱。请先到设置页查看运行环境，或回首页重试连接。</div>
     </div>
 
-    <div class="np-grid">
-      <!-- left: upload original -->
-      <section class="card card-pad upload-card">
-        <div class="page-section-head">
-          <div>
-            <div class="eyebrow">STEP 1 · 原唱文件</div>
-            <div class="page-section-title">
-              <AppIcon name="upload" :size="17" /> 上传原唱
-              <span class="badge badge-danger">必填</span>
-            </div>
+    <!-- single-column groups: upload original → project settings (no side-by-side unequal columns) -->
+    <section class="card card-pad upload-card" data-testid="new-upload">
+      <div class="page-section-head">
+        <div>
+          <div class="eyebrow">STEP 1 · 原唱文件</div>
+          <div class="page-section-title">
+            <AppIcon name="upload" :size="17" /> 上传原唱
+            <span class="badge badge-danger">必填</span>
           </div>
-          <span class="page-section-sub">支持 .ncm 自动解密</span>
         </div>
+        <span class="page-section-sub">支持 .ncm 自动解密</span>
+      </div>
 
-        <DropZone
-          v-if="!source"
-          title="把原唱音频拖到这里，或点击选择文件"
-          desc="支持网易云 .ncm 加密文件（自动解密为 mp3），也支持 mp3 / wav / flac / m4a / aac / ogg 等常见格式；视频文件（mp4 / mkv / mov）会自动提取音轨。"
-          hint="拖拽上传经浏览器 base64 传输，超大无损文件建议用「选择文件」直接读取本地路径"
-          icon="fileAudio"
-          button-text="选择原唱文件"
-          :busy="intake.uploading.value || importRunner.isBusy.value"
-          :disabled="!backendOk || importing"
-          :progress-text="`正在上传 ${intake.upload.done + 1} / ${intake.upload.total} · ${intake.upload.current}`"
-          :progress-pct="intake.upload.total ? Math.round((intake.upload.done / intake.upload.total) * 100) : -1"
-          :formats="['NCM', 'MP3', 'WAV', 'FLAC', 'M4A', 'AAC', 'OGG', 'MP4', 'MKV']"
-          @pick="onPick"
-          @drop="onDrop"
+      <DropZone
+        v-if="!source"
+        title="把原唱音频拖到这里，或点击选择文件"
+        desc="支持网易云 .ncm 加密文件（自动解密为 mp3），也支持 mp3 / wav / flac / m4a / aac / ogg 等常见格式；视频文件（mp4 / mkv / mov）会自动提取音轨。"
+        hint="拖拽上传经浏览器 base64 传输，超大无损文件建议用「选择文件」直接读取本地路径"
+        icon="fileAudio"
+        button-text="选择原唱文件"
+        :busy="intake.uploading.value || importRunner.isBusy.value"
+        :disabled="!backendOk || importing"
+        :progress-text="`正在上传 ${intake.upload.done + 1} / ${intake.upload.total} · ${intake.upload.current}`"
+        :progress-pct="intake.upload.total ? Math.round((intake.upload.done / intake.upload.total) * 100) : -1"
+        :formats="['NCM', 'MP3', 'WAV', 'FLAC', 'M4A', 'AAC', 'OGG', 'MP4', 'MKV']"
+        @pick="onPick"
+        @drop="onDrop"
+      />
+
+      <div v-else class="picked card-inner">
+        <div class="picked-cover" :style="{ background: '#3a3f46' }">
+          <AppIcon name="fileAudio" :size="22" />
+        </div>
+        <div class="picked-body">
+          <div class="picked-title-row">
+            <span class="picked-name" :title="source.name">{{ source.name }}</span>
+            <span class="badge badge-ok"><AppIcon name="check" :size="11" /> 已选择</span>
+            <span v-if="source.kind === 'file'" class="badge badge-neutral">{{ formatBytes(source.size) }}</span>
+            <span v-else class="badge badge-neutral">本地路径</span>
+          </div>
+          <div class="picked-sub">
+            <template v-if="source.kind === 'file'">拖拽文件将在创建项目时上传到工作区（原始文件不会被修改）。</template>
+            <template v-else>
+              <span class="mono picked-path" :title="source.path">{{ source.path }}</span>
+              <span class="faint">· 已复制到工作区 uploads</span>
+            </template>
+          </div>
+          <div v-if="source.kind === 'file'" class="picked-preview">
+            <AppIcon name="headphones" :size="13" />
+            <audio :src="source.url" controls preload="metadata" class="audio-preview" aria-label="试听原唱预览"></audio>
+          </div>
+          <div v-else class="picked-preview hint">
+            <AppIcon name="info" :size="12" /> 创建项目后可在项目页试听原曲；如需先试听，可将文件直接拖入本页。
+          </div>
+        </div>
+        <div class="picked-actions">
+          <button type="button" class="btn btn-sm" :disabled="importing || !backendOk" @click="onPick">
+            <AppIcon name="refresh" :size="13" /> 更换原唱
+          </button>
+          <button type="button" class="icon-btn danger btn-sm" :disabled="importing" aria-label="移除已选原唱" title="移除" @click="clearSource">
+            <AppIcon name="trash" :size="14" />
+          </button>
+        </div>
+      </div>
+
+      <div v-if="sourceError" class="field-error"><AppIcon name="alert" :size="12" /> {{ sourceError }}</div>
+
+      <!-- upload failure details -->
+      <div v-if="intake.failed.value.length" class="callout danger" style="margin-top: 2px">
+        <AppIcon name="alert" :size="15" class="callout-icon" />
+        <div class="callout-body">
+          <div class="callout-title">原唱上传失败</div>
+          <div v-for="f in intake.failed.value" :key="f.name" style="font-size: 11.5px">· {{ f.name }}：{{ f.error }}</div>
+        </div>
+      </div>
+
+      <JobProgress v-if="job" :job="job" title="导入原唱" />
+
+      <div class="np-tips">
+        <div class="np-tip"><AppIcon name="shield" :size="14" /><span>请仅导入你合法拥有的音频；.ncm 解密仅限个人合法获得的文件。</span></div>
+        <div class="np-tip"><AppIcon name="info" :size="14" /><span>导入只做解密、复制与读取元数据，不做音质转换；原曲保留在项目内，方便随时重新分离。</span></div>
+      </div>
+    </section>
+
+    <section class="card card-pad settings-card" data-testid="new-settings">
+      <div class="page-section-head">
+        <div>
+          <div class="eyebrow">STEP 2 · 项目设置</div>
+          <div class="page-section-title"><AppIcon name="edit" :size="17" /> 名称与分离选项</div>
+        </div>
+        <span class="badge badge-accent"><AppIcon name="sparkles" :size="11" /> 默认值即可开始</span>
+      </div>
+
+      <div class="field">
+        <label class="field-label" for="np-name">项目名称 <span class="opt">可选</span></label>
+        <input
+          id="np-name"
+          v-model.trim="projectName"
+          class="input"
+          type="text"
+          maxlength="60"
+          :placeholder="defaultName ? `默认使用：${defaultName}` : '默认使用原唱文件名'"
+          :disabled="importing"
+          autocomplete="off"
+          spellcheck="false"
         />
-
-        <div v-else class="picked card-inner">
-          <div class="picked-cover" :style="{ background: '#3a3f46' }">
-            <AppIcon name="fileAudio" :size="22" />
-          </div>
-          <div class="picked-body">
-            <div class="picked-title-row">
-              <span class="picked-name" :title="source.name">{{ source.name }}</span>
-              <span class="badge badge-ok"><AppIcon name="check" :size="11" /> 已选择</span>
-              <span v-if="source.kind === 'file'" class="badge badge-neutral">{{ formatBytes(source.size) }}</span>
-              <span v-else class="badge badge-neutral">本地路径</span>
-            </div>
-            <div class="picked-sub">
-              <template v-if="source.kind === 'file'">拖拽文件将在创建项目时上传到工作区（原始文件不会被修改）。</template>
-              <template v-else>
-                <span class="mono picked-path" :title="source.path">{{ source.path }}</span>
-                <span class="faint">· 已复制到工作区 uploads</span>
-              </template>
-            </div>
-            <div v-if="source.kind === 'file'" class="picked-preview">
-              <AppIcon name="headphones" :size="13" />
-              <audio :src="source.url" controls preload="metadata" class="audio-preview" aria-label="试听原唱预览"></audio>
-            </div>
-            <div v-else class="picked-preview hint">
-              <AppIcon name="info" :size="12" /> 创建项目后可在项目页试听原曲；如需先试听，可将文件直接拖入本页。
-            </div>
-          </div>
-          <div class="picked-actions">
-            <button type="button" class="btn btn-sm" :disabled="importing || !backendOk" @click="onPick">
-              <AppIcon name="refresh" :size="13" /> 更换原唱
-            </button>
-            <button type="button" class="icon-btn danger btn-sm" :disabled="importing" aria-label="移除已选原唱" title="移除" @click="clearSource">
-              <AppIcon name="trash" :size="14" />
-            </button>
-          </div>
+        <div class="field-hint">
+          留空则使用原唱文件名；<code class="inline-code">.ncm</code> 导入后会自动使用歌曲元数据（歌名/歌手）回填项目名；填写自定义名称时优先使用你填写的名称（最多 60 字）。
         </div>
+      </div>
 
-        <div v-if="sourceError" class="field-error"><AppIcon name="alert" :size="12" /> {{ sourceError }}</div>
+      <div class="np-block">
+        <button type="button" class="np-collapse-head" :aria-expanded="optionsOpen" @click="optionsOpen = !optionsOpen">
+          <span class="np-collapse-title"><AppIcon name="separate" :size="15" /> 默认分离选项</span>
+          <span class="np-collapse-summary">{{ optionsSummary }}</span>
+          <AppIcon :name="optionsOpen ? 'chevronDown' : 'chevronRight'" :size="14" class="np-chevron" />
+        </button>
+        <div v-if="optionsOpen" class="np-options">
+          <SeparateOptions v-model="options" :disabled="importing" :show-blockers="true" compact />
+        </div>
+        <div v-else class="field-hint" style="padding: 0 2px">
+          默认使用 <b class="text-accent">HQ3 + 去混响 + 降噪</b>（单人声），可直接开始；展开可切换 Kim / Karaoke、多人声分轨等选项。
+        </div>
+      </div>
 
-        <!-- upload failure details -->
-        <div v-if="intake.failed.value.length" class="callout danger" style="margin-top: 2px">
+      <div class="np-block">
+        <label class="auto-sep" :class="{ disabled: !canAutoSeparate || importing }">
+          <input v-model="autoSeparate" type="checkbox" :disabled="!canAutoSeparate || importing" />
+          <span class="auto-sep-body">
+            <span class="auto-sep-title">创建后自动开始分离</span>
+            <span class="auto-sep-desc">创建项目后立即执行「分离 → 去混响 → 降噪（→ 多人声分轨）」，并自动跳到项目页查看进度。</span>
+          </span>
+        </label>
+        <div v-if="!canAutoSeparate" class="callout warn" style="margin-top: 7px">
           <AppIcon name="alert" :size="15" class="callout-icon" />
           <div class="callout-body">
-            <div class="callout-title">原唱上传失败</div>
-            <div v-for="f in intake.failed.value" :key="f.name" style="font-size: 11.5px">· {{ f.name }}：{{ f.error }}</div>
-          </div>
-        </div>
-
-        <JobProgress v-if="job" :job="job" title="导入原唱" />
-
-        <div class="np-tips">
-          <div class="np-tip"><AppIcon name="shield" :size="14" /><span>请仅导入你合法拥有的音频；.ncm 解密仅限个人合法获得的文件。</span></div>
-          <div class="np-tip"><AppIcon name="info" :size="14" /><span>导入只做解密、复制与读取元数据，不做音质转换；原曲保留在项目内，方便随时重新分离。</span></div>
-        </div>
-      </section>
-
-      <!-- right: settings -->
-      <section class="card card-pad settings-card">
-        <div class="page-section-head">
-          <div>
-            <div class="eyebrow">STEP 2 · 项目设置</div>
-            <div class="page-section-title"><AppIcon name="edit" :size="17" /> 名称与分离选项</div>
-          </div>
-        </div>
-
-        <div class="field">
-          <label class="field-label" for="np-name">项目名称 <span class="opt">可选</span></label>
-          <input
-            id="np-name"
-            v-model.trim="projectName"
-            class="input"
-            type="text"
-            maxlength="60"
-            :placeholder="defaultName ? `默认使用：${defaultName}` : '默认使用原唱文件名'"
-            :disabled="importing"
-            autocomplete="off"
-            spellcheck="false"
-          />
-          <div class="field-hint">
-            留空则使用原唱文件名；<code class="inline-code">.ncm</code> 导入后会自动使用歌曲元数据（歌名/歌手）回填项目名；填写自定义名称时优先使用你填写的名称（最多 60 字）。
-          </div>
-        </div>
-
-        <div class="np-block">
-          <button type="button" class="np-collapse-head" :aria-expanded="optionsOpen" @click="optionsOpen = !optionsOpen">
-            <span class="np-collapse-title"><AppIcon name="separate" :size="15" /> 默认分离选项</span>
-            <span class="np-collapse-summary">{{ optionsSummary }}</span>
-            <AppIcon :name="optionsOpen ? 'chevronDown' : 'chevronRight'" :size="14" class="np-chevron" />
-          </button>
-          <div v-if="optionsOpen" class="np-options">
-            <SeparateOptions v-model="options" :disabled="importing" :show-blockers="true" compact />
-          </div>
-          <div v-else class="field-hint" style="padding: 0 2px">
-            默认使用 <b class="text-accent">HQ3 + 去混响 + 降噪</b>（单人声），可直接开始；展开可切换 Kim / Karaoke、多人声分轨等选项。
-          </div>
-        </div>
-
-        <div class="np-block">
-          <label class="auto-sep" :class="{ disabled: !canAutoSeparate || importing }">
-            <input v-model="autoSeparate" type="checkbox" :disabled="!canAutoSeparate || importing" />
-            <span class="auto-sep-body">
-              <span class="auto-sep-title">创建后自动开始分离</span>
-              <span class="auto-sep-desc">创建项目后立即执行「分离 → 去混响 → 降噪（→ 多人声分轨）」，并自动跳到项目页查看进度。</span>
-            </span>
-          </label>
-          <div v-if="!canAutoSeparate" class="callout warn" style="margin-top: 7px">
-            <AppIcon name="alert" :size="15" class="callout-icon" />
-            <div class="callout-body">
-              <div class="callout-title">当前缺少分离所需资源，将只导入不自动分离</div>
-              <div v-for="b in blockers" :key="b" style="font-size: 11.5px; line-height: 1.6">· {{ b }}</div>
-              <div style="margin-top: 5px; font-size: 11.5px">
-                可展开上方选项关闭缺少模型的开关（如去混响 / 降噪），或
-                <button type="button" class="text-link" @click="navigateTo('settings')">前往设置下载</button>
-                后再开始分离。
-              </div>
+            <div class="callout-title">当前缺少分离所需资源，将只导入不自动分离</div>
+            <div v-for="b in blockers" :key="b" style="font-size: 11.5px; line-height: 1.6">· {{ b }}</div>
+            <div style="margin-top: 5px; font-size: 11.5px">
+              可展开上方选项关闭缺少模型的开关（如去混响 / 降噪），或
+              <button type="button" class="text-link" @click="navigateTo('settings')">前往设置下载</button>
+              后再开始分离。
             </div>
           </div>
-          <div v-else-if="effectiveAuto" class="auto-sep-note">
-            <AppIcon name="info" :size="12" /> 将使用当前选项：{{ optionsSummary }}；分离期间可随时离开，任务在后台继续。
-          </div>
         </div>
+        <div v-else-if="effectiveAuto" class="auto-sep-note">
+          <AppIcon name="info" :size="12" /> 将使用当前选项：{{ optionsSummary }}；分离期间可随时离开，任务在后台继续。
+        </div>
+      </div>
 
-        <div class="np-actions">
-          <button type="button" class="btn btn-primary btn-lg btn-block" :disabled="!canSubmit" :title="submitBlockReason || '创建项目'" @click="onSubmit">
-            <span v-if="submitting" class="spinner" />
-            <AppIcon v-else :name="effectiveAuto ? 'zap' : 'plus'" :size="17" />
-            {{
-              intake.upload.active
-                ? `正在上传原唱（${intake.upload.done + 1}/${intake.upload.total}）…`
-                : importRunner.isBusy.value
-                  ? '正在导入原唱…'
-                  : effectiveAuto
-                    ? '创建项目并开始分离'
-                    : '创建项目'
-            }}
-          </button>
-          <button type="button" class="btn btn-block" :disabled="importing" @click="goBack">取消</button>
-          <div class="np-block-hint">
-            <AppIcon name="alert" :size="12" /> {{ submitBlockReason || (source ? `将创建项目「${projectName.trim() || defaultName}」` : '请先上传原唱文件（必填）') }}
-          </div>
+      <div class="np-flow">
+        <div class="np-flow-title">创建后会发生什么</div>
+        <div class="np-flow-steps">
+          <span class="nf-step"><b>1</b> 导入原唱<span v-if="effectiveAuto" class="nf-auto">自动</span></span>
+          <AppIcon name="chevronRight" :size="12" />
+          <span class="nf-step" :class="{ muted: !effectiveAuto }"><b>2</b> 分离人声与伴奏<span v-if="effectiveAuto" class="nf-auto">自动</span></span>
+          <AppIcon name="chevronRight" :size="12" />
+          <span class="nf-step muted"><b>3</b> 音色转换（可选）</span>
+          <AppIcon name="chevronRight" :size="12" />
+          <span class="nf-step muted"><b>4</b> 混音导出</span>
         </div>
+      </div>
+    </section>
 
-        <div class="np-flow">
-          <div class="np-flow-title">创建后会发生什么</div>
-          <div class="np-flow-steps">
-            <span class="nf-step"><b>1</b> 导入原唱<span v-if="effectiveAuto" class="nf-auto">自动</span></span>
-            <AppIcon name="chevronRight" :size="12" />
-            <span class="nf-step" :class="{ muted: !effectiveAuto }"><b>2</b> 分离人声与伴奏<span v-if="effectiveAuto" class="nf-auto">自动</span></span>
-            <AppIcon name="chevronRight" :size="12" />
-            <span class="nf-step muted"><b>3</b> 音色转换（可选）</span>
-            <AppIcon name="chevronRight" :size="12" />
-            <span class="nf-step muted"><b>4</b> 混音导出</span>
-          </div>
-        </div>
-      </section>
-    </div>
+    <!-- fixed bottom action bar: summary + primary action (always visible) -->
+    <BottomActionBar
+      :primary-label="primaryLabel"
+      :primary-icon="effectiveAuto ? 'zap' : 'plus'"
+      :primary-loading="importing"
+      :primary-loading-label="primaryLabel"
+      :primary-disabled="!canSubmit"
+      :primary-title="submitBlockReason || '创建项目'"
+      aria-label="新建项目操作栏"
+      @primary="onSubmit"
+    >
+      <template #summary>
+        <span class="ab-chip" :class="source ? 'ok' : 'off'"><AppIcon name="fileAudio" :size="12" /> <b>原唱</b> {{ source ? source.name : '未选择' }}</span>
+        <span class="ab-sep" />
+        <span class="ab-chip"><AppIcon name="edit" :size="12" /> <b>项目</b> {{ projectName.trim() || defaultName || '默认名称' }}</span>
+        <span class="ab-sep" />
+        <span class="ab-chip" :class="effectiveAuto ? 'ok' : 'off'"><AppIcon name="separate" :size="12" /> <b>{{ effectiveAuto ? '创建后自动分离' : '仅导入' }}</b></span>
+        <span v-if="submitBlockReason" class="ab-chip warn"><AppIcon name="alert" :size="12" /> <b>{{ submitBlockReason }}</b></span>
+      </template>
+      <template #actions>
+        <button type="button" class="btn" :disabled="importing" @click="goBack">取消</button>
+      </template>
+    </BottomActionBar>
   </div>
 </template>
 
 <style scoped>
-.np-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
-  gap: 14px;
-  align-items: start;
-}
-
+/* single-column groups (full-width cards, stacked — no side-by-side unequal columns) */
 .upload-card,
 .settings-card {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
 }
 
 .upload-card .page-section-head,
@@ -442,6 +446,10 @@ onBeforeUnmount(() => {
 .upload-card .eyebrow,
 .settings-card .eyebrow {
   margin-bottom: 3px;
+}
+
+.settings-card .field {
+  max-width: 720px;
 }
 
 .card-inner {
@@ -699,24 +707,6 @@ onBeforeUnmount(() => {
   margin-top: 2px;
 }
 
-.np-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding-top: 4px;
-}
-
-.np-block-hint {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  font-size: 11px;
-  color: var(--faint);
-  text-align: center;
-  line-height: 1.5;
-}
-
 .np-flow {
   margin-top: 2px;
   padding-top: 10px;
@@ -773,9 +763,9 @@ onBeforeUnmount(() => {
   line-height: 15px;
 }
 
-@media (max-width: 1024px) {
-  .np-grid {
-    grid-template-columns: minmax(0, 1fr);
+@media (max-width: 640px) {
+  .settings-card .field {
+    max-width: none;
   }
 }
 </style>

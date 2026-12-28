@@ -7,7 +7,7 @@ import { navigateTo } from '@/lib/store'
 </script>
 
 <template>
-  <div class="page-stack">
+  <div class="page-stack" data-testid="page-tool-voice">
     <PageHeader
       eyebrow="TOOL · 独立使用"
       title="音色转换"

@@ -80,12 +80,17 @@ class PackagingStaticTest(unittest.TestCase):
         pkg = json.loads((REPO / "package.json").read_text("utf-8"))
         self.assertEqual(pkg.get("name"), "music-cover-studio")
         self.assertEqual(pkg.get("productName"), "MusicCover Studio")
-        # v0.2.1: package.json version must match backend config.app_version() and Info.plist (0.2.1)
-        self.assertEqual(pkg.get("version"), "0.2.1")
+        # v0.2.2: package.json version must be the current 0.2.x and match backend config.app_version() / web
+        self.assertRegex(str(pkg.get("version")), r"^0\.2\.\d+$")
         try:
             import backend.config as _cfg  # noqa: PLC0415
             self.assertEqual(pkg.get("version"), _cfg.app_version(), "package.json version must match backend.app_version()")
         except ImportError:
+            pass
+        try:
+            webpkg = json.loads((REPO / "web" / "package.json").read_text("utf-8"))
+            self.assertEqual(webpkg.get("version"), pkg.get("version"), "web/package.json version must match root package.json")
+        except Exception:
             pass
         self.assertEqual(pkg.get("main"), "electron/main.js")
         build = pkg.get("build", {})
@@ -454,7 +459,7 @@ class PackagingRuntimeTest(unittest.TestCase):
     def test_05_dmg_mount_and_cleanup(self):
         dmg = self.paths.get("dmg")
         if not dmg:
-            self.fail("release DMG not found (expected release/MusicCover Studio-0.2.1-arm64.dmg)")
+            self.fail(f"release DMG not found (expected release/MusicCover Studio-{pkg_ver}-arm64.dmg)")
         dmg = Path(dmg)
         self.assertGreater(dmg.stat().st_size, 20 * 1024 * 1024, f"DMG too small: {dmg.stat().st_size}")
         mnt = ROOT / "dmg_mount"

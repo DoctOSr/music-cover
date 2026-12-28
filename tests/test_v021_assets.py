@@ -211,7 +211,8 @@ class AppNameTest(unittest.TestCase):
         self.assertEqual(build.get("appId"), "com.naiteiy.musiccover")
         # v0.2.1 should bump the app version (report actual if not)
         ver = str(pkg.get("version", ""))
-        self.assertIn(ver, ("0.2.1", "0.2.0"), f"unexpected package version {ver!r}")
+        self.assertRegex(ver, r"^0\.2\.\d+$", f"unexpected package version {ver!r}")
+        self.assertEqual(ver, "0.2.2", f"v0.2.2 expected package version, got {ver!r}")
         # favicon/brand used by web UI
         for p in (REPO / "web" / "src" / "components" / "BrandMark.vue", REPO / "web" / "src" / "lib" / "store.ts", REPO / "web" / "src" / "components" / "TopBar.vue"):
             if p.is_file():

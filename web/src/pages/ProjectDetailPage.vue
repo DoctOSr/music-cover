@@ -248,7 +248,6 @@ void revealStemPath
             <h1 class="pd-name" :title="project.name">{{ project.name }}</h1>
             <span v-if="stageInfo" class="badge" :class="stageInfo.cls">{{ stageInfo.label }}</span>
             <span v-if="project.ephemeral" class="badge badge-warn"><AppIcon name="eraser" :size="11" /> 临时项目</span>
-            <span v-if="exported" class="badge badge-info"><AppIcon name="download" :size="11" /> 已导出</span>
           </div>
           <div class="pd-meta">
             <span><AppIcon name="fileAudio" :size="12" /> {{ project.source?.filename || '原曲' }}</span>
@@ -328,7 +327,7 @@ void revealStemPath
       </div>
 
       <!-- stage content -->
-      <div class="pd-stage" role="tabpanel">
+      <div class="pd-stage" role="tabpanel" data-testid="stage-content">
         <template v-if="stage === 'separate'">
           <ProjectSeparateStage :key="`sep-${project.id}`" :project="project" />
         </template>

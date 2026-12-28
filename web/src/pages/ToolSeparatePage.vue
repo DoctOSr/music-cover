@@ -6,12 +6,14 @@
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import BottomActionBar from '@/components/BottomActionBar.vue'
 import DropZone from '@/components/DropZone.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import JobProgress from '@/components/JobProgress.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import SeparateOptions from '@/components/SeparateOptions.vue'
 import StemCard from '@/components/StemCard.vue'
+import SubTabs from '@/components/SubTabs.vue'
 import {
   fileAuditionKey,
   isAuditionLoading,
@@ -66,8 +68,48 @@ const { entries, retry } = useStemPayloads(computed(() => (projectValid.value ? 
 
 const recent = computed<Project[]>(() => [...ephemeralProjects.value].sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || '')))
 
+/* ------------------------------------------------------------ sub-tabs (分离设置 | 分离结果(N)) */
+
+type TabKey = 'settings' | 'results'
+// Restored session with stems → open results; otherwise start from settings (upload / options).
+const tab = ref<TabKey>(currentId.value && (projectById(currentId.value)?.stems || []).length ? 'results' : 'settings')
+const tabs = computed(() => [
+  { key: 'settings', label: '分离设置', icon: 'sliders' },
+  { key: 'results', label: '分离结果', icon: 'waveform', count: stems.value.length },
+])
+
+function scrollMainTop(): void {
+  const el = document.getElementById('app-main')
+  if (el) el.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+}
+
+function setTab(key: string): void {
+  const k = key === 'results' ? 'results' : 'settings'
+  // Opening the results tab without a selected temp project: load the latest temp result that has stems,
+  // so the tab is never an empty dead-end while recent results exist.
+  if (k === 'results' && !currentId.value && !newSourcePath.value && !pendingImportJobId.value) {
+    const latest = recent.value.find((p) => (p.stems || []).length > 0)
+    if (latest) {
+      currentId.value = latest.id
+      persist()
+    }
+  }
+  if (tab.value === k) return
+  tab.value = k
+  scrollMainTop()
+}
+
 const diar = computed(() => diarizationStatus(state.value))
 const diarReady = computed(() => diar.value.ready)
+
+// A separation result arriving (e.g. job completed while the page was mounting, or via background refresh)
+// should reveal the 分离结果 tab instead of leaving the user on the settings tab.
+watch(
+  () => stems.value.length > 0,
+  (now, prev) => {
+    if (now && !prev && !pendingImportJobId.value) setTab('results')
+  },
+)
 const blockers = computed(() => uvrBlockers(state.value, options.value))
 const optionsSummary = computed(() => {
   const modelLabel = options.value.vocal_model === 'kim' ? 'Kim' : options.value.vocal_model === 'karaoke' ? 'Karaoke' : 'HQ3'
@@ -110,6 +152,7 @@ const separateRunner = useTaskRunner({
     const res = (job.result || {}) as { stem_ids?: string[] }
     const n = Array.isArray(res.stem_ids) ? res.stem_ids.length : stems.value.length
     toast.success(`临时分离完成，已生成 ${n} 个分轨`, '结果保存在临时项目；可试听、在 Finder 显示，或清理临时结果')
+    setTab('results')
     void refreshResults()
   },
 })
@@ -192,6 +235,7 @@ function selectRecent(p: Project): void {
   newSourcePath.value = ''
   newSourceName.value = ''
   persist()
+  setTab('results')
 }
 
 function clearCurrentRefs(): void {
@@ -296,6 +340,8 @@ async function onStart(): Promise<void> {
   attempted.value = true
   if (startBlockReason.value) {
     toast.warning(startBlockReason.value, blockers.value.length ? '可在设置页一键下载缺失模型，或关闭缺少模型的选项' : undefined)
+    // No source yet → guide the user to the upload/options tab instead of failing silently from the results tab.
+    if (!selectedSource.value) setTab('settings')
     return
   }
   stopAudition()
@@ -506,256 +552,264 @@ onBeforeUnmount(() => {
       <div class="callout-body">本地后端尚未就绪，暂时无法导入与分离。</div>
     </div>
 
-    <div class="ts-grid">
-      <!-- left: source + options + start -->
-      <div class="ts-left">
-        <section class="card card-pad">
-          <div class="page-section-head">
-            <div>
-              <div class="eyebrow">STEP 1 · 原曲</div>
-              <div class="page-section-title"><AppIcon name="fileAudio" :size="16" /> 上传或选择原曲</div>
-            </div>
-            <span class="page-section-sub">临时项目 · 不进入项目列表</span>
-          </div>
+    <!-- task progress pinned on top (always visible while a job exists) -->
+    <JobProgress v-if="job" :job="job" :title="importRunner.isBusy.value ? '导入原曲（临时项目）' : '分离任务'" />
 
-          <DropZone
-            v-if="!selectedSource"
-            title="把原曲音频拖到这里，或点击选择"
-            desc="支持网易云 .ncm 自动解密，以及 mp3 / wav / flac / m4a 等常见格式。文件会复制到工作区，原始文件不会被修改。"
-            hint="拖拽上传经 base64 传输，超大文件建议用「选择文件」"
-            icon="fileAudio"
-            button-text="选择原曲文件"
-            :busy="uploading || anyJob"
-            :disabled="!backendOk"
-            :progress-text="`正在上传 ${intake.upload.done + 1} / ${intake.upload.total} · ${intake.upload.current}`"
-            :progress-pct="intake.upload.total ? Math.round((intake.upload.done / intake.upload.total) * 100) : -1"
-            :formats="['NCM', 'MP3', 'WAV', 'FLAC', 'M4A', 'AAC', 'OGG']"
-            @pick="onPickSource"
-            @drop="onDropSource"
-          />
+    <SubTabs :tabs="tabs" :model-value="tab" testid-prefix="separate" aria-label="分离台子页签" @update:model-value="setTab" />
 
-          <div v-else class="ts-source card-inner">
-            <div class="ts-src-cover"><AppIcon name="fileAudio" :size="21" /></div>
-            <div class="ts-src-body">
-              <div class="ts-src-title-row">
-                <span class="ts-src-name" :title="selectedSource.name">{{ selectedSource.name }}</span>
-                <span v-if="project" class="badge badge-warn"><AppIcon name="eraser" :size="11" /> 临时项目</span>
-                <span v-else class="badge badge-info">待导入</span>
-                <span v-if="selectedSource.duration" class="badge badge-neutral">{{ formatDuration(selectedSource.duration) }}</span>
-              </div>
-              <div class="ts-src-sub">
-                <template v-if="project">临时项目「{{ project.name }}」· 原曲已保存在临时项目内</template>
-                <template v-else>
-                  <span class="mono ts-src-path" :title="selectedSource.path">{{ selectedSource.path }}</span>
-                </template>
-              </div>
-            </div>
-            <div class="ts-src-actions">
-              <button
-                type="button"
-                class="btn btn-sm"
-                :class="{ 'btn-primary': sourcePlaying }"
-                :disabled="busy || !selectedSource.path"
-                :aria-label="`${sourcePlaying ? '暂停' : '试听'}原曲`"
-                @click="playSource"
-              >
-                <span v-if="sourceLoading" class="spinner" />
-                <AppIcon v-else :name="sourcePlaying ? 'pause' : 'play'" :size="12" />
-                {{ sourceLoading ? '加载中' : sourcePlaying ? '暂停' : sourcePaused ? '继续' : '试听原曲' }}
-              </button>
-              <button type="button" class="btn btn-sm" :disabled="busy || !backendOk" @click="onPickSource">
-                <AppIcon name="refresh" :size="13" /> 更换原曲
-              </button>
-              <button type="button" class="icon-btn danger btn-sm" :disabled="busy" aria-label="清空原曲选择" title="移除" @click="clearSource">
-                <AppIcon name="trash" :size="14" />
-              </button>
-            </div>
+    <!-- ============================ tab: 分离设置 ============================ -->
+    <section
+      v-if="tab === 'settings'"
+      id="subtab-panel-settings"
+      class="subtab-panel"
+      role="tabpanel"
+      aria-labelledby="subtab-settings"
+      data-testid="subtab-panel-settings"
+    >
+      <section class="card card-pad" data-testid="tool-separate-source">
+        <div class="page-section-head">
+          <div>
+            <div class="eyebrow">STEP 1 · 原曲</div>
+            <div class="page-section-title"><AppIcon name="fileAudio" :size="16" /> 上传或选择原曲</div>
           </div>
-          <div v-if="sourceError" class="field-error"><AppIcon name="alert" :size="12" /> {{ sourceError }}</div>
-          <div v-if="intake.failed.value.length" class="callout danger" style="margin-top: 2px">
-            <AppIcon name="alert" :size="15" class="callout-icon" />
-            <div class="callout-body">
-              <div v-for="f in intake.failed.value" :key="f.name" style="font-size: 11.5px">· 上传失败 {{ f.name }}：{{ f.error }}</div>
-            </div>
-          </div>
-        </section>
+          <span class="page-section-sub">临时项目 · 不进入项目列表</span>
+        </div>
 
-        <section class="card card-pad">
-          <div class="page-section-head">
-            <div>
-              <div class="eyebrow">STEP 2 · 分离选项</div>
-              <div class="page-section-title"><AppIcon name="sliders" :size="16" /> 选择分离方式</div>
-            </div>
-            <button type="button" class="btn btn-sm btn-ghost" :aria-expanded="optionsOpen" @click="optionsOpen = !optionsOpen">
-              {{ optionsOpen ? '收起' : '展开修改' }}
-              <AppIcon :name="optionsOpen ? 'chevronDown' : 'chevronRight'" :size="13" />
-            </button>
-          </div>
-          <div v-if="!optionsOpen" class="ts-opts-summary">
-            <AppIcon name="separate" :size="14" />
-            <span>{{ optionsSummary }}</span>
-            <span class="faint">（默认 HQ3 + 去混响 + 降噪；展开可切换模型、多人声分轨等）</span>
-          </div>
-          <SeparateOptions v-else v-model="options" :disabled="busy" :show-blockers="true" compact />
-          <div v-if="blockers.length && optionsOpen" class="callout warn" style="margin-top: 2px">
-            <AppIcon name="alert" :size="15" class="callout-icon" />
-            <div class="callout-body">
-              当前选项缺少资源，无法开始分离：
-              <span v-for="b in blockers" :key="b" style="display: block; font-size: 11.5px; line-height: 1.6">· {{ b }}</span>
-              <div style="margin-top: 5px">
-                <button type="button" class="btn btn-sm" @click="navigateTo('settings')"><AppIcon name="download" :size="13" /> 前往设置下载</button>
-              </div>
-            </div>
-          </div>
+        <DropZone
+          v-if="!selectedSource"
+          title="把原曲音频拖到这里，或点击选择"
+          desc="支持网易云 .ncm 自动解密，以及 mp3 / wav / flac / m4a 等常见格式。文件会复制到工作区，原始文件不会被修改。"
+          hint="拖拽上传经 base64 传输，超大文件建议用「选择文件」"
+          icon="fileAudio"
+          button-text="选择原曲文件"
+          :busy="uploading || anyJob"
+          :disabled="!backendOk"
+          :progress-text="`正在上传 ${intake.upload.done + 1} / ${intake.upload.total} · ${intake.upload.current}`"
+          :progress-pct="intake.upload.total ? Math.round((intake.upload.done / intake.upload.total) * 100) : -1"
+          :formats="['NCM', 'MP3', 'WAV', 'FLAC', 'M4A', 'AAC', 'OGG']"
+          @pick="onPickSource"
+          @drop="onDropSource"
+        />
 
-          <div class="start-area">
-            <button type="button" class="btn btn-primary btn-lg btn-block" :disabled="!canStart" :title="startBlockReason || '开始分离'" @click="onStart">
-              <span v-if="busy" class="spinner" />
-              <AppIcon v-else :name="project && hasStems ? 'refresh' : 'separate'" :size="17" />
-              {{ startLabel }}
-            </button>
-            <div class="start-hint">
-              <template v-if="busy">
-                <span class="spinner" style="width: 11px; height: 11px" /> 正在处理，可切换页面，任务会在后台继续
-              </template>
-              <template v-else-if="startBlockReason">
-                <AppIcon name="alert" :size="12" /> {{ startBlockReason }}
-              </template>
-              <template v-else-if="project && hasStems">
-                <AppIcon name="alert" :size="12" /> 重新分离会清空当前临时结果（临时项目内），操作前会再次确认
-              </template>
+        <div v-else class="ts-source card-inner">
+          <div class="ts-src-cover"><AppIcon name="fileAudio" :size="21" /></div>
+          <div class="ts-src-body">
+            <div class="ts-src-title-row">
+              <span class="ts-src-name" :title="selectedSource.name">{{ selectedSource.name }}</span>
+              <span v-if="project" class="badge badge-warn"><AppIcon name="eraser" :size="11" /> 临时项目</span>
+              <span v-else class="badge badge-info">待导入</span>
+              <span v-if="selectedSource.duration" class="badge badge-neutral">{{ formatDuration(selectedSource.duration) }}</span>
+            </div>
+            <div class="ts-src-sub">
+              <template v-if="project">临时项目「{{ project.name }}」· 原曲已保存在临时项目内</template>
               <template v-else>
-                <AppIcon name="info" :size="12" /> 上传新原曲后点击开始：自动导入临时项目 → 分离 → 清理中间文件
+                <span class="mono ts-src-path" :title="selectedSource.path">{{ selectedSource.path }}</span>
               </template>
             </div>
           </div>
-          <div class="ts-note">
-            <AppIcon name="info" :size="12" /> 独立分离台使用临时项目：不会出现在项目列表，也不会更改「当前项目」；清理可在本页或设置页进行。
-          </div>
-        </section>
-      </div>
-
-      <!-- right: progress / results / recent -->
-      <div class="ts-right">
-        <JobProgress v-if="job" :job="job" :title="importRunner.isBusy.value ? '导入原曲（临时项目）' : '分离任务'" />
-
-        <section v-if="project && hasStems" class="card card-pad results">
-          <div class="page-section-head">
-            <div>
-              <div class="eyebrow">RESULT · 结果分轨</div>
-              <div class="page-section-title">
-                <AppIcon name="waveform" :size="16" /> 分离结果
-                <span class="badge badge-neutral">{{ stems.length }} 条</span>
-              </div>
-            </div>
-            <div class="row-wrap">
-              <button type="button" class="btn btn-sm" :disabled="busy" @click="revealProjectDir">
-                <AppIcon name="folderOpen" :size="13" /> 显示结果目录
-              </button>
-              <button type="button" class="btn btn-sm btn-ghost" :disabled="busy" @click="clearCurrent">
-                <AppIcon name="eraser" :size="13" /> 清空临时结果
-              </button>
-            </div>
-          </div>
-          <div class="ts-result-hint">
-            <AppIcon name="check" :size="13" /> 中间文件已自动清理，仅保留最终分轨；每轨可试听、在 Finder 显示或删除。
-          </div>
-          <div class="stem-grid">
-            <StemCard
-              v-for="s in stems"
-              :key="s.id"
-              :stem="s"
-              :project-id="project.id"
-              :entry="entries[s.id]"
-              :busy="busy"
-              :source-label="sourceLabelOf(s)"
-              :model-label="modelLabelOf()"
-              :converted-children="childrenOf(s)"
-              :revealable="true"
-              :show-convert-link="false"
-              @delete="onDeleteStem"
-              @retry="retry"
-              @reveal="onRevealStem"
-            />
-          </div>
-        </section>
-
-        <section v-else class="card">
-          <EmptyState
-            :icon="project ? 'sparkles' : 'separate'"
-            :title="project ? '正在等待分离结果' : '分离结果会显示在这里'"
-            :desc="project ? '临时项目已创建；若分离任务尚未开始，请点击左侧「重新分离」或等待任务完成。' : '上传原曲并点击「开始分离」后，这里会出现伴奏、人声（或多人声分轨）卡片，可逐个试听查看波形、在 Finder 显示与清理。'"
-          />
-        </section>
-
-        <section v-if="recent.length" class="card card-pad recent-box">
-          <div class="page-section-head">
-            <div class="page-section-title" style="font-size: 13px"><AppIcon name="history" :size="15" /> 最近临时结果 <span class="badge badge-neutral">{{ recent.length }}</span></div>
-            <button type="button" class="link-text" :disabled="busy" @click="cleanupAll">
-              <AppIcon name="eraser" :size="12" /> 全部清理
+          <div class="ts-src-actions">
+            <button
+              type="button"
+              class="btn btn-sm"
+              :class="{ 'btn-primary': sourcePlaying }"
+              :disabled="busy || !selectedSource.path"
+              :aria-label="`${sourcePlaying ? '暂停' : '试听'}原曲`"
+              @click="playSource"
+            >
+              <span v-if="sourceLoading" class="spinner" />
+              <AppIcon v-else :name="sourcePlaying ? 'pause' : 'play'" :size="12" />
+              {{ sourceLoading ? '加载中' : sourcePlaying ? '暂停' : sourcePaused ? '继续' : '试听原曲' }}
+            </button>
+            <button type="button" class="btn btn-sm" :disabled="busy || !backendOk" @click="onPickSource">
+              <AppIcon name="refresh" :size="13" /> 更换原曲
+            </button>
+            <button type="button" class="icon-btn danger btn-sm" :disabled="busy" aria-label="清空原曲选择" title="移除" @click="clearSource">
+              <AppIcon name="trash" :size="14" />
             </button>
           </div>
-          <div class="recent-list">
-            <div
-              v-for="p in recent"
-              :key="p.id"
-              class="recent-row"
-              :class="{ active: p.id === currentId }"
-              role="button"
-              tabindex="0"
-              :aria-label="`查看临时结果 ${p.name}`"
-              @click="selectRecent(p)"
-              @keydown.enter.prevent="selectRecent(p)"
-            >
-              <span class="rr-icon"><AppIcon name="separate" :size="14" /></span>
-              <span class="rr-main">
-                <span class="rr-name">{{ p.name }}</span>
-                <span class="rr-meta">{{ (p.stems || []).length }} 条分轨 · {{ formatTimeAgo(p.updated_at || p.created_at) }}</span>
-              </span>
-              <span v-if="p.id === currentId" class="badge badge-accent">当前查看</span>
-              <AppIcon name="chevronRight" :size="13" class="rr-arrow" />
+        </div>
+        <div v-if="sourceError" class="field-error"><AppIcon name="alert" :size="12" /> {{ sourceError }}</div>
+        <div v-if="intake.failed.value.length" class="callout danger" style="margin-top: 2px">
+          <AppIcon name="alert" :size="15" class="callout-icon" />
+          <div class="callout-body">
+            <div v-for="f in intake.failed.value" :key="f.name" style="font-size: 11.5px">· 上传失败 {{ f.name }}：{{ f.error }}</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card card-pad" data-testid="tool-separate-options">
+        <div class="page-section-head">
+          <div>
+            <div class="eyebrow">STEP 2 · 分离选项</div>
+            <div class="page-section-title"><AppIcon name="sliders" :size="16" /> 选择分离方式</div>
+          </div>
+          <button type="button" class="btn btn-sm btn-ghost" :aria-expanded="optionsOpen" @click="optionsOpen = !optionsOpen">
+            {{ optionsOpen ? '收起' : '展开修改' }}
+            <AppIcon :name="optionsOpen ? 'chevronDown' : 'chevronRight'" :size="13" />
+          </button>
+        </div>
+        <div v-if="!optionsOpen" class="ts-opts-summary">
+          <AppIcon name="separate" :size="14" />
+          <span>{{ optionsSummary }}</span>
+          <span class="faint">（默认 HQ3 + 去混响 + 降噪；展开可切换模型、多人声分轨等）</span>
+        </div>
+        <SeparateOptions v-else v-model="options" :disabled="busy" :show-blockers="true" compact />
+        <div v-if="blockers.length && optionsOpen" class="callout warn" style="margin-top: 2px">
+          <AppIcon name="alert" :size="15" class="callout-icon" />
+          <div class="callout-body">
+            当前选项缺少资源，无法开始分离：
+            <span v-for="b in blockers" :key="b" style="display: block; font-size: 11.5px; line-height: 1.6">· {{ b }}</span>
+            <div style="margin-top: 5px">
+              <button type="button" class="btn btn-sm" @click="navigateTo('settings')"><AppIcon name="download" :size="13" /> 前往设置下载</button>
             </div>
           </div>
-          <div class="ts-note" style="margin-top: 2px">
-            <AppIcon name="info" :size="12" /> 临时项目保存在工作区 projects/ 下，名称以「临时 · 」开头；不会出现在项目列表。可在设置页统一清理，或在结果区删除单个分轨。
+        </div>
+        <div class="ts-note">
+          <AppIcon name="info" :size="12" /> 独立分离台使用临时项目：不会出现在项目列表，也不会更改「当前项目」；清理可在本页或设置页进行。任务进行期间可切换页面，任务会在后台继续。
+        </div>
+      </section>
+    </section>
+
+    <!-- ============================ tab: 分离结果(N) ============================ -->
+    <section
+      v-else
+      id="subtab-panel-results"
+      class="subtab-panel"
+      role="tabpanel"
+      aria-labelledby="subtab-results"
+      data-testid="subtab-panel-results"
+    >
+      <section v-if="project && hasStems" class="card card-pad results" data-testid="tool-separate-results">
+        <div class="page-section-head">
+          <div>
+            <div class="eyebrow">RESULT · 结果分轨</div>
+            <div class="page-section-title">
+              <AppIcon name="waveform" :size="16" /> 分离结果
+              <span class="badge badge-neutral">{{ stems.length }} 条</span>
+            </div>
           </div>
-        </section>
+          <div class="row-wrap">
+            <button type="button" class="btn btn-sm" :disabled="busy" @click="revealProjectDir">
+              <AppIcon name="folderOpen" :size="13" /> 显示结果目录
+            </button>
+            <button type="button" class="btn btn-sm btn-ghost" :disabled="busy" @click="clearCurrent">
+              <AppIcon name="eraser" :size="13" /> 清空临时结果
+            </button>
+          </div>
+        </div>
+        <div class="ts-result-hint">
+          <AppIcon name="check" :size="13" /> 中间文件已自动清理，仅保留最终分轨；每轨可试听、拖动波形定位、在 Finder 显示或删除。
+        </div>
+        <div class="stem-grid">
+          <StemCard
+            v-for="s in stems"
+            :key="s.id"
+            :stem="s"
+            :project-id="project.id"
+            :entry="entries[s.id]"
+            :busy="busy"
+            :source-label="sourceLabelOf(s)"
+            :model-label="modelLabelOf()"
+            :converted-children="childrenOf(s)"
+            :revealable="true"
+            :show-convert-link="false"
+            @delete="onDeleteStem"
+            @retry="retry"
+            @reveal="onRevealStem"
+          />
+        </div>
+      </section>
+
+      <div v-else class="card empty-result">
+        <EmptyState
+          :icon="project ? 'sparkles' : 'separate'"
+          :title="project ? '正在等待分离结果' : '分离结果会显示在这里'"
+          :desc="project ? '临时项目已创建；若分离任务尚未开始，请点击底部「重新分离」或等待任务完成。' : '上传原曲并点击底部「开始分离」后，这里会出现伴奏、人声（或多人声分轨）卡片，可逐个试听、查看波形、在 Finder 显示与清理。'"
+        >
+          <button type="button" class="btn btn-primary" @click="setTab('settings')">
+            <AppIcon name="upload" :size="14" /> 前往分离设置
+          </button>
+          <button v-if="job" type="button" class="btn" @click="scrollMainTop">
+            <AppIcon name="refresh" :size="13" /> 查看任务进度
+          </button>
+        </EmptyState>
       </div>
-    </div>
+    </section>
+
+    <!-- recent temp results: page-level history, always reachable regardless of active tab -->
+    <section v-if="recent.length" class="card card-pad recent-box" data-testid="separate-recent">
+      <div class="page-section-head">
+        <div class="page-section-title" style="font-size: 13px"><AppIcon name="history" :size="15" /> 最近临时结果 <span class="badge badge-neutral">{{ recent.length }}</span></div>
+        <button type="button" class="link-text" :disabled="busy" @click="cleanupAll">
+          <AppIcon name="eraser" :size="12" /> 全部清理
+        </button>
+      </div>
+      <div class="recent-list">
+        <div
+          v-for="p in recent"
+          :key="p.id"
+          class="recent-row"
+          :class="{ active: p.id === currentId }"
+          role="button"
+          tabindex="0"
+          :aria-label="`查看临时结果 ${p.name}`"
+          @click="selectRecent(p)"
+          @keydown.enter.prevent="selectRecent(p)"
+        >
+          <span class="rr-icon"><AppIcon name="separate" :size="14" /></span>
+          <span class="rr-main">
+            <span class="rr-name">{{ p.name }}</span>
+            <span class="rr-meta">{{ (p.stems || []).length }} 条分轨 · {{ formatTimeAgo(p.updated_at || p.created_at) }}</span>
+          </span>
+          <span v-if="p.id === currentId" class="badge badge-accent">当前查看</span>
+          <AppIcon name="chevronRight" :size="13" class="rr-arrow" />
+        </div>
+      </div>
+      <div class="ts-note" style="margin-top: 2px">
+        <AppIcon name="info" :size="12" /> 临时项目保存在工作区 projects/ 下，名称以「临时 · 」开头；不会出现在项目列表。可在设置页统一清理，或在结果区删除单个分轨。
+      </div>
+    </section>
+
+    <!-- fixed bottom action bar: summary + primary "开始/重新分离" -->
+    <BottomActionBar
+      :primary-label="startLabel"
+      :primary-icon="project && hasStems ? 'refresh' : 'separate'"
+      :primary-loading="busy"
+      :primary-loading-label="startLabel"
+      :primary-disabled="!canStart"
+      :primary-title="startBlockReason || startLabel"
+      aria-label="分离台操作栏"
+      @primary="onStart"
+    >
+      <template #summary>
+        <span class="ab-chip" :class="selectedSource ? 'ok' : 'off'"><AppIcon name="fileAudio" :size="12" /> <b>原曲</b> {{ selectedSource ? selectedSource.name : '未选择' }}</span>
+        <span class="ab-sep" />
+        <span class="ab-chip"><AppIcon name="sliders" :size="12" /> <b>选项</b> {{ optionsSummary }}</span>
+        <span class="ab-sep" />
+        <span class="ab-chip" :class="hasStems ? 'ok' : 'off'"><AppIcon name="waveform" :size="12" /> <b>结果</b> {{ hasStems ? `${stems.length} 条` : '尚未分离' }}</span>
+        <span v-if="startBlockReason" class="ab-chip warn"><AppIcon name="alert" :size="12" /> <b>{{ startBlockReason }}</b></span>
+        <span v-else-if="project && hasStems" class="ab-chip warn"><AppIcon name="alert" :size="12" /> <b>重新分离会清空当前临时结果（操作前会确认）</b></span>
+        <span v-else class="ab-chip"><AppIcon name="info" :size="12" /> <b>上传新原曲后点击开始：自动导入临时项目 → 分离 → 清理中间文件</b></span>
+      </template>
+    </BottomActionBar>
   </div>
 </template>
 
 <style scoped>
-.ts-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
-  gap: 14px;
-  align-items: start;
-}
-
-.ts-left,
-.ts-right {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-width: 0;
-}
-
-.ts-left .card,
-.ts-right .card {
+/* single-column tab panels (no side-by-side unequal columns) */
+.tool-separate .card-pad {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  min-width: 0;
 }
 
-.ts-left .page-section-head,
-.ts-right .page-section-head,
+.tool-separate .page-section-head,
 .results .page-section-head {
   margin-bottom: 0;
 }
 
-.ts-left .eyebrow,
-.ts-right .eyebrow {
+.tool-separate .eyebrow {
   margin-bottom: 3px;
 }
 
@@ -857,24 +911,6 @@ onBeforeUnmount(() => {
   color: #6ab4ff;
 }
 
-.start-area {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding-top: 2px;
-}
-
-.start-hint {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  justify-content: center;
-  font-size: 11.5px;
-  color: var(--faint);
-  line-height: 1.5;
-  text-align: center;
-}
-
 .ts-note {
   display: flex;
   align-items: flex-start;
@@ -898,10 +934,29 @@ onBeforeUnmount(() => {
   line-height: 1.5;
 }
 
+/* full-width equal-height results grid */
 .stem-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-auto-rows: 1fr;
+  align-items: stretch;
   gap: 10px;
+}
+
+.stem-grid > * {
+  min-width: 0;
+  height: 100%;
+}
+
+.empty-result {
+  min-height: 300px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.empty-result > .empty {
+  width: 100%;
 }
 
 .recent-box {
@@ -981,8 +1036,8 @@ onBeforeUnmount(() => {
 }
 
 @media (max-width: 1024px) {
-  .ts-grid {
-    grid-template-columns: minmax(0, 1fr);
+  .stem-grid {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   }
 }
 

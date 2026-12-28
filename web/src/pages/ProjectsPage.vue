@@ -98,7 +98,7 @@ async function onDelete(p: Project): Promise<void> {
     </div>
 
     <!-- summary strip -->
-    <div v-if="projects.length" class="proj-summary">
+    <div v-if="projects.length" class="proj-summary" data-testid="projects-summary">
       <div class="ps-item"><AppIcon name="projects" :size="14" /> <b>{{ projects.length }}</b> 个项目</div>
       <span class="ps-sep" />
       <div class="ps-item"><AppIcon name="wand" :size="14" /> <b>{{ convertedCount }}</b> 个已转换</div>
@@ -111,8 +111,8 @@ async function onDelete(p: Project): Promise<void> {
       </div>
     </div>
 
-    <!-- project grid -->
-    <div v-if="projects.length" class="project-grid">
+    <!-- project grid (full-width, equal-height rows) -->
+    <div v-if="projects.length" class="project-grid" data-testid="projects-grid">
       <ProjectCard
         v-for="p in projects"
         :key="p.id"
@@ -197,14 +197,33 @@ async function onDelete(p: Project): Promise<void> {
   margin-left: 2px;
 }
 
+/* full-width equal-height grid: equal-width columns, every row shares one track height */
 .project-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(292px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-auto-rows: 1fr;
+  align-items: stretch;
   gap: 13px;
+}
+
+.project-grid > * {
+  min-width: 0;
+}
+
+.project-grid :deep(.pcard) {
+  height: 100%;
 }
 
 .empty-card {
   padding: 10px;
+  min-height: 320px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.empty-card > .empty {
+  width: 100%;
 }
 
 .empty-tip {
