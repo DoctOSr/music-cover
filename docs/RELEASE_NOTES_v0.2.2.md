@@ -20,7 +20,7 @@
 
 Release 页面：<https://github.com/Naiteiy/music-cover/releases/tag/v0.2.2>
 
-> 说明：上文/下表以 **CI 构建的 Release 附件**为准（下载请从 Release 页面取）；本地验证包与 CI 产物的 app 内容一致，但容器哈希会因打包时间戳不同。本地验证（macOS arm64，最终冻结 dist `index-BDvP9WaT.js`/`style-DK6RQPlE.css`）：dmg `131,768,695 B`（sha256 `4dc47496…`）、zip `117,759,282 B`（sha256 `6b179d4e…`）；DMG 挂载/拷出启动、zip 解压、无 Python 首启 13/13、真实桥接 UI 7 路由@1280×800 无 JS 错误/无横向溢出、子页签+底栏标记均已实测。
+> 说明：上文/下表以 **CI 构建的 Release 附件**为准（下载请从 Release 页面取）；本地验证包与 CI 产物的 app 内容一致，但容器哈希会因打包时间戳不同。本地验证（macOS arm64，main `d1b355a`，最终冻结 dist `index-0ukKQ5gD.js`/`style-CZO3xZb3.css`）：dmg `131,772,937 B`（sha256 `93544586…`）、zip `117,764,035 B`（sha256 `ce390dfc…`）；DMG 挂载/拷出启动、zip 解压、无 Python 首启 13/13、真实桥接 UI 7 路由@1280×800 无 JS 错误/无横向溢出、子页签+底栏标记、底栏实测（68px/主按钮 42px/次按钮 36px/单行摘要/108px 留白）均已实测；横向轨道行/特效折叠/导出由 QA/devmgr/frontend 真实 Electron 验证。
 
 ### 校验（SHA-256，CI 产物）
 
