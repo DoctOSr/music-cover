@@ -467,7 +467,7 @@ npm run dist:win      # 产出 release/MusicCover Studio-0.2.1-x64-setup.exe + -
 
 | ☐ | ID | P | 验收项（操作 → 预期） | 结果 | 证据/备注 |
 |---|---|---|---|---|---|
-| ☐ | R1 | P0 | **README 简短总览（v0.2.1 用户要求）**：一眼看懂是什么/能做什么/如何配置；包含定位一句话、能力要点、安装包与源码运行/打包速览、配置表（工作区/运行环境/环境变量/首启）、文档导航、已知限制、许可致谢；技术细节/FAQ/完整截图/验收/测试放在 QUICKSTART/INSTALL/PRODUCT/DE_ELECTRIC/ELECTRON/QA_REPORT/ACCEPTANCE 并用链接指向；与实现一致、无死链、无 v0.1 残留。 | ⬜ | |
+| ☐ | R1 | P0 | **README 精简总览（用户要求：短而有料）**：约 180 行、一眼看懂是什么/能做什么/如何配置；含 15 张核心界面截图（分模块配图）、分模块功能说明（新建项目/分离/音色/导入模型/去电音/混音/四工具/首启设置）、安装包与源码运行/打包速览、配置表（工作区/运行环境/环境变量/首启）、已知限制、文档导航、许可致谢；FAQ/完整 21 图/技术细节/验收/测试放在 QUICKSTART/INSTALL/PRODUCT/DE_ELECTRIC/ELECTRON/QA_REPORT/ACCEPTANCE 并用链接指向；与实现一致、无死链、无 v0.1 残留。 | ⬜ | |
 | ☐ | R2 | P0 | **QUICKSTART v0.2**：从安装/首次启动（运行环境安装+模型下载）→ 新建项目（上传原唱）→ 项目详情三阶段 → 导出；工具页玩法（4 个）；FAQ（Python/环境安装/模型下载/签名/创建项目失败/训练/多人声/单声道/并发/清理等）；mac+Windows 提示；截图索引；按教程可走通。 | ⬜ | |
 | ☐ | R3 | P1 | **INSTALL v0.2**（PM 主笔 + infra 审改）：Electron dev/打包依赖（**Node ≥22.12**、npm、**bun 1.4.2**、Electron 下载/代理/镜像、ffmpeg、git）、`npm install`→`npm run install:web`（bun）→`npm run build:web`→`electron:dev`、`dist:mac/win` 与 `release/` 产物、首次运行环境安装（10–40 分钟/日志/自动重探测）、模型目录、userData 路径、导入模型、Windows 说明、卸载/重置、常见问题、无签名/Gatekeeper、离线/镜像、CLI/测试钩子；与实现/PM 章节无矛盾、无旧 pywebview/42001/WebView2 残留。 | ⬜ | |
 | ☐ | R4 | P1 | **ELECTRON.md**：架构/RPC/路径/打包/自动化/安全基线/已知限制（infra 主笔）；README/PRODUCT/INSTALL 链接有效。 | ⬜ | |
