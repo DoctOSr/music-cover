@@ -220,3 +220,47 @@ window.musicCover = {
 - QA：Electron UI 冒烟 + 真实主流程；旧 v0.1 测试更新/删除 pywebview 依赖。
 - 文档（README/QUICKSTART/INSTALL/PRODUCT/ACCEPTANCE/QA_REPORT/REVIEW）更新到 v0.2（Electron、新导航、新项目流程、工具页、打包方法、跨平台声明）。
 - 提交并推送到 GitHub main。
+
+---
+
+## 8. v0.2.2 增量（用户反馈：波形拖动 / 卡片布局重做 / 混音台音色与干湿）
+
+> 版本 0.2.2；对应 task-24（后端混音 DSP）、task-25/26（前端）、task-27（QA）、task-28（PM）、task-29（devmgr）、task-30（infra/release）。
+
+### 8.1 所有预览波形支持鼠标拖动进度指针
+- 适用范围：项目中所有使用 `Waveform` 的预览位置（StemCard 分轨/转换轨/结果、VoiceWorkbench 源人声列表、转换轨卡片、MixWorkbench 每个通道条波形）+ 混音台 transport 进度条。ModelLibrary 无波形（仅试听按钮，不在此列）。
+- 交互：`pointerdown` 立即把播放指针移到按下位置并 `setPointerCapture`；按住拖动时指针连续跟随（`pointermove`，rAF 节流）；`pointerup/pointercancel` 结束；也支持点击、方向键/Home/End（保持 aria slider）。`cursor: grab/grabbing`、`touch-action: none`、禁止选中文本。
+- 预览卡片（StemCard / Voice 源人声 / 转换轨）：按下时若正在播放先暂停，拖动期间只移动指针（进度显示立即跟随）；松开后从新位置播放；若此前未加载/未播放，则加载后从落点开始播放。同一时刻仍只有一个试听（audition 单例）。
+- 混音台通道波形/transport：按下与拖动实时 seek（播放中从新位置继续，暂停时只移动指针）；不得因拖动重启整个页面/通道；松手后继续当前播放状态。
+- 键盘与 aria 保持；QA 需用真实指针事件验证拖动前后指针位置、进度/时间显示与播放状态。
+
+### 8.2 混音台：每轨「透亮度」与「干湿度」（实时预览 + 导出一致）
+- 每个音轨通道条（非 Master）新增两项「音色」控制：
+  - **透亮度** `brightness_db`：范围 **-12 … +12 dB**（默认 0，步进 0.5 dB）；高架滤波（high-shelf），中心频率 **3200 Hz**，`Q=0.7071`（RBJ shelf S=1）；正值提亮/更透，负值更闷。
+  - **干湿度** `wet`：范围 **0 … 1**（UI 0–100%，默认 0，步进 1%）；线性干湿比 `dry=(1-wet)`、`wet=wet`，混响为确定性立体声卷积混响（recipe 见下）。
+  - 重置按钮同时还原音量/声像/透亮度/干湿度（0/0/0/0）。控制值与 `aria-label` 明确（如“透亮度（dB）”“干湿度（%）”），通道条显示当前数值。
+- **实时预览**：`mixer-engine` 每轨 Web Audio 链：`BufferSource → BiquadFilter(highshelf 3200Hz, gain=brightness_db) → GainNode(推子) → StereoPanner(pan) → 分支：dry Gain(1-wet) → master；wet → Convolver(IR, normalize=false) → wet Gain(wet) → master`。拖滑块用 `setTargetAtTime` 实时生效（不重启播放）；静音/独奏/推子/声像语义不变；导出仅统计发声轨。
+- **导出（后端 `export_mix`）**：`tracks[]` 与 `files[]` 每项新增可选字段 `brightness_db`（默认 0，clamp [-12,12]）、`wet`（默认 0，clamp [0,1]）；`master_gain_db` 不变。缺省/0 时必须与旧输出逐位一致（跳过处理，保证旧测试与行为不变）。非法数值给中文可读错误（沿用 `_num` 风格）。日志记录每条 `透亮度 ±x dB，干湿度 n%`。
+- **DSP recipe（前后端必须按同一配方实现）**：
+  - 高架：Web Audio `highshelf` 3200 Hz / Q 0.7071 / gain dB；Python 用 RBJ 高架（S=1, fc=3200, A=10^(dB/40)），可经 FFT/OLA 施加；0 dB 时恒等。
+  - 混响 IR（秒级，采样率取输出 SR，Python=44100；JS 用 `ctx.sampleRate`）：长度 **1.2 s**；预延迟 **20 ms** 零；xorshift32，左种子 `0x4D435631`、右种子 `0x4D435632`；均匀噪声 `[-1,1)`；包络 `exp(-6.9078*n/N)`；前 5 ms 线性淡入；一阶低通 `y[n]=y[n-1]+0.5*(x[n]-y[n-1])`；每声道按 `sum(y^2)=1` 归一化。JS `ConvolverNode.normalize=false` 并载入同配方 IR；Python 用同配方 IR 做卷积（每声道与对应 IR 卷积）。
+  - 顺序：先高架 → 推子/声像（等功率）→ 干湿混合 → 汇总；混响尾部按总时长截断（不延长导出时长）。
+- **测试**：`export_mix` tracks/files 两模式：默认参数结果与旧版逐位一致；brightness +12/-12 高频段能量显著升降；wet=0.5 时出现可测混响衰减（如脉冲/静音尾部能量）且 `dry=1-wet`；时长/采样率/声道不变；clamp/非法数值报错；日志含新字段。前端：滑块可实时改动（播放中不中断）、值与导出 payload 一致、mock/真实 Electron 可验证；QA 实跑导出并用频谱/能量验证。
+
+### 8.3 卡片布局重做 + 子页签 + 底部固定操作栏
+- 问题：左右两列卡片高度不一致、下方卡片位置漂移；信息层级散。重做原则：
+  1. **不再并排使用高度不可控的不对称卡片列**；功能分区改用**子页签**（`SubTabs`，Logic 风格分段/下划线标签，带数量 badge），一次只展示一个页签内容；页签内容单列或等高网格（`align-items: stretch`、等宽等高、固定 min-height）。
+  2. **底部固定操作栏**（`BottomActionBar`，sticky 于内容区底部、实色+顶部分隔线、高约 56–64px）：承载当前页主操作与关键摘要（如当前选择/模型/参数/数量），主按钮固定在右侧；不遮挡内容（内容区底部留白）；Toast 不与操作栏重叠。切页签/滚动时操作栏位置固定。
+  3. 卡片统一 `.card` 间距、内边距、圆角、标题层级；列表/网格行高一致；无内容时用等高 EmptyState，避免高度突变。
+- 页面规划（可微调，但必须达成"无不对称、下方不漂移、主操作固定"）：
+  - **首页**：统计条（4 等宽卡）→ 最近项目（全宽等高网格）→ 独立工具（全宽 4 等宽卡）→ 最近任务（全宽卡，无并排不对称列）。
+  - **新建项目**：上传原唱 → 项目设置（垂直分组或等高卡）→ 底部操作栏「创建项目并开始分离」；无左右不等高。
+  - **项目详情**：头部/阶段条/task 进度保持；分离阶段子页签 `分离设置 | 分离结果(N)` + 底栏「开始/重新分离」；音色阶段子页签 `转换 | 模型库 | 转换结果(N)` + 底栏（当前源/模型/保存点摘要 + 去电音状态 + 转换按钮）；混音阶段子页签 `混音 | 导出` + 底栏（transport 播放/停止/时间 + 导出按钮）；混音通道全宽等高。
+  - **独立工具**：分离台（`分离设置 | 分离结果` + 底栏）；音色转换（同音色阶段，含文件上传）；人声训练（`训练设置 | 模型与保存点` + 底栏「开始训练」+ 摘要；任务进度置顶）；混音台（`混音 | 导出` + 底栏 transport+导出）。
+  - **设置/项目列表**：全宽分组/等高网格；不出现并排不等高卡。
+- 1280×800 与 1440×920 均不得横向滚动；主操作在底部栏始终可见；页签切换不导致布局跳动（内容区高度稳定/自然滚动）。
+- 保留语义/aria/可见文案以便自动化；新增关键元素 `data-testid`（如 `subtab-*`、`actionbar`、`action-primary`、`waveform`、`mixer-tone-brightness`、`mixer-tone-wet`）。
+
+### 8.4 兼容与验收
+- 旧项目/旧工具输出/旧 API 调用（不带新字段）行为不变；`export_mix` 返回结构不变（`rel/path/duration`）。
+- 版本 0.2.2（package.json / web / config / 文档 / 打包）；QA 更新 Electron 流程与截图、waveform 拖动与 mixer DSP 验证；README/QUICKSTART/PRODUCT/ACCEPTANCE/REVIEW/QA_REPORT 更新；打 tag `v0.2.2` 自动发布 GitHub Release。
