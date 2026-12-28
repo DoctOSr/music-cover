@@ -108,7 +108,7 @@ onBeforeUnmount(() => {
       <div class="splash-card">
         <BrandMark :size="72" />
         <div class="splash-brand">MusicCover <span>Studio</span></div>
-        <div class="splash-tag">本地 AI 翻唱工作台 · v0.2.2</div>
+        <div class="splash-tag">本地 AI 翻唱工作台 · v0.2.3</div>
         <div class="splash-loading">
           <span class="spinner" />
           <span>正在连接桌面桥接与本地后端…</span>
@@ -125,7 +125,7 @@ onBeforeUnmount(() => {
       <div class="splash-card no-bridge">
         <div class="splash-logo warn"><AppIcon name="alert" :size="32" /></div>
         <div class="splash-brand">未连接到桌面应用</div>
-        <div class="splash-tag">MusicCover Studio v0.2.2 通过 Electron 桌面端运行；当前页面没有检测到 <code class="inline-code">window.musicCover</code> 桥接。</div>
+        <div class="splash-tag">MusicCover Studio v0.2.3 通过 Electron 桌面端运行；当前页面没有检测到 <code class="inline-code">window.musicCover</code> 桥接。</div>
         <div class="no-bridge-help">
           <div class="nb-row">
             <span class="nb-num">1</span>

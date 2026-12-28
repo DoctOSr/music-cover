@@ -3,7 +3,8 @@
  *
  * Used by both the embedded project mixer (stems via `audio(pid, sid)`) and the standalone mixer
  * tool (workspace audio files via `audio_file(path)`). Each track (v0.2.2, CONTRACT_V2 §8.2):
- *   BufferSource → BiquadFilter(highshelf 3200 Hz, Q 0.7071, gain=brightness_db)
+ *   BufferSource → EQ low(lowshelf 120 Hz) → EQ mid(peaking 1000 Hz, Q 1.0) → EQ high(highshelf 8000 Hz)
+ *     → BiquadFilter(highshelf 3200 Hz, Q 0.7071, gain=brightness_db)
  *     → GainNode(fader dB) → upmix GainNode (mono: ×0.7071, explicit 2ch speakers; stereo: ×1)
  *     → ChannelSplitter(2) → GainL(gl) / GainR(gr) → ChannelMerger(2)
  *     → split: dry Gain(1-wet) → master; wet → Convolver(deterministic IR, normalize=false) → wet Gain(wet) → master
@@ -43,6 +44,10 @@ export interface MixerTrackInput {
   /** v0.2.2 tone controls (default 0 = identity). */
   brightnessDb?: number
   wet?: number
+  /** v0.2.3 advanced EQ (3-band; default 0 = identity). */
+  eqLowDb?: number
+  eqMidDb?: number
+  eqHighDb?: number
   /** Fetch a compressed audio payload (workspace / bridge); engine decodes it. */
   load: () => Promise<AudioPayload>
   /** Called after successful decode so callers can release compressed payload caches. */
@@ -66,6 +71,10 @@ export interface MixerTrack {
   brightnessDb: number
   /** v0.2.2 reverb wet amount 0..1 (UI 0..100%, default 0). */
   wet: number
+  /** v0.2.3 advanced EQ: low-shelf 120 Hz / peaking 1000 Hz Q1 / high-shelf 8000 Hz (dB, default 0). */
+  eqLowDb: number
+  eqMidDb: number
+  eqHighDb: number
   muted: boolean
   solo: boolean
   defaultMuted: boolean
@@ -80,10 +89,17 @@ export interface MixerExportTrack {
   /** v0.2.2 tone controls (0 = identity; export payload fields match CONTRACT_V2 §8.2). */
   brightness_db: number
   wet: number
+  /** v0.2.3 advanced EQ (0 = identity; CONTRACT_V2 §9.3). */
+  eq_low_db: number
+  eq_mid_db: number
+  eq_high_db: number
 }
 
 interface LiveNode {
   src: AudioBufferSourceNode
+  eqLow: BiquadFilterNode
+  eqMid: BiquadFilterNode
+  eqHigh: BiquadFilterNode
   shelf: BiquadFilterNode
   gain: GainNode
   upmix: GainNode
@@ -108,6 +124,13 @@ const WET_MIN = 0
 const WET_MAX = 1
 const SHELF_FREQ = 3200
 const SHELF_Q = 0.7071
+/* v0.2.3 advanced EQ (CONTRACT_V2 §9.3): lowshelf 120 Hz / peaking 1000 Hz Q1.0 / highshelf 8000 Hz */
+const EQ_LOW_FREQ = 120
+const EQ_MID_FREQ = 1000
+const EQ_MID_Q = 1.0
+const EQ_HIGH_FREQ = 8000
+const EQ_MIN = -12
+const EQ_MAX = 12
 const IR_SECONDS = 1.2
 const IR_PREDELAY_SECONDS = 0.02
 const IR_FADE_SECONDS = 0.005
@@ -254,7 +277,7 @@ export function useMixerEngine() {
       } catch {
         /* ignore */
       }
-      for (const n of [node.shelf, node.gain, node.upmix, node.splitter, node.gainL, node.gainR, node.merger, node.dry, node.wetGain, node.convolver]) {
+      for (const n of [node.eqLow, node.eqMid, node.eqHigh, node.shelf, node.gain, node.upmix, node.splitter, node.gainL, node.gainR, node.merger, node.dry, node.wetGain, node.convolver]) {
         try {
           n.disconnect()
         } catch {
@@ -271,6 +294,9 @@ export function useMixerEngine() {
     for (const [id, node] of liveNodes) {
       const t = findTrack(id)
       if (!t) continue
+      node.eqLow.gain.setTargetAtTime(clamp(t.eqLowDb, EQ_MIN, EQ_MAX), now, SMOOTH)
+      node.eqMid.gain.setTargetAtTime(clamp(t.eqMidDb, EQ_MIN, EQ_MAX), now, SMOOTH)
+      node.eqHigh.gain.setTargetAtTime(clamp(t.eqHighDb, EQ_MIN, EQ_MAX), now, SMOOTH)
       node.shelf.gain.setTargetAtTime(clamp(t.brightnessDb, BRIGHTNESS_MIN, BRIGHTNESS_MAX), now, SMOOTH)
       node.gain.gain.setTargetAtTime(effectiveGain(t), now, SMOOTH)
       const [gl, gr] = panGains(t.pan)
@@ -314,7 +340,20 @@ export function useMixerEngine() {
       if (offset >= t.buffer.duration - 0.02) continue
       const src = c.createBufferSource()
       src.buffer = t.buffer
-      // v0.2.2 tone chain: highshelf → fader → upmix → splitter → gainL/gainR → merger → (dry + convolver wet) → master
+      // v0.2.3 chain: EQ low(120 shelf) → EQ mid(1k peak Q1) → EQ high(8k shelf) → 透亮度(3200 shelf) → fader → upmix → splitter → gainL/R → merger → (dry + convolver wet) → master
+      const eqLow = c.createBiquadFilter()
+      eqLow.type = 'lowshelf'
+      eqLow.frequency.value = EQ_LOW_FREQ
+      eqLow.gain.value = clamp(t.eqLowDb, EQ_MIN, EQ_MAX)
+      const eqMid = c.createBiquadFilter()
+      eqMid.type = 'peaking'
+      eqMid.frequency.value = EQ_MID_FREQ
+      eqMid.Q.value = EQ_MID_Q
+      eqMid.gain.value = clamp(t.eqMidDb, EQ_MIN, EQ_MAX)
+      const eqHigh = c.createBiquadFilter()
+      eqHigh.type = 'highshelf'
+      eqHigh.frequency.value = EQ_HIGH_FREQ
+      eqHigh.gain.value = clamp(t.eqHighDb, EQ_MIN, EQ_MAX)
       const shelf = c.createBiquadFilter()
       shelf.type = 'highshelf'
       shelf.frequency.value = SHELF_FREQ
@@ -343,7 +382,10 @@ export function useMixerEngine() {
       convolver.buffer = ir
       const wetGain = c.createGain()
       wetGain.gain.value = wet
-      src.connect(shelf)
+      src.connect(eqLow)
+      eqLow.connect(eqMid)
+      eqMid.connect(eqHigh)
+      eqHigh.connect(shelf)
       shelf.connect(gain)
       gain.connect(upmix)
       upmix.connect(splitter)
@@ -360,13 +402,13 @@ export function useMixerEngine() {
         src.start(startTime, offset)
       } catch {
         try {
-          for (const n of [src, shelf, gain, upmix, splitter, gainL, gainR, merger, dry, convolver, wetGain]) n.disconnect()
+          for (const n of [src, eqLow, eqMid, eqHigh, shelf, gain, upmix, splitter, gainL, gainR, merger, dry, convolver, wetGain]) n.disconnect()
         } catch {
           /* ignore */
         }
         continue
       }
-      liveNodes.set(t.id, { src, shelf, gain, upmix, splitter, gainL, gainR, merger, dry, wetGain, convolver })
+      liveNodes.set(t.id, { src, eqLow, eqMid, eqHigh, shelf, gain, upmix, splitter, gainL, gainR, merger, dry, wetGain, convolver })
       scheduled++
     }
     if (scheduled === 0) {
@@ -474,6 +516,9 @@ export function useMixerEngine() {
       pan: 0,
       brightnessDb: clamp(Number(input.brightnessDb) || 0, BRIGHTNESS_MIN, BRIGHTNESS_MAX),
       wet: clamp(Number(input.wet) || 0, WET_MIN, WET_MAX),
+      eqLowDb: clamp(Number(input.eqLowDb) || 0, EQ_MIN, EQ_MAX),
+      eqMidDb: clamp(Number(input.eqMidDb) || 0, EQ_MIN, EQ_MAX),
+      eqHighDb: clamp(Number(input.eqHighDb) || 0, EQ_MIN, EQ_MAX),
       muted: !!input.defaultMuted,
       solo: false,
       defaultMuted: !!input.defaultMuted,
@@ -644,6 +689,30 @@ export function useMixerEngine() {
     t.wet = clamp(Number.isFinite(n) ? n : 0, WET_MIN, WET_MAX)
   }
 
+  /** v0.2.3: 高级 EQ 低音 (low-shelf 120 Hz, ±12 dB). */
+  function setEqLowDb(id: string, db: number): void {
+    const t = findTrack(id)
+    if (!t) return
+    const n = Number(db)
+    t.eqLowDb = clamp(Number.isFinite(n) ? n : 0, EQ_MIN, EQ_MAX)
+  }
+
+  /** v0.2.3: 高级 EQ 中音 (peaking 1000 Hz Q 1.0, ±12 dB). */
+  function setEqMidDb(id: string, db: number): void {
+    const t = findTrack(id)
+    if (!t) return
+    const n = Number(db)
+    t.eqMidDb = clamp(Number.isFinite(n) ? n : 0, EQ_MIN, EQ_MAX)
+  }
+
+  /** v0.2.3: 高级 EQ 高音 (high-shelf 8000 Hz, ±12 dB). */
+  function setEqHighDb(id: string, db: number): void {
+    const t = findTrack(id)
+    if (!t) return
+    const n = Number(db)
+    t.eqHighDb = clamp(Number.isFinite(n) ? n : 0, EQ_MIN, EQ_MAX)
+  }
+
   function toggleMute(id: string): void {
     const t = findTrack(id)
     if (!t) return
@@ -684,6 +753,9 @@ export function useMixerEngine() {
     t.pan = 0
     t.brightnessDb = 0
     t.wet = 0
+    t.eqLowDb = 0
+    t.eqMidDb = 0
+    t.eqHighDb = 0
   }
 
   function setMasterGainDb(db: number): void {
@@ -699,6 +771,9 @@ export function useMixerEngine() {
       muted: t.muted || (soloActive.value && !t.solo),
       brightness_db: Math.round(clamp(t.brightnessDb, BRIGHTNESS_MIN, BRIGHTNESS_MAX) * 10) / 10,
       wet: Math.round(clamp(t.wet, WET_MIN, WET_MAX) * 1000) / 1000,
+      eq_low_db: Math.round(clamp(t.eqLowDb, EQ_MIN, EQ_MAX) * 10) / 10,
+      eq_mid_db: Math.round(clamp(t.eqMidDb, EQ_MIN, EQ_MAX) * 10) / 10,
+      eq_high_db: Math.round(clamp(t.eqHighDb, EQ_MIN, EQ_MAX) * 10) / 10,
     }))
   }
 
@@ -722,7 +797,7 @@ export function useMixerEngine() {
   /* ------------------------------------------------------------ watchers & lifecycle */
 
   watch(
-    () => tracks.value.map((t) => [t.id, t.gainDb, t.pan, t.brightnessDb, t.wet, t.muted, t.solo] as const),
+    () => tracks.value.map((t) => [t.id, t.gainDb, t.pan, t.brightnessDb, t.wet, t.eqLowDb, t.eqMidDb, t.eqHighDb, t.muted, t.solo] as const),
     () => {
       if (playing.value) applyLive()
     },
@@ -777,6 +852,9 @@ export function useMixerEngine() {
     setPan,
     setBrightnessDb,
     setWet,
+    setEqLowDb,
+    setEqMidDb,
+    setEqHighDb,
     toggleMute,
     toggleSolo,
     toggleTrackPlay,
@@ -792,5 +870,7 @@ export function useMixerEngine() {
     BRIGHTNESS_MAX,
     WET_MIN,
     WET_MAX,
+    EQ_MIN,
+    EQ_MAX,
   }
 }

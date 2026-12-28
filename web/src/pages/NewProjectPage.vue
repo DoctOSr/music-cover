@@ -182,6 +182,14 @@ const barOptionsSummary = computed(() => {
   return parts.join(' · ')
 })
 
+/* v0.2.3 slim bar: `自动分离 开/关` keeps full meaning + default options in its title */
+const autoTitle = computed(() => {
+  const base = effectiveAuto.value
+    ? '创建后自动分离：开（创建后立即执行分离 → 去混响 → 降噪，并跳转项目页查看进度）'
+    : '创建后自动分离：关（仅导入原唱）'
+  return `${base}；默认选项：${barOptionsSummary.value}`
+})
+
 async function onSubmit(): Promise<void> {
   attempted.value = true
   if (submitBlockReason.value) {
@@ -425,20 +433,21 @@ onBeforeUnmount(() => {
       @primary="onSubmit"
     >
       <template #summary>
-        <div class="ab-row">
-          <span class="ab-chip ab-fixed cap-source" :class="source ? 'ok' : 'off'" :title="source ? `原唱：${source.name}` : '原唱：未选择'"><AppIcon name="fileAudio" :size="12" /> <b>原唱</b> <span class="ab-ell" :title="source ? source.name : '未选择'">{{ source ? source.name : '未选择' }}</span></span>
-          <span class="ab-sep" />
-          <span class="ab-chip ab-fixed cap-project" :title="`项目：${displayName}`"><AppIcon name="edit" :size="12" /> <b>项目</b> <span class="ab-ell" :title="projectName.trim() || defaultName || '默认名称'">{{ projectName.trim() || defaultName || '默认名称' }}</span></span>
-          <span class="ab-sep" />
-          <span class="ab-chip ab-fixed" :class="effectiveAuto ? 'ok' : 'off'"><AppIcon name="separate" :size="12" /> <b>{{ effectiveAuto ? '创建后自动分离' : '仅导入' }}</b></span>
-          <span class="ab-sep" />
-          <span class="ab-chip ab-fixed cap-options" :title="`默认选项：${barOptionsSummary}`"><AppIcon name="sliders" :size="12" /> <b>默认选项</b> <span class="ab-ell" :title="barOptionsSummary">{{ barOptionsSummary }}</span></span>
-          <span class="ab-sep" />
-          <span v-if="submitBlockReason" class="ab-chip warn" :title="submitBlockReason"><AppIcon name="alert" :size="12" /> <b>{{ submitBlockReason }}</b></span>
-          <span v-else-if="!canAutoSeparate" class="ab-chip warn" title="缺少分离所需资源，仅导入不自动分离（可展开默认分离选项调整）"><AppIcon name="alert" :size="12" /> <b>缺少分离资源，仅导入</b></span>
-          <span v-else class="ab-chip ok" :title="`就绪：将创建项目「${displayName}」`"><AppIcon name="check" :size="12" /> <b>就绪 · 将创建项目</b></span>
-        </div>
+        <span class="ab-text" :title="source ? `原唱：${source.name}` : '原唱：未选择'"><b>原唱</b> <span class="ab-ell" :title="source ? source.name : '未选择'">{{ source ? source.name : '未选择' }}</span></span>
+        <span class="ab-dot" aria-hidden="true">·</span>
+        <span class="ab-text" :title="`项目名称：${displayName}`"><b>项目</b> <span class="ab-ell" :title="projectName.trim() || defaultName || '默认名称'">{{ projectName.trim() || defaultName || '默认名称' }}</span></span>
+        <span class="ab-dot" aria-hidden="true">·</span>
+        <span class="ab-text" :title="autoTitle"><b>自动分离</b> <span class="ab-ell">{{ effectiveAuto ? '开' : '关' }}</span></span>
+        <template v-if="submitBlockReason">
+          <span class="ab-dot" aria-hidden="true">·</span>
+          <span class="ab-chip warn" :title="submitBlockReason"><AppIcon name="alert" :size="12" /> <b>{{ submitBlockReason }}</b></span>
+        </template>
+        <template v-else-if="!canAutoSeparate">
+          <span class="ab-dot" aria-hidden="true">·</span>
+          <span class="ab-chip warn" title="缺少分离所需资源，仅导入不自动分离（可展开默认分离选项调整）"><AppIcon name="alert" :size="12" /> <b>缺少分离所需资源，仅导入不自动分离</b></span>
+        </template>
       </template>
+
       <template #actions>
         <button type="button" class="btn" :disabled="importing" @click="goBack">取消</button>
       </template>
@@ -448,39 +457,6 @@ onBeforeUnmount(() => {
 
 <style scoped>
 
-/* ---- compact single-row bottom bar (68px, §8.5): protect key chips, cap name chips ---- */
-.ab-row .ab-chip.ab-fixed > b,
-.ab-row .ab-chip.ab-shrink > b {
-  flex: none;
-}
-
-.ab-row .ab-chip.cap-source {
-  max-width: 210px;
-}
-
-.ab-row .ab-chip.cap-options {
-  max-width: 230px;
-}
-
-.ab-row .ab-chip.cap-project,
-.ab-row .ab-chip.cap-model {
-  max-width: 190px;
-}
-
-@media (max-width: 1400px) {
-  .ab-row .ab-chip.cap-source {
-    max-width: 190px;
-  }
-
-  .ab-row .ab-chip.cap-options {
-    max-width: 210px;
-  }
-
-  .ab-row .ab-chip.cap-project,
-  .ab-row .ab-chip.cap-model {
-    max-width: 170px;
-  }
-}
 /* single-column groups (full-width cards, stacked — no side-by-side unequal columns) */
 .upload-card,
 .settings-card {

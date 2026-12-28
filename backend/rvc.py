@@ -9,11 +9,12 @@ This module owns:
   checkpoint, previews, training params, ``source="trained"|"imported"``);
 * the ``convert`` task (Applio ``core.py infer`` per source stem, v0.1) — v0.2.1:
   converted stems are labelled with the **voice/model name** (``model_label``),
-  not ``<source> → <model>``, and an optional ``de_electric`` S/SH repair
-  post-process can be applied (see :mod:`backend.de_electric`);
+  not ``<source> → <model>``, and optional post-processes can be applied in order:
+  ``de_electric`` (S/SH repair, :mod:`backend.de_electric`) then ``de_muffle``
+  ("clear voice" de-muffle EQ, :mod:`backend.de_muffle`, v0.2.3 §9.4);
 * the ``convert_file`` task (v0.2 CONTRACT_V2 §5: standalone workspace audio →
   ``WORKSPACE/tools/convert/convert_<ts>_<slug>.wav``, no project/stem; result
-  ``label`` is the voice/model name; supports ``de_electric`` too);
+  ``label`` is the voice/model name; supports ``de_electric`` + ``de_muffle``);
 * the ``import_model`` task (v0.2 CONTRACT_V2 §5 / §6.5: import user-supplied
   ``.pth`` / ``.index`` / reference audio from WORKSPACE into ``rvc_models_dir``);
 * the ``preview_checkpoints`` task (12 s MP3 preview per checkpoint; optional
@@ -45,7 +46,7 @@ from collections import deque
 from datetime import datetime
 from pathlib import Path
 
-from . import config, de_electric, store
+from . import config, de_electric, de_muffle, store
 
 # --------------------------------------------------------------------------- constants
 STATE_FILENAME = "rvc_state.json"
@@ -1441,13 +1442,56 @@ def _postprocess_de_electric(
     return result
 
 
+def _postprocess_de_muffle(
+    job,
+    target_wav: Path,
+    *,
+    label_for_log: str = "",
+) -> dict:
+    """Run the optional "clear voice" (de-muffle / presence) EQ on a finished 44.1k WAV.
+
+    v0.2.3 CONTRACT_V2 §9.4: RBJ highpass 70 Hz Q0.7071 → peaking 250 Hz -2.5 dB
+    Q1.0 → peaking 3500 Hz +3.0 dB Q0.9 → high-shelf 9000 Hz +2.5 dB (S=1), applied
+    after ``de_electric`` (callers order the two).  Best-effort like de_electric:
+    never raises; on failure ``target_wav`` is left untouched (the conversion — or
+    the de_electric result — is kept), a warning ``警告：清晰人声（去闷/提亮）失败，已保留原转换结果：…``
+    is logged and ``{"ok": False, "error": ...}`` is returned.  Patchable seam for
+    tests: ``rvc.de_muffle.apply_de_muffle``; test-only env switch:
+    ``MUSIC_COVER_DE_MUFFLE_FORCE_FAIL=1`` (see :mod:`backend.de_muffle`).
+    """
+    name = label_for_log or target_wav.name
+    try:
+        result = de_muffle.apply_de_muffle(target_wav, job=job)
+    except Exception as exc:  # noqa: BLE001 - post-process must never fail the conversion
+        result = {"ok": False, "error": f"去闷失败：{type(exc).__name__}: {exc}"}
+    if not isinstance(result, dict):
+        result = {"ok": False, "error": "去闷失败：后处理返回结果异常"}
+    chain = de_muffle.muffle_chain()
+    if result.get("ok"):
+        elapsed = result.get("elapsed_s")
+        extra = f"，耗时 {elapsed}s" if elapsed is not None else ""
+        # Wording aligned with UI/PM docs/QA (v0.2.3): "清晰人声（去闷/提亮）：已应用（…）"
+        job.log(
+            f"清晰人声（去闷/提亮）：已应用（70Hz 高通 / 250Hz -2.5dB / 3500Hz +3.0dB / 9000Hz +2.5dB，实验性 DSP{extra}）— {name}"
+        )
+        result["chain"] = chain
+        return result
+    err = str(result.get("error") or "去闷失败")
+    # Wording aligned with UI/PM docs/QA (v0.2.3): "警告：清晰人声（去闷/提亮）失败，已保留原转换结果"
+    job.log(f"警告：清晰人声（去闷/提亮）失败，已保留原转换结果：{err}（{name}）")
+    result["error"] = err
+    result["chain"] = chain
+    return result
+
+
 def _resolve_conversion_setup(params: dict) -> dict:
     """Validate model / checkpoint / conversion parameters (shared by convert & convert_file).
 
     Raises readable Chinese ``RuntimeError`` for missing model, unknown model,
     unknown checkpoint, missing pth, bad pitch / index_rate / protect / f0.
-    ``de_electric`` is an optional boolean (default False) selecting the S/SH
-    de-electric post-process (CONTRACT_V2 §6.7).
+    ``de_electric`` (CONTRACT_V2 §6.7) and ``de_muffle`` (v0.2.3 §9.4) are optional
+    booleans (default False) selecting the post-process steps: RVC output →
+    de_electric → de_muffle → publish.
     """
     params = params or {}
     model_id = str(params.get("model_id") or "").strip()
@@ -1508,6 +1552,7 @@ def _resolve_conversion_setup(params: dict) -> dict:
         "protect": protect,
         "f0_method": f0_method,
         "de_electric": _as_bool_flag(params.get("de_electric")),
+        "de_muffle": _as_bool_flag(params.get("de_muffle")),
     }
 
 
@@ -1521,14 +1566,20 @@ def convert_task(job, params: dict) -> dict:
       ``checkpoint_id`` are still recorded on the stem;
     * optional ``de_electric`` (default False) applies the S/SH de-electric repair
       to each converted stem using that stem's own source audio as reference.
+    v0.2.3 §9.4:
+    * optional ``de_muffle`` (default False) applies the "clear voice" EQ chain
+      (70 Hz HP → 250 Hz -2.5 dB → 3500 Hz +3 dB → 9000 Hz +2.5 dB) to each
+      converted stem **after** ``de_electric``; the two flags are independent and
+      may be combined.
 
-    Result: ``{"converted_stem_ids": [...], "de_electric": bool}`` plus, when
-    ``de_electric`` was requested, ``de_electric_segments`` (total repaired
-    segments) and on failure ``de_electric_error`` (conversion(s) are kept, a
-    warning is logged).  Note: for a multi-stem request where some stems fail
-    the post-process, the successful stems stay repaired and the failed ones keep
-    their plain conversion; the top-level ``de_electric`` is then False with an
-    error listing the failed stems.
+    Result: ``{"converted_stem_ids": [...], "de_electric": bool, "de_muffle": bool}``
+    plus, when requested, ``de_electric_segments`` / ``de_electric_error`` and
+    ``de_muffle_chain`` / ``de_muffle_error``.  For a multi-stem request where
+    some stems fail a post-process, the successful stems keep their processed
+    audio and the failed ones keep the previous stage; the top-level flag is then
+    False with an error listing the failed stems (same semantics for both
+    post-processes; a de_electric failure does not prevent de_muffle from running
+    on the plain conversion — and vice versa).
     """
     params = params or {}
     project = _require_project(params.get("project_id"))
@@ -1564,8 +1615,12 @@ def convert_task(job, params: dict) -> dict:
     de_requested = bool(setup["de_electric"])
     de_segments_total = 0
     de_errors: list[str] = []
+    muffle_requested = bool(setup["de_muffle"])
+    muffle_errors: list[str] = []
     if de_requested:
         job.log("去电音：已开启 S/SH 电音修复（实验性后处理，失败时保留原转换结果）")
+    if muffle_requested:
+        job.log("清晰人声（去闷/提亮）：已开启（实验性 DSP，在去电音之后执行；失败时保留原转换结果）")
     total = len(stem_ids)
     converted_ids: list[str] = []
     job.report(progress=2, stage="RVC 音色转换", message=f"准备转换 {total} 条音轨 → {model_name}")
@@ -1683,6 +1738,21 @@ def convert_task(job, params: dict) -> dict:
                     de_segments_total += int(de_res.get("segments") or 0)
                 else:
                     de_errors.append(f"{src_label}: {de_res.get('error') or '去电音失败'}")
+            if muffle_requested:
+                # v0.2.3 CONTRACT_V2 §9.4: "clear voice" EQ chain runs AFTER
+                # de_electric on the same 44.1k temp WAV (independent of whether
+                # de_electric succeeded/failed).  Best-effort: on failure tmp_final
+                # keeps the previous stage and we warn.
+                job.report(
+                    progress=base_progress + 84.0 / total,
+                    stage="RVC 音色转换",
+                    message=f"清晰人声（去闷/提亮）：{src_label}",
+                )
+                m_res = _postprocess_de_muffle(
+                    job, tmp_final, label_for_log=f"{src_label} → {model_name}"
+                )
+                if not m_res.get("ok"):
+                    muffle_errors.append(f"{src_label}: {m_res.get('error') or '去闷失败'}")
             # The new audio is ready: only now delete the old stem(s)/file(s) and
             # atomically move the fresh WAV into stems/.  A failure above leaves the
             # previous conversion (and project.json) untouched.
@@ -1743,20 +1813,25 @@ def convert_task(job, params: dict) -> dict:
 
     job.report(progress=99, stage="RVC 音色转换", message="保存项目")
     job.report(progress=100, stage="RVC 音色转换", message=f"转换完成（{len(converted_ids)} 条）")
-    result: dict = {"converted_stem_ids": converted_ids, "de_electric": False}
+    result: dict = {"converted_stem_ids": converted_ids, "de_electric": False, "de_muffle": False}
     if de_requested:
         ok_all = not de_errors
         result["de_electric"] = ok_all
         result["de_electric_segments"] = int(de_segments_total)
         if de_errors:
             result["de_electric_error"] = "；".join(de_errors)[:500]
+    if muffle_requested:
+        result["de_muffle"] = not muffle_errors
+        result["de_muffle_chain"] = de_muffle.muffle_chain()
+        if muffle_errors:
+            result["de_muffle_error"] = "；".join(muffle_errors)[:500]
     return result
 
 
 def convert_file_task(job, params: dict) -> dict:
     """Convert one standalone audio file (CONTRACT_V2 §5 ``convert_file``).
 
-    ``params = {path, model_id, checkpoint_id?, pitch?, index_rate?, protect?, f0_method?, de_electric?}``
+    ``params = {path, model_id, checkpoint_id?, pitch?, index_rate?, protect?, f0_method?, de_electric?, de_muffle?}``
 
     * ``path`` must resolve inside ``WORKSPACE`` (otherwise a Chinese "路径无效" error);
     * no project / stem is created — the result is a standalone 44.1 kHz mono WAV
@@ -1767,12 +1842,16 @@ def convert_file_task(job, params: dict) -> dict:
       e.g. ``"test01"``; optional ``de_electric`` (default False) runs the S/SH
       de-electric repair on the 44.1k output using ``path`` as the reference source
       (failure keeps the plain conversion, logs a warning, and reports
-      ``de_electric=false`` + ``de_electric_error``).
+      ``de_electric=false`` + ``de_electric_error``);
+    * v0.2.3 §9.4: optional ``de_muffle`` (default False) applies the "clear voice"
+      de-muffle EQ chain **after** ``de_electric`` (failure keeps the previous
+      stage, logs a warning, reports ``de_muffle=false`` + ``de_muffle_error``).
+      Unrequested post-processes never touch the converted WAV.
 
     Returns ``{"path": abs, "rel": workspace-relative, "duration": s,
     "label": model name, "model_id", "checkpoint_id", "model_label",
-    "de_electric": bool}`` (+ ``de_electric_segments`` when requested, and
-    ``de_electric_error`` on failure).
+    "de_electric": bool, "de_muffle": bool}`` (+ ``de_electric_segments`` /
+    ``de_muffle_chain`` when requested, and ``de_*_error`` on failure).
     """
     params = params or {}
     src_path, src_rel = resolve_workspace_path(params.get("path"), label="输入音频")
@@ -1794,6 +1873,7 @@ def convert_file_task(job, params: dict) -> dict:
     protect = setup["protect"]
     f0_method = setup["f0_method"]
     de_requested = bool(setup["de_electric"])
+    muffle_requested = bool(setup["de_muffle"])
 
     rvc_dir, _rvc_py, _root = require_rvc_env()
     config.ensure_workspace()
@@ -1809,14 +1889,17 @@ def convert_file_task(job, params: dict) -> dict:
     job.log(
         f"转换文件：{src_rel}（{src_duration:.1f}s）→ {model_name} / {ckpt['label']}"
         f"（pitch={pitch}, f0={f0_method}, index_rate={index_rate}, protect={protect}"
-        f"{', de_electric=on' if de_requested else ''}）"
+        f"{', de_electric=on' if de_requested else ''}{', de_muffle=on' if muffle_requested else ''}）"
     )
     if de_requested:
         job.log("去电音：已开启 S/SH 电音修复（实验性后处理，失败时保留原转换结果）")
+    if muffle_requested:
+        job.log("清晰人声（去闷/提亮）：已开启（实验性 DSP，在去电音之后执行；失败时保留原转换结果）")
     config.LOGS_DIR.mkdir(parents=True, exist_ok=True)
     tmp_raw = config.LOGS_DIR / f"convert_file_{job.id}.raw.wav"
     tmp_final = config.LOGS_DIR / f"convert_file_{job.id}.44k.wav"
     de_res: dict | None = None
+    m_res: dict | None = None
     try:
         for tmp in (tmp_raw, tmp_final):
             try:
@@ -1874,6 +1957,14 @@ def convert_file_task(job, params: dict) -> dict:
             de_res = _postprocess_de_electric(
                 job, src_path, tmp_final, label_for_log=f"{src_path.name} → {model_name}"
             )
+        if muffle_requested:
+            # v0.2.3 CONTRACT_V2 §9.4: "clear voice" EQ chain AFTER de_electric on
+            # the same 44.1k temp WAV.  Best-effort: on failure tmp_final keeps the
+            # previous stage (plain RVC or de_electric result).
+            job.report(progress=90, stage="RVC 音色转换", message="清晰人声（去闷/提亮）")
+            m_res = _postprocess_de_muffle(
+                job, tmp_final, label_for_log=f"{src_path.name} → {model_name}"
+            )
         # Atomic publish: the complete 44.1 kHz WAV only appears under tools/convert/
         # once it is ready; failures above never leave a half-written result there.
         try:
@@ -1912,6 +2003,7 @@ def convert_file_task(job, params: dict) -> dict:
         "checkpoint_id": checkpoint_id,
         "model_label": model_name,
         "de_electric": False,
+        "de_muffle": False,
     }
     if de_requested:
         if de_res and de_res.get("ok"):
@@ -1921,6 +2013,13 @@ def convert_file_task(job, params: dict) -> dict:
             result["de_electric"] = False
             result["de_electric_segments"] = 0
             result["de_electric_error"] = str((de_res or {}).get("error") or "去电音失败")
+    if muffle_requested:
+        result["de_muffle_chain"] = de_muffle.muffle_chain()
+        if m_res and m_res.get("ok"):
+            result["de_muffle"] = True
+        else:
+            result["de_muffle"] = False
+            result["de_muffle_error"] = str((m_res or {}).get("error") or "去闷失败")
     return result
 
 

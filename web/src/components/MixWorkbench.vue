@@ -71,6 +71,9 @@ const {
   setPan,
   setBrightnessDb,
   setWet,
+  setEqLowDb,
+  setEqMidDb,
+  setEqHighDb,
   toggleMute,
   toggleSolo,
   toggleTrackPlay,
@@ -280,14 +283,25 @@ function toggleFx(id: string): void {
 function closeFx(): void {
   fxOpenId.value = null
 }
+function eqActive(t: MixerTrack): boolean {
+  return Math.abs(Number(t.eqLowDb) || 0) > 0.0005 || Math.abs(Number(t.eqMidDb) || 0) > 0.0005 || Math.abs(Number(t.eqHighDb) || 0) > 0.0005
+}
+function eqDbText(db: number): string {
+  const n = Math.round((Number(db) || 0) * 10) / 10
+  return `${n >= 0 ? '+' : ''}${n.toFixed(1)}`
+}
+function eqSummary(t: MixerTrack): string {
+  return `EQ 低 ${eqDbText(t.eqLowDb)}/中 ${eqDbText(t.eqMidDb)}/高 ${eqDbText(t.eqHighDb)} dB`
+}
 function hasFx(t: MixerTrack): boolean {
-  return Math.abs(Number(t.pan) || 0) > 0.0001 || Math.abs(Number(t.brightnessDb) || 0) > 0.0005 || (Number(t.wet) || 0) > 0.0005
+  return Math.abs(Number(t.pan) || 0) > 0.0001 || Math.abs(Number(t.brightnessDb) || 0) > 0.0005 || (Number(t.wet) || 0) > 0.0005 || eqActive(t)
 }
 function fxParts(t: MixerTrack): string[] {
   const parts: string[] = []
   if (Math.abs(Number(t.pan) || 0) > 0.0001) parts.push(`声像 ${formatPan(t.pan)}`)
   if (Math.abs(Number(t.brightnessDb) || 0) > 0.0005) parts.push(`透亮 ${brightnessLabel(t.brightnessDb)}`)
   if ((Number(t.wet) || 0) > 0.0005) parts.push(`干湿 ${wetLabel(t.wet)}`)
+  if (eqActive(t)) parts.push(eqSummary(t))
   return parts
 }
 function fxText(t: MixerTrack): string {
@@ -422,8 +436,39 @@ function wetFill(wet: number): string {
 function wetLabel(wet: number): string {
   return `${wetPct(wet)}%`
 }
+function onEqLowInput(t: MixerTrack, e: Event): void {
+  setEqLowDb(t.id, Number((e.target as HTMLInputElement).value))
+}
+function onEqMidInput(t: MixerTrack, e: Event): void {
+  setEqMidDb(t.id, Number((e.target as HTMLInputElement).value))
+}
+function onEqHighInput(t: MixerTrack, e: Event): void {
+  setEqHighDb(t.id, Number((e.target as HTMLInputElement).value))
+}
+/** v0.2.3 「清晰去闷」EQ preset: low -1.0 / mid -2.0 / high +3.0 dB + 透亮 +1.5 dB + 干湿 12%. */
+function applyEqPreset(t: MixerTrack): void {
+  setEqLowDb(t.id, -1)
+  setEqMidDb(t.id, -2)
+  setEqHighDb(t.id, 3)
+  setBrightnessDb(t.id, 1.5)
+  setWet(t.id, 0.12)
+}
+/** Only the 3-band EQ back to 0 (keeps pan / brightness / wet / volume). */
+function resetEq(t: MixerTrack): void {
+  setEqLowDb(t.id, 0)
+  setEqMidDb(t.id, 0)
+  setEqHighDb(t.id, 0)
+}
 function isChannelDefault(t: MixerTrack): boolean {
-  return t.gainDb === 0 && t.pan === 0 && t.brightnessDb === 0 && t.wet === 0
+  return (
+    t.gainDb === 0 &&
+    t.pan === 0 &&
+    t.brightnessDb === 0 &&
+    t.wet === 0 &&
+    t.eqLowDb === 0 &&
+    t.eqMidDb === 0 &&
+    t.eqHighDb === 0
+  )
 }
 function trackPlayingAlone(t: MixerTrack): boolean {
   return playing.value && t.solo && soloCount.value === 1
@@ -535,6 +580,9 @@ async function onExport(): Promise<void> {
         muted: t.muted,
         brightness_db: t.brightness_db,
         wet: t.wet,
+        eq_low_db: t.eq_low_db,
+        eq_mid_db: t.eq_mid_db,
+        eq_high_db: t.eq_high_db,
       })),
       format: format.value,
       master_gain_db: master,
@@ -549,6 +597,9 @@ async function onExport(): Promise<void> {
         muted: t.muted,
         brightness_db: t.brightness_db,
         wet: t.wet,
+        eq_low_db: t.eq_low_db,
+        eq_mid_db: t.eq_mid_db,
+        eq_high_db: t.eq_high_db,
       }))
       .filter((f) => !!f.path)
     if (!files.length) {
@@ -649,6 +700,56 @@ onBeforeUnmount(() => {
       <!-- ============================== MIX PANEL ============================== -->
       <section v-if="tab === 'mix'" id="subtab-panel-mix" class="subtab-panel" role="tabpanel" aria-labelledby="subtab-mix" data-testid="subtab-panel-mix">
         <div class="channels track-list" role="group" aria-label="混音轨道">
+          <!-- Master output row (horizontal; no tone/FX/M/S) -->
+          <article class="track-row master-row" data-testid="master-row" data-kind="master" aria-label="主输出 Master">
+            <div class="tr-main" data-testid="channel-master">
+              <div class="tr-left">
+                <div class="tr-head">
+                  <span class="ch-color master-dot" aria-hidden="true" />
+                  <span class="ch-name">Master</span>
+                  <span class="ch-tags">
+                    <span class="badge badge-neutral">OUT</span>
+                    <span class="badge badge-neutral">L / R</span>
+                  </span>
+                </div>
+                <div class="tr-meta">
+                  <span class="ch-sub">主输出 · 立体声 · 导出按当前推子与 M/S 状态计算</span>
+                </div>
+                <div class="tr-vol-row">
+                  <span class="ch-mini-label master-vol-label">主音量</span>
+                  <input
+                    class="range tr-vol-range"
+                    type="range"
+                    min="-60"
+                    max="6"
+                    step="0.5"
+                    :value="masterGainDb"
+                    :style="{ '--fill': gainFill(masterGainDb) }"
+                    aria-label="主音量（dB）"
+                    data-testid="master-volume"
+                    :data-value="masterGainDb"
+                    @input="onMasterInput"
+                  />
+                  <span class="ch-val num" data-testid="master-volume-value">{{ formatDb(masterGainDb) }}</span>
+                  <span class="master-vol-spacer" aria-hidden="true" />
+                </div>
+              </div>
+              <div class="tr-right master-right">
+                <div class="master-line">
+                  <span><b>导出格式</b> {{ format.toUpperCase() }}</span>
+                  <span class="ab-sep" aria-hidden="true" />
+                  <span><b>参与导出</b> {{ audibleCount }} / {{ tracks.length }} 条</span>
+                  <span class="ab-sep" aria-hidden="true" />
+                  <span><b>保存至</b> {{ saveLocation }}</span>
+                </div>
+                <div class="master-line faint">
+                  <AppIcon name="info" :size="12" />
+                  响度在每轨左侧调整；声像 / 透亮度 / 干湿度在「特效」中按需展开（默认折叠）；试听与导出使用同一配方（0 dB / 0% 与旧输出一致）。
+                </div>
+              </div>
+            </div>
+          </article>
+
           <article
             v-for="t in tracks"
             :key="t.id"
@@ -765,8 +866,8 @@ onBeforeUnmount(() => {
                     class="ch-reset"
                     data-testid="channel-reset"
                     :disabled="t.loading || isChannelDefault(t)"
-                    :aria-label="`重置 ${t.label} 音量、声像、透亮度与干湿度`"
-                    :title="`重置 ${t.label}：响度 0 dB / 声像居中 / 透亮度 0 dB / 干湿度 0%`"
+                    :aria-label="`重置 ${t.label} 音量、声像、透亮度、干湿度与 EQ`"
+                    :title="`重置 ${t.label}：响度 0 dB / 声像居中 / 透亮度 0 dB / 干湿度 0% / EQ 低中高 0 dB`"
                     @click="resetTrack(t.id)"
                   >
                     重置
@@ -893,58 +994,104 @@ onBeforeUnmount(() => {
                   <div class="fx-hint"><span>0% 干声</span><span>50% 平衡</span><span>100% 强混响</span></div>
                 </div>
               </div>
+
+              <!-- v0.2.3 高级 EQ（3 段） -->
+              <div class="fx-eq-head">
+                <span class="fx-eq-title"><AppIcon name="sliders" :size="11" /> 高级 EQ</span>
+                <span class="fx-eq-note">低架 120 Hz · 中频 1 kHz Q1 · 高架 8 kHz；与透亮度/干湿度同配方，试听与导出实时一致</span>
+                <button
+                  type="button"
+                  class="btn btn-sm fx-preset-btn"
+                  data-testid="mixer-eq-preset"
+                  :data-track-id="t.id"
+                  title="一键「清晰去闷」：低音 -1.0 dB / 中音 -2.0 dB / 高音 +3.0 dB / 透亮度 +1.5 dB / 干湿度 12%（可继续手调；模型与素材仍是第一因素）"
+                  @click="applyEqPreset(t)"
+                >
+                  <AppIcon name="sparkles" :size="11" /> 清晰去闷
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm fx-eq-reset-btn"
+                  data-testid="mixer-eq-reset"
+                  :data-track-id="t.id"
+                  :disabled="!eqActive(t)"
+                  title="仅将三段 EQ 归零（不影响响度/声像/透亮度/干湿度）"
+                  @click="resetEq(t)"
+                >
+                  重置 EQ
+                </button>
+              </div>
+              <div class="fx-grid eq-grid">
+                <div class="fx-item">
+                  <div class="fx-item-head">
+                    <span class="fx-name">低音 <small>120 Hz</small></span>
+                    <span class="fx-val num" data-testid="mixer-eq-low-value" :data-track-id="t.id">{{ brightnessLabel(t.eqLowDb) }}</span>
+                  </div>
+                  <input
+                    class="range fx-range"
+                    type="range"
+                    min="-12"
+                    max="12"
+                    step="0.5"
+                    :value="t.eqLowDb"
+                    :style="{ '--fill': brightnessFill(t.eqLowDb) }"
+                    :disabled="t.loading"
+                    aria-label="低音（低架 120 Hz，dB）"
+                    data-testid="mixer-eq-low"
+                    :data-track-id="t.id"
+                    :data-value="t.eqLowDb"
+                    @input="onEqLowInput(t, $event)"
+                  />
+                  <div class="fx-hint"><span>-12 更薄</span><span>0 原声</span><span>+12 更厚</span></div>
+                </div>
+                <div class="fx-item">
+                  <div class="fx-item-head">
+                    <span class="fx-name">中音 <small>1 kHz · Q1</small></span>
+                    <span class="fx-val num" data-testid="mixer-eq-mid-value" :data-track-id="t.id">{{ brightnessLabel(t.eqMidDb) }}</span>
+                  </div>
+                  <input
+                    class="range fx-range"
+                    type="range"
+                    min="-12"
+                    max="12"
+                    step="0.5"
+                    :value="t.eqMidDb"
+                    :style="{ '--fill': brightnessFill(t.eqMidDb) }"
+                    :disabled="t.loading"
+                    aria-label="中音（峰值 1 kHz Q1，dB）"
+                    data-testid="mixer-eq-mid"
+                    :data-track-id="t.id"
+                    :data-value="t.eqMidDb"
+                    @input="onEqMidInput(t, $event)"
+                  />
+                  <div class="fx-hint"><span>-12 去浑浊</span><span>0 原声</span><span>+12 更突出</span></div>
+                </div>
+                <div class="fx-item">
+                  <div class="fx-item-head">
+                    <span class="fx-name">高音 <small>8 kHz</small></span>
+                    <span class="fx-val num" data-testid="mixer-eq-high-value" :data-track-id="t.id">{{ brightnessLabel(t.eqHighDb) }}</span>
+                  </div>
+                  <input
+                    class="range fx-range"
+                    type="range"
+                    min="-12"
+                    max="12"
+                    step="0.5"
+                    :value="t.eqHighDb"
+                    :style="{ '--fill': brightnessFill(t.eqHighDb) }"
+                    :disabled="t.loading"
+                    aria-label="高音（高架 8 kHz，dB）"
+                    data-testid="mixer-eq-high"
+                    :data-track-id="t.id"
+                    :data-value="t.eqHighDb"
+                    @input="onEqHighInput(t, $event)"
+                  />
+                  <div class="fx-hint"><span>-12 更暗</span><span>0 原声</span><span>+12 更亮</span></div>
+                </div>
+              </div>
             </div>
           </article>
 
-          <!-- Master output row (horizontal; no tone/FX/M/S) -->
-          <article class="track-row master-row" data-testid="master-row" data-kind="master" aria-label="主输出 Master">
-            <div class="tr-main" data-testid="channel-master">
-              <div class="tr-left">
-                <div class="tr-head">
-                  <span class="ch-color master-dot" aria-hidden="true" />
-                  <span class="ch-name">Master</span>
-                  <span class="ch-tags">
-                    <span class="badge badge-neutral">OUT</span>
-                    <span class="badge badge-neutral">L / R</span>
-                  </span>
-                </div>
-                <div class="tr-meta">
-                  <span class="ch-sub">主输出 · 立体声 · 导出按当前推子与 M/S 状态计算</span>
-                </div>
-                <div class="tr-vol-row">
-                  <span class="ch-mini-label master-vol-label">主音量</span>
-                  <input
-                    class="range tr-vol-range"
-                    type="range"
-                    min="-60"
-                    max="6"
-                    step="0.5"
-                    :value="masterGainDb"
-                    :style="{ '--fill': gainFill(masterGainDb) }"
-                    aria-label="主音量（dB）"
-                    data-testid="master-volume"
-                    :data-value="masterGainDb"
-                    @input="onMasterInput"
-                  />
-                  <span class="ch-val num" data-testid="master-volume-value">{{ formatDb(masterGainDb) }}</span>
-                  <span class="master-vol-spacer" aria-hidden="true" />
-                </div>
-              </div>
-              <div class="tr-right master-right">
-                <div class="master-line">
-                  <span><b>导出格式</b> {{ format.toUpperCase() }}</span>
-                  <span class="ab-sep" aria-hidden="true" />
-                  <span><b>参与导出</b> {{ audibleCount }} / {{ tracks.length }} 条</span>
-                  <span class="ab-sep" aria-hidden="true" />
-                  <span><b>保存至</b> {{ saveLocation }}</span>
-                </div>
-                <div class="master-line faint">
-                  <AppIcon name="info" :size="12" />
-                  响度在每轨左侧调整；声像 / 透亮度 / 干湿度在「特效」中按需展开（默认折叠）；试听与导出使用同一配方（0 dB / 0% 与旧输出一致）。
-                </div>
-              </div>
-            </div>
-          </article>
         </div>
 
         <div class="mixer-hint">
@@ -1142,12 +1289,17 @@ onBeforeUnmount(() => {
             </div>
             <span v-if="playing" class="tp-playing" data-testid="transport-playing"><span class="eq"><i /><i /><i /></span></span>
           </div>
-          <span class="ab-chip ab-fixed" title="发声音轨数 / 总音轨数（导出仅包含发声轨）"><b>发声</b> {{ audibleCount }}/{{ tracks.length }}</span>
-          <span class="ab-chip ab-fixed" title="主音量（Master 推子）"><b>主音量</b> {{ formatDb(masterGainDb) }}</span>
-          <span class="ab-chip ab-fixed" title="导出格式（可在「导出」页签切换 WAV / MP3）"><b>格式</b> {{ format.toUpperCase() }}</span>
-          <span v-if="soloActive" class="ab-chip ab-fixed warn" :title="`独奏模式：仅 ${soloCount} 条独奏轨参与导出（所见即所得）`"><b>独奏</b> {{ soloCount }}</span>
-          <span class="ab-chip ab-shrink" :class="toneActive ? 'ok' : ''" :title="toneSummaryTitle"><b>音色</b> <span class="ab-ell">{{ toneSummary }}</span></span>
-          <span class="ab-chip ab-opt" :title="isProject ? '导出文件保存在当前项目的 exports 目录' : '导出文件保存在工作区 exports 目录'"><b>保存</b> {{ saveLocation }}</span>
+          <span class="ab-dot" aria-hidden="true">·</span>
+          <span class="ab-text" title="发声音轨数 / 总音轨数（导出仅包含发声轨）"><b>发声</b> {{ audibleCount }}/{{ tracks.length }}</span>
+          <span class="ab-dot" aria-hidden="true">·</span>
+          <span class="ab-text" title="主音量（Master 推子）"><b>主音量</b> {{ formatDb(masterGainDb) }}</span>
+          <span class="ab-dot" aria-hidden="true">·</span>
+          <span class="ab-text" title="导出格式（可在「导出」页签切换 WAV / MP3）"><b>格式</b> {{ format.toUpperCase() }}</span>
+          <template v-if="soloActive">
+            <span class="ab-dot" aria-hidden="true">·</span>
+            <span class="ab-text warn-text" :title="`独奏模式：仅 ${soloCount} 条独奏轨参与导出（所见即所得）`"><b>独奏</b> {{ soloCount }} 轨</span>
+          </template>
+          <span v-if="exportBlockReason && !exportBusy" class="ab-chip warn" :title="exportBlockReason"><b>提示</b> <span class="ab-ell">{{ exportBlockReason }}</span></span>
         </template>
         <template #actions>
           <button type="button" class="btn btn-sm btn-ghost tp-switch" :title="tab === 'mix' ? '查看导出设置与结果' : '返回混音通道'" @click="tab = tab === 'mix' ? 'export' : 'mix'">
@@ -1706,11 +1858,80 @@ onBeforeUnmount(() => {
   line-height: 1.2;
 }
 
+/* v0.2.3: advanced EQ block inside the FX panel */
+.fx-eq-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 2px;
+  padding-top: 7px;
+  border-top: 1px dashed var(--border);
+  min-width: 0;
+}
+
+.fx-eq-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  flex: none;
+}
+
+.fx-eq-note {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 10.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fx-preset-btn,
+.fx-eq-reset-btn {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 11px;
+  border-radius: 5px;
+  flex: none;
+  gap: 4px;
+}
+
+.fx-preset-btn {
+  color: #cfe6ff;
+  border-color: rgba(77, 163, 255, 0.45);
+  background: rgba(77, 163, 255, 0.1);
+}
+
+.fx-preset-btn:hover:not(:disabled) {
+  background: rgba(77, 163, 255, 0.18);
+  color: #ffffff;
+}
+
+.fx-eq-reset-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.eq-grid .fx-name small {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--muted);
+  margin-left: 3px;
+}
+
 /* Master output row */
 .track-row.master-row {
-  background: #2a2a2d;
-  border-color: #444448;
+  background: #2c2c30;
+  border-color: #4a4a4f;
   padding: 8px 10px;
+  border-radius: 9px;
+}
+
+.track-row.master-row:hover {
+  background: #2f2f34;
 }
 
 .track-row.master-row .tr-main {
@@ -2339,7 +2560,8 @@ onBeforeUnmount(() => {
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
   }
-  .fx-panel-note {
+  .fx-panel-note,
+  .fx-eq-note {
     display: none;
   }
 }

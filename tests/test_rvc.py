@@ -87,11 +87,36 @@ What is covered
     helper edge cases (missing source/target, non-audio target, no-S reference →
     bit-identical target, bad ``MUSIC_COVER_DE_ELECTRIC_PYTHON``) fail safe
     without touching the converted WAV; ``_as_bool_flag`` string/bool parsing.
+13. v0.2.3 CONTRACT_V2 §9.4 de-muffle ("清晰人声（去闷/提亮）") + shared
+    ``backend.dsp_eq``: chain spec order (HP 70 Hz Q0.7071 → peaking 250 Hz
+    -2.5 dB Q1.0 → peaking 3500 Hz +3.0 dB Q0.9 → high-shelf 9000 Hz +2.5 dB S=1)
+    and analytic response (30 Hz cut, -3 dB at 70 Hz, 250 Hz -2.5 dB, 3500 Hz
+    +3.0 dB, 12 kHz > +1.5 dB); deterministic helper DSP on a synthetic tone+noise
+    signal (low/mid/presence/air band gains, mono & stereo I/O, sample count /
+    sample rate / duration preserved, helper output == independent
+    ``dsp_eq.apply_de_muffle`` reference bit-for-bit, corr > 0.9999); silent input
+    untouched; bad/missing target errors leave file untouched; test-only
+    ``MUSIC_COVER_DE_MUFFLE_FORCE_FAIL=1`` injection; end-to-end
+    ``convert_file`` default (spy: post-process never called, ``de_muffle=false``,
+    no error — even with FORCE_FAIL set when disabled) vs ``de_muffle=true``
+    (``de_muffle=true`` + 4-step ``de_muffle_chain``, log
+    ``清晰人声（去闷/提亮）：已应用（…）``, duration/sr/channels/sample count preserved,
+    output differs, low-mid cut / presence & air lift, closer to the EQ'd
+    reference than to plain output); failure fallback (FORCE_FAIL end-to-end,
+    monkeypatched raise) keeps conversion + log
+    ``警告：清晰人声（去闷/提亮）失败，已保留原转换结果`` + ``de_muffle=false`` +
+    ``de_muffle_error``; project ``convert`` default vs true (stem label =
+    voice name, replaced conversion, duration, band changes), failure fallback,
+    multi-stem partial failure (successful stem EQ'd, failed stem keeps previous
+    stage, top-level ``de_muffle=false`` + error names failed stem); combination
+    with ``de_electric``: order ``de_electric → de_muffle``, both flags/segments,
+    independent failures (de_electric fails → de_muffle still applied; de_muffle
+    fails → de_electric result kept).
 
 Run with real engines; timings are recorded in ``<TEST_ROOT>/evidence/timings.json``.
-Note: the full suite now takes ~10-11 minutes (two short real trainings: 10 epochs
-+ 2 epochs, plus real previews/conversions for import/convert_file and the
-de-electric checks).
+Note: the full suite now takes ~11-12 minutes (two short real trainings: 10 epochs
++ 2 epochs, plus real previews/conversions for import/convert_file, de-electric
+and de-muffle checks).
 
 IMPORTANT (R-35): never run two MPS trainings at the same time (e.g. this test
 and QA's ``test_training``): two concurrent Applio MPS workers can both hang on
@@ -2609,6 +2634,682 @@ class RvcSelfTest(unittest.TestCase):
                 "project_rmsdiff": diff_rms(yp0, yp1),
             },
         }
+
+    # ------------------------------------------------------------------ 13. v0.2.3 de_muffle
+    def test_13_de_muffle(self):
+        """v0.2.3 CONTRACT_V2 §9.4: optional "clear voice" (de-muffle / presence) EQ chain."""
+        import numpy as np
+        from backend import de_muffle as dm_mod
+        from backend import dsp_eq
+
+        src = self.ws_files["de_12"]
+        src_dur = wav_stats(src)["duration"]
+        SR = 44100
+        orig_muffle = dm_mod.apply_de_muffle
+        orig_el = rvc.de_electric.apply_de_electric
+        calls: list[str] = []
+        order: list[str] = []
+
+        def spy_muffle(target, **kw):
+            calls.append(Path(target).name)
+            order.append("muffle")
+            return orig_muffle(target, **kw)
+
+        def boom_muffle(target, **kw):
+            calls.append("BOOM:" + Path(target).name)
+            order.append("muffle")
+            raise RuntimeError("模拟去闷异常")
+
+        def spy_el(source, target, **kw):
+            order.append("electric")
+            return orig_el(source, target, **kw)
+
+        def boom_el(source, target, **kw):
+            order.append("electric")
+            raise RuntimeError("模拟去电音异常")
+
+        def read_mono16(path):
+            with wave.open(str(path), "rb") as w:
+                sr, ch, n = w.getframerate(), w.getnchannels(), w.getnframes()
+                raw = w.readframes(n)
+            y = np.frombuffer(raw, dtype="<i2").astype("float64") / 32768.0
+            if ch > 1:
+                y = y.reshape(-1, ch).mean(axis=1)
+            return y, sr, ch, n
+
+        def write_pcm16(path, samples, sr=SR):
+            arr = np.asarray(samples, dtype="float64")
+            if arr.ndim == 1:
+                arr = arr[:, None]
+            pcm = np.clip(np.rint(arr * 32768.0), -32768.0, 32767.0).astype("<i2")
+            with wave.open(str(path), "wb") as w:
+                w.setnchannels(arr.shape[1])
+                w.setsampwidth(2)
+                w.setframerate(int(sr))
+                w.writeframes(pcm.tobytes())
+
+        def corr(a, b) -> float:
+            n = min(len(a), len(b))
+            if not n:
+                return 0.0
+            a = a[:n]
+            b = b[:n]
+            return float(np.corrcoef(a, b)[0, 1])
+
+        def diff_stats(a, b):
+            n = min(len(a), len(b))
+            if not n:
+                return 0.0, 0.0
+            d = a[:n] - b[:n]
+            return float(np.abs(d).max()), float(np.sqrt(np.mean(d * d)))
+
+        def band_db(y, lo, hi, sr=SR) -> float:
+            spec = np.abs(np.fft.rfft(y)) ** 2
+            freqs = np.fft.rfftfreq(len(y), 1.0 / sr)
+            m = (freqs >= lo) & (freqs < hi)
+            return 10.0 * np.log10(float(spec[m].sum()) + 1e-12)
+
+        def eq_ref(y):
+            """Independent reference: shared dsp_eq chain on raw samples, quantised to PCM16."""
+            z = dsp_eq.apply_de_muffle(np.asarray(y, dtype="float64"), SR)
+            return np.clip(np.rint(z * 32768.0), -32768.0, 32767.0).astype("<i2").astype("float64") / 32768.0
+
+        def band_deltas(after, before):
+            return {
+                "low_20_70": round(band_db(after, 20, 70) - band_db(before, 20, 70), 2),
+                "lowmid_180_330": round(band_db(after, 180, 330) - band_db(before, 180, 330), 2),
+                "presence_3000_4500": round(band_db(after, 3000, 4500) - band_db(before, 3000, 4500), 2),
+                "air_6000_16000": round(band_db(after, 6000, 16000) - band_db(before, 6000, 16000), 2),
+            }
+
+        tmp = TEST_ROOT / "muffle_test"
+        tmp.mkdir(parents=True, exist_ok=True)
+        results: dict = {}
+        try:
+            # ---------- 0. flag parsing + deterministic chain spec
+            self.assertIs(rvc._as_bool_flag(None), False)
+            self.assertIs(rvc._as_bool_flag(False), False)
+            self.assertIs(rvc._as_bool_flag("false"), False)
+            self.assertIs(rvc._as_bool_flag("0"), False)
+            self.assertIs(rvc._as_bool_flag(True), True)
+            self.assertIs(rvc._as_bool_flag("true"), True)
+            chain = dm_mod.muffle_chain()
+            self.assertEqual([c["type"] for c in chain], ["highpass", "peaking", "peaking", "highshelf"])
+            self.assertEqual([c["freq_hz"] for c in chain], [70.0, 250.0, 3500.0, 9000.0])
+            self.assertEqual([c.get("gain_db") for c in chain], [None, -2.5, 3.0, 2.5])
+            self.assertEqual([c.get("q") for c in chain], [0.7071, 1.0, 0.9, None])
+            self.assertEqual(chain[3].get("s"), 1.0)
+            self.assertEqual(chain[0].get("label"), "高通透")
+            self.assertEqual(chain[3].get("label"), "空气感")
+            # chain is sourced from the shared dsp_eq preset (single source of truth)
+            self.assertEqual(len(dsp_eq.DE_MUFFLE_SPECS), 4)
+            self.assertEqual(tuple(chain), tuple(dm_mod.muffle_chain()))
+
+            # ---------- 1. analytic frequency response (shared chain_response, §9.4)
+            probe = [30.0, 60.0, 70.0, 250.0, 3500.0, 9000.0, 12000.0]
+            resp = dsp_eq.chain_response(dsp_eq.DE_MUFFLE_SPECS, probe, SR)
+            gain = {f: 20.0 * float(np.log10(abs(h))) for f, h in zip(probe, resp)}
+            self.assertLess(gain[30.0], -10.0, f"70 Hz highpass should cut sub-bass rumble: {gain}")
+            self.assertLess(gain[60.0], -3.5, f"60 Hz should be attenuated: {gain}")
+            self.assertAlmostEqual(gain[70.0], -3.0, delta=0.5, msg=f"highpass 70 Hz Q0.7071 → ≈ -3 dB at cutoff: {gain}")
+            self.assertAlmostEqual(gain[250.0], -2.5, delta=0.25, msg=f"peaking 250 Hz -2.5 dB: {gain}")
+            self.assertAlmostEqual(gain[3500.0], 3.0, delta=0.25, msg=f"peaking 3500 Hz +3.0 dB: {gain}")
+            self.assertGreater(gain[12000.0], 1.5, f"high-shelf 9000 Hz +2.5 dB should lift air band: {gain}")
+            self.assertLess(gain[12000.0], 2.7)
+            results["analytic_gain_db"] = {str(int(f)): round(g, 2) for f, g in gain.items()}
+
+            # ---------- 2. deterministic helper DSP on synthetic tones + noise
+            n = SR * 2
+            t = np.arange(n) / SR
+            rng = np.random.default_rng(23)
+            synth = (
+                0.10 * np.sin(2 * np.pi * 50.0 * t)
+                + 0.12 * np.sin(2 * np.pi * 250.0 * t)
+                + 0.10 * np.sin(2 * np.pi * 3500.0 * t)
+                + 0.08 * np.sin(2 * np.pi * 12000.0 * t)
+                + 0.02 * rng.standard_normal(n)
+            )
+            synth_path = tmp / "synth.wav"
+            write_pcm16(synth_path, synth)
+            raw_s, _sr, _ch, _n = read_mono16(synth_path)
+            eq_path = tmp / "synth_eq.wav"
+            shutil.copyfile(synth_path, eq_path)
+            info_s = orig_muffle(eq_path)
+            self.assertIs(info_s["ok"], True, f"helper failed: {info_s}")
+            self.assertIs(info_s["changed"], True)
+            eq_s, sr_s, ch_s, n_s = read_mono16(eq_path)
+            self.assertEqual((sr_s, ch_s, n_s), (SR, 1, n))
+            self.assertEqual(info_s["duration"], 2.0)
+            self.assertEqual(info_s["sample_rate"], SR)
+            self.assertEqual(info_s["channels"], 1)
+            self.assertEqual(info_s["frames"], n)
+            self.assertEqual(info_s["chain"], chain)
+            ref_s = eq_ref(raw_s)
+            c_s = corr(eq_s, ref_s)
+            max_s, rms_s = diff_stats(eq_s, ref_s)
+            self.assertGreater(c_s, 0.9999, f"helper output vs independent dsp_eq reference: corr={c_s}")
+            self.assertLessEqual(max_s, 2.0 / 32768.0, f"helper vs reference should match within 1-2 LSB (maxdiff={max_s})")
+            sg = band_deltas(eq_s, raw_s)
+            self.assertLess(sg["low_20_70"], -5.0, f"helper: 50 Hz tone strongly attenuated: {sg}")
+            self.assertAlmostEqual(sg["lowmid_180_330"], -2.5, delta=0.7, msg=f"helper: 250 Hz ≈ -2.5 dB: {sg}")
+            self.assertAlmostEqual(sg["presence_3000_4500"], 3.0, delta=0.7, msg=f"helper: 3500 Hz ≈ +3 dB: {sg}")
+            self.assertAlmostEqual(sg["air_6000_16000"], 2.3, delta=0.7, msg=f"helper: 12 kHz ≈ +2.3 dB: {sg}")
+
+            # stereo I/O: both channels filtered, shape/sr/frames/channels preserved
+            stereo = tmp / "stereo.wav"
+            write_pcm16(stereo, np.stack([synth, synth * 0.6], axis=1))
+            with wave.open(str(stereo), "rb") as w:
+                st_frames = w.getnframes()
+            info_st = orig_muffle(stereo)
+            self.assertIs(info_st["ok"], True, f"stereo helper failed: {info_st}")
+            self.assertIs(info_st["changed"], True)
+            self.assertEqual((info_st["sample_rate"], info_st["channels"], info_st["frames"]), (SR, 2, st_frames))
+            with wave.open(str(stereo), "rb") as w:
+                self.assertEqual((w.getnchannels(), w.getframerate(), w.getnframes()), (2, SR, st_frames))
+                raw_st = w.readframes(st_frames)
+            st_arr = np.frombuffer(raw_st, dtype="<i2").astype("float64").reshape(-1, 2) / 32768.0
+            self.assertGreater(band_db(st_arr[:, 0], 3000, 4500) - band_db(raw_s, 3000, 4500), 2.0, "stereo L should be EQ'd")
+
+            # silent input → unchanged, file not rewritten (bit-identical)
+            silent = tmp / "silent.wav"
+            write_pcm16(silent, np.zeros(SR))
+            silent_before = silent.read_bytes()
+            info_sil = orig_muffle(silent)
+            self.assertIs(info_sil["ok"], True)
+            self.assertIs(info_sil["changed"], False)
+            self.assertEqual(silent.read_bytes(), silent_before)
+
+            # bad / missing target → readable failure, file untouched
+            bad = tmp / "bad.wav"
+            bad.write_bytes(b"not a wav")
+            bad_before = bad.read_bytes()
+            info_bad = orig_muffle(bad)
+            self.assertIs(info_bad["ok"], False)
+            self.assertTrue(str(info_bad["error"]).startswith("去闷失败"), f"unexpected error: {info_bad}")
+            self.assertEqual(bad.read_bytes(), bad_before, "failed de_muffle must not touch target")
+            info_missing = orig_muffle(tmp / "no_such_target.wav")
+            self.assertIs(info_missing["ok"], False)
+            self.assertIn("转换结果文件不存在", info_missing["error"])
+
+            # test-only FORCE_FAIL switch: controlled failure, WAV untouched
+            ff_copy = tmp / "force_fail.wav"
+            shutil.copyfile(synth_path, ff_copy)
+            ff_before = ff_copy.read_bytes()
+            os.environ[dm_mod.FORCE_FAIL_ENV] = "1"
+            try:
+                info_ff = orig_muffle(ff_copy)
+            finally:
+                os.environ.pop(dm_mod.FORCE_FAIL_ENV, None)
+            self.assertIs(info_ff["ok"], False)
+            self.assertIn("测试用失败注入", info_ff["error"])
+            self.assertIn("MUSIC_COVER_DE_MUFFLE_FORCE_FAIL", info_ff["error"])
+            self.assertEqual(ff_copy.read_bytes(), ff_before, "FORCE_FAIL must not modify the WAV")
+            results["helper"] = {
+                "synth_band_deltas_db": sg,
+                "helper_vs_dsp_eq_corr": round(c_s, 7),
+                "helper_vs_dsp_eq_maxdiff": round(max_s, 7),
+                "stereo": {"channels": info_st["channels"], "frames": info_st["frames"]},
+                "force_fail_error": info_ff["error"],
+            }
+
+            # ============ A. convert_file default (de_muffle omitted): no post-process, de_muffle=false
+            dm_mod.apply_de_muffle = spy_muffle
+            j0 = self.submit("convert_file", {"path": str(src), "model_id": "test01"}, timeout=420, label="convert_file_muffle_default")
+            r0 = self.assert_done(j0, "convert_file(de_muffle default)")
+            self.assertEqual(calls, [], "de_muffle=false/default must not invoke the post-process")
+            self.assertIs(r0.get("de_muffle"), False, "de_muffle must default to False")
+            self.assertNotIn("de_muffle_error", r0)
+            self.assertNotIn("de_muffle_chain", r0)
+            self.assertIs(r0.get("de_electric"), False)
+            self.assertEqual(r0["label"], "test01")
+            out0 = Path(r0["path"])
+            st0 = wav_stats(out0)
+            self.assertEqual((st0["sr"], st0["channels"], st0["width"]), (44100, 1, 2))
+            self.assertAlmostEqual(st0["duration"], src_dur, delta=0.25)
+            self.assertGreater(st0["rms"], 0.002)
+            y0, _, _, _len0 = read_mono16(out0)
+            raw0 = tmp / "cf_default.wav"
+            shutil.copyfile(out0, raw0)
+
+            # explicit de_muffle:false + FORCE_FAIL set: disabled ⇒ post-process never runs, no failure
+            os.environ[dm_mod.FORCE_FAIL_ENV] = "1"
+            jf = self.submit(
+                "convert_file", {"path": str(src), "model_id": "test01", "de_muffle": False}, timeout=420, label="convert_file_muffle_false"
+            )
+            rf = self.assert_done(jf, "convert_file(de_muffle=false + FORCE_FAIL)")
+            os.environ.pop(dm_mod.FORCE_FAIL_ENV, None)
+            self.assertEqual(calls, [], "de_muffle=false must not call the post-process even when FORCE_FAIL is set")
+            self.assertIs(rf.get("de_muffle"), False)
+            self.assertNotIn("de_muffle_error", rf)
+            self.assertIs(rf.get("de_electric"), False)
+
+            # ============ B. convert_file de_muffle=true
+            calls.clear()
+            order.clear()
+            j1 = self.submit(
+                "convert_file", {"path": str(src), "model_id": "test01", "de_muffle": True}, timeout=420, label="convert_file_muffle_true"
+            )
+            r1 = self.assert_done(j1, "convert_file(de_muffle=true)")
+            self.assertEqual(len(calls), 1, f"de_muffle=true should run the post-process once: {calls}")
+            self.assertIs(r1.get("de_muffle"), True)
+            self.assertNotIn("de_muffle_error", r1)
+            self.assertIs(r1.get("de_electric"), False)
+            self.assertEqual(r1["label"], "test01")
+            chain1 = r1.get("de_muffle_chain") or []
+            self.assertEqual(len(chain1), 4)
+            self.assertEqual([c["type"] for c in chain1], ["highpass", "peaking", "peaking", "highshelf"])
+            self.assertEqual([c["freq_hz"] for c in chain1], [70.0, 250.0, 3500.0, 9000.0])
+            out1 = Path(r1["path"])
+            st1 = wav_stats(out1)
+            self.assertEqual((st1["sr"], st1["channels"], st1["width"]), (44100, 1, 2))
+            self.assertAlmostEqual(st1["duration"], st0["duration"], delta=0.05, msg="de_muffle must preserve duration")
+            self.assertLessEqual(abs(st1["duration"] - src_dur), 0.25)
+            self.assertGreater(st1["rms"], 0.002)
+            y1, _, _, len1 = read_mono16(out1)
+            self.assertEqual(len(y1), len(y0), "de_muffle must preserve sample count")
+            maxd, rmsd = diff_stats(y1, y0)
+            self.assertGreater(maxd, 1e-3, "de_muffle output must differ from plain output")
+            self.assertGreater(rmsd, 1e-5)
+            logs1 = "\n".join(j1.get("log") or [])
+            self.assertIn("清晰人声", logs1)
+            self.assertIn("去闷/提亮", logs1)
+            self.assertIn("清晰人声（去闷/提亮）：已应用", logs1)
+            self.assertIn("70Hz 高通", logs1)
+            bd1 = band_deltas(y1, y0)
+            self.assertLess(bd1["low_20_70"], -2.5, f"end-to-end: 70 Hz highpass should cut rumble: {bd1}")
+            self.assertLess(bd1["lowmid_180_330"], -1.0, f"end-to-end: 250 Hz cut should reduce low-mid: {bd1}")
+            self.assertGreater(bd1["presence_3000_4500"], 0.8, f"end-to-end: 3500 Hz presence lift missing: {bd1}")
+
+            # deterministic reference on the SAME base: default output → de_muffle helper / rvc post-process
+            ref_expected = eq_ref(y0)  # independent dsp_eq reference computed on the plain output
+            helper_copy = tmp / "cf_helper.wav"
+            shutil.copyfile(raw0, helper_copy)
+            info_h = orig_muffle(helper_copy)
+            self.assertIs(info_h["ok"], True, f"helper on default output failed: {info_h}")
+            yh, _, _, _ = read_mono16(helper_copy)
+            corr_h = corr(yh, ref_expected)
+            max_h, _ = diff_stats(yh, ref_expected)
+            self.assertGreater(corr_h, 0.9999, f"helper output vs independent reference corr={corr_h}")
+            self.assertLessEqual(max_h, 2.0 / 32768.0, f"helper output vs independent reference maxdiff={max_h}")
+            rvc_ref_copy = tmp / "cf_rvc_ref.wav"
+            shutil.copyfile(raw0, rvc_ref_copy)
+            job_ref = Job("j_muffle_ref", "convert_file", {})
+            res_ref = rvc._postprocess_de_muffle(job_ref, rvc_ref_copy)
+            self.assertIs(res_ref.get("ok"), True, f"rvc._postprocess_de_muffle failed: {res_ref}")
+            yref, _, _, _ = read_mono16(rvc_ref_copy)
+            corr_r = corr(yref, ref_expected)
+            max_r, _ = diff_stats(yref, ref_expected)
+            self.assertGreater(corr_r, 0.9999, f"rvc post-process vs independent reference corr={corr_r}")
+            self.assertLessEqual(max_r, 2.0 / 32768.0)
+            self.assertIn("清晰人声（去闷/提亮）：已应用", "\n".join(job_ref.logs or []))
+            # even with RVC run-to-run variance, the true output is closer to the EQ'd
+            # reference than to the plain output from the other run
+            corr_eq_ref = corr(y1, ref_expected)
+            corr_plain = corr(y1, y0)
+            self.assertGreater(corr_eq_ref, 0.75, f"true output vs EQ'd reference corr too low: {corr_eq_ref}")
+            self.assertGreater(corr_eq_ref, corr_plain + 0.005, f"true output should be closer to EQ'd ref ({corr_eq_ref:.4f}) than to plain ({corr_plain:.4f})")
+            fixed1 = tmp / "cf_true.wav"
+            shutil.copyfile(out1, fixed1)
+
+            # ============ C1. failure fallback end-to-end via test-only FORCE_FAIL switch
+            calls.clear()
+            order.clear()
+            os.environ[dm_mod.FORCE_FAIL_ENV] = "1"
+            try:
+                jff = self.submit(
+                    "convert_file", {"path": str(src), "model_id": "test01", "de_muffle": True}, timeout=420, label="convert_file_muffle_force_fail"
+                )
+                rff = self.assert_done(jff, "convert_file(de_muffle FORCE_FAIL fallback)")
+            finally:
+                os.environ.pop(dm_mod.FORCE_FAIL_ENV, None)
+            self.assertEqual(len(calls), 1, "FORCE_FAIL should still attempt the post-process once")
+            self.assertIs(rff.get("de_muffle"), False)
+            self.assertEqual(len(rff.get("de_muffle_chain") or []), 4)
+            err_ff = str(rff.get("de_muffle_error") or "")
+            self.assertIn("测试用失败注入", err_ff)
+            self.assertIn("MUSIC_COVER_DE_MUFFLE_FORCE_FAIL", err_ff)
+            self.assertIs(rff.get("de_electric"), False)
+            outff = Path(rff["path"])
+            stff = wav_stats(outff)
+            self.assertGreater(stff["rms"], 0.002)
+            self.assertAlmostEqual(stff["duration"], st0["duration"], delta=0.05)
+            logsff = "\n".join(jff.get("log") or [])
+            self.assertIn("警告：清晰人声（去闷/提亮）失败，已保留原转换结果", logsff)
+            self.assertIn("已保留原转换结果", logsff)
+            self.assertNotIn("清晰人声（去闷/提亮）：已应用", logsff)
+
+            # ============ C2. failure fallback (convert_file): post-process raises
+            calls.clear()
+            order.clear()
+            dm_mod.apply_de_muffle = boom_muffle
+            jb = self.submit(
+                "convert_file", {"path": str(src), "model_id": "test01", "de_muffle": True}, timeout=420, label="convert_file_muffle_raise"
+            )
+            rb = self.assert_done(jb, "convert_file(de_muffle fallback on exception)")
+            dm_mod.apply_de_muffle = spy_muffle
+            self.assertEqual(len(calls), 1)
+            self.assertIs(rb.get("de_muffle"), False)
+            self.assertIn("模拟去闷异常", str(rb.get("de_muffle_error") or ""))
+            self.assertIn("去闷失败", str(rb.get("de_muffle_error") or ""))
+            self.assertEqual(len(rb.get("de_muffle_chain") or []), 4)
+            outb = Path(rb["path"])
+            stb = wav_stats(outb)
+            self.assertGreater(stb["rms"], 0.002)
+            self.assertAlmostEqual(stb["duration"], st0["duration"], delta=0.05)
+            logsb = "\n".join(jb.get("log") or [])
+            self.assertIn("警告：清晰人声（去闷/提亮）失败，已保留原转换结果", logsb)
+            self.assertIn("模拟去闷异常", logsb)
+
+            # ============ D. project convert default (de_muffle omitted)
+            # (reset any converted stems for this source/model to observe creation cleanly)
+            calls.clear()
+            order.clear()
+            jp0 = self.submit(
+                "convert", {"project_id": self.pid, "stem_ids": [self.stems["de_12"]], "model_id": "test01"}, timeout=420, label="convert_project_muffle_default"
+            )
+            rp0 = self.assert_done(jp0, "project convert(de_muffle default)")
+            self.assertEqual(calls, [], "default project convert must not run de_muffle")
+            self.assertIs(rp0.get("de_muffle"), False)
+            self.assertNotIn("de_muffle_error", rp0)
+            self.assertNotIn("de_muffle_chain", rp0)
+            self.assertIs(rp0.get("de_electric"), False)
+            ids0 = rp0.get("converted_stem_ids") or []
+            self.assertEqual(len(ids0), 1)
+            stem0 = store.get_stem(self.project(), ids0[0])
+            self.assertEqual(stem0["label"], "test01")
+            self.assertEqual(stem0["label"], stem0["model_label"])
+            self.assertEqual(stem0["source_stem_id"], self.stems["de_12"])
+            p0 = store.stem_path(self.project(), stem0)
+            self.assertTrue(p0.is_file())
+            yp0, _, _, _ = read_mono16(p0)
+            sp0 = wav_stats(p0)
+            self.assertEqual((sp0["sr"], sp0["channels"], sp0["width"]), (44100, 1, 2))
+            self.assertAlmostEqual(sp0["duration"], src_dur, delta=0.25)
+            self.assertGreater(sp0["rms"], 0.002)
+            proj_default = tmp / "proj_default.wav"
+            shutil.copyfile(p0, proj_default)
+
+            # ============ E. project convert de_muffle=true
+            calls.clear()
+            order.clear()
+            jp1 = self.submit(
+                "convert",
+                {"project_id": self.pid, "stem_ids": [self.stems["de_12"]], "model_id": "test01", "de_muffle": True},
+                timeout=420,
+                label="convert_project_muffle_true",
+            )
+            rp1 = self.assert_done(jp1, "project convert(de_muffle=true)")
+            self.assertEqual(len(calls), 1, f"de_muffle=true should run once per stem: {calls}")
+            self.assertIs(rp1.get("de_muffle"), True)
+            self.assertNotIn("de_muffle_error", rp1)
+            self.assertIs(rp1.get("de_electric"), False)
+            chainp = rp1.get("de_muffle_chain") or []
+            self.assertEqual([c["type"] for c in chainp], ["highpass", "peaking", "peaking", "highshelf"])
+            self.assertEqual([c["freq_hz"] for c in chainp], [70.0, 250.0, 3500.0, 9000.0])
+            ids1 = rp1.get("converted_stem_ids") or []
+            self.assertEqual(len(ids1), 1)
+            stem1 = store.get_stem(self.project(), ids1[0])
+            self.assertEqual(stem1["label"], "test01", f"project converted label must be voice name: {stem1['label']!r}")
+            self.assertNotIn("→", stem1["label"])
+            self.assertEqual(stem1["model_label"], "test01")
+            self.assertEqual(stem1["model_id"], "test01")
+            self.assertEqual(stem1["source_stem_id"], self.stems["de_12"])
+            self.assertTrue(stem1.get("checkpoint_id"))
+            p1 = store.stem_path(self.project(), stem1)
+            self.assertTrue(p1.is_file())
+            sp1 = wav_stats(p1)
+            self.assertEqual((sp1["sr"], sp1["channels"], sp1["width"]), (44100, 1, 2))
+            self.assertAlmostEqual(sp1["duration"], sp0["duration"], delta=0.05, msg="de_muffle must preserve project stem duration")
+            self.assertGreater(sp1["rms"], 0.002)
+            logs_p1 = "\n".join(jp1.get("log") or [])
+            self.assertIn("清晰人声（去闷/提亮）：已应用", logs_p1)
+            yp1, _, _, _ = read_mono16(p1)
+            self.assertEqual(len(yp1), len(yp0), "de_muffle must preserve project stem sample count")
+            maxdp, rmsdp = diff_stats(yp1, yp0)
+            self.assertGreater(maxdp, 1e-3)
+            self.assertGreater(rmsdp, 1e-5)
+            bd_p = band_deltas(yp1, yp0)
+            self.assertLess(bd_p["low_20_70"], -2.5, f"project end-to-end: 70 Hz highpass: {bd_p}")
+            self.assertLess(bd_p["lowmid_180_330"], -1.0, f"project end-to-end: 250 Hz cut: {bd_p}")
+            self.assertGreater(bd_p["presence_3000_4500"], 0.8, f"project end-to-end: 3500 Hz presence: {bd_p}")
+            proj_ref = eq_ref(yp0)
+            corr_p_eq = corr(yp1, proj_ref)
+            corr_p_plain = corr(yp1, yp0)
+            self.assertGreater(corr_p_eq, 0.75, f"project true vs EQ'd reference corr too low: {corr_p_eq}")
+            self.assertGreater(corr_p_eq, corr_p_plain + 0.005, f"project true closer to EQ'd ref ({corr_p_eq:.4f}) than plain ({corr_p_plain:.4f})")
+            # replacement rule: same source + model keeps only one converted stem
+            conv_for_de = [
+                s
+                for s in self.project()["stems"]
+                if s.get("kind") == "converted" and s.get("source_stem_id") == self.stems["de_12"] and s.get("model_id") == "test01"
+            ]
+            self.assertEqual(len(conv_for_de), 1)
+            proj_fixed = tmp / "proj_fixed.wav"
+            shutil.copyfile(p1, proj_fixed)
+
+            # ============ F. project convert failure fallback
+            calls.clear()
+            dm_mod.apply_de_muffle = boom_muffle
+            jpf = self.submit(
+                "convert",
+                {"project_id": self.pid, "stem_ids": [self.stems["de_12"]], "model_id": "test01", "de_muffle": True},
+                timeout=420,
+                label="convert_project_muffle_fail",
+            )
+            rpf = self.assert_done(jpf, "project convert(de_muffle failure fallback)")
+            dm_mod.apply_de_muffle = spy_muffle
+            self.assertEqual(len(calls), 1)
+            self.assertIs(rpf.get("de_muffle"), False)
+            errp = str(rpf.get("de_muffle_error") or "")
+            self.assertIn("模拟去闷异常", errp)
+            self.assertIn("人声（S/SH 测试）", errp, "error should name the failed source stem")
+            self.assertEqual(len(rpf.get("de_muffle_chain") or []), 4)
+            idsf = rpf.get("converted_stem_ids") or []
+            self.assertEqual(len(idsf), 1)
+            stemf = store.get_stem(self.project(), idsf[0])
+            self.assertEqual(stemf["label"], "test01")
+            pf = store.stem_path(self.project(), stemf)
+            self.assertTrue(pf.is_file())
+            stf = wav_stats(pf)
+            self.assertGreater(stf["rms"], 0.002)
+            self.assertAlmostEqual(stf["duration"], src_dur, delta=0.25)
+            logsf = "\n".join(jpf.get("log") or [])
+            self.assertIn("警告：清晰人声（去闷/提亮）失败，已保留原转换结果", logsf)
+
+            # ============ G. project convert multi-stem partial failure semantics (same as de_electric)
+            calls.clear()
+            flaky_state = {"n": 0}
+
+            def flaky_muffle(target, **kw):
+                calls.append(Path(target).name)
+                order.append("muffle")
+                flaky_state["n"] += 1
+                if flaky_state["n"] == 1:
+                    raise RuntimeError("模拟去闷异常（首轨）")
+                return orig_muffle(target, **kw)
+
+            dm_mod.apply_de_muffle = flaky_muffle
+            jpp = self.submit(
+                "convert",
+                {"project_id": self.pid, "stem_ids": [self.stems["de_12"], self.stems["conv_25"]], "model_id": "test01", "de_muffle": True},
+                timeout=420,
+                label="convert_project_muffle_partial",
+            )
+            rpp = self.assert_done(jpp, "project convert(de_muffle partial failure)")
+            dm_mod.apply_de_muffle = spy_muffle
+            self.assertEqual(len(calls), 2, f"two stems should each attempt de_muffle once: {calls}")
+            self.assertIs(rpp.get("de_muffle"), False, "top-level de_muffle must be False when one stem fails")
+            errpp = str(rpp.get("de_muffle_error") or "")
+            self.assertIn("模拟去闷异常（首轨）", errpp)
+            self.assertIn("人声（S/SH 测试）", errpp, "failed stem should be named in the aggregated error")
+            self.assertNotIn("人声 A:", errpp, "successful second stem must not be in the error list")
+            self.assertEqual(len(rpp.get("de_muffle_chain") or []), 4)
+            idspp = rpp.get("converted_stem_ids") or []
+            self.assertEqual(len(idspp), 2, "both stems should still be converted")
+            stems_pp = [store.get_stem(self.project(), sid) for sid in idspp]
+            for st in stems_pp:
+                self.assertEqual(st["label"], "test01")
+                pth = store.stem_path(self.project(), st)
+                self.assertTrue(pth.is_file())
+                stats = wav_stats(pth)
+                self.assertGreater(stats["rms"], 0.002)
+                src_stem_obj = store.get_stem(self.project(), st["source_stem_id"])
+                src_d = wav_stats(store.stem_path(self.project(), src_stem_obj))["duration"]
+                self.assertAlmostEqual(stats["duration"], src_d, delta=0.3)
+            logspp = "\n".join(jpp.get("log") or [])
+            self.assertIn("警告：清晰人声（去闷/提亮）失败，已保留原转换结果", logspp)
+            self.assertIn("清晰人声（去闷/提亮）：已应用", logspp, "successful stem should log the applied de_muffle")
+            self.assertEqual(logspp.count("警告：清晰人声（去闷/提亮）失败，已保留原转换结果"), 1, "exactly one stem should have failed")
+            self.assertEqual(logspp.count("清晰人声（去闷/提亮）：已应用"), 1, "exactly one stem should have been de-muffled")
+
+            # ============ H. combination with de_electric: order electric → muffle
+            calls.clear()
+            order.clear()
+            rvc.de_electric.apply_de_electric = spy_el
+            jh = self.submit(
+                "convert_file",
+                {"path": str(src), "model_id": "test01", "de_electric": True, "de_muffle": True},
+                timeout=420,
+                label="convert_file_electric_muffle_combo",
+            )
+            rh = self.assert_done(jh, "convert_file(de_electric + de_muffle)")
+            self.assertEqual(order, ["electric", "muffle"], f"post-process order must be de_electric → de_muffle: {order}")
+            self.assertIs(rh.get("de_electric"), True)
+            self.assertGreaterEqual(int(rh.get("de_electric_segments") or 0), 1)
+            self.assertIs(rh.get("de_muffle"), True)
+            self.assertNotIn("de_muffle_error", rh)
+            self.assertNotIn("de_electric_error", rh)
+            self.assertEqual(len(rh.get("de_muffle_chain") or []), 4)
+            self.assertEqual(rh["label"], "test01")
+            srh = wav_stats(Path(rh["path"]))
+            self.assertEqual((srh["sr"], srh["channels"]), (44100, 1))
+            self.assertAlmostEqual(srh["duration"], st0["duration"], delta=0.05)
+            self.assertGreater(srh["rms"], 0.002)
+            yh2, _, _, _ = read_mono16(Path(rh["path"]))
+            self.assertEqual(len(yh2), len(y0))
+            self.assertGreater(diff_stats(yh2, y0)[0], 1e-3, "combo output must differ from plain output")
+            logsh = "\n".join(jh.get("log") or [])
+            self.assertIn("去电音", logsh)
+            self.assertIn("已应用 S/SH 修复", logsh)
+            self.assertIn("清晰人声（去闷/提亮）：已应用", logsh)
+
+            # ============ I. independence: de_muffle fails (FORCE_FAIL) → de_electric still applied
+            calls.clear()
+            order.clear()
+            os.environ[dm_mod.FORCE_FAIL_ENV] = "1"
+            try:
+                ji = self.submit(
+                    "convert_file",
+                    {"path": str(src), "model_id": "test01", "de_electric": True, "de_muffle": True},
+                    timeout=420,
+                    label="convert_file_electric_ok_muffle_fail",
+                )
+                ri = self.assert_done(ji, "convert_file(de_electric ok + de_muffle forced fail)")
+            finally:
+                os.environ.pop(dm_mod.FORCE_FAIL_ENV, None)
+            self.assertEqual(order, ["electric", "muffle"])
+            self.assertIs(ri.get("de_electric"), True, "de_electric must still succeed when de_muffle fails")
+            self.assertGreaterEqual(int(ri.get("de_electric_segments") or 0), 1)
+            self.assertIs(ri.get("de_muffle"), False)
+            self.assertIn("测试用失败注入", str(ri.get("de_muffle_error") or ""))
+            self.assertNotIn("de_electric_error", ri)
+            sti = wav_stats(Path(ri["path"]))
+            self.assertGreater(sti["rms"], 0.002)
+            self.assertAlmostEqual(sti["duration"], st0["duration"], delta=0.05)
+            yi, _, _, _ = read_mono16(Path(ri["path"]))
+            self.assertGreater(diff_stats(yi, y0)[0], 1e-3, "de_electric result should be kept in output")
+            logsi = "\n".join(ji.get("log") or [])
+            self.assertIn("已应用 S/SH 修复", logsi)
+            self.assertIn("警告：清晰人声（去闷/提亮）失败，已保留原转换结果", logsi)
+
+            # ============ J. independence: de_electric fails → de_muffle still applied
+            calls.clear()
+            order.clear()
+            rvc.de_electric.apply_de_electric = boom_el
+            jj = self.submit(
+                "convert_file",
+                {"path": str(src), "model_id": "test01", "de_electric": True, "de_muffle": True},
+                timeout=420,
+                label="convert_file_electric_fail_muffle_ok",
+            )
+            rj = self.assert_done(jj, "convert_file(de_electric fail + de_muffle ok)")
+            rvc.de_electric.apply_de_electric = orig_el
+            self.assertEqual(order, ["electric", "muffle"])
+            self.assertIs(rj.get("de_electric"), False)
+            self.assertEqual(rj.get("de_electric_segments"), 0)
+            self.assertIn("模拟去电音异常", str(rj.get("de_electric_error") or ""))
+            self.assertIs(rj.get("de_muffle"), True, "de_muffle must still succeed when de_electric fails")
+            self.assertNotIn("de_muffle_error", rj)
+            self.assertEqual(len(rj.get("de_muffle_chain") or []), 4)
+            srj = wav_stats(Path(rj["path"]))
+            self.assertGreater(srj["rms"], 0.002)
+            self.assertAlmostEqual(srj["duration"], st0["duration"], delta=0.05)
+            yrj, _, _, _ = read_mono16(Path(rj["path"]))
+            bd_rj = band_deltas(yrj, y0)
+            self.assertLess(bd_rj["lowmid_180_330"], -1.0, f"de_electric failure must not prevent de_muffle EQ: {bd_rj}")
+            self.assertGreater(bd_rj["presence_3000_4500"], 0.8, f"de_electric failure must not prevent de_muffle EQ: {bd_rj}")
+            logsj = "\n".join(jj.get("log") or [])
+            self.assertIn("警告：去电音失败", logsj)
+            self.assertIn("清晰人声（去闷/提亮）：已应用", logsj)
+
+            results = {
+                "fixture": {"src": src.name, "duration": src_dur},
+                "convert_file_default": {"label": r0["label"], "de_muffle": r0.get("de_muffle"), "rel": r0["rel"]},
+                "convert_file_true": {
+                    "label": r1["label"],
+                    "de_muffle": r1.get("de_muffle"),
+                    "chain": [c["type"] for c in chain1],
+                    "rel": r1["rel"],
+                    "band_deltas_db": bd1,
+                    "maxdiff_vs_default": round(maxd, 4),
+                    "rmsdiff_vs_default": round(rmsd, 5),
+                },
+                "convert_file_force_fail": {"de_muffle": rff.get("de_muffle"), "error": rff.get("de_muffle_error"), "rel": rff["rel"]},
+                "convert_file_raise_fail": {"de_muffle": rb.get("de_muffle"), "error": rb.get("de_muffle_error"), "rel": rb["rel"]},
+                "same_base_reference": {
+                    "corr_helper_vs_dsp_eq": round(corr_h, 7),
+                    "maxdiff_helper_vs_dsp_eq": round(max_h, 7),
+                    "corr_rvc_postprocess_vs_dsp_eq": round(corr_r, 7),
+                    "maxdiff_rvc_postprocess_vs_dsp_eq": round(max_r, 7),
+                },
+                "end_to_end_corr": {
+                    "true_vs_eq_ref": round(corr_eq_ref, 4),
+                    "true_vs_plain": round(corr_plain, 4),
+                    "note": "RVC output is not bit-deterministic run-to-run (baseline corr ~0.93); deterministic corr>0.999 is verified on the same base above",
+                },
+                "convert_project_default": {"label": stem0["label"], "de_muffle": rp0.get("de_muffle"), "rel": stem0["rel"]},
+                "convert_project_true": {
+                    "label": stem1["label"],
+                    "de_muffle": rp1.get("de_muffle"),
+                    "band_deltas_db": bd_p,
+                    "maxdiff_vs_default": round(maxdp, 4),
+                    "rmsdiff_vs_default": round(rmsdp, 5),
+                    "rel": stem1["rel"],
+                },
+                "convert_project_fail": {"de_muffle": rpf.get("de_muffle"), "error": rpf.get("de_muffle_error"), "rel": stemf["rel"]},
+                "convert_project_partial": {
+                    "de_muffle": rpp.get("de_muffle"),
+                    "error": rpp.get("de_muffle_error"),
+                    "converted": len(idspp),
+                    "log_warnings": logspp.count("警告：清晰人声（去闷/提亮）失败，已保留原转换结果"),
+                    "log_applied": logspp.count("清晰人声（去闷/提亮）：已应用"),
+                },
+                "combo": {
+                    "order": order,
+                    "de_electric": rh.get("de_electric"),
+                    "de_electric_segments": rh.get("de_electric_segments"),
+                    "de_muffle": rh.get("de_muffle"),
+                    "rel": rh["rel"],
+                },
+                "combo_muffle_fail": {"de_electric": ri.get("de_electric"), "de_muffle": ri.get("de_muffle"), "error": ri.get("de_muffle_error")},
+                "combo_electric_fail": {"de_electric": rj.get("de_electric"), "de_muffle": rj.get("de_muffle"), "error": rj.get("de_electric_error")},
+            }
+        finally:
+            dm_mod.apply_de_muffle = orig_muffle
+            rvc.de_electric.apply_de_electric = orig_el
+            os.environ.pop(dm_mod.FORCE_FAIL_ENV, None)
+
+        self.results["de_muffle"] = results
 
 
 if __name__ == "__main__":

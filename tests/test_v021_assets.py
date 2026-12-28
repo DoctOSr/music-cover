@@ -212,7 +212,7 @@ class AppNameTest(unittest.TestCase):
         # v0.2.1 should bump the app version (report actual if not)
         ver = str(pkg.get("version", ""))
         self.assertRegex(ver, r"^0\.2\.\d+$", f"unexpected package version {ver!r}")
-        self.assertEqual(ver, "0.2.2", f"v0.2.2 expected package version, got {ver!r}")
+        self.assertEqual(ver, "0.2.3", f"v0.2.3 expected package version, got {ver!r}")
         # favicon/brand used by web UI
         for p in (REPO / "web" / "src" / "components" / "BrandMark.vue", REPO / "web" / "src" / "lib" / "store.ts", REPO / "web" / "src" / "components" / "TopBar.vue"):
             if p.is_file():

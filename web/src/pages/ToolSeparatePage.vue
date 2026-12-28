@@ -120,11 +120,14 @@ const optionsSummary = computed(() => {
   return parts.join(' · ')
 })
 
-/* bottom bar second line: source name + duration */
-const sourceTitle = computed(() => {
-  const s = selectedSource.value
-  if (!s) return '未选择'
-  return s.duration ? `${s.name} · ${formatDuration(s.duration)}` : s.name
+/* v0.2.3 slim bar options: model + enabled processing only (no redundant 单人声) */
+const barOptionsSummary = computed(() => {
+  const modelLabel = options.value.vocal_model === 'kim' ? 'Kim' : options.value.vocal_model === 'karaoke' ? 'Karaoke' : 'HQ3'
+  const parts = [modelLabel]
+  if (options.value.dereverb) parts.push('去混响')
+  if (options.value.denoise) parts.push('降噪')
+  if (options.value.multi_singer && diarReady.value) parts.push('多人声分轨')
+  return parts.join(' · ')
 })
 
 function persist(extra: Record<string, unknown> = {}): void {
@@ -789,59 +792,23 @@ onBeforeUnmount(() => {
       @primary="onStart"
     >
       <template #summary>
-        <div class="ab-row">
-          <span class="ab-chip ab-fixed cap-options" :title="`选项：${optionsSummary}`"><AppIcon name="sliders" :size="12" /> <b>选项</b> <span class="ab-ell" :title="optionsSummary">{{ optionsSummary }}</span></span>
-          <span class="ab-sep" />
-          <span class="ab-chip ab-fixed cap-source" :class="selectedSource ? 'ok' : 'off'" :title="`原曲：${sourceTitle}`"><AppIcon name="fileAudio" :size="12" /> <b>原曲</b> <span class="ab-ell" :title="sourceTitle">{{ sourceTitle }}</span></span>
-          <span class="ab-sep" />
-          <span class="ab-chip ab-fixed" :class="hasStems ? 'ok' : 'off'" :title="`已有 ${stems.length} 条分轨`"><AppIcon name="waveform" :size="12" /> <b>已有</b> {{ stems.length }} 条分轨</span>
-          <span class="ab-sep" />
-          <span class="ab-chip ab-fixed" :class="project ? (project.ephemeral ? 'warn' : '') : 'off'" :title="project ? (project.ephemeral ? '临时项目 · 不进入项目列表' : '项目') : '待导入 · 将创建临时项目'"><AppIcon :name="project ? 'eraser' : 'upload'" :size="12" /> <b>{{ project ? (project.ephemeral ? '临时项目' : '项目') : '待导入' }}</b></span>
-          <span class="ab-sep" />
-          <span v-if="startBlockReason" class="ab-chip warn" :title="startBlockReason"><AppIcon name="alert" :size="12" /> <b>{{ startBlockReason }}</b></span>
-          <span v-else-if="project && hasStems" class="ab-chip warn" title="重新分离会清空当前临时结果（操作前会确认）"><AppIcon name="alert" :size="12" /> <b>重新分离会清空当前临时结果（操作前会确认）</b></span>
-          <span v-else class="ab-chip" title="上传新原曲后点击开始：自动导入临时项目 → 分离 → 清理中间文件"><AppIcon name="info" :size="12" /> <b>上传新原曲后点击开始：自动导入临时项目 → 分离 → 清理中间文件</b></span>
-        </div>
+        <span class="ab-text" :title="`分离选项：${optionsSummary}`"><b>选项</b> <span class="ab-ell" :title="barOptionsSummary">{{ barOptionsSummary }}</span></span>
+        <span class="ab-dot" aria-hidden="true">·</span>
+        <span class="ab-text" :title="`已有 ${stems.length} 条分轨；仅保留最终片段，中间文件已自动清理`"><b>已有</b> <span class="ab-ell">{{ stems.length }} 条分轨</span></span>
+        <span class="ab-dot" aria-hidden="true">·</span>
+        <span class="ab-text" :title="project ? (project.ephemeral ? '临时项目 · 不进入项目列表，可随时清理' : '正式项目') : '待导入 · 将创建临时项目'"><span class="ab-ell">{{ project ? (project.ephemeral ? '临时项目' : '项目') : '待导入' }}</span></span>
+        <template v-if="startBlockReason">
+          <span class="ab-dot" aria-hidden="true">·</span>
+          <span class="ab-chip warn" :title="startBlockReason"><AppIcon name="alert" :size="12" /> <b>{{ startBlockReason }}</b></span>
+        </template>
       </template>
+
     </BottomActionBar>
   </div>
 </template>
 
 <style scoped>
 
-/* ---- compact single-row bottom bar (68px, §8.5): protect key chips, cap name chips ---- */
-.ab-row .ab-chip.ab-fixed > b,
-.ab-row .ab-chip.ab-shrink > b {
-  flex: none;
-}
-
-.ab-row .ab-chip.cap-source {
-  max-width: 210px;
-}
-
-.ab-row .ab-chip.cap-options {
-  max-width: 230px;
-}
-
-.ab-row .ab-chip.cap-project,
-.ab-row .ab-chip.cap-model {
-  max-width: 190px;
-}
-
-@media (max-width: 1400px) {
-  .ab-row .ab-chip.cap-source {
-    max-width: 190px;
-  }
-
-  .ab-row .ab-chip.cap-options {
-    max-width: 210px;
-  }
-
-  .ab-row .ab-chip.cap-project,
-  .ab-row .ab-chip.cap-model {
-    max-width: 170px;
-  }
-}
 /* single-column tab panels (no side-by-side unequal columns) */
 .tool-separate .card-pad {
   display: flex;

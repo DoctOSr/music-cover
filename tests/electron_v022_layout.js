@@ -82,13 +82,18 @@
         const overflowKids = kids.filter((k) => { const r = k.getBoundingClientRect(); return r.right > sr.right + 2 || r.bottom > sr.bottom + 2 || r.left < sr.left - 2; }).length;
         const chips = [...sumEl.querySelectorAll('.ab-chip')].filter(visible);
         const chipsOver = chips.filter((c) => { const r = c.getBoundingClientRect(); return r.right > sr.right + 2 || r.bottom > sr.bottom + 2; }).length;
+        const texts = [...sumEl.querySelectorAll('.ab-text')].filter(visible);
+        const textAll = norm(sumEl.innerText);
+        const warnChips = chips.filter((c) => c.classList.contains('warn')).length;
+        const oldExtra = /(参数|输出|预设|修复|F0|保存间隔|模型库|已选源|结果 \d|保存位置|保存 项目|保存 工作区)/.test(textAll);
         const chipTops = chips.map((c) => Math.round(c.getBoundingClientRect().top));
         const chipTopSpread = chipTops.length > 1 ? Math.max(...chipTops) - Math.min(...chipTops) : 0;
         sInfo = {
           h: Math.round(sr.height), w: Math.round(sr.width), sw: sumEl.scrollWidth, cw: sumEl.clientWidth,
           clipped: sumEl.scrollHeight > sumEl.clientHeight + 2, overflowKids, rows: rows.length, realRows, rowOver,
-          chips: chips.length, chipsOver, chipTopSpread, hasRow2Testid: !!sumEl.querySelector('[data-testid=actionbar-summary-2]'),
-          hasTransport: !!sumEl.querySelector('[data-testid=transport]'), text: norm(sumEl.innerText).slice(0, 100),
+          chips: chips.length, chipsOver, chipTopSpread, texts: texts.length, warnChips, textAll, oldExtra,
+          hasRow2Testid: !!sumEl.querySelector('[data-testid=actionbar-summary-2]'),
+          hasTransport: !!sumEl.querySelector('[data-testid=transport]'), text: textAll.slice(0, 100),
         };
       }
       out.summary = sInfo;
@@ -124,7 +129,7 @@
       }
       if (out.summary) {
         add(`${tag}: actionbar summary SINGLE visual row (no block rows; .ab-row wrappers display:contents allowed), height 18-44 within bar`, out.summary.realRows === 0 && out.summary.h >= 18 && out.summary.h <= 44 && out.summary.h <= out.ab.h - 14, JSON.stringify({ h: out.summary.h, rows: out.summary.rows, realRows: out.summary.realRows, row2testid: out.summary.hasRow2Testid, chipTopSpread: out.summary.chipTopSpread, hasTransport: out.summary.hasTransport, text: out.summary.text.slice(0, 60) }));
-        add(`${tag}: summary key chips single-line & not overflowing/clipped (chips=${out.summary.chips}, chipsOver=${out.summary.chipsOver}, topSpread=${out.summary.chipTopSpread}, no child outside summary, scrollHeight<=clientHeight+2)`, out.summary.rowOver === 0 && !out.summary.clipped && out.summary.overflowKids === 0 && out.summary.chipsOver === 0 && out.summary.chipTopSpread <= 14, JSON.stringify({ chips: out.summary.chips, chipsOver: out.summary.chipsOver, chipTopSpread: out.summary.chipTopSpread, rowOver: out.summary.rowOver, clipped: out.summary.clipped, overflowKids: out.summary.overflowKids, sw: out.summary.sw, cw: out.summary.cw }));
+        add(`${tag}: summary slim: .ab-text<=3, <=1 warn chip, no legacy secondary text (参数/输出/预设/修复/F0/保存间隔/模型库/已选源/结果/保存位置), no overflow/clipped`, out.summary.rowOver === 0 && !out.summary.clipped && out.summary.overflowKids === 0 && out.summary.chipsOver === 0 && out.summary.texts >= 1 && out.summary.texts <= 3 && out.summary.warnChips <= 1 && !out.summary.oldExtra && (out.summary.chips <= 1 || out.summary.chipTopSpread <= 14), JSON.stringify({ texts: out.summary.texts, chips: out.summary.chips, warnChips: out.summary.warnChips, oldExtra: out.summary.oldExtra, chipsOver: out.summary.chipsOver, overflowKids: out.summary.overflowKids, clipped: out.summary.clipped, text: out.summary.text.slice(0, 90) }));
       }
       add(`${tag}: padding-bottom for 68px bar (100-116; 68+40=108)`, out.padBottom == null || (out.padBottom >= 100 && out.padBottom <= 116), JSON.stringify({ padBottom: out.padBottom }));
       add(`${tag}: toast-host lifted above 68px bar (bottom 80-96; 68+20=88)`, out.toastHostBottom == null || (out.toastHostBottom >= 80 && out.toastHostBottom <= 96), JSON.stringify({ toastHostBottom: out.toastHostBottom }));
@@ -176,7 +181,7 @@
       toggles: rows.map((r) => { const b = r.querySelector('[data-testid=mixer-fx-toggle]'); return b ? b.getAttribute('aria-expanded') : null; }),
       volumes: rows.filter((r) => !!r.querySelector('[data-testid=mixer-volume]')).length, masterVol: !!(master && master.querySelector('[data-testid=master-volume]')), masterToggles: master ? master.querySelectorAll('[data-testid=mixer-fx-toggle]').length : -1 };
     artifacts.mixerRows = artifacts.mixerRows || {}; artifacts.mixerRows[label] = out;
-    add(`${label}: mixer horizontal rows (${rows.length} track rows + master-row): width>=70% main, w>h*3, stacked, no overflow`, rows.length >= 2 && !!master && geom.every((g) => g.w >= mainR.width * 0.7 && g.w > g.h * 3) && !!mg && mg.w >= mainR.width * 0.7 && mg.w > mg.h * 3 && geom.every((g, i) => i === 0 || g.top > geom[i - 1].top + 20) && mg.top > geom[geom.length - 1].top && rows.every((r) => r.scrollWidth <= r.clientWidth + 2), JSON.stringify({ mainW: Math.round(mainR.width), geom, master: mg }));
+    add(`${label}: mixer horizontal rows (${rows.length} track rows + master-row): width>=70% main, w>h*3, stacked, no overflow`, rows.length >= 2 && !!master && geom.every((g) => g.w >= mainR.width * 0.7 && g.w > g.h * 3) && !!mg && mg.w >= mainR.width * 0.7 && mg.w > mg.h * 3 && geom.every((g, i) => i === 0 || g.top > geom[i - 1].top + 20) && mg.top < geom[0].top && $$('[data-testid=master-row]').length === 1 && rows.every((r) => r.scrollWidth <= r.clientWidth + 2), JSON.stringify({ mainW: Math.round(mainR.width), geom, master: mg }));
     add(`${label}: mixer compact left column 220-280px (232-268 spec) & long waveform >= ${wfMin}px (master row: left 200-320, no waveform by design)`, leftW.every((v) => v != null && v >= 220 && v <= 280) && wfW.every((v) => v != null && v >= wfMin) && (mLeft == null || (mLeft >= 200 && mLeft <= 320)), JSON.stringify({ leftW, wfW, mLeft, mWf, wfMin }));
     add(`${label}: mixer FX collapsed by default (no panel/pan/brightness/wet in DOM; toggle aria-expanded=false) + per-row 响度 + master-volume; master has no toggle`, out.collapsed && out.toggles.every((v) => v === 'false') && out.volumes === rows.length && out.masterVol && out.masterToggles === 0, JSON.stringify({ collapsed: out.collapsed, toggles: out.toggles, volumes: out.volumes, masterVol: out.masterVol, masterToggles: out.masterToggles }));
     return out;

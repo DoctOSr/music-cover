@@ -1,9 +1,11 @@
-# MusicCover Studio · QA 测试报告（v0.2.2 · Electron + 项目/工具分离 · 波形拖动 / 混音音色与干湿 / 布局重做）
+# MusicCover Studio · QA 测试报告（v0.2.3 本地候选 · 未发布 · 进度合并 / 主音量置顶 / 高级 EQ / de_muffle / 底栏精简）
 
-- **版本**：**v0.2.2**（`get_state().version = "0.2.2"`、`config.app_version()`/`package.json`/`web/package.json`/Info.plist 均 0.2.2）；**v0.2.2 增量验收见 §0.2**；v0.2.1 增量见 §0.1（命名/去电音/应用名/图标）；v0.2.0 基线保留于 §1–§12
+- **版本**：**v0.2.3 本地候选（未发布；未 push/tag/Release；GitHub main `dbc3c0d`、tag/Release 仍 v0.2.2）**（`get_state().version = "0.2.3"`、`config.app_version()`/`package.json`/`web/package.json`/本地包 Info.plist 均 0.2.3）；**v0.2.3 增量验收见 §0.3**；v0.2.2 已发布基线见 §0.2（含 CI/Release 6 附件回填）；v0.2.1 见 §0.1；v0.2.0 基线见 §1–§12
 - **测试经理**：QA（v0.2 T14 / task-14；v0.2.1 T21 / task-21；v0.2.2 T27 / task-27）
-- **完成时间**：2026-12-28 23:00（Asia/Shanghai；v0.2.2 增量验收 22:00–23:00；v0.2.1/v0.2 基线保留，见 §0.2、§0.1、§11）
-- **最终交付（v0.2.2）**：前端 dist 最终冻结 `web/dist/assets/index-Bx6pT2zf.js`（439,495B，sha256 `83508af57013ace4bc8791359d5e9261c13f7b20c293141d37724a8a2ebbe0f7`）+ `style-Csk8zdlT.css`（144,742B，sha256 `0d0547cc59f4c6cacea20cf883952ddccb94d4190f2d491757f705a92d679fca`）+ `index.html`（sha256 `37e309792a5d9173e8a5f8014d1ac25c73035b3d0d9284161b9154f80bbd399b`，22:51 冻结，`bun run build` 复现同 hash）；`release/mac-arm64/MusicCover Studio.app`（app 内 dist=冻结版，22:52–22:52；`--app-version`=`MusicCover Studio 0.2.2`）；`release/MusicCover Studio-0.2.2-arm64.dmg` = **131,773,121B**，sha256 `fc1dcea2d874d3be991bdddfebc08a1499661582f16f024f8ba9c276fec0a445`；`release/MusicCover Studio-0.2.2-arm64.zip` = **117,764,697B**，sha256 `6909d83e76ec06a05a0b5ef7663e21fa67f62293c0076c1d71b658128a266382`；Info.plist 0.2.2 / Name·DisplayName·Executable = MusicCover Studio；icon.icns=`876f3488…`；tag/CI 由 infra 重打并回填 6 附件/冒烟（见 §0.2.8）。
+- **完成时间**：2026-12-28 23:56（Asia/Shanghai；v0.2.3 本地候选验收 23:20–23:56；v0.2.2 已发布基线 22:00–22:50；v0.2.1/v0.2 基线保留）
+- **最终交付（v0.2.3 本地候选；未发布）**：dist `web/dist/assets/index-C9rf-quE.js`（447,235B，sha256 `644e4f0dd89b7a97f432d674d6abea47a72f538e9d8ee0f7e94ce8c6dd71298d`）+ `style-BJVYUMVb.css`（143,734B，sha256 `aaecdf11660223b6070360db015e6d6f84f4d73d6ac8c734f312a542a0c8109c`）+ `index.html`（sha256 `ab789826fd35e0ce04f7e058434867dae2d95ce5d06be1653a734d4c578fe31b`，23:40 冻结）；本地候选包 `release/MusicCover Studio-0.2.3-arm64.dmg`（131,821,533B，sha256 `81d0926651726a2b6ae916e38ac76dc91a34f7962cd7187e9d501d2f961dab21`）+ `MusicCover Studio-0.2.3-arm64.zip`（117,785,528B，sha256 `879e34f0aed19605744203e70fcab9761472496d2f5b17fefaaf2efb38136a4c`）+ app（内 dist 同冻结版、Info.plist/`--app-version` 0.2.3）；**未发布**（无 push/tag/CI/Release/gh；GitHub 仍 v0.2.2）。
+- **最终交付（v0.2.3 本地候选；未发布）**：dist `web/dist/assets/index-C9rf-quE.js`（447,235B，sha256 `644e4f0dd89b7a97f432d674d6abea47a72f538e9d8ee0f7e94ce8c6dd71298d`）+ `style-BJVYUMVb.css`（143,734B，sha256 `aaecdf11660223b6070360db015e6d6f84f4d73d6ac8c734f312a542a0c8109c`）+ `index.html`（sha256 `ab789826fd35e0ce04f7e058434867dae2d95ce5d06be1653a734d4c578fe31b`，23:40 冻结）；本地候选包 `release/MusicCover Studio-0.2.3-arm64.dmg`（131,821,533B，sha256 `81d0926651726a2b6ae916e38ac76dc91a34f7962cd7187e9d501d2f961dab21`）+ `MusicCover Studio-0.2.3-arm64.zip`（117,785,528B，sha256 `879e34f0aed19605744203e70fcab9761472496d2f5b17fefaaf2efb38136a4c`）+ app（内 dist 同冻结版、Info.plist/`--app-version` 0.2.3）；**未发布**（无 push/tag/CI/Release/gh；GitHub 仍 v0.2.2）。
+- **最终交付（v0.2.2）**：前端 dist 最终冻结 `web/dist/assets/index-Bx6pT2zf.js`（439,495B，sha256 `83508af57013ace4bc8791359d5e9261c13f7b20c293141d37724a8a2ebbe0f7`）+ `style-Csk8zdlT.css`（144,742B，sha256 `0d0547cc59f4c6cacea20cf883952ddccb94d4190f2d491757f705a92d679fca`）+ `index.html`（sha256 `37e309792a5d9173e8a5f8014d1ac25c73035b3d0d9284161b9154f80bbd399b`，22:51 冻结，`bun run build` 复现同 hash）；`release/mac-arm64/MusicCover Studio.app`（app 内 dist=冻结版，22:52–22:52；`--app-version`=`MusicCover Studio 0.2.2`）；`release/MusicCover Studio-0.2.2-arm64.dmg` = **131,773,121B**，sha256 `fc1dcea2d874d3be991bdddfebc08a1499661582f16f024f8ba9c276fec0a445`；`release/MusicCover Studio-0.2.2-arm64.zip` = **117,764,697B**，sha256 `6909d83e76ec06a05a0b5ef7663e21fa67f62293c0076c1d71b658128a266382`；Info.plist 0.2.2 / Name·DisplayName·Executable = MusicCover Studio；icon.icns=`876f3488…`；tag `v0.2.2`（`be582dd`）CI run `52319847533` 全绿、Release v0.2.2 已发布（6 附件，见 §0.2.9）。
 - **最终交付（v0.2.1）**：前端 dist 已冻结 `web/dist/assets/index-C8uay1ls.js`（`5a4715b5…`）+ `style-D20E0S05.css`（`090df269…`）+ `index.html`（`3162512c…`，22:51/22:52）；`release/mac-arm64/MusicCover Studio.app`（0.2.1，内 dist 同 hash，22:52–53）；`release/MusicCover Studio-0.2.1-arm64.zip` = **117,732,109B**，sha256 `999028474855ea5578def77df6c4ee23a37fa29ed0b2c38029e042b8a21a3d51`；`release/MusicCover Studio-0.2.1-arm64.dmg` = **131,730,666B**，sha256 `5a56708418437125f799680742b0157e071726891f329e76a48d704e2ce1c982`；Info.plist = 0.2.1 / Name·DisplayName·Executable = MusicCover Studio；icon.icns 与 `build/icon.icns` 同 hash（`876f3488…`）。**v0.2.0 的 dist/打包 hashes 已作废**（旧 0.2.0 产物已从 release/ 清除）。**机器重启说明**：`/tmp/music-cover-qa` 于 22:40 左右被系统重启清空，v0.2 的 raw 日志/归档（/tmp）不再存在；v0.2 报告（含 v0.1 附录）、截图、`ui_electron_report.json` 均在 repo 内保留；v0.2.1 新证据重建于 `/tmp/music-cover-qa/{logs,ui_electron,packaging,v021}`。
 - **v0.1 报告归档**：v0.1 原文已作为附录保留于本报告；原 `/tmp/music-cover-qa/archive-v01/` 备份（v0.1 截图 00–11、旧 `ui_smoke.py`/`ui_probe.js`）**在 22:40 左右机器重启时随 /tmp 被清**（旧 v0.1 截图本已在 v0.2 删除，不影响交付）。
 - **说明**：本报告所有 PASS 项均对应真实运行日志/证据文件/截图；未复跑或未覆盖项在 §10 如实标注，不虚报。
@@ -115,7 +117,7 @@
 
 - **前端 dist（最终冻结，`bun run build` 复现同 hash）**：`web/dist/assets/index-Bx6pT2zf.js`（439,495B，sha256 `83508af57013ace4bc8791359d5e9261c13f7b20c293141d37724a8a2ebbe0f7`）+ `style-Csk8zdlT.css`（144,742B，sha256 `0d0547cc59f4c6cacea20cf883952ddccb94d4190f2d491757f705a92d679fca`）+ `index.html`（sha256 `37e309792a5d9173e8a5f8014d1ac25c73035b3d0d9284161b9154f80bbd399b`，22:51 冻结）；`package.json`/`web/package.json`/backend `config.app_version`/Info.plist = **0.2.2**。
 - **最终本地包（release/ 仅 0.2.2）**：`release/mac-arm64/MusicCover Studio.app`（app 内 dist = 冻结版 `Bx6pT2zf`/`Csk8zdlT`，22:52；Info.plist 0.2.2 / `CFBundleName`=`CFBundleDisplayName`=`CFBundleExecutable`=`MusicCover Studio`；`--app-version`=`MusicCover Studio 0.2.2`）；**`release/MusicCover Studio-0.2.2-arm64.dmg` = 131,773,121B，sha256 `fc1dcea2d874d3be991bdddfebc08a1499661582f16f024f8ba9c276fec0a445`**；**`release/MusicCover Studio-0.2.2-arm64.zip` = 117,764,697B，sha256 `6909d83e76ec06a05a0b5ef7663e21fa67f62293c0076c1d71b658128a266382`**。
-- **代码/CI**：最终 main `edee1b8`（dist `index-Bx6pT2zf.js`）；tag `v0.2.2` → `be582dd`（`edee1b8` + docs-only），CI run **`52319847533`**（macos-15-intel + Windows + release）；**Release 6 附件 SHA-256 与 CI arm64 dmg 冒烟由 infra 执行并回填**（见 §0.2.8；旧 tag/CI 52313513516 已取消删除）。
+- **代码/CI**：最终 main `edee1b8`（dist `index-Bx6pT2zf.js`）；tag `v0.2.2` → `be582dd`（`edee1b8` + docs-only），**CI run `52319847533` 全绿**（macOS 8m00s + Windows 3m18s + Publish 1m48s）；**Release v0.2.2 已发布**（<https://github.com/Naiteiy/music-cover/releases/tag/v0.2.2>，2026-12-28T15:13:57Z，6 附件）；**CI 6 附件 bytes/SHA-256 与 CI arm64 dmg 冒烟已由 infra 执行并回填**（见 §0.2.9；docs commit `dbc3c0d` 已 push；旧 tag/CI 52313513516 已取消删除）。
 
 ### 0.2.2 ① 波形拖动（真实 Electron 可见窗口，真实 pointerdown→move→up）
 
@@ -178,7 +180,7 @@
 | `rvc`（v0.2.1 已验收 12/12；v0.2.2 未改 rvc） | — 未重跑（沿用 v0.2.1 §0.1 证据） | `/tmp/rvc_v021_full.log`（v0.2.1 时） |
 | 合并 `ui_electron_report.json` | ✅ **912/912 项检查全 PASS、0 failed、0 JS error、26 图**（基线 517 + v0.2.2 净增 395；`shot_quality` 24、`final_summary`/`modes` 更新） | `docs/screenshots/ui_electron_report.json` |
 | 独立复核（devmgr） | ✅ final68 1440/1280 各 97/97；mixer 5 tracks 1440/1280 各 5/5；可见窗口 8/8；DSP 32/32；`test_packaging` 13/13；新包 DMG/首启/底栏几何（68/42/36/单行/108/88） | devmgr 报告 / `/tmp/mc-*` |
-| 打包/CI | 本地最终 0.2.2 包 ✅（hash 见 §0.2.1）；tag `v0.2.2`（`be582dd`）CI run `52319847533` 由 infra 执行并回填 6 附件/冒烟 | 见 §0.2.8 |
+| 打包/CI | 本地最终 0.2.2 包 ✅（hash 见 §0.2.1）；**CI run `52319847533` 全绿、Release v0.2.2 已发布（6 附件）**；CI arm64 dmg 冒烟通过（见 §0.2.9） | §0.2.9 / `<https://github.com/Naiteiy/music-cover/releases/tag/v0.2.2>` |
 
 ### 0.2.7 ⑥ 截图清单（`docs/screenshots/`，共 26 张 `01`–`26`，最终 dist / 最终包重拍；可见窗口 2x 原生截图）
 
@@ -191,18 +193,133 @@
 
 ### 0.2.8 ⑦ 风险 / 未验证 / 已知事项（v0.2.2）
 
-1. **CI/Release 产物**：最终 tag `v0.2.2`（`be582dd`，CI run `52319847533`）的 GitHub Actions 与 Release 6 附件由 infra 执行/冒烟并回填（旧 tag/CI 52313513516 已取消作废；**CI 完成结果/附件 hash 以 infra 回填为准**；QA 本轮以最终 dist + 最终本地 0.2.2 包验收；CI 附件哈希因打包时间戳与本地不同）；**Windows/Linux 实机未验证**（CI 构建 + 静态路径/脚本检查）；DMG 为 ad-hoc 签名未公证（跨机 Gatekeeper 提示，同 v0.2）。
+1. **CI/Release 产物（已回填，✅ 验证通过）**：最终 tag `v0.2.2`（`be582dd`）CI run **`52319847533` 全绿**（macOS 8m00s + Windows 3m18s + Publish 1m48s）；**Release v0.2.2 已发布**（`2026-12-28T15:13:57Z`，6 附件）；CI 6 附件 bytes/SHA-256 与 CI arm64 dmg 冒烟（挂载/拷出/`--app-version`/Info.plist/内 dist=`Bx6pT2zf`+`Csk8zdlT`/icon=`876f3488…`/`--print-runtime --no-python`/首启 13/13/真实桥接 7 路由/退出清理）见 §0.2.9（原始输出由 infra 提供）。旧 tag/CI 52313513516 已取消作废。**Windows/Linux 仅有 CI 构建与交叉平台附件（x64 dmg/zip/setup.exe/win.zip），未在实机做交互验收**；DMG 为 ad-hoc 签名未公证（跨机 Gatekeeper 提示，同 v0.2）；CI 附件与本地包仅文件名/打包时间戳不同（CI `MusicCover.Studio-…`，本地 `MusicCover Studio-…`；app 内 dist/icon 同 hash）。
 2. **去电音（v0.2.1）主观听感**：仅长 S/SH 高频修复，未做盲听；`segments=0` 合法；模型/素材仍是第一因素（沿用 `docs/DE_ELECTRIC.md`）。
 3. **混音 DSP 主观听感**：高架/卷积混响为确定性信号处理（非 AI 修复）；`wet` 为线性干湿，非“AI 混响”；未做主观听感评估；`+12 dB` 与高 wet 组合可能削波（沿用 0 dBFS 硬削波，日志有警告）。
 4. **工具混音空态**：无音轨时不渲染子页签/底栏（仅 DropZone 空态；加轨后出现），为设计选择；已在 layout/interact 两侧覆盖。
 5. **工具音色「转换结果」页签**：优先展示当前会话持久结果；`16-tool-voice-result.png` 为 fresh flow 实跑 `convert_file` 后的真实结果页签（`音色名 test01` + 去电音状态）。
 6. **StemCard/轨道行键盘语义**：StemCard `End` 停末尾不自动播放、`Home` 从 0；Mix 轨道行/transport 暂停时 `End/Home` 仅移动指针；键盘断言已按最终行为覆盖。
-7. **`18-import-model-result.png` 沿用 v0.2.1**（旧音色页布局）；`15/19/20` 沿用；非阻断。
+7. **`18-import-model-result.png` 沿用 v0.2.1**（旧音色页布局）；`15/19/20` 沿用；非阻断。注：`29-tool-voice-demuffle.png`（工具音色「转换结果」页：音色名 test01 + 去电音 + 清晰人声状态，真实 `convert_file` 后）与 `16-tool-voice-result.png` 为同一结果页的最终流程重拍（两图字节相同，427,343B）；`27/28/30` 为 v0.2.3 新增的独立画面（进度合并 / Master+EQ 预设 / Voice 精简底栏）。
 8. **未重跑**：v0.2 长回归链（separate/convert/training/robustness，后端未改，沿用 §7 基线）；rvc full selftest（v0.2.2 未改 rvc，沿用 v0.2.1 12/12）；`test_v021` 命名/de_electric 由 v022 flow/interact 覆盖；`test_scripts` 等未受影响模块。
 9. **发布前 UI 迭代说明**：底栏 60px→84px（两行）→**68px 单行**；混音台竖条通道→**横向轨道行**→**左列 232–268 紧凑 + 长波形（1280≈760/1440≈900）+ FX 按钮 icon+特效+圆点**；仅最终版（本报告所载 `index-Bx6pT2zf.js`/`style-Csk8zdlT.css` 与最终本地包）作为验收依据；旧版 dist/包/tag/截图全部作废（含第三轮宽左列版 `0ukKQ5gD`、84px 中间态 `DckUFNQX`、候选 `bTpDLe_z`、60px 初版 `BDvP9WaT`；旧截图未进入最终 `docs/screenshots`）。
 10. **P3 观察（非阻塞）**：1440×920 下 `project-separate` 的次要 chip `转换轨 N 条`（`.ab-opt`）与部分长警告在可用宽度不足时以省略显示（`…`），`title` 为全文；关键数据（原曲+时长/模型名/选项/分轨数/正式项目/模型库/已选源）在 1440/1280 均完整，行 `scrollWidth<=clientWidth`、无溢出/越界（frontend/devmgr 确认，已记入 `docs/UI_NOTES.md`）；不记为失败。
 11. **`test_packaging` test_06 并发说明**：新包首跑（22:53）唯一失败为 infra 并发在 `/Applications/MusicCover Studio.app` 运行的打包实例（供 DMG 安装验证）被旧过滤器泛化匹配，非本测试实例/非退出清理缺陷；已将过滤收紧为“本测试 QA root / 构建 app 路径”（符合 docstring），复跑 **13/13（19.82s）**、`leftover=[]`（before=0/after=0）；真实退出清理由本实例检查 + infra 独立验证双覆盖。
 12. **证据根**：`/tmp/music-cover-qa`（含各日志/截图/工作区，重启会清）；repo 内 `docs/QA_REPORT.md`、`docs/screenshots/`、`ui_electron_report.json`、`qa_timings.json` 为持久交付。
+
+
+
+### 0.2.9 ⑧ CI / Release v0.2.2（infra 回填；2026-12-28 23:13 发布）
+
+- **tag `v0.2.2` → `be582dd`**（main `edee1b8` + docs-only `dbc3c0d`）；**tag CI run `52319847533` 全绿**：macOS 8m00s + Windows 3m18s + Publish 1m48s；**Release v0.2.2 已发布**（`2026-12-28T15:13:57Z`，6 附件，notes 已回填 CI 校验表+冒烟）：<https://github.com/Naiteiy/music-cover/releases/tag/v0.2.2>。
+- **CI 6 附件（bytes / SHA-256）**：
+
+| 附件 | bytes | SHA-256 |
+|---|---|---|
+| `MusicCover.Studio-0.2.2-arm64.dmg` | 131,744,555 | `0c01ff510ae9dd479d9cb549e989571b51932952a7206bb0ca52842166cbe258` |
+| `MusicCover.Studio-0.2.2-arm64.zip` | 117,764,688 | `c928a845e54a0e1dc1558a6ec7022a8cbad3f6ea8eb431cf2a8675d37d52be6b` |
+| `MusicCover.Studio-0.2.2-x64.dmg` | 137,273,881 | `9b44fc862c0ffbc1c8e0b262d6c932ce3600e8594a0e2030f32e68d95b26d176` |
+| `MusicCover.Studio-0.2.2-x64.zip` | 121,916,791 | `a16522e382a9c05c3d507b04490952d04b26f8f46c0d9fbf1c2a4a74c5235f79` |
+| `MusicCover.Studio-0.2.2-x64-setup.exe` | 121,891,598 | `d0ae491bdd2fdd9d6dc0a867fb4da3a1998ab7a00a7732ff12e5dd04092c651c` |
+| `MusicCover.Studio-0.2.2-x64-win.zip` | 153,932,498 | `53f6861e5c14da23aa0b1a18b479ecbae0e8446d3050666fa685c5f72d512afc` |
+
+- **CI arm64 dmg 冒烟（infra 原始摘要）**：下载 `MusicCover.Studio-0.2.2-arm64.dmg`（131,744,555B；sha256 与 GitHub digest `0c01ff51…` 一致）→ `hdiutil attach -readonly` 成功（含 `Applications` 软链）→ 拷出 app → `--app-version` = `MusicCover Studio 0.2.2`；Info.plist `0.2.2 / MusicCover Studio / MusicCover Studio / MusicCover Studio / com.naiteiy.musiccover`；**app 内 dist = `index-Bx6pT2zf.js`（`83508af5…`）+ `style-Csk8zdlT.css`（`0d0547cc…`），与仓库同 hash**；`icon.icns`=`build/icon.icns`（`876f3488…`）；`--print-runtime --no-python`（空 engines）→ `python_found:false, platform:darwin, app_dir_in_bundle:true`；`tests/electron_firstrun.js` → **13/13 checks、0 failed、无 JS 错误**；真实桥接 UI@1280×800 → 7 路由无 JS 错误/无横向溢出、`state.version='0.2.2'`、`appName='MusicCover Studio'`、`appVersion='0.2.2'`、`packaged=true`、`menuFirstLabel='MusicCover Studio'`、`zoomFactor=1`、`inner=1280×800`；带真实 Python 运行 6s 后退出 → 运行中 rpc_server PID 退出后消失、无新增残留 rpc_server/audio-separator/Applio（before 仅外部旧进程；after 无新增）——**退出清理独立复验通过**。
+- **与本地包关系**：CI 附件与 QA/infra 本地最终包（dmg 131,773,121B `fc1dcea2…`/zip 117,764,697B `6909d83e…`）**同源同 dist/icon**，仅打包时间戳导致字节/哈希差异；本报告测试结论基于本地最终包 + 仓库冻结 dist，CI 附件独立完成挂载/首启/桥接/清理冒烟。
+- **test_06 并发观察**：QA 新包首跑 `test_packaging` 中 `test_06` 1 失败源于当时 infra 在 `/Applications/MusicCover Studio.app` 的安装验证实例被旧过滤器泛化匹配；已收紧为“本测试 QA root / 构建 app 路径”并复跑 13/13（`leftover=[]`）；infra CI 冒烟的退出清理独立复验通过（见上）——**非产品缺陷**。
+
+## 0.3 v0.2.3 增量验证（本地候选；**未发布**；2026-12-28 23:20–23:56）
+
+> **发布纪律**：本轮为 **v0.2.3 本地候选**，按用户/lead 要求**未执行任何 git push / tag / Release / gh 远端操作**；GitHub main / tag / Release 仍为 **v0.2.2**（`dbc3c0d` / `be582dd` / Release v0.2.2）。本地 `package.json`/`web/package.json`/backend `config.app_version`/打包 Info.plist 标为 **0.2.3（未发布候选）**；本地候选 dist/包 hash 见 §0.3.1。v0.2.2 已发布基线（§0.2）与 v0.2.0/v0.2.1 基线（§1–§12、§0.1）保留。
+>
+> **用户反馈增量**：① 项目进度两个面板重复 → 合并为**顶部唯一点击式阶段导航**（删除 `.pd-tabs` 三卡，保留连线/状态/计数）；② 混音台 **Master/主音量行移到轨道行上方**；③ 每轨新增**高级 3 段 EQ** + 「清晰去闷」预设；④ AI 翻唱“假”感优化：转换阶段新增 **`de_muffle` 清晰人声（去闷/提亮，实验性）** 默认开/可关 + 「自然（少电音）/清晰（去闷）」预设（两预设 protect 统一 **0.33**：0.5=关闭保护、越低保护越强）+ 调研文档 `docs/DE_FAKE.md`；⑤ **底栏精简**：各页摘要 ≤3 关键项、去掉次要 chips；⑥ 版本 0.2.3 本地候选。**v0.2.3 增量结论：PASS（本地候选；无产品 P0/P1）**。**2 条旧 flow 断言的处置**：首轮 chain 中 `preset applied: protect=0.5…` 与 `convert result: de_muffle=true (default on)` 为 **v0.2.2 旧脚本断言**（旧在「自然（少电音）」后直接转换；新口径自然=清晰人声关 → `de_muffle=false` 正确）；已将 flow 改为断言自然=0.33/0.5/清晰人声关、再点「清晰（去闷）」=0.33/0.6/清晰人声开后转换，并重跑 flow（新脚本检查全 PASS），旧命名 2 条从合并报告剔除 → 最终 **0 failed**（测试侧修正，非产品缺陷）。
+
+### 0.3.1 本地候选产物（v0.2.3；未发布）
+
+- **前端 dist（最终冻结，`bun run build` 两次复现同 hash）**：`web/dist/assets/index-C9rf-quE.js`（447,235B，sha256 `644e4f0dd89b7a97f432d674d6abea47a72f538e9d8ee0f7e94ce8c6dd71298d`）+ `style-BJVYUMVb.css`（143,734B，sha256 `aaecdf11660223b6070360db015e6d6f84f4d73d6ac8c734f312a542a0c8109c`）+ `index.html`（sha256 `ab789826fd35e0ce04f7e058434867dae2d95ce5d06be1653a734d4c578fe31b`，23:40 冻结）；`--actionbar-h: 68px`；含 `stage-step-*`、`mixer-eq-low/mid/high`、`mixer-eq-preset/reset`、`de_muffle`、精简 `.ab-text` 底栏；无 `.pd-tabs`/`actionbar-summary-2`。
+- **本地候选包（未发布；release/ 本地构建）**：`release/MusicCover Studio-0.2.3-arm64.dmg` = **131,821,533B**，sha256 `81d0926651726a2b6ae916e38ac76dc91a34f7962cd7187e9d501d2f961dab21`；`release/MusicCover Studio-0.2.3-arm64.zip` = **117,785,528B**，sha256 `879e34f0aed19605744203e70fcab9761472496d2f5b17fefaaf2efb38136a4c`；`release/mac-arm64/MusicCover Studio.app`（app 内 dist=`C9rf-quE`/`BJVYUMVb`；Info.plist **0.2.3** / `--app-version`=`MusicCover Studio 0.2.3`；23:41–23:40 构建）；infra 本地冒烟：DMG 挂载/拷出、zip、`--print-runtime --no-python`、无 Python 首启 13/13、7 路由@1280×800、底栏 68/42/36/单行≤3、bundle 含新特性（`stage-step-*`/`mixer-eq-*`/`de_muffle`/`protect 0.33`/`0.5=关闭保护`）；**未 push/tag/CI/Release**。
+- **GitHub/Release**：**保持 v0.2.2 不动**（main `dbc3c0d`、tag `be582dd`、Release v0.2.2 `<https://github.com/Naiteiy/music-cover/releases/tag/v0.2.2>`，6 附件见 §0.2.9）；本轮**未创建新 tag/CI/Release**。
+
+### 0.3.2 ① 项目进度合并（顶部唯一点击导航；无 `.pd-tabs`）
+
+- **实现**（`ProjectDetailPage.vue`）：删除下方 `.pd-tabs` 三卡；顶部 `.pd-progress` 升级为唯一阶段导航：`stage-step-import|separate|voice|mixer`（按钮；导入完成不可点 `disabled`；分离/音色/混音可点），当前 `aria-current="step"`；节点含 `.step-dot`（done 勾/序号）、`.step-label`、可选标记、`.step-summary`（分离 `N 条音轨`、音色 `N 条转换轨`、混音 `待导出|已导出`）、连接线 `.step-line`（已完成高亮）；`stage-content` 仅渲染当前阶段；与子页签/底栏不冲突。
+- **QA 实测**（`v0.2.3-v023`，真实 Electron 可见窗口 1440×920 + 1280×800，真实项目）：无 `.pd-tabs`；4 节点/`.step-line`×3/计数齐全；导入 `done`+`disabled` 且点击不切阶段；当前仅 1 个 `aria-current=step`；点击 `stage-step-voice` → 音色阶段（`subtab-voice-convert`）且 `aria-current=step`；点击 `stage-step-mixer` → 混音阶段（Master 顶 + 轨道行）；点击 `stage-step-separate` → 回分离阶段且状态保留；`stage-content` 始终 1 个；1440 与 1280 进度单行不换行、容器 `scrollWidth<=clientWidth+2`；**1440/1280 均 PASS**；截图 `27-project-progress-merged.png`。
+- **回归**：`flow`/`layout` 中项目页三阶段导航（`?stage=separate|voice|mixer`）与子页签/底栏审计全部通过（见 §0.3.6）。
+
+### 0.3.3 ② 混音台 Master 置顶 + ③ 高级 3 段 EQ（+「清晰去闷」预设）
+
+- **Master 行置顶**（`MixWorkbench.vue`）：`[data-testid=master-row]`（`data-kind=master`，内层 `.tr-main` 仍带 `channel-master` 兼容）位于轨道列表 `.channels.track-list` **首项**（`[data-testid=channel]` 之前），全页**仅 1 个 master-row**，底部不再重复；含色点+Master+`master-volume`（-60..+6 步 0.5、主音量标签）+ `master-volume-value` + 导出摘要（导出格式/参与导出/保存至）；无波形/FX/M/S/删除。
+- **高级 EQ**（FX 折叠面板内）：默认折叠时 DOM 无 `mixer-eq-*`；点 `mixer-fx-toggle` 后 `mixer-fx-panel` 内出现 `mixer-eq-low`（low-shelf 120 Hz，±12 步 0.5）、`mixer-eq-mid`（peaking 1 kHz Q1.0，±12 步 0.5）、`mixer-eq-high`（high-shelf 8 kHz，±12 步 0.5）+ `-value` 显示（`0.0 dB` 默认）；`mixer-eq-preset`「清晰去闷」= **low -1.0 / mid -2.0 / high +3.0 dB + 透亮度 +1.5 dB + 干湿度 12%**；`mixer-eq-reset` 仅 EQ 归零（保留响度/声像/透亮度/干湿度）；`channel-reset` 清**响度/声像/透亮度/干湿度/EQ** 全部；非默认 `.has-fx`+`.fx-dot`，FX 按钮 `aria-label`/`title` 摘要含 EQ（如 `EQ 低 -1.0/中 -2.0/高 +3.0`）。
+- **后端 DSP**（pipeline `backend/dsp_eq.py` + `backend/mixer.py`；`docs/MIXER_DSP.md` §10）：`eq_low_db`/`eq_mid_db`/`eq_high_db` 可选、默认 0、clamp [-12,12]；顺序 `EQ low→mid→high → 透亮度(3200 shelf) → gain → pan → dry/wet → 汇总 → master`；全 0/缺省/null 走旧路径逐位一致；非法值中文 `参数无效：第 N 条音轨 eq_* 必须是数字/有限数字`；日志保留 `透亮度 ±x.x dB，干湿度 n%` 子串，非零 EQ 追加 `，EQ 低 +x.x/中 +x.x/高 +x.x dB`；tracks/files 同源同参同 SHA；3min 性能可接受。
+- **QA 独立验证**（`tests/test_v023_eq.py`，****7/7 PASS**（21.196s）**；独立 RBJ 数值参考，不 import 后端 DSP helper）：
+  - 默认/显式 0/null/重复 **逐位一致**（PCM 字节相同，无 EQ 日志行；`透亮度…干湿度…` 子串保留）；
+  - 多音（80 Hz+1 kHz+12 kHz）逐段 +12 dB：**80 Hz ++9.69 dB**（low）、**1 kHz +12.00 dB**（mid）、**12 kHz ++10.69 dB**（high）；其余两段 |Δ|≤0.10 dB；与独立参考 corr=**1.000000**；
+  - 有符号组合（low -6 / mid +6 / high +9）：80 Hz **-4.93 dB**、1 kHz **+6.00 dB**、12 kHz **+8.13 dB**，参考 corr **1.000000**；
+  - 全链组合（EQ -1/-2/+3 + 透亮度 +1.5 + 干湿度 12% + gain -2 + pan -0.4 + master -1）：参考 corr 0.999872、rel_err 0.01601，日志 `EQ 低 -1.0/中 -2.0/高 +3.0 dB` + `透亮度 +1.5 dB，干湿度 12%`；
+  - clamp：+99 ≡ +12、-99 ≡ -12（逐位）；7 类非法值（字符串/`true`/NaN/Inf/列表）全部中文错误且**无残留输出文件**；
+  - 真实 15s 项目预设「清晰去闷」：tracks 与 files（同源 stem WAV）**PCM 逐位相同**；人声轨单独 A/B：60–110 Hz **-1.81 dB**、~1 kHz **-2.89 dB**、10–14 kHz **+0.00 dB**；时长 15.0s/44.1k/2ch 不变；日志含 `EQ 低 -1.0/中 -2.0/高 +3.0 dB` 与 `透亮度 +1.5 dB，干湿度 12%`；
+  - **3min 立体声**全链（EQ+透亮+干湿）导出 **1.66s**（目标 <10s/轨，限 25s）；
+  - 独立佐证：pipeline `tests/test_mixer.py` **20/20**（旧 MixerTest 6 + MixerDspTest 7 + MixerEqTest 7，194s；80/120/1k/2k/8k/12k 与 QA 一致：low+12 → 80Hz +9.69/120Hz +6.00；mid+12 → 1k +12.00/2k +3.92；high+12 → 8k +6.00/12k +10.69；组合 maxerr 2.8e-5/corr 1.000000）；devmgr 独立 EQ 16/16 + Web Audio 探针（low120/mid1k Q1/high8k/3200 与 RBJ 0.000 dB 差、组合链逐频 0.000 dB）。
+- **QA 实测（`v0.2.3-v023` + `v0.2.2-interact` 更新）**（展开 FX+高级 EQ 后行高约 **297px**，1440/1280 一致）：
+  - Master 置顶：`master-row` top < 第一轨 top；仅 1 个；无底部 Master；`master-volume` 范围/步进/默认/值显示正确；播放中改 `-3` → `-3.0 dB`，transport 保持播放（不重启）；导出 payload `master_gain_db=-3`、日志 `主增益 -3.0 dB`；
+  - EQ 默认折叠（无 `mixer-eq-*`）；展开后范围/步进/默认/aria（低音/中音/高音）正确；播放中设 EQ low -2/high +4 → 显示 `-2.0 dB`/`+4.0 dB` 且播放不重启；`mixer-eq-reset` → EQ 0/0/0 而透亮 +6/干湿 50% 保留、播放继续；`channel-reset` → 响度/声像/透亮/干湿/EQ 全 0、按钮回 disabled；`mixer-eq-preset` → 显示 `-1.0/-2.0/+3.0 dB`、透亮 `+1.5 dB`、干湿 `12%`；FX 按钮 `has-fx`+圆点、`aria/title` 含 `EQ 低 -1.0/中 -2.0/高 +3.0`+`透亮 +1.5`+`干湿 12%`；
+  - 导出（预设 + pan -0.3 + master -3）：payload `tracks[]` 转换轨 `eq_low_db=-1, eq_mid_db=-2, eq_high_db=3, brightness_db=1.5, wet=0.12, pan=-0.3, gain_db=0`、`master_gain_db=-3`；日志 `EQ 低 -1.0/中 -2.0/高 +3.0 dB` + `透亮度 +1.5 dB，干湿度 12%` + `主增益 -3.0 dB`；结果 15.0s/44.1k/2ch；截图 `28-mixer-master-eq.png`（Master 顶 + 展开 FX/高级 EQ + 预设值 + 播放中）。
+- **P2/P3**：底栏精简后 Mix 摘要仅 transport + 发声/主音量/格式（无音色摘要/保存位置等次要项）；「清晰去闷」预设与自动手调一致；`mixer-eq-preset` 不改变声像/响度。
+
+### 0.3.4 ④ `de_muffle` 清晰人声（去闷/提亮）+ 预设 + 「假」感调研
+
+- **后端**（`backend/de_muffle.py` + `backend/rvc.py` + `backend/dsp_eq.py`；`docs/DE_FAKE.md` 由 research 落盘）：`convert`/`convert_file` 新增可选 `de_muffle?: bool`（默认 false；UI 默认勾选）；顺序 RVC 输出 → `de_electric`（若开）→ `de_muffle`（若开）→ 发布；DSP：**highpass 70 Hz Q0.7071 → peaking 250 Hz -2.5 dB Q1.0 → peaking 3500 Hz +3.0 dB Q0.9 → high-shelf 9000 Hz +2.5 dB S=1**；确定性；时长/采样率/声道不变；成功 `de_muffle=true` + `de_muffle_chain`（`[highpass, peaking, peaking, highshelf]`，gains `[0,-2.5,3,2.5]`）+ 日志 `清晰人声（去闷/提亮）：已应用…`；失败保留转换结果并 `de_muffle=false`+`de_muffle_error`+`警告：清晰人声（去闷/提亮）失败，已保留原转换结果…`（测试注入 `rvc.de_muffle.apply_de_muffle` 抛错，或用 `MUSIC_COVER_DE_MUFFLE_FORCE_FAIL=1`）；`de_muffle` 布尔语义与 `de_electric` 一致（`"false"`/`"0"`/`""`=关）。
+- **QA 独立验证**（`tests/test_v023_demuffle.py` + 独立 helper 证据；**部分通过——受本机内存压力限制，非产品失败**）：**RVC 推理跨 run 非确定性**（同源同模型两次默认 convert_file：corr≈0.93–0.95、maxdiff≈0.45–0.64 FS；rvc/devmgr/QA 三方独立测到；非 v0.2.3 回归）。
+  - `test_01` ✅ **PASS**：默认 / 显式 false / `"false"` → `de_muffle=false`、无 `de_muffle_chain` / `de_muffle_error`、无“清晰人声”成功日志；同长度 528,318 样本；跨 run corr≈**0.946**（仅记录，不作跨 run 逐位断言）；无 muffle 频段偏移；布尔语义 `"false"/"0"/""→False`、`"true"/1→True`。
+  - **同 raw helper 独立参考** ✅ **PASS**（低内存单跑，`v023_demuffle_evidence.json`）：`backend.de_muffle.apply_de_muffle` 作用于 raw 输出副本 vs 独立 RBJ 链 → **corr=1.000000、rel_err=0.00007**；250 Hz **-2.43 dB**、3.5 kHz **+2.92 dB**、9–12 kHz **+1.92 dB**、25–55 Hz **-9.58 dB**；重复应用**逐位一致**（确定性）；链 `['highpass','peaking','peaking','highshelf']`、gains `[0,-2.5,3,2.5]`；时长/采样率/声道不变。
+  - `test_02–05`（API `de_muffle=true`、`de_electric`+`de_muffle` 组合、失败回退、项目 `convert`）：**多次整跑在 test_02 被系统 jetsam SIGKILL（EXIT=137，无 traceback/断言失败）**——本机同时运行 Electron/ToDesk/多任务时 swap 耗尽（`vm.swapusage` used 最高 10.5G/43G；rvc 亦独立复现同现象并确认“内存压力、非断言/非产品”）；QA 已单跑 `test_02` 仍因 swap 压力被 kill；按 lead 收口指令如实记录并**交叉引用可替代证据**：**rvc `test_13_de_muffle` PASS 144.6s**（同 base 参考 corr=1.0/maxdiff=0.0；`de_muffle=true` chain/日志/band：<70Hz -6.53 / 250Hz -2.24 / 3.5k +3.13 / 6–16k +2.88 dB；项目 convert -7.26/-2.42/+2.84/+2.43；失败回退 `FORCE_FAIL`+monkeypatch；组合顺序 `["electric","muffle"]`；跨 run corr(true,EQ(default))=0.9055 > corr(true,default)=0.842）；**devmgr 独立**（同 run 快照 RBJ maxdiff<0.003、顺序/回退/A-B/组合 7/7+16/16+对齐 5/5）；**frontend 真实 Electron**（`de_muffle=true` 项目/文件转换、日志「清晰人声（去闷/提亮）」、结果区已应用/失败回退、A/B 关）；QA 的 `flow` 真实 E2E 亦验证：工具 `convert_file` 默认 `de_muffle=true` + chain 4 + 结果页「清晰人声」状态、项目 `convert`（清晰预设）`de_muffle=true`+chain 4（见 §0.3.6）。**待机器空闲后可一键复跑 `test_v023_demuffle` 补 5/5**（测试代码已就绪；非阻断）。
+- **前端 UI**（`VoiceWorkbench.vue` 项目/工具音色；真实 Electron）：`de_muffle` 复选框 `input[aria-label="清晰人声（去闷/提亮，实验性）"]` **默认勾选**、可关；`de_electric` 默认勾选；预设按钮「自然（少电音）」「清晰（去闷）」：
+  - **清晰（去闷）**：protect **0.33** / index **0.6** / rmvpe / 原调 / 去电音开 / 清晰人声开（按钮 active）；**自然（少电音）**：protect **0.33** / index **0.5** / rmvpe / 原调 / 去电音开 / **清晰人声关**（按钮 active，`applyNaturalPreset` 已置 `deMuffle=false`）；界面提示说明 **0.5 = 关闭保护、越低保护越强**；
+  - 复选框开关 → 底栏摘要 `清晰人声 开/关` 与结果/历史状态同步（`清晰人声（去闷/提亮）：已应用` / `已关闭（A/B 对比）` / `清晰人声失败，已保留转换结果：…`；badge `清晰人声`/`清晰人声关`/`清晰人声失败 · 已回退`）；`data-testid=muffle-result`（项目）/`muffle-line`（文件）；
+  - 真实 E2E（`flow`）：项目 `convert` 默认 de_muffle 开 → 结果 `de_muffle=true` + chain 4 段 + 结果卡显示去闷状态；工具 `convert_file` 默认开 → `de_muffle=true` + 结果页签显示 `清晰人声` 状态；截图 `29-tool-voice-demuffle.png`；
+  - 前端 mock E2E 149 断言全 PASS（frontend 自测）；面板展开后行高 ~297px（含高级 EQ）。
+
+### 0.3.5 ⑤ 底栏精简（各页 ≤3 关键项；无旧次要 chips；底栏仍 68/42/36）
+
+- **结构**：`#summary` 内直接平铺 **`.ab-text`（每页 3 个，`<b>` 弱化标签）+ `.ab-dot`（`·`）**；正常状态 **0 个 `.ab-chip`**，仅阻塞/警告/独奏等出现 **1 个 `.ab-chip.warn`**；无 `.ab-row`/`actionbar-summary-2`；`actionbar`/`actionbar-summary`/`action-primary`（42px）/次按钮（36px）/bar 68px/留白 108/Toast 88 不变。
+- **各页关键 3 项**：新建=`原唱 · 项目 · 自动分离`（阻塞时 + `请先上传或选择原唱文件` 等 warn；不再显示「默认选项/步骤/就绪」）；分离台=`选项 · 已有 N 条分轨 · 临时项目|待导入`（warn 仅阻塞）；项目分离=`选项 · 已有 N 条分轨 · 正式项目`（转换轨数移入 title；warn 仅阻塞）；训练=`素材 N 项 · 模型 <名> · N 轮`（F0/保存间隔/模型库/已选源移入 title；warn 仅阻塞）；Voice=`源 · 音色（模型·保存点） · 去电音 开·清晰人声 开`（warn 仅阻塞）；Mix=transport + `发声 N/M · 主音量 x dB · 格式 WAV`（+ 独奏/阻塞 warn 时；不再显示参数/结果/输出/预设/修复/F0/模型库/已选源/音色摘要/保存位置等旧次要项）。
+- **QA 实测**（`v0.2.3-v023` 1440 + 1280 + `layout`/`interact` 更新）：7 页（新建/分离台/项目分离/项目音色/项目混音/训练/工具音色）与工具混音：bar 68（bottom==innerHeight）、primary 42、次按钮 33–39、`.ab-text` 1–3 个（逐页为 3）、可见 `.ab-chip` ≤1 且仅 `.warn`、旧次要文本 0 个、单行（texts 顶差 ≤14）、无溢出/裁剪（`scrollHeight<=clientHeight+2`、direct children 不越界）、内容底部留白 100–116（108）、滚动到底最后内容 ≤ bar.top（不遮挡）、1440/1280 无横向滚动；Voice/Mix/New/Separate/ProjectSeparate/Train 关键 3 项存在；`06/10/05/24/25/14/26` 已重拍（精简底栏）；截图 `30-voice-bottom-slim.png`（Voice）+ `27/28`。
+- **Toast**：`.toast-host` bottom=88（68+20）保持；Toast 不压底栏（`layout`/`interact` 审计）。
+
+### 0.3.6 ⑥ 回归 / 打包（本地候选）/ 截图
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| `test_v023_eq`（独立 EQ 7 项） | ✅ **7/7 PASS**（21.196s） | `/tmp/music-cover-qa/logs/v023_eq.log`、`v023_eq_evidence.json` |
+| `test_v023_demuffle`（独立 de_muffle 5 项） | ⚠️ **部分通过（主机内存压力，非产品失败）**：`test_01` PASS + helper DSP 独立参考 PASS（corr=1.000000；-2.43/+2.92/+1.92/-9.58 dB；确定性）；`test_02–05` 整跑被 SIGKILL（EXIT=137）；交叉证据 rvc `test_13` PASS 144.6s / devmgr 独立 7/7+16/16+5/5 / frontend 真实 Electron / QA flow | `/tmp/music-cover-qa/logs/v023_demuffle.log`、`v023_demuffle_evidence.json` |
+| `test_mixer`（旧 6 + DSP 7 + EQ 7 = 20） | ✅ **20/20**（194s；pipeline 自测） | `/tmp/mixer-v023.log` |
+| `test_rvc` `test_13_de_muffle`（rvc 自测） | RVC `test_13_de_muffle` PASS 144.6s（rvc 自测；QA 独立 `test_v023_demuffle` 见上） | rvc 报告 |
+| `v022_dsp` / `v02_backend` / `v02_rpc` / `v02_import_model` / `v02_visual` / `v021_assets` | ✅ `v022_dsp` 8/8、`v02_backend` 7/7、`v02_rpc` 6/6、`v02_import_model` 4/4、`v02_visual` 7/7、`v021_assets` 5/5（`test_v021_assets` 版本断言已更新 0.2.3 后 5/5；其余沿用/复跑见日志） | `/tmp/music-cover-qa/logs/*.log` |
+| `flow`（更新：de_muffle 默认/结果/预设/截图 29） | ✅ **`v0.2.2-flow:` 43/43 PASS**（新脚本自身 0 failed；81.91s；已更新自然/清晰预设 0.33 + de_muffle 断言；旧脚本 2 条断言（protect 0.5 / 自然预设后 convert）已更新并从合并报告清除——测试侧修正、非产品；**最终合并 999/999、0 failed、30 图**） | `run_v023_chain2.log`、`ui_electron_report.json` |
+| `layout`（更新：Master 顶/精简底栏/EQ 默认折叠/进度布局审计；重拍 01–09/11/14/17/26） | ✅ **`v0.2.2-layout:` 229/229 PASS、0 failed**（93.25s；run 累计 822/824 中 2 fail 为旧 flow 条目，已清理；Master 顶/精简底栏/EQ 默认折叠/进度布局审计 全过） | 同上 |
+| `interact`（更新：Master 顶/精简底栏/拖动/导出；重拍 06/10/22/23/24/25） | ✅ **`v0.2.2-interact:` 76/76 PASS、0 failed**（54.12s；run 累计 916/918 中 2 fail 为旧 flow 条目，已清理；Master 顶/精简底栏/拖动/导出/重置 全过） | 同上 |
+| `v023`（进度合并/Master 顶/EQ 预设+重置+导出/de_muffle UI/精简底栏 1440+1280；新图 27/28/30） | ✅ **`v0.2.3-v023:` 59/59 PASS、0 failed**（71.6s；进度合并/Master 顶/EQ 预设+重置+导出/de_muffle UI/精简底栏 1440+1280；新图 27/28/30） | 同上 |
+| `desktop`（13/21 重拍） | ✅ PASS（13/21 重拍；desktop 自身检查全过；run 累计 988/990 中 2 fail 为旧 flow 条目，已清理） | `13-window-desktop.png`、`21-menubar-dev-electron.png` |
+| `packaged` / `test_packaging`（本地 0.2.3 候选包） | ✅ packaged PASS（firstrun_nopy 4.5s + real_env 10.35s；12 已重拍）+ test_packaging **PASS 13/13**（20.101s） | `run_v023_pkg.log`、`12-setup-firstrun.png` |
+| 合并 `ui_electron_report.json` | **999/999 项检查全 PASS、0 failed、0 JS error、30 图**（基线 v0.2/v0.2.1 517 + v0.2.3 净增 482；v0.2.2 终稿 917/917 见 §0.2/历史） | `docs/screenshots/ui_electron_report.json` |
+| 独立复核 | pipeline EQ/`test_mixer` 20/20、dsp_eq 单元；rvc `test_13`；devmgr EQ 16/16 + Web Audio 0.000 dB + de_muffle DSP 独立；frontend mock 149 + 真实 Electron | 各 owner 报告 |
+| 发布 | **未发布**：无 push/tag/CI/Release；GitHub 仍 v0.2.2（§0.2.9） | 本轮纪律 |
+
+**截图清单（`docs/screenshots/`，共 30 张 `01`–`30`；v0.2.3 新最终 dist 全部重拍受影响图 + 新增 27–30）**：
+
+- **新增（v0.2.3）**：`27-project-progress-merged.png`（项目页单一行进度：导入→分离→音色→混音，连线/done/当前/计数，无 `.pd-tabs`；音色阶段）；`28-mixer-master-eq.png`（混音台：Master 行置顶 + 展开 FX/高级 EQ + 「清晰去闷」预设值 低 -1.0/中 -2.0/高 +3.0/透亮 +1.5/干湿 12% + 播放中）；`29-tool-voice-demuffle.png`（工具音色「转换结果」页签：音色名 test01 + 去电音状态 + 清晰人声（去闷/提亮）状态；真实 `convert_file` 转换后）；`30-voice-bottom-slim.png`（Voice 精简底栏：源 · 音色·保存点 · 去电音/清晰人声 3 项）。
+- **重拍（最终 dist / 包）**：`01-home`、`02-projects`、`03-new-project`（精简底栏）、`04-project-separate`（进度合并+精简底栏）、`05-project-voice`（进度+精简底栏+双预设/去闷）、`06-project-mixer`（Master 顶+精简底栏）、`07-tool-separate`、`08-tool-voice`、`09-tool-train`（精简底栏）、`10-tool-mixer`（Master 顶+精简底栏）、`11-settings`、`12-setup-firstrun`（0.2.3 本地包首启；若包未重打则沿用并注明）、`13-window-desktop`、`14-1280x800`（Master 顶/精简底栏@1280）、`16-tool-voice-result`（清晰人声状态）、`17-import-model-dialog`、`21-menubar-dev-electron`、`22-mixer-tone-brightness-wet`（新布局+EQ 区域）、`23-waveform-drag`、`24-subtabs-actionbar`（精简底栏）、`25-voice-subtabs`（精简底栏）、`26-1280x800-voice`（精简底栏@1280）——共 22 张；**沿用**：`15-task-center`、`18-import-model-result`、`19-new-icon`、`20-menubar-appname`（4 张，内容未受 v0.2.3 影响）。
+- **最终 mtime/尺寸清单**：01-home.png 23:42/292KB；02-projects.png 23:42/167KB；03-new-project.png 23:42/358KB；04-project-separate.png 23:42/280KB；05-project-voice.png 23:47/396KB；06-project-mixer.png 23:47/396KB；07-tool-separate.png 23:42/272KB；08-tool-voice.png 23:42/440KB；09-tool-train.png 23:42/354KB；10-tool-mixer.png 23:44/367KB；11-settings.png 23:42/368KB；12-setup-firstrun.png 23:48/190KB；13-window-desktop.png 23:45/923KB；14-1280x800.png 23:43/332KB；15-task-center.png 21:25/159KB；16-tool-voice-result.png 23:47/417KB；17-import-model-dialog.png 23:43/438KB；18-import-model-result.png 21:26/244KB；19-new-icon.png 22:50/35KB；20-menubar-appname.png 22:57/174KB；21-menubar-dev-electron.png 23:45/137KB；22-mixer-tone-brightness-wet.png 23:44/390KB；23-waveform-drag.png 23:43/283KB；24-subtabs-actionbar.png 23:43/512KB；25-voice-subtabs.png 23:43/223KB；26-1280x800-voice.png 23:43/323KB；27-project-progress-merged.png 23:55/420KB；28-mixer-master-eq.png 23:55/421KB；29-tool-voice-demuffle.png 23:55/417KB；30-voice-bottom-slim.png 23:55/464KB
+
+### 0.3.7 ⑦ 风险 / 未验证 / 已知事项（v0.2.3 本地候选）
+
+1. **未发布**：v0.2.3 为本地候选；**未 push/tag/Release/gh**；GitHub main/tag/Release 仍 v0.2.2；发布需用户明确确认后由 lead/infra 执行（届时需重打 tag/CI/Release 并回填 6 附件 hash）。
+2. **RVC 推理跨 run 非确定性**（同源同模型两次 convert_file corr≈0.93–0.95、maxdiff≈0.45–0.64 FS；非 v0.2.3 回归）：QA 的 de_muffle DSP 以**同 raw 文件** helper 参考（corr≈1.0）严格验证，API 端到端用字段/日志/频段方向/时长/声道；跨 run 逐位/高相关断言不适用（`test_01` 已按此调整；如产品后续要求确定性推理需 rvc 单独评估）。
+3. **de_muffle / EQ 为主观听感改善（确定性 DSP，非 AI 修复）**：只改善闷/亮度/临场等听感，不改变音色身份、不修音准/咬字/劣质素材；未做盲听；`docs/DE_FAKE.md` 已列边界与推荐流程；过度提亮/混响过多可能刺耳/发虚。
+4. **预设 protect 语义**：两预设 protect=**0.33**（0.5=关闭保护、越低保护越强）；旧 v0.2.2 的 0.5 自然预设数值已更新；文档/UI 提示同步。
+5. **RVC 日志/chain type 对齐**：rvc 已按 UI/文档口径改成功/失败日志与 `de_muffle_chain` type=`highshelf`；QA 测试兼容两种措辞（rvc 最终版为准）。
+6. **Windows/Linux 实机未验证**（本轮未发布/未构建新平台包；v0.2.2 已发布 CI 附件见 §0.2.9）；`docs/DE_FAKE.md` 由 research 交付（未盲测）。
+7. **`18-import-model-result.png` 沿用 v0.2.1**（旧音色页布局）；`15/19/20` 沿用；非阻断。注：`29-tool-voice-demuffle.png`（工具音色「转换结果」页：音色名 test01 + 去电音 + 清晰人声状态，真实 `convert_file` 后）与 `16-tool-voice-result.png` 为同一结果页的最终流程重拍（两图字节相同，427,343B）；`27/28/30` 为 v0.2.3 新增的独立画面（进度合并 / Master+EQ 预设 / Voice 精简底栏）。
+8. **未重跑**：v0.2 长回归链（separate/convert/training/robustness，未改对应后端）；rvc 全量（仅 `test_13_de_muffle` + 受影响项，沿用 v0.2.2 §0.2 证据）；`test_packaging` 以本地 0.2.3 包重跑（若包未重打则沿用 v0.2.2 包结果并注明）。
+9. **证据根**：`/tmp/music-cover-qa`（重启会清）；repo 内 `docs/QA_REPORT.md`、`docs/screenshots/`、`ui_electron_report.json`、`qa_timings.json` 为持久交付。
 
 
 ## 1. 环境、数据与测试方法
@@ -824,5 +941,7 @@ cd tests && /Users/music/tool/envs/uvr/bin/python -m unittest -v test_state
 **沟通记录**：QA 与 lead/rvc/pipeline/frontend/infra/devmgr/pm 的缺陷与协调消息见会话记录；关键问题（Q-01、Q-02、Q-08、Q-09）均已同步 lead + owner + devmgr。
 
 ## 8. 结论
+
+> **v0.2.3 本地候选（未发布）结论补充（2026-12-28 23:57）**：v0.2.3 增量验收 **PASS**（本地候选；未发布；GitHub main/tag/Release 仍 v0.2.2）；进度合并/Master 置顶/高级 3 段 EQ+清晰去闷预设/de_muffle+双预设（protect 0.33）/底栏精简（≤3 关键项）全部通过；详见 **§0.3**；下方 §8 为 v0.2.0/v0.2.1 历史结论（保留）。
 
 在 macOS M4/16GB 实机环境下，MusicCover Studio 的 **A–I 全部测试项通过**：状态/契约、NCM/mp3 导入、真实歌曲分离（UVR + 去混响 + 降噪 + 多人声/降级 + 清理/替换）、RVC 模型扫描/预览/转换/替换/active、训练（10 epochs 产出 2 保存点 + 试听 + index + 可转换 + 同名保护 + 错误路径）、混音导出（WAV/MP3、增益/声像/静音/主增益、项目内 exports）、健壮性（删除保护、路径穿越、并发互斥、缓存刷新、坏输入 error、deps 失败 error）、脚本静态审查，以及**真实 pywebview UI 冒烟与端到端点击流程（50+ 检查、0 JS 错误、12 张截图）**。测试期间发现的 P0/P1 问题均已在对应模块修复并复测通过；**无遗留 P0/P1**。遗留风险集中在 Windows 未实机验证、全新机器安装、MPS 跨进程并发、多人合唱召回与主观质量、长训练/大素材等（见 §6），建议在 README/INSTALL 中明确提示“训练/转换等重任务串行、避免多实例同时使用 MPS”。

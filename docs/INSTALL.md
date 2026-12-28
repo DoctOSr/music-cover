@@ -1,7 +1,8 @@
-# MusicCover Studio · 安装指南（v0.2 · Electron 桌面版）
+# MusicCover Studio · 安装指南（v0.2.2 已发布 · v0.2.3 本地候选）
 
 > 面向第一次使用的普通用户与想从源码运行/打包的进阶用户。**普通用户只需看「3.1 / 4.1 安装包」+「5. 首次启动」**；开发/打包/自动化/排错见后续章节。
-> 版本：**v0.2.2**（Electron 桌面外壳 + Python stdio JSON-RPC 后端；不再是 v0.1 的旧窗口/六页签版）。v0.1 的安装方式已不适用。
+> **版本状态（重要）**：**已发布版本 = v0.2.2**（GitHub Release v0.2.2，2026-12-28T15:13:57Z；tag `v0.2.2`→`be582dd`；CI run 52319847533；GitHub main=`dbc3c0d`）——**下载/校验仍以 v0.2.2 为准**。**v0.2.3 为本地候选（未发布）**：按 CONTRACT_V2 §9.5 发布纪律，仅本地实现/构建/验证，**未 push/tag/CI/Release**，**无 GitHub 下载**；本地构建记录见 §7.5、§12 与 `docs/RELEASE_NOTES_v0.2.3.md`（顶部「未发布 · 本地候选」）。v0.2.3 增量：项目页进度合并 / 混音台 Master 上移 / 每轨高级 EQ / `de_muffle` 清晰人声 / 底栏精简。
+> 版本：**v0.2.2 已发布**（Electron 桌面外壳 + Python stdio JSON-RPC 后端；不再是 v0.1 的旧窗口/六页签版）。v0.1 的安装方式已不适用。
 > **v0.2.2 增量**：① 所有预览波形支持鼠标拖动进度指针（含混音通道/transport）；② 混音台改为**横向轨道行**（左控制列约 232–243px（1280=232/1440=243）：响度 -60…+6 dB 步 0.5 + 「特效」按钮默认折叠，内含 声像/透亮度（-12..+12 dB，3200 Hz high-shelf）/干湿度（0–100%，确定性卷积混响）；右侧横向波形约 746px@1280 / 895px@1440；Master 横向行；同一时刻仅展开一轨；行高约 88px），**预览与导出同配方/同律**（声像/电平亦对齐后端；混响尾部按总时长截断）；③ 卡片布局重做（子页签 + 底部固定操作栏 68px 单行 + 等高卡片）。详见 [RELEASE_NOTES_v0.2.2.md](RELEASE_NOTES_v0.2.2.md)。
 > 配套：`README.md`（总览）、`docs/QUICKSTART.md`（新手教程）、`docs/ELECTRON.md`（架构/RPC/CLI 自动化/打包/安全基线，技术细节以它为准）、`docs/PRODUCT.md`、`docs/ACCEPTANCE.md`。
 > 本文档与 `scripts/`、`package.json`、`electron/main.js` 对齐；如文档与脚本行为不一致，以脚本/代码为准并欢迎反馈。
@@ -20,7 +21,7 @@ MusicCover Studio v0.2 由三部分组成：
 
 **两种使用方式**：
 
-- **A. 安装包（推荐普通用户）**：拿到 `MusicCover Studio-0.2.2-arm64.dmg`（macOS；GitHub Release 上显示为 `MusicCover.Studio-0.2.2-arm64.dmg`）或 `MusicCover Studio-0.2.2-x64-setup.exe`（Windows，未实机验证的构建）→ 安装 → 首次启动按引导安装运行环境 + 下载模型。**不需要 Node/Python/命令行**。
+- **A. 安装包（推荐普通用户）**：拿到 `MusicCover Studio-0.2.2-arm64.dmg`（macOS；GitHub Release 上显示为 `MusicCover.Studio-0.2.2-arm64.dmg`）或 `MusicCover Studio-0.2.2-x64-setup.exe`（Windows，未实机验证的构建）→ 安装 → 首次启动按引导安装运行环境 + 下载模型。**不需要 Node/Python/命令行**。**v0.2.3 仅为本地候选、未发布，无 GitHub 下载**（本地构建见 §7.5；请勿把 v0.2.3 本地包当作正式发布包分发）。
 - **B. 源码运行/自行打包（进阶）**：需要 **Node.js ≥ 22.12**（Electron 45 要求）、**bun 1.4.2**（仅 web 安装/构建）、git；`npm install` → `npm run install:web` → `npm run build:web` → `npm run electron:dev`；打包 `npm run dist:mac` / `dist:win`。
 
 > 安装包**不包含**运行环境与模型（不打包 `engines/`、`workspace/`、`models/`）。首次使用需联网安装运行环境（约 10–40 分钟）并下载模型（约 1.5 GB）；之后可离线使用。
@@ -317,6 +318,7 @@ npm run dist:win:dir    # release/win-unpacked/
 - Electron 二进制缓存：`~/Library/Caches/electron/`；国内可用 `ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 加速；无证书环境可设 `CSC_IDENTITY_AUTO_DISCOVERY=false`。
 - 实测参考（macOS arm64，2026-12-28 最终 v0.2.2）：`dist:mac:dir` 产出 `.app` 约 265MB；`dist:mac` 产出 `release/MusicCover Studio-0.2.2-arm64.zip`（117,764,697 B / 112 MiB，sha256 `6909d83e76ec06a05a0b5ef7663e21fa67f62293c0076c1d71b658128a266382`）与 `release/MusicCover Studio-0.2.2-arm64.dmg`（131,773,121 B / 126 MiB，sha256 `fc1dcea2d874d3be991bdddfebc08a1499661582f16f024f8ba9c276fec0a445`；`hdiutil verify` 通过；只读挂载含 `MusicCover Studio.app` + `/Applications` 软链，挂载卷内 app `--app-version` = `MusicCover Studio 0.2.2`）；`CFBundleIdentifier=com.naiteiy.musiccover`、`CFBundleName=CFBundleDisplayName=CFBundleExecutable=MusicCover Studio`、`CFBundleShortVersionString=0.2.2`、`icon.icns` 与 `build/icon.icns` 同 hash（89KB）；`Resources/app` 含 backend/electron/web/dist/scripts/docs/build/requirements，无 engines/workspace/node_modules/tests；app 内 dist = `index-Bx6pT2zf.js` + `style-Csk8zdlT.css`（与仓库 dist 同 hash）。
 - 历史（v0.2.1）：`release/MusicCover Studio-0.2.1-arm64.zip`（117,732,109 B / sha256 `99902847…`）与 `.dmg`（131,730,666 B / sha256 `5a567084…`）；dist=`index-C8uay1ls.js` + `style-D20E0S05.css`；已被 v0.2.2 取代。
+- **v0.2.3 本地候选**（未发布）：见 §7.5；`release/` 现仅保留 v0.2.3 本地包（旧 v0.2.2 本地包已清出）。
 - **图标（v0.2.1 极简终版）**：`build/icon.svg`——深石墨圆角 squircle（仅极轻纵向明暗 `#28282C→#1B1B1E`）+ **5 根等宽圆角银白竖条**（中间最高、左右对称递减；**仅中间一根 Logic 蓝 `#4DA3FF`**）；无圆环/无星芒/无蓝弧/无投影/无发光/无渐变装饰；透明外缘、1024 画布约 10% 留白。生成 `build/icon.png`（1024，21KB）、`icon.icns`（89KB）、`icon.ico`（16–256，9.5KB）；`build/brand-icon.svg` = 仅符号版（5 竖条透明底，无 squircle；顶栏/侧边栏，616B）；`build/favicon.svg` = App 图标同款 squircle+符号（1.0KB）；`web/public/brand-icon.svg`/`favicon.svg` 已同步。生成脚本 `npm run build:icons`（含 favicon 复制；`--check`）。32/64px 目视清晰；Dock/任务栏/窗口/关于/打包 icon.icns 同源。
 
 ### 7.3 GitHub Actions
@@ -324,6 +326,7 @@ npm run dist:win:dir    # release/win-unpacked/
 - `.github/workflows/build.yml`：`push`（main、`v*` tag）/`pull_request`/`workflow_dispatch`；`build-macos`（**`macos-15-intel`**，避开 arm64 runner 排队；交叉产 arm64+x64）与 `build-windows`（`windows-latest`）：setup-node 22 + setup-bun 1.4.2 → 根 `npm ci` → web `bun install --frozen-lockfile` → `bun run build` → macOS：`node scripts/run_electron_builder.mjs --mac zip --arm64 --x64 --publish never` + `bash scripts/make_dmg.sh --all`；Windows：`node scripts/run_electron_builder.mjs --win --x64 --publish never` → 上传 artifacts（`musiccover-macos` 的 `release/*.dmg|*.zip` / `musiccover-windows` 的 `release/*.exe|*.zip`，14 天）。
 - **发布**：推送 `v*` tag 时，`release` job 会下载全部 artifacts 并用内置 `GITHUB_TOKEN` 创建/更新 GitHub Release（`gh release create/upload`；无需额外 secrets；未签名）。**当前发布：<https://github.com/Naiteiy/music-cover/releases/tag/v0.2.2>**（`v0.2.2`，2026-12-28T15:13:57Z，6 个附件：arm64 dmg 131,744,555 B / `0c01ff51…`、arm64 zip 117,764,688 B / `c928a845…`、x64 dmg 137,273,881 B / `9b44fc86…`、x64 zip 121,916,791 B / `a16522e3…`、x64-setup.exe 121,891,598 B / `d0ae491b…`、x64-win.zip 153,932,498 B / `53f6861e…`；完整 SHA-256 与 CI arm64 dmg 冒烟见 `docs/RELEASE_NOTES_v0.2.2.md`；历史 `v0.2.1` 仍保留在 Releases）。main 冻结提交 `edee1b8` 先触发 main CI（仅构建验证），验收后 tag `v0.2.2`（指向 `be582dd` = `edee1b8` + docs；tag 未移动）触发 tag CI **run 52319847533**（macOS 8m00s + Windows 3m18s + Publish 1m48s，全绿）。
 - **状态**：macOS/Windows 构建与 Release 已在 GitHub Actions 实跑成功（`v0.2.1`、`v0.2.2` tag run 52319847533 全绿，6 附件齐全）；`v0.2.2` release 由 tag 触发自动发布（CI 重建产物；与本地验证的 app 内容一致，容器哈希会因打包时间戳不同：CI arm64 dmg 131,744,555 B vs 本地 131,773,121 B）。Windows 实机仍未验证；macOS CI 使用 `macos-15-intel` 交叉构建 arm64+x64。
+- **v0.2.3 本地候选（未发布）**：**未触发任何 CI/tag/Release**（发布纪律 §9.5）；GitHub main=`dbc3c0d`、tag/Release 保持 `v0.2.2`。无 v0.2.3 下载/附件/校验；仅在本地构建与验证（见 §7.5）。
 
 ### 7.4 分发注意
 
@@ -331,6 +334,24 @@ npm run dist:win:dir    # release/win-unpacked/
 - **首次使用需联网**安装运行环境+下载模型（安装包不含）；`userData` 在升级/重装时保留。
 - 不要跨平台拷贝 `engines/`；`workspace/`（项目/模型/设置）可备份迁移。
 - 无自动更新：升级需重新安装新版本（保留 userData 即可沿用数据/设置；引擎通常可继续用，必要时重装/修复）。
+
+### 7.5 v0.2.3 本地候选构建（未发布；仅本机验证）
+
+> ⚠️ **v0.2.3 未发布**：按 CONTRACT_V2 §9.5，**不执行** `git push`/`git tag`/GitHub Release/`gh` 远端操作；GitHub main=`dbc3c0d`、tag/Release 仍 `v0.2.2`。以下仅本地候选构建记录，**无 CI/Release/下载/校验页**；本地 commit 由 lead 统一（未 push）。
+
+```bash
+# 前提：本地工作区已含 v0.2.3 改动（版本 0.2.3；基线 dbc3c0d）；frontend 冻结的 web/dist 已落盘
+npm run dist:mac        # build:web 复现冻结 dist → electron-builder zip(arm64) → scripts/make_dmg.sh(hdiutil)
+npm run dist:mac:dir    # 只出未打包 .app（快速验证）
+```
+
+- 本地产物（`release/`，已 gitignore；旧 v0.2.2 本地包已清出）：
+  - `release/MusicCover Studio-0.2.3-arm64.dmg`：**131,821,533 B / 126 MiB**；sha256 `81d0926651726a2b6ae916e38ac76dc91a34f7962cd7187e9d501d2f961dab21`
+  - `release/MusicCover Studio-0.2.3-arm64.zip`：**117,785,528 B / 112 MiB**；sha256 `879e34f0aed19605744203e70fcab9761472496d2f5b17fefaaf2efb38136a4c`
+  - `release/mac-arm64/MusicCover Studio.app`：app 内 dist=`index-C9rf-quE.js`+`style-BJVYUMVb.css`（与仓库冻结 dist 同 hash；index `ab789826fd35e0ce04f7e058434867dae2d95ce5d06be1653a734d4c578fe31b`）；`icon.icns`=`build/icon.icns`（`876f3488…`）；Info.plist 0.2.3 / MusicCover Studio；`--app-version`=`MusicCover Studio 0.2.3`；构建时间 `2026-12-28 23:39–23:41`（本地 `npm run dist:mac`）。
+- 本地冒烟（DMG 只读挂载→拷出 app→`--app-version`=`MusicCover Studio 0.2.3`；`--print-runtime --no-python`（空 engines→`python_found:false`、app_dir 在 .app 内）；zip 解压→`MusicCover Studio 0.2.3`；无 Python 首启 `tests/electron_firstrun.js` **13/13**、无 JS 错误；真实桥接 UI@1280×800：7 路由无 JS 错误/无横向溢出；`get_state().version=0.2.3`；`info()`：appName=`MusicCover Studio`、appVersion=0.2.3、packaged=true、menuFirstLabel=`MusicCover Studio`、zoomFactor=1、inner=1280×800；**底栏精简/几何**：`--actionbar-h=68px`、barH=68、主按钮 42、次按钮 36、摘要 24px 单行且 ≤3 关键项（新建：原唱/项目/自动分离；分离：选项/已有 0 条分轨/待导入；Voice：源/音色/去电音+清晰人声；训练：素材/模型/60 轮）、page-wrap 底部 108px、barBottom=800；app 内 dist=`index-C9rf-quE.js`+`style-BJVYUMVb.css` 与仓库同 hash；`icon.icns`=`build/icon.icns`（`876f3488…`）；Info.plist 0.2.3；bundle 含 `stage-step-*`/`mixer-eq-low`/`mixer-eq-preset`/`de_muffle`/`master-row`/`protect 0.33`/`0.5=关闭保护`；进度合并/阶段切换、Master 顶部、高级 EQ/预设、`de_muffle`、横向混音台展开行高 297 等交互由 QA/devmgr/frontend 真实 Electron 数据用例验证（见 `docs/QA_REPORT.md`/`docs/REVIEW.md` v0.2.3））：DMG 只读挂载→拷出 app→`--app-version`=0.2.3、`--print-runtime --no-python`（空 engines→`python_found:false`）；zip 解压→0.2.3；无 Python 首启 `tests/electron_firstrun.js` 13/13；真实桥接 UI@1280×800 7 路由无 JS 错误/无横向溢出；v0.2.3 标记（`stage-step-*`/`master-row` 在轨道列表顶部/`mixer-eq-*`/`de_muffle`/底栏 68px 单行/摘要 ≤3 项）；详见 `docs/ELECTRON.md` §12 与 `docs/RELEASE_NOTES_v0.2.3.md`。
+- v0.2.3 新特性（进度合并 / Master 上移 / 高级 EQ +「清晰去闷」/ `de_muffle` +「清晰（去闷）」预设 / 底栏精简）与边界见 `docs/RELEASE_NOTES_v0.2.3.md`、`docs/DE_FAKE.md`、`docs/MIXER_DSP.md`（EQ 增补由 DSP owner 维护）；**v0.2.3 无 CI/Release 记录**。
+- 本地验证记录（`docs/QA_REPORT.md`/`docs/REVIEW.md` v0.2.3 章节）随本地候选；**未发布**，不要作为正式发布包分发。
 
 ---
 
@@ -540,6 +561,12 @@ Electron 关闭窗口即退出应用（macOS 也如此），会终止 Python/UVR
 **Q22：从 v0.2.1 升级到 v0.2.2 要注意什么？**
 直接安装 v0.2.2 覆盖应用即可；项目/模型/训练集/设置/运行环境默认保留沿用（无需迁移）。旧项目、旧工具输出、旧 API 调用（不带 `brightness_db`/`wet`）行为不变；`export_mix` 返回结构不变。详见 [RELEASE_NOTES_v0.2.2.md](RELEASE_NOTES_v0.2.2.md)「兼容性与升级」。
 
+**Q23：v0.2.3 在哪里下载？**
+**v0.2.3 尚未发布**（仅本地候选；按发布纪律未 push/tag/CI/Release）。**下载/校验仍以 GitHub Release v0.2.2 为准**；v0.2.3 只在本地构建/验证（见 §7.5 与 [RELEASE_NOTES_v0.2.3.md](RELEASE_NOTES_v0.2.3.md) 顶部「未发布 · 本地候选」）。是否/何时发布由用户明确要求决定；在获得明确发布要求前请勿把 v0.2.3 本地包当作正式发布包分发。
+
+**Q24：v0.2.3 新特性在哪看？**
+见 [RELEASE_NOTES_v0.2.3.md](RELEASE_NOTES_v0.2.3.md)（草稿，未发布）与 [docs/QUICKSTART.md](QUICKSTART.md)、[docs/PRODUCT.md](PRODUCT.md)、[docs/ACCEPTANCE.md](ACCEPTANCE.md) 的 v0.2.3 章节：项目页进度合并（顶部单条可点击阶段进度）、混音台 Master/主音量上移、每轨高级 EQ（低/中/高 +「清晰去闷」预设）、转换「清晰人声（去闷/提亮，实验性）」`de_muffle` 与「清晰（去闷）」预设（两预设 `protect` 均为 **0.33**：RVC 官方语义 0.5=关闭保护、数值越低保护越强）、底栏摘要精简；"假"感成因与排查见 [docs/DE_FAKE.md](DE_FAKE.md)。均为确定性 DSP/参数选项，**不是 AI 音质修复或修音**，不承诺“一键变真人”。
+
 **Q20：数据会上传吗？**
 不会。全部本机处理；仅安装运行环境/下载模型/打开文档链接时联网；无遥测。
 
@@ -549,7 +576,8 @@ Electron 关闭窗口即退出应用（macOS 也如此），会终止 Python/UVR
 
 ### 12.1 已验证（macOS Apple Silicon 实机，2026-12-27 ~ 2026-12-28）
 
-- **v0.2.2（2026-12-28，最终；main `edee1b8`，tag `v0.2.2`→`be582dd`，tag CI run 52319847533 全绿，Release 6 附件）**：`dist:mac` 重建 `release/MusicCover Studio-0.2.2-arm64.{dmg,zip}`（dmg 131,773,121 B / 126 MiB / sha256 `fc1dcea2d874d3be…`；zip 117,764,697 B / 112 MiB / sha256 `6909d83e76ec06a0…`；完整值见 §3.1 与 `RELEASE_NOTES_v0.2.2.md`）；app 内 dist=`index-Bx6pT2zf.js`+`style-Csk8zdlT.css` 与冻结前端一致、`icon.icns` 与 `build/icon.icns` 同 hash、Info.plist 0.2.2、`--app-version`=`MusicCover Studio 0.2.2`；DMG 只读挂载/拷出启动、zip 解压启动、无 Python 首启 13/13、1280×800 新布局（新建项目/分离台/音色转换/人声训练出现 `actionbar`+`action-primary` 与子页签；7 路由无 JS 错误/无横向溢出；底栏实测 68px/主按钮 42px/次按钮 36px/单行摘要/108px 留白；横向轨道行/特效折叠由 QA/devmgr/frontend 真实 Electron 验证）、`get_state().version=0.2.2`、菜单栏/About=`MusicCover Studio`；**CI 6 个 Release 附件大小/SHA-256 与 CI arm64 dmg 本机冒烟**（`0c01ff51…`，131,744,555 B；挂载/拷出/`--app-version`=0.2.2/dist=`Bx6pT2zf`/`Csk8zdlT`/icon=`build/icon.icns`/`--print-runtime --no-python`/无 Python 首启 13/13/退出无 rpc_server 残留）见 `docs/RELEASE_NOTES_v0.2.2.md`；新特性/布局/混音 DSP 的独立验收见 `docs/QA_REPORT.md` v0.2.2 与 `docs/REVIEW.md` v0.2.2。
+- **v0.2.3 本地候选（2026-12-28；未发布；基线 `dbc3c0d` + 本地工作区）**：DMG 只读挂载→拷出 app→`--app-version`=`MusicCover Studio 0.2.3`；`--print-runtime --no-python`（空 engines→`python_found:false`、app_dir 在 .app 内）；zip 解压→`MusicCover Studio 0.2.3`；无 Python 首启 `tests/electron_firstrun.js` **13/13**、无 JS 错误；真实桥接 UI@1280×800：7 路由无 JS 错误/无横向溢出；`get_state().version=0.2.3`；`info()`：appName=`MusicCover Studio`、appVersion=0.2.3、packaged=true、menuFirstLabel=`MusicCover Studio`、zoomFactor=1、inner=1280×800；**底栏精简/几何**：`--actionbar-h=68px`、barH=68、主按钮 42、次按钮 36、摘要 24px 单行且 ≤3 关键项（新建：原唱/项目/自动分离；分离：选项/已有 0 条分轨/待导入；Voice：源/音色/去电音+清晰人声；训练：素材/模型/60 轮）、page-wrap 底部 108px、barBottom=800；app 内 dist=`index-C9rf-quE.js`+`style-BJVYUMVb.css` 与仓库同 hash；`icon.icns`=`build/icon.icns`（`876f3488…`）；Info.plist 0.2.3；bundle 含 `stage-step-*`/`mixer-eq-low`/`mixer-eq-preset`/`de_muffle`/`master-row`/`protect 0.33`/`0.5=关闭保护`；进度合并/阶段切换、Master 顶部、高级 EQ/预设、`de_muffle`、横向混音台展开行高 297 等交互由 QA/devmgr/frontend 真实 Electron 数据用例验证（见 `docs/QA_REPORT.md`/`docs/REVIEW.md` v0.2.3）；构建：本地 `npm run dist:mac`（`2026-12-28 23:39–23:41`，dist=`index-C9rf-quE.js`/`style-BJVYUMVb.css`）；本地包 dmg `131,821,533 B / 126 MiB` / sha256 `81d0926651726a2b6ae916e38ac76dc91a34f7962cd7187e9d501d2f961dab21`、zip `117,785,528 B / 112 MiB` / sha256 `879e34f0aed19605744203e70fcab9761472496d2f5b17fefaaf2efb38136a4c`；**无 CI/tag/Release/下载**；GitHub 仍 v0.2.2；新特性/边界见 `docs/RELEASE_NOTES_v0.2.3.md`、`docs/DE_FAKE.md`；QA 最终：`packaged` PASS + `test_packaging` 13/13 PASS、Electron 999 checks/0 failed/30 图（flow 43/43、layout 229/229、interact 76/76、v023 59/59、desktop PASS）、后端 `test_v023_eq` 7/7、`test_mixer` 20/20、`v022_dsp` 8/8、`v021_assets` 5/5、`v02_visual` 7/7（`test_v023_demuffle` 部分用例受主机内存压力 SIGKILL，非产品失败）；详见 `docs/QA_REPORT.md` §0.3 与 `docs/REVIEW.md` V23（已签「通过（本地候选）」）。
+- **v0.2.2（2026-12-28，已发布；main `edee1b8`，tag `v0.2.2`→`be582dd`，tag CI run 52319847533 全绿，Release 6 附件）**：`dist:mac` 重建 `release/MusicCover Studio-0.2.2-arm64.{dmg,zip}`（dmg 131,773,121 B / 126 MiB / sha256 `fc1dcea2d874d3be…`；zip 117,764,697 B / 112 MiB / sha256 `6909d83e76ec06a0…`；完整值见 §3.1 与 `RELEASE_NOTES_v0.2.2.md`）；app 内 dist=`index-Bx6pT2zf.js`+`style-Csk8zdlT.css` 与冻结前端一致、`icon.icns` 与 `build/icon.icns` 同 hash、Info.plist 0.2.2、`--app-version`=`MusicCover Studio 0.2.2`；DMG 只读挂载/拷出启动、zip 解压启动、无 Python 首启 13/13、1280×800 新布局（新建项目/分离台/音色转换/人声训练出现 `actionbar`+`action-primary` 与子页签；7 路由无 JS 错误/无横向溢出；底栏实测 68px/主按钮 42px/次按钮 36px/单行摘要/108px 留白；横向轨道行/特效折叠由 QA/devmgr/frontend 真实 Electron 验证）、`get_state().version=0.2.2`、菜单栏/About=`MusicCover Studio`；**CI 6 个 Release 附件大小/SHA-256 与 CI arm64 dmg 本机冒烟**（`0c01ff51…`，131,744,555 B；挂载/拷出/`--app-version`=0.2.2/dist=`Bx6pT2zf`/`Csk8zdlT`/icon=`build/icon.icns`/`--print-runtime --no-python`/无 Python 首启 13/13/退出无 rpc_server 残留）见 `docs/RELEASE_NOTES_v0.2.2.md`；新特性/布局/混音 DSP 的独立验收见 `docs/QA_REPORT.md` v0.2.2 与 `docs/REVIEW.md` v0.2.2。
 - Electron dev 启动、窗口/自绘顶栏/单实例/退出清理、CLI（`--app-version`/`--print-runtime`/`--no-python`/`--test-js`/`--headless`/`--screenshot`/`--qa`/`--data-dir` 等）见 `docs/ELECTRON.md` §12。
 - 历史（v0.2.1）：`dist:mac:dir` / `dist:mac`（v0.2.1 最终）：`.app`（265MB）、`zip`（112 MiB / 117,732,109 B）、`dmg`（126 MiB / 131,730,666 B，hdiutil；只读挂载验证 app + Applications 软链、挂载卷内 `--app-version`=0.2.1）；新极简图标（build/icon.* 与 app icon.icns 同 hash）；应用名/菜单栏/About/Info.plist（Name/DisplayName/Executable=MusicCover Studio、版本 0.2.1）；`--app-version`=`MusicCover Studio 0.2.1`；打包 app `__musicCoverQA.info()`：`appName=MusicCover Studio`、`appVersion=0.2.1`、`menuFirstLabel=MusicCover Studio`、`menuLabels=['MusicCover Studio','编辑','窗口','帮助']`；**dev**：About 面板应用名=MusicCover Studio、自定义菜单子项含「关于 MusicCover Studio…」，但系统菜单栏标题/Dock/切换器/进程名仍为 Electron（bundle 名限制；dev 实测为 `Electron 编辑 窗口 帮助`）；**打包 app**：系统菜单栏=`MusicCover Studio 编辑 窗口 帮助`（QA 已更新 `docs/screenshots/20-menubar-appname.png`（22:57）为打包 app 菜单栏截屏），`lsappinfo`=MusicCover Studio、bundleID `com.naiteiy.musiccover`，验收以打包 app 为准。
 - 安装脚本/环境探测/模型下载/复用本机引擎与独立 workspace 场景（PM/QA 实测，见 `docs/QA_REPORT.md`、`docs/PRODUCT.md` §9）。
@@ -562,6 +590,7 @@ Electron 关闭窗口即退出应用（macOS 也如此），会终止 Python/UVR
 - **GitHub Actions**：macOS/Windows 构建与 release job 已在 Actions 实跑成功（v0.2.1、v0.2.2 tag run 52319847533 全绿）；`v0.2.2` Release 已发布、6 附件齐全（arm64/x64 dmg+zip、win setup+zip；校验见 `RELEASE_NOTES_v0.2.2.md`）。Windows 产物由 CI 构建但未实机运行验证。
 - **Linux**：源码理论可运行（frame:false + 自绘按钮），无安装包、未验证。
 - **Intel Mac**：`dist:mac:x64` 未验证。
+- **v0.2.3 本地候选（未发布）**：无 GitHub Release/CI/下载；仅本地 macOS arm64 构建与本地验证；QA 独立 `test_v023_eq` 7/7 PASS，`test_v023_demuffle` 部分用例受本机并发内存压力被系统 SIGKILL（非产品失败；helper/自测通过，详见 QA_REPORT §0.3）；RVC 推理跨 run 非确定性为既有特性；**Windows/Linux/Intel 实机未验证**、未签名/公证、无自动更新。高级 EQ /「清晰去闷」/ `de_muffle` 清晰人声 为确定性 DSP（RBJ EQ 链），**不是 AI 音质修复/修音/降噪/去电音**；不修复劣质素材/模型机械感；**未做大规模盲测**，建议 A/B 与导出复核（起步：EQ ±1–3 dB、透亮度 ±2–4 dB、干湿度 15–40%；「清晰去闷」预设可作起点）。进度合并后仅顶部一条阶段进度；底栏摘要 ≤3 关键项（68px 单行不变）；`docs/DE_FAKE.md` 明确“一键变真人”不可得，模型与数据第一因素。
 - **v0.2.2 新特性边界**：透亮度/干湿度是确定性 DSP（高架 EQ + 卷积混响），**不是 AI 音质修复**，效果因素材/模型/设备而异、未做大规模盲测；波形拖动在极小窗口/超长音频下定位精度受波形像素密度限制（可配合时间显示/键盘）；旧 payload（不带 `brightness_db`/`wet` 或为 0）与旧输出逐位一致。
 - **未签名/未公证**：Gatekeeper/SmartScreen 需手动放行；无自动更新。
 - **真实对唱/多人素材质量**、**长训练/超长音频**、**多实例 MPS 并发**、**写入瞬间强杀**等：见 `docs/PRODUCT.md` §8 与 `docs/QA_REPORT.md` §10（未验证项与风险）。
@@ -587,11 +616,15 @@ Electron 关闭窗口即退出应用（macOS 也如此），会终止 Python/UVR
 | `docs/ACCEPTANCE.md` | v0.2 可勾选验收（含 Electron/首启/导入模型/Logic 风格/字体/通道栏/回归） |
 | `docs/QA_REPORT.md` | QA 独立测试结果/性能/风险（v0.2 主体 + v0.1 历史） |
 | `docs/REVIEW.md` | 开发经理评审（v0.2 结论与遗留，含 v0.2.2 审核） |
-| `docs/RELEASE_NOTES_v0.2.2.md` | **v0.2.2 发布说明**：新特性（波形拖动/透亮度与干湿度/布局重做）、下载、CI 产物大小/SHA-256、本机与 CI 冒烟、升级/兼容、已知限制 |
+| `docs/RELEASE_NOTES_v0.2.3.md` | **v0.2.3 本地候选草稿（未发布）**：进度合并 / Master 上移 / 高级 EQ + 清晰去闷 / `de_muffle` + 预设 / 底栏精简、本地候选构建与 hashes、边界与已知限制、发布纪律说明 |
+| `docs/DE_FAKE.md` | AI 翻唱“假/电音/闷/机械”成因、缓解路径与本应用选项映射（v0.2.3；不夸大） |
+| `docs/MIXER_DSP.md` | 混音 DSP 配方与验证（透亮度/干湿度 + v0.2.3 高级 EQ 增补） |
+| `docs/RELEASE_NOTES_v0.2.2.md` | **v0.2.2 发布说明（当前已发布版本）**：新特性（波形拖动/透亮度与干湿度/布局重做）、下载、CI 产物大小/SHA-256、本机与 CI 冒烟、升级/兼容、已知限制 |
 | `docs/RELEASE_NOTES_v0.2.1.md` | v0.2.1 发布说明（历史） |
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
+| v0.2.3（未发布 · 本地候选） | 2026-12-28 | 项目页进度合并（顶部单条可点击阶段进度；删 `.pd-tabs`）；混音台 Master/主音量上移；每轨高级 EQ（低 120Hz/中 1kHz/高 8kHz ±12 dB +「清晰去闷」预设）；`de_muffle` 清晰人声（去闷/提亮，实验性）+「清晰（去闷）」预设 + `docs/DE_FAKE.md`；底栏摘要精简 ≤3 项（68px 单行/42/36 不变）；版本 0.2.3；**仅本地构建/验证，未 push/tag/CI/Release**（GitHub 仍 v0.2.2）；本地包 `MusicCover Studio-0.2.3-arm64.{dmg,zip}`（hashes 见 §7.5 与 `RELEASE_NOTES_v0.2.3.md`） |
 | v0.2.2 | 2026-12-28 | 波形拖动（全部预览波形 + 混音通道/transport）、混音台透亮度（-12..+12 dB，3200Hz high-shelf）与干湿度（0–100%，确定性卷积混响；实时预览与导出同配方、旧输出逐位一致）、卡片布局重做（子页签 + 底部固定操作栏 + 等高卡片；各页 tab/底栏）、版本 0.2.2；最终包 `MusicCover Studio-0.2.2-arm64.{dmg,zip}` 与 CI Release 6 附件（大小/SHA-256 见 `docs/RELEASE_NOTES_v0.2.2.md`）；CI 状态/冒烟/已知限记录于 §7.3、§12 与 release notes |
 | v0.1 | 2026-12-27 | pywebview 六页签版安装指南（已归档） |
 | v0.2.1 | 2026-12-27 | 应用名修复（app.setName / macOS 自定义应用菜单首项 MusicCover Studio / About 面板 / Windows AppUserModelID；打包 `.app` Name/DisplayName/Executable 均为 MusicCover Studio）；图标重做为极简（石墨 squircle + 5 根银白竖条，仅中间 Logic 蓝；无圆环/星芒/弧/投影/发光；brand 仅符号、favicon 含 squircle）；版本 0.2.1；最终包 `MusicCover Studio-0.2.1-arm64.{dmg,zip}`（dmg 131,730,666 B / sha256 `5a567084…`；zip 117,732,109 B / sha256 `99902847…`）；`--debug` 修复（Electron 拒绝 `--debug`→启动器/脚本映射 `--mc-debug`；直启用 `--mc-debug`/`MUSIC_COVER_DEBUG=1`）；`__musicCoverQA.info()` 增加 appName/appVersion/appId/packaged/menuLabels/menuFirstLabel |
@@ -599,4 +632,4 @@ Electron 关闭窗口即退出应用（macOS 也如此），会终止 Python/UVR
 
 ---
 
-*文档版本：v0.2（2026-12-27）；维护：PM 主笔 + infra 审改（安装/打包/脚本命令）；如与 `scripts/`/`package.json`/`electron/main.js` 不一致，以实际代码为准并请反馈。*
+*文档版本：v0.2.3 本地候选（2026-12-28；已发布基线 v0.2.2）；维护：PM 主笔 + infra 审改（安装/打包/脚本命令）；如与 `scripts/`/`package.json`/`electron/main.js` 不一致，以实际代码为准并请反馈。*

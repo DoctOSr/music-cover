@@ -106,35 +106,30 @@ const convertedCount = computed(() => stems.value.filter((s) => s.kind === 'conv
 const vocalCount = computed(() => stems.value.filter((s) => ['vocals', 'speaker', 'chorus'].includes(s.kind)).length)
 const grad = computed(() => projectGradient(project.value?.name || 'x'))
 
-const tabs = computed(() => [
-  {
-    key: 'separate' as StageKey,
-    label: '分离',
-    icon: 'separate',
-    desc: hasStems.value ? `${stems.value.length} 条音轨` : '待分离',
-    done: hasStems.value,
-  },
-  {
-    key: 'voice' as StageKey,
-    label: '音色',
-    icon: 'wand',
-    desc: convertedCount.value ? `${convertedCount.value} 条转换轨` : vocalCount.value ? '可转换' : '需先分离',
-    done: convertedCount.value > 0,
-  },
-  {
-    key: 'mixer' as StageKey,
-    label: '混音',
-    icon: 'mixer',
-    desc: exported.value ? '已导出' : hasStems.value ? '待导出' : '需先分离',
-    done: exported.value,
-  },
-])
-
 const steps = computed(() => [
-  { key: 'import' as const, label: '导入', done: true, stage: null as StageKey | null },
-  { key: 'separate' as const, label: '分离', done: !!progress.value?.separated, stage: 'separate' as StageKey },
-  { key: 'voice' as const, label: '音色', done: !!progress.value?.voiced, stage: 'voice' as StageKey, optional: true },
-  { key: 'mixer' as const, label: '混音', done: !!progress.value?.mixed, stage: 'mixer' as StageKey },
+  { key: 'import' as const, label: '导入', summary: '已完成', done: true, stage: null as StageKey | null },
+  {
+    key: 'separate' as const,
+    label: '分离',
+    summary: hasStems.value ? `${stems.value.length} 条音轨` : '待分离',
+    done: !!progress.value?.separated,
+    stage: 'separate' as StageKey,
+  },
+  {
+    key: 'voice' as const,
+    label: '音色',
+    summary: convertedCount.value ? `${convertedCount.value} 条转换轨` : vocalCount.value ? '可转换' : '需先分离',
+    done: !!progress.value?.voiced,
+    stage: 'voice' as StageKey,
+    optional: true,
+  },
+  {
+    key: 'mixer' as const,
+    label: '混音',
+    summary: exported.value ? '已导出' : hasStems.value ? '待导出' : '需先分离',
+    done: !!progress.value?.mixed,
+    stage: 'mixer' as StageKey,
+  },
 ])
 
 function goStage(s: StageKey): void {
@@ -279,8 +274,8 @@ void revealStemPath
           </button>
         </div>
 
-        <!-- phase progress -->
-        <div class="pd-progress" aria-label="制作阶段进度">
+        <!-- phase progress: single clickable stage navigation (v0.2.3 merged; no separate .pd-tabs cards) -->
+        <div class="pd-progress" role="navigation" aria-label="制作阶段导航">
           <button
             v-for="(s, i) in steps"
             :key="s.key"
@@ -288,43 +283,27 @@ void revealStemPath
             class="step"
             :class="{ done: s.done, current: s.stage === stage, clickable: !!s.stage, optional: s.optional }"
             :disabled="!s.stage"
-            :title="s.stage ? `进入「${s.label}」阶段` : '导入已完成'"
+            :data-testid="`stage-step-${s.key}`"
+            :aria-current="s.stage === stage ? 'step' : undefined"
+            :aria-label="s.stage ? `${s.label}阶段：${s.summary}（点击切换）` : `导入阶段：${s.summary}`"
+            :title="s.stage ? `进入「${s.label}」阶段（${s.summary}）` : '导入已完成'"
             @click="onStepClick(s.stage)"
           >
             <span class="step-dot">
               <AppIcon v-if="s.done" name="check" :size="11" :stroke-width="2.6" />
               <span v-else class="step-num">{{ i + 1 }}</span>
             </span>
-            <span class="step-label">{{ s.label }}<small v-if="s.optional">可选</small></span>
+            <span class="step-body">
+              <span class="step-label-row">
+                <span class="step-label">{{ s.label }}</span>
+                <small v-if="s.optional" class="step-opt">可选</small>
+              </span>
+              <span class="step-summary">{{ s.summary }}</span>
+            </span>
             <span v-if="i < steps.length - 1" class="step-line" :class="{ done: steps[i + 1].done || s.done }" aria-hidden="true" />
           </button>
         </div>
       </section>
-
-      <!-- stage tabs -->
-      <div class="pd-tabs" role="tablist" aria-label="项目阶段">
-        <button
-          v-for="t in tabs"
-          :key="t.key"
-          type="button"
-          role="tab"
-          class="pd-tab"
-          :class="{ active: stage === t.key, done: t.done }"
-          :aria-selected="stage === t.key"
-          :title="`${t.label}阶段 · ${t.desc}`"
-          @click="goStage(t.key)"
-        >
-          <span class="pt-icon"><AppIcon :name="t.icon" :size="16" /></span>
-          <span class="pt-body">
-            <span class="pt-label">{{ t.label }}</span>
-            <span class="pt-desc">{{ t.desc }}</span>
-          </span>
-          <span class="pt-state" :class="{ done: t.done }">
-            <AppIcon v-if="t.done" name="check" :size="12" :stroke-width="2.5" />
-            <span v-else class="pt-dot" />
-          </span>
-        </button>
-      </div>
 
       <!-- stage content -->
       <div class="pd-stage" role="tabpanel" data-testid="stage-content">
@@ -483,7 +462,7 @@ void revealStemPath
   flex: none;
 }
 
-/* phase progress */
+/* phase progress: single clickable stage nav (v0.2.3; merged with the old .pd-tabs cards) */
 .pd-progress {
   flex-basis: 100%;
   display: flex;
@@ -492,21 +471,26 @@ void revealStemPath
   margin-top: 4px;
   padding-top: 11px;
   border-top: 1px dashed var(--border);
-  overflow-x: auto;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .step {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 5px;
+  padding: 4px 7px;
   border: none;
   background: transparent;
   border-radius: 8px;
   color: var(--faint);
   font-family: inherit;
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   cursor: default;
+  text-align: left;
+  transition: background 0.14s ease;
 }
 
 .step.clickable {
@@ -519,12 +503,20 @@ void revealStemPath
 
 .step.clickable:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline-offset: 1px;
+}
+
+.step.current {
+  background: rgba(77, 163, 255, 0.12);
+}
+
+.step.current.clickable:hover {
+  background: rgba(77, 163, 255, 0.18);
 }
 
 .step-dot {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -546,14 +538,29 @@ void revealStemPath
 
 .step.current .step-dot {
   border-color: #6ab4ff;
-  box-shadow: none;
+  box-shadow: 0 0 0 2px rgba(77, 163, 255, 0.22);
+}
+
+.step-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-width: 0;
+}
+
+.step-label-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
 }
 
 .step-label {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 650;
   color: var(--muted);
   white-space: nowrap;
+  line-height: 1.35;
 }
 
 .step.done .step-label {
@@ -565,25 +572,44 @@ void revealStemPath
   font-weight: 700;
 }
 
-.step-label small {
-  font-size: 11px;
+.step-opt {
+  font-size: 10px;
   font-weight: 600;
   color: var(--faint);
-  margin-left: 3px;
   border: 1px solid var(--border);
   border-radius: 4px;
   padding: 0 3px;
+  line-height: 14px;
+  flex: none;
+}
+
+.step-summary {
+  font-size: 10.5px;
+  color: var(--faint);
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 118px;
+}
+
+.step.done .step-summary {
+  color: var(--muted);
+}
+
+.step.current .step-summary {
+  color: #9ecbff;
 }
 
 .step-line {
   width: 34px;
   height: 1.5px;
-  margin: 0 7px;
+  margin: 0 6px;
   border-radius: 99px;
   background: rgba(152, 152, 157, 0.2);
-  flex: 1;
-  min-width: 16px;
-  max-width: 60px;
+  flex: 1 1 18px;
+  min-width: 12px;
+  max-width: 64px;
 }
 
 .step-line.done {
@@ -591,125 +617,20 @@ void revealStemPath
   opacity: 0.75;
 }
 
-/* stage tabs */
-.pd-tabs {
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.pd-tab {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  flex: 1;
-  min-width: 170px;
-  padding: 9px 11px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: #1c1c1e;
-  color: var(--muted);
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
-}
-
-.pd-tab:hover {
-  border-color: var(--border-strong);
-  background: #2a2a2d;
-}
-
-.pd-tab:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.pd-tab.active {
-  border-color: rgba(77, 163, 255, 0.56);
-  background: #2f3034;
-  box-shadow: none;
-  color: #fff;
-}
-
-.pt-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  display: grid;
-  place-items: center;
-  flex: none;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  color: var(--muted);
-}
-
-.pd-tab.active .pt-icon {
-  background: var(--accent-soft);
-  border-color: rgba(77, 163, 255, 0.4);
-  color: #9ecbff;
-}
-
-.pt-body {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0;
-}
-
-.pt-label {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--text);
-  line-height: 1.4;
-}
-
-.pd-tab.active .pt-label {
-  color: #fff;
-}
-
-.pt-desc {
-  font-size: 11px;
-  color: var(--faint);
-  line-height: 1.45;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.pt-state {
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  flex: none;
-  border: 1px solid var(--border);
-  color: var(--faint);
-}
-
-.pt-state.done {
-  border-color: transparent;
-  background: var(--ok-soft);
-  color: #7be387;
-}
-
-.pt-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: rgba(152, 152, 157, 0.5);
-}
-
 .pd-stage {
   min-width: 0;
 }
 
 @media (max-width: 1024px) {
-  .pd-tab {
-    min-width: 140px;
+  .step {
+    padding: 4px 5px;
+  }
+  .step-line {
+    margin: 0 4px;
+    min-width: 8px;
+  }
+  .step-summary {
+    max-width: 96px;
   }
 }
 
@@ -717,11 +638,9 @@ void revealStemPath
   .pd-actions {
     width: 100%;
   }
-  .pd-tab {
-    flex: 1 1 100%;
-  }
   .pd-progress {
     gap: 0;
+    overflow-x: auto;
   }
   .step-line {
     min-width: 8px;

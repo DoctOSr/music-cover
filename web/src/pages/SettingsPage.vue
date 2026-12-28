@@ -260,7 +260,7 @@ async function savePaths(reset = false): Promise<void> {
 
 /* ------------------------------------------------------------ about */
 
-const versionText = computed(() => state.value.version || '0.2.2')
+const versionText = computed(() => state.value.version || '0.2.3')
 const modeText = computed(() => (app.mock ? '浏览器 Mock 演示模式（非真实后端）' : 'Electron 桌面应用'))
 const platformText = computed(() => platformLabel(state.value.platform || app.platform))
 const versionsText = computed(() => {

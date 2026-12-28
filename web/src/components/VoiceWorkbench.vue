@@ -149,24 +149,44 @@ watch(
   { immediate: true },
 )
 
-/* v0.2.1 de-electric (docs/DE_ELECTRIC.md): default ON; pass `de_electric` to convert / convert_file. */
+/* v0.2.1 de-electric (docs/DE_ELECTRIC.md): default ON; pass `de_electric` to convert / convert_file.
+   v0.2.3 de_muffle (docs/DE_FAKE.md): 「清晰人声（去闷/提亮，实验性）」 default ON; pass `de_muffle`. */
 const deElectric = ref(true)
+const deMuffle = ref(true)
 interface DeResultInfo {
   enabled: boolean
   segments: number
   error: string
+  /** v0.2.3 清晰人声（去闷/提亮） */
+  muffle: boolean
+  muffleError: string
+  muffleReported: boolean
   mode: 'project' | 'file'
   modelName: string
 }
 const deResult = ref<DeResultInfo | null>(null)
-let pendingFileMeta = { source: '', model: '', cp: '' }
+let pendingFileMeta = { source: '', model: '', cp: '', muffle: true }
 
-/** 「自然（少电音）」preset: protect 0.5 · index_rate 0.5 · rmvpe · 原调 (can still be tweaked manually). */
-const presetActive = computed(
+/** 「自然（少电音）」preset: protect 0.33 · index_rate 0.5 · rmvpe · 原调 · 去电音开 · 清晰人声关.
+ *  RVC protect semantics: 0.5 = protection OFF; lower = stronger protection of original consonants. */
+const naturalActive = computed(
   () =>
+    deElectric.value &&
+    !deMuffle.value &&
     params.f0_method === 'rmvpe' &&
     Math.abs(params.index_rate - 0.5) < 0.005 &&
-    Math.abs(params.protect - 0.5) < 0.005 &&
+    Math.abs(params.protect - 0.33) < 0.005 &&
+    Math.round(params.pitch) === 0,
+)
+
+/** 「清晰（去闷）」preset: protect 0.33 · index_rate 0.6 · rmvpe · 原调 · 去电音开 · 清晰人声开. */
+const clarityActive = computed(
+  () =>
+    deElectric.value &&
+    deMuffle.value &&
+    params.f0_method === 'rmvpe' &&
+    Math.abs(params.index_rate - 0.6) < 0.005 &&
+    Math.abs(params.protect - 0.33) < 0.005 &&
     Math.round(params.pitch) === 0,
 )
 
@@ -174,9 +194,22 @@ function applyNaturalPreset(): void {
   if (busy.value) return
   params.pitch = 0
   params.index_rate = 0.5
-  params.protect = 0.5
+  params.protect = 0.33
   params.f0_method = 'rmvpe'
-  toast.success('已应用「自然（少电音）」预设', 'protect 0.5 · index_rate 0.5 · rmvpe · 原调；可继续手动微调，或关闭去电音修复做 A/B')
+  deElectric.value = true
+  deMuffle.value = false
+  toast.success('已应用「自然（少电音）」预设', 'protect 0.33（默认；0.5=关闭保护、越低保护越强）· index_rate 0.5 · rmvpe · 原调 · 去电音开 · 清晰人声关；可继续手动微调')
+}
+
+function applyClarityPreset(): void {
+  if (busy.value) return
+  params.pitch = 0
+  params.index_rate = 0.6
+  params.protect = 0.33
+  params.f0_method = 'rmvpe'
+  deElectric.value = true
+  deMuffle.value = true
+  toast.success('已应用「清晰（去闷）」预设', 'protect 0.33（0.5=关闭保护、越低保护越强）· index_rate 0.6 · rmvpe · 原调 · 去电音开 · 清晰人声开；可继续手动微调')
 }
 
 function resetParams(): void {
@@ -185,21 +218,52 @@ function resetParams(): void {
   params.protect = 0.33
   params.f0_method = 'rmvpe'
   deElectric.value = true
+  deMuffle.value = true
 }
 
-/** Parse de-electric result fields (new backend; old backend omits them → treated as off/unknown). */
-function parseDeResult(res: Record<string, unknown>): { enabled: boolean; segments: number; error: string } {
+/** Parse de-electric + de-muffle result fields (new backend; old backend omits them → reported=false). */
+function parseDeResult(res: Record<string, unknown>): {
+  enabled: boolean
+  segments: number
+  error: string
+  muffle: boolean
+  muffleError: string
+  muffleReported: boolean
+} {
   const err = typeof res.de_electric_error === 'string' ? res.de_electric_error.trim() : ''
   const enabled = res.de_electric === true
   const segs = Number(res.de_electric_segments)
-  return { enabled, segments: Number.isFinite(segs) ? Math.max(0, Math.round(segs)) : 0, error: err }
+  const mErr = typeof res.de_muffle_error === 'string' ? res.de_muffle_error.trim() : ''
+  const mReported = res.de_muffle === true || res.de_muffle === false || !!mErr
+  return {
+    enabled,
+    segments: Number.isFinite(segs) ? Math.max(0, Math.round(segs)) : 0,
+    error: err,
+    muffle: res.de_muffle === true,
+    muffleError: mErr,
+    muffleReported: mReported,
+  }
 }
 
-function deDetailText(info: { enabled: boolean; segments: number; error: string }): string {
-  if (info.error) return `去电音修复失败，已保留转换结果：${info.error}`
-  if (!info.enabled) return '去电音修复已关闭（A/B 对比）'
-  if (info.segments > 0) return `去电音修复：已修复 ${info.segments} 个 S/SH 电音片段`
-  return '去电音修复：未检测到长 S/SH 片段（模型与素材质量仍是第一因素）'
+function muffleDetailText(info: { muffle: boolean; muffleError: string; muffleReported: boolean }): string {
+  if (info.muffleError) return `清晰人声（去闷/提亮）失败，已保留转换结果：${info.muffleError}`
+  if (!info.muffleReported) return ''
+  if (info.muffle) return '清晰人声（去闷/提亮）：已应用（70Hz 高通 → 250Hz 去浑浊 -2.5dB → 3.5kHz 临场 +3.0dB → 9kHz 空气感 +2.5dB）'
+  return '清晰人声（去闷/提亮）：已关闭（A/B 对比）'
+}
+
+function deDetailText(info: { enabled: boolean; segments: number; error: string; muffle?: boolean; muffleError?: string; muffleReported?: boolean }): string {
+  let text: string
+  if (info.error) text = `去电音修复失败，已保留转换结果：${info.error}`
+  else if (!info.enabled) text = '去电音修复已关闭（A/B 对比）'
+  else if (info.segments > 0) text = `去电音修复：已修复 ${info.segments} 个 S/SH 电音片段`
+  else text = '去电音修复：未检测到长 S/SH 片段（模型与素材质量仍是第一因素）'
+  const mu = muffleDetailText({
+    muffle: !!info.muffle,
+    muffleError: info.muffleError || '',
+    muffleReported: info.muffleReported !== false && (info.muffle !== undefined || !!info.muffleError),
+  })
+  return mu ? `${text}；${mu}` : text
 }
 
 /** Display title for convert_file results: backend label is the tone name; old "源 → 音色" labels are stripped. */
@@ -217,6 +281,14 @@ function resultDeText(r: ConvertFileResult | null | undefined): string {
       ? `去电音修复：已修复 ${r.de_electric_segments} 个 S/SH 电音片段`
       : '去电音修复：未检测到长 S/SH 片段（模型/素材仍是第一因素）'
   }
+  return ''
+}
+
+function resultMuffleText(r: ConvertFileResult | null | undefined): string {
+  if (!r) return ''
+  if (r.de_muffle_error) return `清晰人声失败，已保留转换结果：${r.de_muffle_error}`
+  if (r.de_muffle === true) return '清晰人声（去闷/提亮）：已应用（70Hz 高通 → 250Hz 去浑浊 -2.5dB → 3.5kHz 临场 +3.0dB → 9kHz 空气感 +2.5dB）'
+  if (r.de_muffle === false) return '清晰人声（去闷/提亮）：已关闭（A/B 对比）'
   return ''
 }
 
@@ -453,6 +525,16 @@ const sourceSummary = computed(() => {
   }
   return sourceName.value || '未选择'
 })
+/* v0.2.3 slim summary (≤3 key items): 源 N 条 / 音色 model · 保存点 / 去电音 开 · 清晰人声 开 */
+const sourceSummaryShort = computed(() => {
+  if (isProject.value) return `${selectedSources.value.length} 条`
+  return sourceName.value || '未选择'
+})
+const modelChip = computed(() => {
+  const m = selectedModel.value?.name || '未选择'
+  const cp = selectedCheckpoint.value?.label || ''
+  return cp ? `${m} · ${cp}` : m
+})
 
 /* v0.2.2b: second summary row — params + result count + output location + de-electric hint. */
 const pitchSummary = computed(() => {
@@ -498,14 +580,17 @@ const convertRunner = useTaskRunner({
     deResult.value = { ...de, mode: 'project', modelName: selectedModel.value?.name || '' }
     activeTab.value = 'results'
     const n = ids.length || selectedStems.value.length
-    if (de.error) {
-      toast.warning(`转换完成，已生成 ${n} 个转换版本，但去电音修复失败`, `已保留原始转换结果：${de.error}`)
-    } else if (!de.enabled) {
-      toast.success(`转换完成，已生成 ${n} 个转换版本`, '去电音修复已关闭（A/B 对比）；可试听或去混音台导出')
-    } else if (de.segments > 0) {
-      toast.success(`转换完成，已生成 ${n} 个转换版本`, `去电音修复：已修复 ${de.segments} 个 S/SH 电音片段；可试听或去混音台导出`)
+    const deWarn = de.error || de.muffleError
+    if (deWarn) {
+      toast.warning(`转换完成，已生成 ${n} 个转换版本，但后处理未能全部完成`, `已保留原始转换结果：${deWarn}`)
     } else {
-      toast.success(`转换完成，已生成 ${n} 个转换版本`, '去电音修复：未检测到长 S/SH 片段（模型/素材仍是第一因素）')
+      const parts: string[] = []
+      if (de.muffleReported) parts.push(de.muffle ? '清晰人声已应用' : '清晰人声已关闭')
+      if (de.error) parts.push(`去电音失败：${de.error}`)
+      else if (!de.enabled) parts.push('去电音已关闭')
+      else if (de.segments > 0) parts.push(`去电音已修复 ${de.segments} 段`)
+      else parts.push('去电音未检出长 S/SH')
+      toast.success(`转换完成，已生成 ${n} 个转换版本`, `${parts.join(' · ')}；可试听或去混音台导出`)
     }
     void nextTick(() => resultsRef.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
   },
@@ -535,6 +620,8 @@ const fileRunner = useTaskRunner({
       de_electric: de.enabled,
       de_electric_segments: de.segments,
       de_electric_error: de.error || undefined,
+      de_muffle: de.muffleReported ? de.muffle : undefined,
+      de_muffle_error: de.muffleError || undefined,
     }
     currentResult.value = item
     highlightFile.value = item.path
@@ -543,7 +630,7 @@ const fileRunner = useTaskRunner({
     // Move to front / dedupe by path.
     results.value = [item, ...results.value.filter((r) => r.path !== item.path)].slice(0, 10)
     saveVoiceResults(results.value)
-    if (de.error) toast.warning('音色转换完成，但去电音修复失败', `已保留原始转换结果：${de.error}`)
+    if (de.error || de.muffleError) toast.warning('音色转换完成，但后处理未能全部完成', `已保留原始转换结果：${de.error || de.muffleError}`)
     else toast.success(`音色转换完成：${resultTitle(item)}`, deDetailText(de))
     void nextTick(() => resultsRef.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
   },
@@ -599,6 +686,7 @@ async function onSubmit(): Promise<void> {
       protect: Number(params.protect.toFixed(2)),
       f0_method: params.f0_method,
       de_electric: deElectric.value,
+      de_muffle: deMuffle.value,
     })
   } else {
     if (!selection.value) return
@@ -607,6 +695,7 @@ async function onSubmit(): Promise<void> {
       source: sourceName.value,
       model: selectedModel.value?.name || '',
       cp: selectedCheckpoint.value?.label || '',
+      muffle: deMuffle.value,
     }
     await fileRunner.submit({
       path: sourcePath.value,
@@ -617,6 +706,7 @@ async function onSubmit(): Promise<void> {
       protect: Number(params.protect.toFixed(2)),
       f0_method: params.f0_method,
       de_electric: deElectric.value,
+      de_muffle: deMuffle.value,
     })
   }
 }
@@ -938,12 +1028,22 @@ onMounted(() => {
               <button
                 type="button"
                 class="btn btn-sm"
-                :class="{ 'btn-primary': presetActive }"
+                :class="{ 'btn-primary': naturalActive }"
                 :disabled="busy"
-                title="自然（少电音）预设：protect 0.5 · index_rate 0.5 · rmvpe · 原调（应用后仍可手动微调）"
+                title="自然（少电音）预设：protect 0.33（0.5=关闭保护、越低保护越强）· index_rate 0.5 · rmvpe · 原调 · 去电音开 · 清晰人声关（应用后仍可手动微调）"
                 @click="applyNaturalPreset"
               >
                 <AppIcon name="leaf" :size="13" /> 自然（少电音）
+              </button>
+              <button
+                type="button"
+                class="btn btn-sm"
+                :class="{ 'btn-primary': clarityActive }"
+                :disabled="busy"
+                title="清晰（去闷）预设：protect 0.33（0.5=关闭保护、越低保护越强）· index_rate 0.6 · rmvpe · 原调 · 去电音开 · 清晰人声开（应用后仍可手动微调）"
+                @click="applyClarityPreset"
+              >
+                <AppIcon name="sparkles" :size="13" /> 清晰（去闷）
               </button>
               <button type="button" class="btn btn-sm btn-ghost" :disabled="busy" @click="resetParams">
                 <AppIcon name="refresh" :size="12" /> 恢复默认
@@ -951,9 +1051,13 @@ onMounted(() => {
             </div>
           </div>
 
-          <div v-if="presetActive" class="preset-note">
+          <div v-if="naturalActive" class="preset-note">
             <AppIcon name="leaf" :size="13" />
-            <span>已应用「自然（少电音）」预设：<b>protect 0.5 · index_rate 0.5 · rmvpe · 原调</b>。可继续手动微调；若仍觉金属感，可关闭下方去电音修复做 A/B 对比，或降低 index_rate / 提高 protect（见 docs/DE_ELECTRIC.md）。</span>
+            <span>已应用「自然（少电音）」预设：<b>protect 0.33（默认；0.5=关闭保护、越低保护越强）· index_rate 0.5 · rmvpe · 原调 · 去电音开 · 清晰人声关</b>。可继续手动微调；若仍觉金属感，可关闭下方去电音修复做 A/B 对比，或降低 index_rate / 把 protect 降到 0.3–0.45（0.5=关闭保护，越低越保原声清辅音）做 A/B（见 docs/DE_ELECTRIC.md、docs/DE_FAKE.md）；若人声发闷可用「清晰（去闷）」预设。</span>
+          </div>
+          <div v-else-if="clarityActive" class="preset-note clarity">
+            <AppIcon name="sparkles" :size="13" />
+            <span>已应用「清晰（去闷）」预设：<b>protect 0.33（0.5=关闭保护、越低保护越强）· index_rate 0.6 · rmvpe · 原调 · 去电音开 · 清晰人声开</b>。可继续手动微调；若人声仍发闷，可再配合混音台「清晰去闷」EQ；模型与素材仍是第一因素（见 docs/DE_FAKE.md）。</span>
           </div>
 
           <div class="params-grid">
@@ -1019,7 +1123,7 @@ onMounted(() => {
                 :style="{ '--fill': rangeFill(params.protect, 0, 0.5) }"
                 :disabled="busy"
               />
-              <div class="field-hint">保护呼吸、齿音等清辅音；越高越自然，但过高会「不像」目标音色。默认 0.33。</div>
+              <div class="field-hint">0.5 = 关闭保护；越低越保留原声的呼吸/齿音等清辅音（默认 0.33，可试 0.3–0.45）；过低可能不够像目标音色。若仍觉金属感可配合去电音 A/B。</div>
             </div>
 
             <div class="param-row">
@@ -1051,6 +1155,26 @@ onMounted(() => {
               <span class="de-desc">
                 只修复长 <b>S/SH</b> 擦音的高频“电音”：在这些片段用<strong>原始输入的真实气声</strong>替换转换输出的高频，其余保持 RVC 输出、时长不变。
                 模型与训练素材质量仍是第一因素（详见 <code class="inline-code">docs/DE_ELECTRIC.md</code>）；可取消勾选做 A/B 对比；失败时会保留转换结果并提示。
+              </span>
+            </span>
+          </label>
+
+          <label class="de-toggle de-muffle" :class="{ disabled: busy }">
+            <input
+              type="checkbox"
+              :checked="deMuffle"
+              :disabled="busy"
+              aria-label="清晰人声（去闷/提亮，实验性）"
+              @change="deMuffle = ($event.target as HTMLInputElement).checked"
+            />
+            <span class="de-body">
+              <span class="de-title-row">
+                <span class="de-title"><AppIcon name="sliders" :size="13" /> 清晰人声 <span class="de-sub">去闷 / 提亮 · 实验性</span></span>
+                <span class="badge" :class="deMuffle ? 'badge-accent' : 'badge-neutral'">{{ deMuffle ? '已开启 · 默认' : '已关闭（A/B 对比）' }}</span>
+              </span>
+              <span class="de-desc">
+                只对转换后的<b>干声</b>做确定性 EQ 后处理：<b>70 Hz 高通</b> → <b>250 Hz 去浑浊 -2.5 dB</b> → <b>3.5 kHz 临场感 +3.0 dB</b> → <b>9 kHz 空气感 +2.5 dB</b>；不改语速 / 音高 / 时长（时长、采样率、声道保持）。
+                与去电音可独立开关；模型与素材仍是第一因素，不改变音色身份、不是 AI 音质修复（详见 <code class="inline-code">docs/DE_FAKE.md</code>）；失败时保留转换结果并提示。
               </span>
             </span>
           </label>
@@ -1156,8 +1280,8 @@ onMounted(() => {
           </button>
         </div>
       </div>
-      <div v-if="deResult && deResult.mode === 'project'" class="de-result" :class="{ warn: !!deResult.error, off: !deResult.enabled }">
-        <AppIcon :name="deResult.error ? 'alert' : deResult.enabled ? 'sparkles' : 'info'" :size="14" />
+      <div v-if="deResult && deResult.mode === 'project'" class="de-result" :class="{ warn: !!(deResult.error || deResult.muffleError), off: !deResult.enabled && !deResult.muffle }">
+        <AppIcon :name="deResult.error || deResult.muffleError ? 'alert' : deResult.enabled || deResult.muffle ? 'sparkles' : 'info'" :size="14" />
         <div class="de-result-body">
           <b>本次去电音修复</b>
           <template v-if="deResult.error">：未能完成，已保留原始转换结果（{{ deResult.error }}）</template>
@@ -1165,6 +1289,13 @@ onMounted(() => {
           <template v-else-if="deResult.segments > 0">：已修复 {{ deResult.segments }} 个 S/SH 电音片段</template>
           <template v-else>：未检测到需要修复的长 S/SH 片段（模型与素材质量仍是第一因素）</template>
           <span class="faint"> · 仅修复 S/SH 高频电音；模型/素材仍是第一因素</span>
+          <div v-if="deResult.muffleReported || deResult.muffleError" class="mu-result-line" :class="{ warn: !!deResult.muffleError, off: deResult.muffleReported && !deResult.muffle && !deResult.muffleError }" data-testid="muffle-result">
+            <b>清晰人声（去闷/提亮）</b>
+            <template v-if="deResult.muffleError">：未能完成，已保留原始转换结果（{{ deResult.muffleError }}）</template>
+            <template v-else-if="!deResult.muffle">：已关闭（A/B 对比）</template>
+            <template v-else>：已应用（70Hz 高通 → 250Hz 去浑浊 -2.5dB → 3.5kHz 临场 +3.0dB → 9kHz 空气感 +2.5dB）</template>
+            <span class="faint"> · 不改语速/音高/时长；模型与素材仍是第一因素</span>
+          </div>
         </div>
       </div>
       <div class="conv-grid">
@@ -1295,6 +1426,10 @@ onMounted(() => {
           <AppIcon :name="currentResult.de_electric_error ? 'alert' : currentResult.de_electric ? 'sparkles' : 'info'" :size="13" />
           <span>{{ resultDeText(currentResult) }}<span v-if="currentResult.de_electric && !currentResult.de_electric_error" class="faint"> · 仅修复 S/SH 高频电音；模型/素材仍是第一因素</span></span>
         </div>
+        <div v-if="resultMuffleText(currentResult)" class="de-line mu-line" :class="{ warn: !!currentResult.de_muffle_error, off: currentResult.de_muffle === false && !currentResult.de_muffle_error }" data-testid="muffle-line">
+          <AppIcon :name="currentResult.de_muffle_error ? 'alert' : currentResult.de_muffle ? 'sparkles' : 'info'" :size="13" />
+          <span>{{ resultMuffleText(currentResult) }}<span v-if="currentResult.de_muffle && !currentResult.de_muffle_error" class="faint"> · 不改语速/音高/时长；模型与素材仍是第一因素</span></span>
+        </div>
         <div class="path-box">
           <div class="path-text">{{ currentResult.path }}</div>
           <button type="button" class="icon-btn btn-sm" aria-label="复制结果路径" title="复制路径" @click="copyResultPath(currentResult.path)">
@@ -1320,11 +1455,15 @@ onMounted(() => {
                 <span v-if="r.de_electric_error" class="badge badge-warn">去电音失败 · 已回退</span>
                 <span v-else-if="r.de_electric === true && (r.de_electric_segments || 0) > 0" class="badge badge-accent">去电音 {{ r.de_electric_segments }} 段</span>
                 <span v-else-if="r.de_electric === false" class="badge badge-neutral">去电音关</span>
+                <span v-if="r.de_muffle_error" class="badge badge-warn">清晰人声失败 · 已回退</span>
+                <span v-else-if="r.de_muffle === true" class="badge badge-accent">清晰人声</span>
+                <span v-else-if="r.de_muffle === false" class="badge badge-neutral">清晰人声关</span>
                 <span v-if="currentResult?.path === r.path" class="badge badge-ok">最新</span>
               </div>
               <div class="rc-row-sub">
                 <span v-if="r.source_name || r.checkpoint_label">{{ resultSourceText(r) }}</span>
                 <span v-if="r.de_electric_error" class="warn-text"><AppIcon name="alert" :size="11" /> {{ r.de_electric_error }}</span>
+                <span v-if="r.de_muffle_error" class="warn-text"><AppIcon name="alert" :size="11" /> {{ r.de_muffle_error }}</span>
               </div>
               <div class="rc-row-path mono" :title="r.path">{{ r.path }}</div>
             </div>
@@ -1376,16 +1515,12 @@ onMounted(() => {
         @primary="onSubmit"
       >
         <template #summary>
-          <span class="ab-chip ab-shrink" title="当前源人声"><b>源</b> <span class="ab-ell">{{ sourceSummary }}</span></span>
-          <span class="ab-chip ab-shrink" title="目标音色"><b>音色</b> <span class="ab-ell">{{ selectedModel?.name || '未选择' }}</span></span>
-          <span class="ab-chip ab-shrink" title="保存点"><b>保存点</b> <span class="ab-ell">{{ selectedCheckpoint?.label || '—' }}</span></span>
-          <span class="ab-chip ab-fixed" :class="deElectric ? 'ok' : 'off'" title="去电音修复（S/SH 电音，实验性）"><b>去电音</b> {{ deElectric ? '开' : '关' }}</span>
-          <span class="ab-chip ab-fixed" :title="`参数：变调 ${pitchSummary} · 索引 ${indexSummary} · 保护 ${protectSummary} · F0 ${params.f0_method}`"><b>参数</b> 变调 {{ pitchShort }} · 索引 {{ indexSummary }} · 保护 {{ protectSummary }} · {{ params.f0_method }}</span>
-          <span class="ab-chip ab-fixed" title="当前转换结果数量"><b>结果</b> {{ resultCountLabel }}</span>
-          <span v-if="presetActive" class="ab-chip ab-opt" title="已应用「自然（少电音）」预设"><b>预设</b> 自然</span>
-          <span class="ab-chip ab-opt" :title="isProject ? '转换轨保存在当前项目中（混音与导出）' : '结果保存在工作区 tools/convert/ 目录'"><b>输出</b> {{ outputSummary }}</span>
-          <span class="ab-chip ab-opt de-hint" :class="deResult?.error ? 'warn' : deElectric ? '' : 'off'" :title="deHintTitle"><b>修复</b> <span class="ab-ell">{{ deHint }}</span></span>
-          <span v-if="blockReason" class="ab-chip ab-fixed warn" :title="blockReason"><b>提示</b> <span class="ab-ell">{{ blockReason }}</span></span>
+          <span class="ab-text" title="当前源人声"><b>源</b> <span class="ab-ell">{{ sourceSummaryShort }}</span></span>
+          <span class="ab-dot" aria-hidden="true">·</span>
+          <span class="ab-text" title="目标音色与保存点"><b>音色</b> <span class="ab-ell">{{ modelChip }}</span></span>
+          <span class="ab-dot" aria-hidden="true">·</span>
+          <span class="ab-text" title="去电音修复（S/SH 电音，实验性）/ 清晰人声（去闷/提亮，实验性）状态"><b>去电音</b> {{ deElectric ? '开' : '关' }} · <b>清晰人声</b> {{ deMuffle ? '开' : '关' }}</span>
+          <span v-if="blockReason" class="ab-chip warn" :title="blockReason"><b>提示</b> <span class="ab-ell">{{ blockReason }}</span></span>
         </template>
         <template #actions>
           <button type="button" class="btn btn-sm btn-ghost" title="查看转换结果" @click="activeTab = 'results'">
@@ -2323,6 +2458,48 @@ onMounted(() => {
   .voice-convert-col {
     gap: 10px;
   }
+}
+
+
+
+/* ------------------------------------------------------------ v0.2.3: 清晰人声（去闷/提亮）+ 精简底栏 */
+
+.de-toggle.de-muffle {
+  margin-top: 7px;
+}
+
+.mu-line {
+  border-color: rgba(77, 163, 255, 0.28);
+  background: rgba(77, 163, 255, 0.06);
+}
+
+.mu-result-line {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.08);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+
+.mu-result-line b {
+  color: var(--text);
+}
+
+.mu-result-line.warn {
+  color: #ffd166;
+}
+
+.mu-result-line.off {
+  color: var(--muted);
+}
+
+.preset-note.clarity {
+  border-color: rgba(77, 163, 255, 0.32);
+}
+
+.de-result:has(.mu-result-line) {
+  align-items: flex-start;
 }
 
 </style>

@@ -47,11 +47,19 @@
   $('[data-testid=subtab-voice-convert]').click(); await sleep(800);
   const deBox = $('input[aria-label="去电音修复（S/SH 电音，实验性）"]');
   add('voice 转换 subtab: de_electric checkbox default checked + preset button', !!deBox && deBox.checked === true && !!btnByText('自然（少电音）'), deBox ? 'checked=' + deBox.checked : 'not found');
+  const mfBox = $('input[aria-label="清晰人声（去闷/提亮，实验性）"]');
+  add('voice 转换 subtab: de_muffle（清晰人声）default checked + 自然（少电音）/清晰（去闷）presets', !!mfBox && mfBox.checked === true && !!btnByText('自然（少电音）') && !!btnByText('清晰（去闷）'), JSON.stringify({ muffle: !!mfBox && mfBox.checked, natural: !!btnByText('自然（少电音）'), clarity: !!btnByText('清晰（去闷）') }));
   const presetBtn = btnByText('自然（少电音）');
   if (presetBtn) { try { presetBtn.scrollIntoView({ block: 'center' }); } catch (_) {} presetBtn.click(); }
   await sleep(900);
   const vals = { pitch: $('#vw-pitch') ? $('#vw-pitch').value : null, index: $('#vw-index') ? $('#vw-index').value : null, protect: $('#vw-protect') ? $('#vw-protect').value : null, f0: $('#vw-f0') ? $('#vw-f0').value : null };
-  add('preset applied: protect=0.5, index_rate=0.5, rmvpe, pitch=0', vals.protect === '0.5' && vals.index === '0.5' && vals.f0 === 'rmvpe' && String(vals.pitch) === '0', JSON.stringify(vals));
+  add('preset 自然（少电音）applied: protect=0.33, index_rate=0.5, rmvpe, pitch=0, de_electric on, de_muffle OFF', vals.protect === '0.33' && vals.index === '0.5' && vals.f0 === 'rmvpe' && String(vals.pitch) === '0' && !!deBox && deBox.checked === true && !!mfBox && mfBox.checked === false, JSON.stringify({ ...vals, muffle: !!mfBox && mfBox.checked }));
+  // clarity preset: protect 0.33 / index 0.6 / rmvpe / pitch 0 / de_electric on / de_muffle on -> then convert (de_muffle default on path)
+  const clarityBtn = btnByText('清晰（去闷）');
+  if (clarityBtn) { try { clarityBtn.scrollIntoView({ block: 'center' }); } catch (_) {} clarityBtn.click(); }
+  await sleep(900);
+  const vals2 = { pitch: $('#vw-pitch') ? $('#vw-pitch').value : null, index: $('#vw-index') ? $('#vw-index').value : null, protect: $('#vw-protect') ? $('#vw-protect').value : null, f0: $('#vw-f0') ? $('#vw-f0').value : null };
+  add('preset 清晰（去闷）applied: protect=0.33, index_rate=0.6, rmvpe, pitch=0, de_electric on, de_muffle on', vals2.protect === '0.33' && vals2.index === '0.6' && vals2.f0 === 'rmvpe' && String(vals2.pitch) === '0' && !!deBox && deBox.checked === true && !!mfBox && mfBox.checked === true, JSON.stringify({ ...vals2, muffle: !!mfBox && mfBox.checked }));
   const abV = await abOk();
   const primV = $('[data-testid=action-primary]');
   add('voice: actionbar fixed + primary 转换为所选音色 enabled', !!abV && !!primV && /转换为所选音色/.test(norm(primV.innerText)) && !primV.disabled, JSON.stringify({ ab: abV, primary: primV ? norm(primV.innerText) : null }));
@@ -62,6 +70,7 @@
   add('convert (de_electric on, actionbar primary) done', !!cjob && cjob.status === 'done', cjob ? String(cjob.error || '') : 'no job');
   const cres = cjob ? (cjob.result || {}) : {};
   add('convert result: de_electric=true & segments>0', cres.de_electric === true && Number(cres.de_electric_segments || 0) > 0, JSON.stringify({ de: cres.de_electric, segs: cres.de_electric_segments, err: cres.de_electric_error || null }));
+  add('convert result: de_muffle=true (clarity preset / default-on path) & de_muffle_chain present', cres.de_muffle === true && Array.isArray(cres.de_muffle_chain) && cres.de_muffle_chain.length === 4, JSON.stringify({ de_muffle: cres.de_muffle, chain: cres.de_muffle_chain ? cres.de_muffle_chain.length : null, err: cres.de_muffle_error || null }));
   artifacts.jobs.convert = { id: cjob && cjob.id, result: { de: cres.de_electric, segs: cres.de_electric_segments, ids: cres.converted_stem_ids } };
   const pst = await waitState((s) => { const p = (s.projects || []).find((x) => x.id === pid); return !!(p && p.stems.some((st) => st.kind === 'converted')); }, 15000);
   const convStem = pst ? pst.projects.find((x) => x.id === pid).stems.find((st) => st.kind === 'converted') : null;
@@ -135,6 +144,8 @@
   await sleep(700);
   const deBox2 = $('input[aria-label="去电音修复（S/SH 电音，实验性）"]');
   add('tool-voice: de_electric default checked + actionbar primary 转换为新文件', !!deBox2 && deBox2.checked === true && !!$('[data-testid=action-primary]') && /转换为新文件|转换为所选|转换/.test(norm($('[data-testid=action-primary]').innerText)), JSON.stringify({ checked: deBox2 && deBox2.checked, primary: $('[data-testid=action-primary]') ? norm($('[data-testid=action-primary]').innerText) : null }));
+  const mfBox2 = $('input[aria-label="清晰人声（去闷/提亮，实验性）"]');
+  add('tool-voice: de_muffle（清晰人声）default checked', !!mfBox2 && mfBox2.checked === true, JSON.stringify({ muffle: !!mfBox2 && mfBox2.checked }));
   const beforeCf = new Set((await api.jobs(40)).map((j) => j.id));
   const cfBtn = $('[data-testid=action-primary]') || btnByText('转换为新文件');
   if (cfBtn) { try { cfBtn.scrollIntoView({ block: 'center' }); } catch (_) {} cfBtn.click(); }
@@ -143,11 +154,13 @@
   add('tool-voice convert_file done', !!cfjob && cfjob.status === 'done', cfjob ? String(cfjob.error || '') : 'no job');
   const cfres = cfjob ? (cfjob.result || {}) : {};
   add('convert_file: label=test01, de_electric=true, segments>=0', cfres.label === 'test01' && cfres.de_electric === true && Number(cfres.de_electric_segments || 0) >= 0, JSON.stringify({ label: cfres.label, de: cfres.de_electric, segs: cfres.de_electric_segments, dur: cfres.duration }));
+  add('convert_file: de_muffle=true (default on) & chain 4 stages', cfres.de_muffle === true && Array.isArray(cfres.de_muffle_chain) && cfres.de_muffle_chain.length === 4, JSON.stringify({ de_muffle: cfres.de_muffle, chain: cfres.de_muffle_chain ? cfres.de_muffle_chain.length : null, err: cfres.de_muffle_error || null }));
   artifacts.jobs.tool_convert = { id: cfjob && cfjob.id, result: { label: cfres.label, de: cfres.de_electric, segs: cfres.de_electric_segments, rel: cfres.rel, dur: cfres.duration } };
   artifacts.files.tool_convert = { path: cfres.path, rel: cfres.rel, duration: cfres.duration, label: cfres.label, de_electric: cfres.de_electric, de_electric_segments: cfres.de_electric_segments };
   $('[data-testid=subtab-voice-results]').click(); await sleep(1100);
   const ttext = mainText();
   add('tool-voice results subtab: 音色名 test01 + 去电音 status (已修复/未检测到)', $('[data-testid=subtab-voice-results]').getAttribute('aria-selected') === 'true' && /test01/.test(ttext) && /去电音/.test(ttext) && /(已修复|未检测到|关闭|失败)/.test(ttext), ttext.slice(0, 0));
+  add('tool-voice results: 清晰人声（去闷/提亮）status shown (已应用/失败回退)', /清晰人声/.test(mainText()) && /(已应用|失败)/.test(mainText()), mainText().replace(/\s+/g, ' ').slice(0, 240));
   await sleep(1000);
   await shot('16-tool-voice-result');
 

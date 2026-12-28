@@ -206,6 +206,9 @@ export interface ConvertFileResult {
   de_electric?: boolean
   de_electric_segments?: number
   de_electric_error?: string
+  /** v0.2.3 清晰人声（去闷/提亮）info. */
+  de_muffle?: boolean
+  de_muffle_error?: string
 }
 
 export interface CleanupResult {

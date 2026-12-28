@@ -317,6 +317,103 @@
       "19-new-icon",
       "20-menubar-appname"
     ],
-    "note": "FINAL (round 4): bottom bar 68px single-line (primary 42, secondary 36, padding-bottom 108, toast 88); mixer horizontal track rows with COMPACT left column 232-268px (1280~232 / 1440~248), long waveform (1280~760 / 1440~900), collapsible FX (button icon+特效+caret+dot; summary in aria/title/panel), Master row; old 60px/84px/vertical-channel/wide-left-column(0ukKQ5gD) dists & packages & old tags superseded; Windows/Linux real-machine not verified; 15/18/19/20 kept from v0.2.1"
+    "note": "FINAL (round 4): bottom bar 68px single-line (primary 42, secondary 36, padding-bottom 108, toast 88); mixer horizontal track rows with COMPACT left column 232-268px (1280~232 / 1440~248), long waveform (1280~760 / 1440~900), collapsible FX (button icon+特效+caret+dot; summary in aria/title/panel), Master row; old 60px/84px/vertical-channel/wide-left-column(0ukKQ5gD) dists & packages & old tags superseded; Windows/Linux real-machine not verified; 15/18/19/20 kept from v0.2.1",
+    "ci": {
+      "tag": "v0.2.2",
+      "tag_commit": "be582dd",
+      "run": 52319847533,
+      "status": "success",
+      "release": "https://github.com/Naiteiy/music-cover/releases/tag/v0.2.2",
+      "assets": 6,
+      "arm64_dmg_sha256": "0c01ff510ae9dd479d9cb549e989571b51932952a7206bb0ca52842166cbe258",
+      "ci_smoke": "PASS (firstrun 13/13, bridge 7 routes, exit cleanup, dist Bx6pT2zf/Csk8zdlT)",
+      "source": "infra"
+    }
+  },
+  "v0_2_3": {
+    "window": "2026-12-28 23:20–00:56",
+    "version": "0.2.3",
+    "status": "LOCAL CANDIDATE (unpublished; no push/tag/CI/Release; GitHub remains v0.2.2)",
+    "dist": {
+      "js": "index-C9rf-quE.js",
+      "js_sha256": "644e4f0dd89b7a97f432d674d6abea47a72f538e9d8ee0f7e94ce8c6dd71298d",
+      "css": "style-BJVYUMVb.css",
+      "css_sha256": "aaecdf11660223b6070360db015e6d6f84f4d73d6ac8c734f312a542a0c8109c",
+      "html_sha256": "ab789826fd35e0ce04f7e058434867dae2d95ce5d06be1653a734d4c578fe31b",
+      "frozen_at": "23:40"
+    },
+    "release_local_candidate": {
+      "dmg": "MusicCover Studio-0.2.3-arm64.dmg",
+      "dmg_bytes": 131821533,
+      "dmg_sha256": "81d0926651726a2b6ae916e38ac76dc91a34f7962cd7187e9d501d2f961dab21",
+      "zip": "MusicCover Studio-0.2.3-arm64.zip",
+      "zip_bytes": 117785528,
+      "zip_sha256": "879e34f0aed19605744203e70fcab9761472496d2f5b17fefaaf2efb38136a4c",
+      "info_plist": "0.2.3",
+      "published": false
+    },
+    "tests": {
+      "test_v023_eq": "PASS 21.196s",
+      "test_v023_demuffle": "INCOMPLETE ",
+      "test_mixer": "PASS 20/20 (pipeline 194s)",
+      "test_rvc test_13": "PASS 144.6s",
+      "test_v022_dsp": "PASS 8/8",
+      "v02_backend": "PASS 7/7",
+      "v02_rpc": "PASS 6/6",
+      "v02_import_model": "PASS 4/4",
+      "v02_visual": "PASS 7/7",
+      "v021_assets": "PASS 5/5"
+    },
+    "electron": {
+      "flow": "run 995/997 PASS 81.91s",
+      "layout": "run 824/824 PASS 93.25s",
+      "interact": "run 918/918 PASS 54.12s",
+      "v023": "run 59/59 PASS 71.6s",
+      "desktop": "PASS",
+      "packaged": "PASS firstrun_nopy 4.5s + real_env 10.35s",
+      "test_packaging": "PASS 13 in 20.101s",
+      "merged_report": "999/999 checks, 30 screenshots"
+    },
+    "screenshots_new": [
+      "27-project-progress-merged.png",
+      "28-mixer-master-eq.png",
+      "29-tool-voice-demuffle.png",
+      "30-voice-bottom-slim.png"
+    ],
+    "screenshots_reshot": [
+      "01-home.png",
+      "02-projects.png",
+      "03-new-project.png",
+      "04-project-separate.png",
+      "05-project-voice.png",
+      "06-project-mixer.png",
+      "07-tool-separate.png",
+      "08-tool-voice.png",
+      "09-tool-train.png",
+      "10-tool-mixer.png",
+      "11-settings.png",
+      "12-setup-firstrun.png",
+      "13-window-desktop.png",
+      "14-1280x800.png",
+      "16-tool-voice-result.png",
+      "17-import-model-dialog.png",
+      "21-menubar-dev-electron.png",
+      "22-mixer-tone-brightness-wet.png",
+      "23-waveform-drag.png",
+      "24-subtabs-actionbar.png",
+      "25-voice-subtabs.png",
+      "26-1280x800-voice.png",
+      "27-project-progress-merged.png",
+      "28-mixer-master-eq.png",
+      "29-tool-voice-demuffle.png",
+      "30-voice-bottom-slim.png"
+    ],
+    "screenshots_kept": [
+      "15-task-center.png",
+      "18-import-model-result.png",
+      "19-new-icon.png",
+      "20-menubar-appname.png"
+    ],
+    "note": "v0.2.3 LOCAL candidate: progress merged / Master top / 3-band EQ + preset / de_muffle + presets (protect 0.33) / slim bottom bar; NOT published (no push/tag/Release); GitHub remains v0.2.2; RVC inference run-to-run non-deterministic (documented); screenshots 30 (01-30)."
   }
 }

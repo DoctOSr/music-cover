@@ -1162,6 +1162,48 @@ def mode_v022_interact() -> None:
         _check_shot_quality(n, (1440, 920), dpr=None)
 
 
+def mode_v023() -> None:
+    """v0.2.3 (LOCAL candidate, unpublished) acceptance on the retained real workspace: merged single progress nav
+    (stage-step-*), Master row above tracks, per-track advanced 3-band EQ (folded -> preset 清晰去闷 -> reset), de_muffle
+    controls/presets, slim bottom bar (<=3 key items) at 1440 + 1280; new shots 27/28/30 (29 shot by flow)."""
+    case = _v022_retained_case("v023")
+    REPORT["modes"]["v023_case"] = {"data": str(case["data"]), "userdata": str(case["userdata"])}
+    js = _js("electron_v023.js", {}, case["base"])
+    r = run_electron(js, flags=_base_flags(case, headless=False, extra=["--test-wait", "3", "--test-timeout", "420"]), timeout=480, label="v023")
+    res = r.get("result") if isinstance(r.get("result"), dict) else None
+    if not isinstance(res, dict):
+        print(f"[ui] v023 debug: stdout_tail={r.get('stdout_tail')!r}", flush=True)
+        print(f"[ui] v023 debug: stderr_tail={r.get('stderr_tail')!r}", flush=True)
+    check("v0.2.3 run (rc=0, JS result)", r["rc"] == 0 and r["js_error"] is None and isinstance(res, dict), r["js_error"] or r["stdout_tail"][-600:])
+    if not isinstance(res, dict):
+        return
+    if res.get("fatal"):
+        print(f"[ui] v023 fatal: step={res.get('step')!r} fatal={str(res.get('fatal'))[:1600]}", flush=True)
+        check("v0.2.3: no fatal JS exception", False, f"step={res.get('step')!r} :: {str(res.get('fatal'))[:600]}")
+    arts = res.get("artifacts") or {}
+    REPORT["modes"]["v023"] = arts
+    for cname, okv, detail in res.get("checks", []):
+        check(f"v0.2.3-v023: {cname}", okv, detail)
+    errs = res.get("errors", [])
+    REPORT["errors"] += [str(e) for e in errs]
+    check("v0.2.3-v023: no renderer JS errors", not errs, json.dumps(errs[:8], ensure_ascii=False))
+    produced = r.get("shots", []) + list(res.get("shots", []))
+    _shot_ok(produced, res.get("shots_expected", []), case["shots"])
+    ex = (arts.get("export") or {}).get("result") or {}
+    pid = (REPORT["modes"].get("v023_case") or {}).get("data")
+    if ex.get("path"):
+        p = Path(ex["path"])
+        info = H.ffprobe(p) if H is not None else {}
+        data = case["data"]
+        check("v0.2.3-v023 artifact: project export (EQ preset + master -3) exists under project exports, 44.1k/2ch, ~15s",
+              p.is_file() and str(p.resolve()).startswith(str((data / "projects").resolve())) and info.get("sample_rate") == 44100 and info.get("channels") == 2 and abs(float(info.get("duration") or 0) - 15.0) < 0.7,
+              json.dumps({k: info.get(k) for k in ("codec_name", "sample_rate", "channels", "duration", "size")}))
+    else:
+        check("v0.2.3-v023 artifact: project export returned", False, json.dumps(ex)[:200])
+    for n in ("27-project-progress-merged.png", "28-mixer-master-eq.png", "30-voice-bottom-slim.png"):
+        _check_shot_quality(n, (1440, 920), dpr=None)
+
+
 def mode_desktop() -> None:
     """Visible Electron window + desktop screencapture; crops the capture to the Electron window.
 
@@ -1501,7 +1543,7 @@ def _packaged_paths() -> dict:
 # =========================================================================== main
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", default="all", choices=["discover", "static", "probe", "display", "flow", "v021_flow", "firstrun", "desktop", "lock", "packaged", "voice_verify", "flow_recheck", "shots_final", "mixer_shot", "v022_flow", "v022_layout", "v022_interact", "all", "light"])
+    ap.add_argument("--mode", default="all", choices=["discover", "static", "probe", "display", "flow", "v021_flow", "firstrun", "desktop", "lock", "packaged", "voice_verify", "flow_recheck", "shots_final", "mixer_shot", "v022_flow", "v022_layout", "v022_interact", "all", "light", "v023"])
     ap.add_argument("--merge", action="store_true", help="merge into existing ui_electron_report.json instead of replacing it (use after --mode flow)")
     ap.add_argument("--app", default=None, help="path to packaged app binary (default: auto-discover)")
     args = ap.parse_args(argv)
@@ -1565,6 +1607,8 @@ def main(argv=None) -> int:
                 mode_v022_layout()
             elif m == "v022_interact":
                 mode_v022_interact()
+            elif m == "v023":
+                mode_v023()
         except Exception as exc:  # noqa: BLE001
             REPORT["errors"].append(f"{m}: {type(exc).__name__}: {exc}")
             print(f"[ui] mode {m} exception: {exc}\n{traceback.format_exc()[-1200:]}", flush=True)

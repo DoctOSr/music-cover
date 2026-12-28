@@ -54,10 +54,25 @@ Every ``tracks[]`` / ``files[]`` item may also carry:
   timeline, matching the Web Audio preview where a short source's ConvolverNode rings
   until transport end.  Equal-length tracks therefore behave as if truncated per-track.
 
-Per-track order: high-shelf -> gain_db -> equal-power pan -> dry/wet -> sum -> master_gain.
-A track with ``brightness_db == 0`` and ``wet == 0`` (missing / null / 0) takes the exact
-legacy code path, so old exports stay bit-identical.  Only numpy is used (FFT/OLA
-convolution; no scipy).
+v0.2.3 3-band EQ (CONTRACT_V2 §9.3)
+-----------------------------------
+Every ``tracks[]`` / ``files[]`` item may also carry (all clamped to [-12, 12], default 0):
+
+- ``eq_low_db``: low-shelf 120 Hz (S=1);
+- ``eq_mid_db``: peaking 1000 Hz, Q=1.0;
+- ``eq_high_db``: high-shelf 8000 Hz (S=1).
+
+The RBJ biquad / OLA-FFT building blocks live in ``backend/dsp_eq.py`` (shared with rvc's
+de_muffle chain).
+
+Per-track order: EQ low -> EQ mid -> EQ high -> 透亮度 high-shelf(3200 Hz) -> gain_db ->
+equal-power pan -> dry/wet -> sum -> master_gain.
+A track with all of ``eq_low_db``/``eq_mid_db``/``eq_high_db``/``brightness_db``/``wet``
+== 0 (missing / null / 0) takes the exact legacy code path, so old exports stay
+bit-identical; 0 dB EQ stages are identity and are skipped, so adding e.g.
+``eq_low_db: 0`` never changes the bytes.  Logs keep the ``透亮度 ±x.x dB，干湿度 n%``
+substring and append ``EQ 低 +x.x/中 +x.x/高 +x.x dB`` when any EQ band is non-zero.
+Only numpy is used (FFT/OLA convolution; no scipy).
 
 numpy is imported lazily inside the task so importing this module never blocks the bridge.
 """
@@ -71,30 +86,33 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from . import config, media, store
+from . import config, dsp_eq, media, store
 
 SR = 44100
 CHANNELS = 2
 GAIN_LIMIT_DB = (-80.0, 24.0)
 BRIGHTNESS_LIMIT_DB = (-12.0, 12.0)
+EQ_LIMIT_DB = (-12.0, 12.0)
 WET_LIMIT = (0.0, 1.0)
 
 # High-shelf / reverb constants locked by CONTRACT_V2 §8.2 (frontend mirrors this recipe).
 SHELF_FC = 3200.0
 SHELF_Q = 0.7071  # RBJ shelf slope S=1 == Q 0.7071 (alpha = sin(w0)/(2*Q) = sin(w0)/sqrt(2))
 SHELF_KERNEL_LEN = 4096  # poles decay < 1e-200 within 2048 samples for all |dB| <= 12
+EQ_LOW_FREQ = dsp_eq.MIXER_EQ_LOW_FREQ  # 120 Hz low-shelf
+EQ_MID_FREQ = dsp_eq.MIXER_EQ_MID_FREQ  # 1000 Hz peaking
+EQ_MID_Q = dsp_eq.MIXER_EQ_MID_Q  # 1.0
+EQ_HIGH_FREQ = dsp_eq.MIXER_EQ_HIGH_FREQ  # 8000 Hz high-shelf
 IR_SECONDS = 1.2
 IR_PREDELAY_SECONDS = 0.02
 IR_FADE_SECONDS = 0.005
 IR_DECAY_NEPERS = 6.9078  # ln(1000): -60 dB at the end of the tail
 IR_SEED_LEFT = 0x4D435631
 IR_SEED_RIGHT = 0x4D435632
-_CONV_BLOCK = 1 << 17  # OLA block size for FFT convolution
 
 _EXPORT_LOCK = threading.Lock()
 _DSP_CACHE_LOCK = threading.Lock()
 _IR_CACHE: dict[int, "object"] = {}
-_SHELF_CACHE: dict[tuple[int, float, float, int], "object"] = {}
 
 TASK_ID = "export_mix"
 
@@ -162,118 +180,38 @@ def _num_dsp(item: dict, key: str, index: int, default: float) -> float:
 def highshelf_coefficients(
     brightness_db: float, sr: int = SR, fc: float = SHELF_FC
 ) -> tuple[tuple[float, float, float], tuple[float, float, float]]:
-    """RBJ high-shelf biquad (shelf slope S=1, equivalent to Q=0.7071), normalised a0=1.
+    """RBJ high-shelf biquad (S=1, equivalent to Q=0.7071), normalised a0=1.
 
-    ``A = 10^(dB/40)``, ``w0 = 2*pi*fc/sr``,
-    ``alpha = sin(w0)/2 * sqrt((A + 1/A)*(1/S - 1) + 2) = sin(w0)/sqrt(2)``.
+    Thin wrapper over ``backend.dsp_eq`` kept for the v0.2.2 API; ``fc=3200 Hz``.
     Returns ``((b0, b1, b2), (1.0, a1, a2))``.  At 0 dB it is the identity.
     """
-    a_lin = 10.0 ** (float(brightness_db) / 40.0)
-    w0 = 2.0 * math.pi * float(fc) / float(sr)
-    cos_w0 = math.cos(w0)
-    sin_w0 = math.sin(w0)
-    alpha = sin_w0 / math.sqrt(2.0)
-    sqrt_a = math.sqrt(a_lin)
-    b0 = a_lin * ((a_lin + 1.0) + (a_lin - 1.0) * cos_w0 + 2.0 * sqrt_a * alpha)
-    b1 = -2.0 * a_lin * ((a_lin - 1.0) + (a_lin + 1.0) * cos_w0)
-    b2 = a_lin * ((a_lin + 1.0) + (a_lin - 1.0) * cos_w0 - 2.0 * sqrt_a * alpha)
-    a0 = (a_lin + 1.0) - (a_lin - 1.0) * cos_w0 + 2.0 * sqrt_a * alpha
-    a1 = 2.0 * ((a_lin - 1.0) - (a_lin + 1.0) * cos_w0)
-    a2 = (a_lin + 1.0) - (a_lin - 1.0) * cos_w0 - 2.0 * sqrt_a * alpha
-    return (b0 / a0, b1 / a0, b2 / a0), (1.0, a1 / a0, a2 / a0)
-
-
-def _biquad_impulse_response(
-    b: tuple[float, float, float], a: tuple[float, float, float], length: int
-):
-    """Time-domain DF2T biquad impulse response (unit impulse at n=0), ``length`` samples."""
-    import numpy as np
-
-    b0, b1, b2 = b
-    _, a1, a2 = a
-    out = np.empty(length, dtype=np.float64)
-    s1 = 0.0
-    s2 = 0.0
-    for n in range(length):
-        xn = 1.0 if n == 0 else 0.0
-        yn = b0 * xn + s1
-        s1 = b1 * xn - a1 * yn + s2
-        s2 = b2 * xn - a2 * yn
-        out[n] = yn
-    return out
+    return dsp_eq.coefficients(dsp_eq.high_shelf(fc, float(brightness_db)), sr)
 
 
 def highshelf_kernel(
     brightness_db: float, sr: int = SR, fc: float = SHELF_FC, length: int = SHELF_KERNEL_LEN
 ):
-    """Cached FIR kernel (impulse response) of the RBJ high-shelf.
+    """Cached FIR kernel of the RBJ high-shelf (delegates to ``dsp_eq.design_fir``).
 
     For |dB| <= 12 at 3200 Hz / 44.1 kHz the poles decay below 1e-200 within 2048
-    samples, so convolving with this 4096-sample kernel is numerically identical to the
-    recursive biquad (max error ~1e-15) while allowing FFT/OLA processing.
+    samples, so the 4096-sample kernel is numerically identical to the recursive biquad
+    (max error ~1e-15) while allowing FFT/OLA processing.
     """
-    import numpy as np
-
-    key = (int(sr), float(fc), float(brightness_db), int(length))
-    with _DSP_CACHE_LOCK:
-        cached = _SHELF_CACHE.get(key)
-        if cached is not None:
-            return cached
-        b, a = highshelf_coefficients(brightness_db, sr, fc)
-        kernel = _biquad_impulse_response(b, a, int(length))
-        kernel.setflags(write=False)
-        _SHELF_CACHE[key] = kernel
-        return kernel
+    return dsp_eq.design_fir(dsp_eq.high_shelf(fc, float(brightness_db)), sr, length=int(length))
 
 
 def _fft_convolve_truncated(x, ir, n_out: int):
-    """OLA FFT convolution of 1-D ``x`` with ``ir``; returns ``n_out`` samples (zero-padded).
-
-    numpy-only (no scipy).  Works on float64 internally; the linear convolution is
-    truncated to ``n_out`` (reverb tails never extend the export).  If ``n_out`` is longer
-    than the linear convolution (``n + m - 1``) the remainder is zero-padded, so callers
-    can ask for the whole mix duration even when the track is shorter.
-    """
-    import numpy as np
-
-    x = np.asarray(x, dtype=np.float64)
-    ir = np.asarray(ir, dtype=np.float64)
-    n = int(x.size)
-    m = int(ir.size)
-    n_out = int(n_out)
-    if n_out <= 0 or n == 0 or m == 0:
-        return np.zeros(max(0, n_out), dtype=np.float64)
-    conv_len = min(n_out, n + m - 1)
-    block = _CONV_BLOCK
-    if n <= block:
-        size = 1 << int(math.ceil(math.log2(max(2, n + m - 1))))
-        conv = np.fft.irfft(np.fft.rfft(x, size) * np.fft.rfft(ir, size), size)
-        out = np.zeros(n_out, dtype=np.float64)
-        out[:conv_len] = conv[:conv_len]
-        return out
-    size = 1 << int(math.ceil(math.log2(block + m - 1)))
-    ir_f = np.fft.rfft(ir, size)
-    out = np.zeros(n_out, dtype=np.float64)
-    for start in range(0, n, block):
-        seg = x[start:start + block]
-        conv = np.fft.irfft(np.fft.rfft(seg, size) * ir_f, size)
-        end = min(start + size, conv_len)
-        if end <= start:
-            break
-        out[start:end] += conv[:end - start]
-    return out
+    """OLA FFT convolution (thin wrapper over ``dsp_eq.fft_convolve_truncated``)."""
+    return dsp_eq.fft_convolve_truncated(x, ir, n_out)
 
 
 def _apply_highshelf(x, brightness_db: float, sr: int = SR):
     """Apply the RBJ high-shelf to a 1-D signal (returns float64; 0 dB -> unchanged copy)."""
     import numpy as np
 
-    x = np.asarray(x, dtype=np.float64)
-    n = int(x.size)
-    if n == 0 or brightness_db == 0.0:
-        return np.array(x, dtype=np.float64, copy=True)
-    kernel = highshelf_kernel(brightness_db, sr)
-    return _fft_convolve_truncated(x, kernel, n)
+    return dsp_eq.apply_filter(
+        np.asarray(x, dtype=np.float64), dsp_eq.high_shelf(SHELF_FC, float(brightness_db)), sr
+    )
 
 
 def _build_reverb_ir(sr: int = SR):
@@ -327,6 +265,9 @@ def reverb_ir(sr: int = SR):
 def _apply_track_dsp(
     data,
     *,
+    eq_low_db: float = 0.0,
+    eq_mid_db: float = 0.0,
+    eq_high_db: float = 0.0,
     brightness_db: float,
     wet: float,
     gain_db: float,
@@ -334,7 +275,12 @@ def _apply_track_dsp(
     n_out: int | None = None,
     sr: int = SR,
 ):
-    """Per-track chain per §8.2: high-shelf -> gain -> equal-power pan -> dry/wet.
+    """Per-track chain per §9.3/§8.2: 3-band EQ -> high-shelf -> gain -> pan -> dry/wet.
+
+    Order: EQ low (120 Hz shelf) -> EQ mid (1 kHz peaking Q=1) -> EQ high (8 kHz shelf)
+    -> 透亮度 high-shelf (3200 Hz) -> gain_db -> equal-power pan -> dry/wet.  Zero-dB EQ
+    bands are skipped (identity).  EQ/shelf/convolution all run in float64 via
+    ``backend.dsp_eq``.
 
     Returns a new float32 array (the input is never modified).  Without reverb (``wet==0``)
     the output has the track's own length ``n``.  With reverb the output length is
@@ -346,6 +292,9 @@ def _apply_track_dsp(
 
     n = int(data.shape[0])
     sig = np.array(data, dtype=np.float64, copy=True)
+    eq_specs = dsp_eq.mixer_eq_specs(eq_low_db, eq_mid_db, eq_high_db)
+    if eq_specs:
+        sig = dsp_eq.apply_eq_chain(sig, eq_specs, sr)
     if brightness_db != 0.0:
         for c in range(CHANNELS):
             sig[:, c] = _apply_highshelf(sig[:, c], brightness_db, sr)
@@ -454,16 +403,33 @@ def _detect_mode(params: dict) -> str:
 
 
 def _track_params(item: dict, index: int) -> dict:
-    """Parse per-track mixer parameters (v0.1 gain/pan/mute + v0.2.2 brightness/wet)."""
+    """Parse per-track mixer parameters (gain/pan/mute + v0.2.2 tone + v0.2.3 3-band EQ)."""
     return {
         "gain_db": _clamp(_num(item.get("gain_db", 0.0), f"第 {index} 条音轨 gain_db"), *GAIN_LIMIT_DB),
         "pan": _clamp(_num(item.get("pan", 0.0), f"第 {index} 条音轨 pan"), -1.0, 1.0),
         "muted": _as_bool(item.get("muted", False)),
+        "eq_low_db": _clamp(_num_dsp(item, "eq_low_db", index, 0.0), *EQ_LIMIT_DB),
+        "eq_mid_db": _clamp(_num_dsp(item, "eq_mid_db", index, 0.0), *EQ_LIMIT_DB),
+        "eq_high_db": _clamp(_num_dsp(item, "eq_high_db", index, 0.0), *EQ_LIMIT_DB),
         "brightness_db": _clamp(
             _num_dsp(item, "brightness_db", index, 0.0), *BRIGHTNESS_LIMIT_DB
         ),
         "wet": _clamp(_num_dsp(item, "wet", index, 0.0), *WET_LIMIT),
     }
+
+
+def _track_has_eq(spec: dict) -> bool:
+    """True when any of the 3 EQ bands is non-zero (after clamping)."""
+    return spec["eq_low_db"] != 0.0 or spec["eq_mid_db"] != 0.0 or spec["eq_high_db"] != 0.0
+
+
+def _eq_log_suffix(spec: dict) -> str:
+    """Log suffix appended when EQ is active: ``，EQ 低 +x.x/中 +x.x/高 +x.x dB``."""
+    if not _track_has_eq(spec):
+        return ""
+    return (
+        f"，EQ 低 {spec['eq_low_db']:+.1f}/中 {spec['eq_mid_db']:+.1f}/高 {spec['eq_high_db']:+.1f} dB"
+    )
 
 
 def _track_specs(project: dict, tracks) -> list[dict]:
@@ -583,6 +549,7 @@ def export_mix_task(job, params: dict) -> dict:
             f"[混音] 音轨「{label}」：{data.shape[0] / SR:.2f}s，"
             f"增益 {spec['gain_db']:+.1f} dB，声像 {spec['pan']:+.2f}，"
             f"透亮度 {spec['brightness_db']:+.1f} dB，干湿度 {int(round(spec['wet'] * 100))}%"
+            f"{_eq_log_suffix(spec)}"
         )
         job.report(progress=hi)
 
@@ -592,18 +559,19 @@ def export_mix_task(job, params: dict) -> dict:
     # ---------------------------------------------------------------- mix
     job.report(progress=48, stage="混音计算", message="混合音轨…")
     _guard()
-    dsp_tracks = [s for s in audible if s["brightness_db"] != 0.0 or s["wet"] > 0.0]
+    dsp_tracks = [s for s in audible if _track_has_eq(s) or s["brightness_db"] != 0.0 or s["wet"] > 0.0]
     if dsp_tracks:
         job.log(
-            "[混音] DSP：高架 3200 Hz（RBJ S=1，0 dB 跳过）→ 增益 → 等功率声像 → 干湿混合"
-            "（IR 1.2s/20ms 预延迟/单位能量；wet=0 不卷积；0/0 轨走原始路径）"
+            "[混音] DSP：EQ 低 120 Hz/中 1k(Q1)/高 8k（RBJ S=1，0 dB 跳过）→ 高架 3200 Hz（S=1）"
+            "→ 增益 → 等功率声像 → 干湿混合"
+            "（IR 1.2s/20ms 预延迟/单位能量；wet=0 不卷积；全 0 轨走原始路径）"
         )
     mix = np.zeros((total_len, CHANNELS), dtype=np.float32)
     for spec, data in decoded:
         n = int(data.shape[0])
         if n <= 0:
             continue
-        if spec["brightness_db"] == 0.0 and spec["wet"] == 0.0:
+        if not _track_has_eq(spec) and spec["brightness_db"] == 0.0 and spec["wet"] == 0.0:
             # Legacy path (bit-identical to v0.1/v0.2): no DSP copy, exact same float ops.
             gain = 10.0 ** (spec["gain_db"] / 20.0)
             gl, gr = _pan_gains(spec["pan"])
@@ -614,6 +582,9 @@ def export_mix_task(job, params: dict) -> dict:
         t_dsp = time.time()
         processed = _apply_track_dsp(
             data,
+            eq_low_db=spec["eq_low_db"],
+            eq_mid_db=spec["eq_mid_db"],
+            eq_high_db=spec["eq_high_db"],
             brightness_db=spec["brightness_db"],
             wet=spec["wet"],
             gain_db=spec["gain_db"],

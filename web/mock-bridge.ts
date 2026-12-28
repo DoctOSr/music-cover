@@ -621,6 +621,8 @@ export function installMockBridge(options: MockOptions = {}): void {
     const m = (params.get('delectric') || 'ok').toLowerCase()
     return m === 'fail' || m === 'none' ? m : 'ok'
   })()
+  // v0.2.3 mock hook: `?demuffle=fail` simulates 清晰人声（去闷/提亮） failure fallback (default ok).
+  const muffleMode: 'ok' | 'fail' = (params.get('demuffle') || 'ok').toLowerCase() === 'fail' ? 'fail' : 'ok'
   const legacyMode = params.get('legacy') === '1'
 
   let runtimeFound = seed.runtimeFound
@@ -699,7 +701,7 @@ export function installMockBridge(options: MockOptions = {}): void {
   function stateDto(): AppState {
     ensureActive()
     return {
-      version: '0.2.2',
+      version: '0.2.3',
       platform,
       workspace: WORKSPACE,
       engines: enginesDto(),
@@ -947,6 +949,24 @@ export function installMockBridge(options: MockOptions = {}): void {
     return { de_electric: true, de_electric_segments: n }
   }
 
+  /** v0.2.3 清晰人声（去闷/提亮）simulation: ok → applied; fail → conversion kept + de_muffle=false + error. */
+  function muffleOutcome(j: Job, requested: boolean): { de_muffle: boolean; de_muffle_error?: string } {
+    if (!requested) {
+      logLine(j, '清晰人声（去闷/提亮）：关闭（A/B 对比）')
+      return { de_muffle: false }
+    }
+    if (muffleMode === 'fail') {
+      const err = '模拟：清晰人声（去闷/提亮）处理失败（原始转换输出已保留）'
+      logLine(j, `WARNING 清晰人声（去闷/提亮）失败，已保留转换结果：${err}`)
+      return { de_muffle: false, de_muffle_error: err }
+    }
+    logLine(
+      j,
+      '清晰人声（去闷/提亮）：已应用（70Hz 高通 → 250Hz 去浑浊 -2.5dB → 3.5kHz 临场 +3.0dB → 9kHz 空气感 +2.5dB；实验性，不改语速/音高/时长）',
+    )
+    return { de_muffle: true }
+  }
+
   function checkpointLabelOf(m: Model, cpId: string | null | undefined): string {
     const c = m.checkpoints.find((x) => x.id === cpId)
     return c ? c.label : ''
@@ -1002,6 +1022,7 @@ export function installMockBridge(options: MockOptions = {}): void {
     }
     project.updated_at = now()
     const de = deOutcome(j, p.de_electric === true, totalSegs)
+    const mu = muffleOutcome(j, p.de_muffle === true)
     report(j, { progress: 100, stage: '完成', message: `完成 ${created.length} 条转换` })
     return {
       converted_stem_ids: created.map((c) => c.id),
@@ -1015,8 +1036,10 @@ export function installMockBridge(options: MockOptions = {}): void {
         protect: Number(p.protect),
         f0_method: String(p.f0_method || 'rmvpe'),
         de_electric: p.de_electric === true,
+        de_muffle: p.de_muffle === true,
       },
       ...de,
+      ...mu,
     }
   }
 
@@ -1055,6 +1078,7 @@ export function installMockBridge(options: MockOptions = {}): void {
     const sourceName = stripExt(cleanUploadName(path))
     logLine(j, `源人声：${sourceName}；输出音色：${model.name}（${cp.label}）`)
     const de = deOutcome(j, p.de_electric === true, 1 + (hashStr(path) % 3))
+    const mu = muffleOutcome(j, p.de_muffle === true)
     logLine(j, `已输出：${rel}`)
     report(j, { progress: 100, stage: '完成', message: '转换完成' })
     return {
@@ -1071,8 +1095,10 @@ export function installMockBridge(options: MockOptions = {}): void {
         protect: Number(p.protect),
         f0_method: f0,
         de_electric: p.de_electric === true,
+        de_muffle: p.de_muffle === true,
       },
       ...de,
+      ...mu,
     }
   }
 
@@ -1197,10 +1223,10 @@ export function installMockBridge(options: MockOptions = {}): void {
     const format = p.format === 'mp3' ? 'mp3' : 'wav'
     const master = Number(p.master_gain_db) || 0
     const tracks = Array.isArray(p.tracks)
-      ? (p.tracks as Array<{ stem_id?: string; gain_db?: number; pan?: number; muted?: boolean; brightness_db?: unknown; wet?: unknown }>)
+      ? (p.tracks as Array<{ stem_id?: string; gain_db?: number; pan?: number; muted?: boolean; brightness_db?: unknown; wet?: unknown; eq_low_db?: unknown; eq_mid_db?: unknown; eq_high_db?: unknown }>)
       : []
     const files = Array.isArray(p.files)
-      ? (p.files as Array<{ path?: string; gain_db?: number; pan?: number; muted?: boolean; brightness_db?: unknown; wet?: unknown }>)
+      ? (p.files as Array<{ path?: string; gain_db?: number; pan?: number; muted?: boolean; brightness_db?: unknown; wet?: unknown; eq_low_db?: unknown; eq_mid_db?: unknown; eq_high_db?: unknown }>)
       : []
     const isProjectMode = tracks.length > 0 || (typeof p.project_id === 'string' && !!p.project_id && files.length === 0)
     // v0.2.2 tone params: optional brightness_db (clamp -12..12, default 0) / wet (clamp 0..1, default 0).
@@ -1215,6 +1241,17 @@ export function installMockBridge(options: MockOptions = {}): void {
         )
       }
       return kind === 'brightness' ? clamp(n, -12, 12) : clamp(n, 0, 1)
+    }
+    // v0.2.3 advanced EQ: optional eq_low_db/eq_mid_db/eq_high_db (clamp -12..12, default 0).
+    const eqNum = (v: unknown, key: string, label: string): number => {
+      if (v === undefined || v === null || v === '') return 0
+      const n = Number(v)
+      if (!Number.isFinite(n)) throw new Error(`导出失败：音轨 ${label} 的 ${key} 无效（需为 -12…12 的数字）`)
+      return clamp(n, -12, 12)
+    }
+    const eqText = (eL: number, eM: number, eH: number): string => {
+      const f = (x: number) => `${x >= 0 ? '+' : ''}${x.toFixed(1)}`
+      return `EQ 低 ${f(eL)}/中 ${f(eM)}/高 ${f(eH)} dB`
     }
     let project: Project | undefined
     let duration = 14
@@ -1231,6 +1268,9 @@ export function installMockBridge(options: MockOptions = {}): void {
         if (!stem) throw new Error('导出失败：部分音轨已不存在，请刷新后重试')
         const b = toneNum(t.brightness_db, 'brightness', stem.label)
         const w = toneNum(t.wet, 'wet', stem.label)
+        const eL = eqNum(t.eq_low_db, 'eq_low_db', stem.label)
+        const eM = eqNum(t.eq_mid_db, 'eq_mid_db', stem.label)
+        const eH = eqNum(t.eq_high_db, 'eq_high_db', stem.label)
         appliedTracks.push({
           stem_id: t.stem_id,
           gain_db: Number(t.gain_db) || 0,
@@ -1238,12 +1278,16 @@ export function installMockBridge(options: MockOptions = {}): void {
           muted: !!t.muted,
           brightness_db: b,
           wet: w,
+          eq_low_db: eL,
+          eq_mid_db: eM,
+          eq_high_db: eH,
         })
-        if (b !== 0 || w > 0) toneCount++
+        if (b !== 0 || w > 0 || eL !== 0 || eM !== 0 || eH !== 0) toneCount++
         if (!t.muted) {
           audible++
           duration = Math.max(duration, project.source?.duration || 0)
-          logLine(j, `音轨「${stem.label}」：透亮度 ${b >= 0 ? '+' : ''}${b.toFixed(1)} dB，干湿度 ${Math.round(w * 100)}%`)
+          const eqPart = eL !== 0 || eM !== 0 || eH !== 0 ? `，${eqText(eL, eM, eH)}` : ''
+          logLine(j, `音轨「${stem.label}」：透亮度 ${b >= 0 ? '+' : ''}${b.toFixed(1)} dB，干湿度 ${Math.round(w * 100)}%${eqPart}`)
         }
       }
       if (!audible) throw new Error('导出失败：所有音轨都处于静音状态（或独奏模式下没有可导出音轨）')
@@ -1255,6 +1299,9 @@ export function installMockBridge(options: MockOptions = {}): void {
         const label = cleanUploadName(f.path)
         const b = toneNum(f.brightness_db, 'brightness', label)
         const w = toneNum(f.wet, 'wet', label)
+        const eL = eqNum(f.eq_low_db, 'eq_low_db', label)
+        const eM = eqNum(f.eq_mid_db, 'eq_mid_db', label)
+        const eH = eqNum(f.eq_high_db, 'eq_high_db', label)
         appliedFiles.push({
           path: f.path,
           gain_db: Number(f.gain_db) || 0,
@@ -1262,20 +1309,24 @@ export function installMockBridge(options: MockOptions = {}): void {
           muted: !!f.muted,
           brightness_db: b,
           wet: w,
+          eq_low_db: eL,
+          eq_mid_db: eM,
+          eq_high_db: eH,
         })
-        if (b !== 0 || w > 0) toneCount++
+        if (b !== 0 || w > 0 || eL !== 0 || eM !== 0 || eH !== 0) toneCount++
         if (!f.muted) {
           audible++
-          logLine(j, `音轨「${label}」：透亮度 ${b >= 0 ? '+' : ''}${b.toFixed(1)} dB，干湿度 ${Math.round(w * 100)}%`)
+          const eqPart = eL !== 0 || eM !== 0 || eH !== 0 ? `，${eqText(eL, eM, eH)}` : ''
+          logLine(j, `音轨「${label}」：透亮度 ${b >= 0 ? '+' : ''}${b.toFixed(1)} dB，干湿度 ${Math.round(w * 100)}%${eqPart}`)
         }
       }
       if (!audible) throw new Error('导出失败：所有音轨都处于静音状态（或独奏模式下没有可导出音轨）')
       logLine(j, `文件模式：${files.length} 条音轨（${audible} 条发声）· 主音量 ${master > 0 ? '+' : ''}${master} dB`)
     }
     if (toneCount > 0) {
-      logLine(j, `音色处理：${toneCount} 轨启用透亮度/干湿度（高架 3200 Hz + 确定性卷积混响 1.2s；干湿线性混合）`)
+      logLine(j, `音色处理：${toneCount} 轨启用高级 EQ/透亮度/干湿度（EQ 低 120Hz→中 1kHz Q1→高 8kHz → 高架 3200 Hz → 确定性卷积混响 1.2s；干湿线性混合）`)
     } else {
-      logLine(j, '音色处理：全部轨 0 dB / 干湿度 0%（与旧输出一致，跳过处理）')
+      logLine(j, '音色处理：全部轨 EQ 0 dB / 透亮度 0 dB / 干湿度 0%（与旧输出一致，跳过处理）')
     }
     report(j, { progress: 10, stage: '准备导出', message: `按当前音量/声像/透亮度/干湿度/静音/独奏状态混音（${format.toUpperCase()}）…` })
     await sleepMs(520)
@@ -1485,7 +1536,7 @@ export function installMockBridge(options: MockOptions = {}): void {
     /* -------- backend (17) -------- */
     async ping(): Promise<Record<string, unknown>> {
       if (!runtimeFound) throw new Error('未找到 Python 运行环境：请先在设置页安装 / 修复运行环境')
-      return { ok: true, version: '0.2.2' }
+      return { ok: true, version: '0.2.3' }
     },
     async get_state(): Promise<AppState> {
       if (!runtimeFound) throw new Error('未找到 Python 运行环境：请先在设置页安装 / 修复运行环境')
@@ -1745,7 +1796,7 @@ export function installMockBridge(options: MockOptions = {}): void {
   const root = {
     isElectron: true,
     platform,
-    versions: { app: '0.2.2', electron: '45.8.2', chrome: '156.0.8078.159', node: '24.24.0' },
+    versions: { app: '0.2.3', electron: '45.8.2', chrome: '156.0.8078.159', node: '24.24.0' },
     api,
   }
   try {
