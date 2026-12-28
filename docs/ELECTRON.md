@@ -474,6 +474,7 @@ npm run dist:win:dir
   - 修复：`scripts/make_dmg.sh` 中 `$out（` 在 runner 的 C locale 下会被 bash 误当变量名（`out?: unbound variable`），已改为 `${out}（`；`setup_windows.ps1` 同类插值统一加花括号。
 - `build-windows`（`windows-latest`）：同流程 → `node scripts/run_electron_builder.mjs --win --x64 --publish never`（electron-builder nsis+zip）→ upload `release/*.exe`、`release/*.zip`（`musiccover-windows`）。
 - `release`（仅 `v*` tag）：下载 macOS + Windows 全部 artifacts → `gh release create "$TAG" dist/* --generate-notes`；若同名 Release 已存在则 `gh release upload --clobber`。使用内置 `GITHUB_TOKEN`，无需额外 secrets。
+  - 已实跑：tag `v0.2.1`（[run 52209717039](https://github.com/Naiteiy/music-cover/actions/runs/52209717039)，macOS 7m16s + Windows 2m58s + release 45s）→ <https://github.com/Naiteiy/music-cover/releases/tag/v0.2.1>，6 个附件；CI 的 arm64 dmg 已本机冒烟（`--app-version` 0.2.1、dist=`C8uay1ls`/`D20E0S05`、icon 同 build），发布说明由 `docs/RELEASE_NOTES_v0.2.1.md` 覆盖（含 SHA-256）。
 - **CI 状态**：macOS / Windows 构建已在 GitHub Actions 实跑；`release` job 在 `v0.2.1` tag 上产出 GitHub Release（附件为 CI 重新构建的安装包；与本地验证产物的 app 内容一致，容器哈希因打包时间戳可能不同）。Windows 实机仍未验证。
 
 ### 10.4 分发注意

@@ -114,11 +114,11 @@
 
 ### 方式一：安装包（普通用户）
 
-1. 到 **[Releases](https://github.com/Naiteiy/music-cover/releases/latest)** 下载 **`MusicCover Studio-0.2.1-arm64.dmg`**（约 126 MB；`release/` 下也有本机构建产物，不入库）→ 拖入「应用程序」。
+1. 到 **[Releases](https://github.com/Naiteiy/music-cover/releases/latest)** 下载 **`MusicCover.Studio-0.2.1-arm64.dmg`**（约 126 MB；GitHub 会显示点号，本地构建文件名为 `MusicCover Studio-…`）→ 拖入「应用程序」。
 2. 首次打开：当前构建**未签名/未公证**，在「应用程序」里**右键 → 打开**（或 系统设置 → 隐私与安全性 → 仍要打开）。
 3. 首次启动按引导完成：**安装运行环境**（约 10–40 分钟）→ **下载模型**（约 1.5 GB）；之后即可离线使用。
 
-Windows：Releases 中提供 `MusicCover Studio-0.2.1-x64-setup.exe` / `MusicCover Studio-0.2.1-x64-win.zip`（NSIS + zip，**未实机验证**，由 CI 构建）；详见 [docs/INSTALL.md](docs/INSTALL.md)。
+Windows：Releases 中提供 `MusicCover.Studio-0.2.1-x64-setup.exe` / `MusicCover.Studio-0.2.1-x64-win.zip`（NSIS + zip，**未实机验证**，由 CI 构建）；详见 [docs/INSTALL.md](docs/INSTALL.md)。
 
 ### 方式二：源码运行（开发/进阶）
 
@@ -174,6 +174,7 @@ npm run dist:mac:all     # macOS arm64 + x64（x64 未验证）
 | [docs/QA_REPORT.md](docs/QA_REPORT.md) | 测试报告：真实 Electron 流程、模块回归、证据与风险 |
 | [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) | 验收清单 |
 | [docs/REVIEW.md](docs/REVIEW.md) | 开发经理评审与结论 |
+| [docs/RELEASE_NOTES_v0.2.1.md](docs/RELEASE_NOTES_v0.2.1.md) | v0.2.1 发布说明、下载与 SHA-256 校验 |
 | [docs/CONTRACT_V2.md](docs/CONTRACT_V2.md) · [docs/CONTRACT.md](docs/CONTRACT.md) | 前后端契约（v0.2 / v0.1 历史） |
 
 ## 许可与致谢

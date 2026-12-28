@@ -319,7 +319,7 @@ npm run dist:win:dir    # release/win-unpacked/
 ### 7.3 GitHub Actions
 
 - `.github/workflows/build.yml`：`push`（main、`v*` tag）/`pull_request`/`workflow_dispatch`；`build-macos`（**`macos-15-intel`**，避开 arm64 runner 排队；交叉产 arm64+x64）与 `build-windows`（`windows-latest`）：setup-node 22 + setup-bun 1.4.2 → 根 `npm ci` → web `bun install --frozen-lockfile` → `bun run build` → macOS：`node scripts/run_electron_builder.mjs --mac zip --arm64 --x64 --publish never` + `bash scripts/make_dmg.sh --all`；Windows：`node scripts/run_electron_builder.mjs --win --x64 --publish never` → 上传 artifacts（`musiccover-macos` 的 `release/*.dmg|*.zip` / `musiccover-windows` 的 `release/*.exe|*.zip`，14 天）。
-- **发布**：推送 `v*` tag 时，`release` job 会下载全部 artifacts 并用内置 `GITHUB_TOKEN` 创建/更新 GitHub Release（`gh release create/upload`；无需额外 secrets；未签名）。
+- **发布**：推送 `v*` tag 时，`release` job 会下载全部 artifacts 并用内置 `GITHUB_TOKEN` 创建/更新 GitHub Release（`gh release create/upload`；无需额外 secrets；未签名）。当前发布：<https://github.com/Naiteiy/music-cover/releases/tag/v0.2.1>（`v0.2.1`，6 个附件：macOS arm64/x64 dmg+zip、Windows x64 setup.exe+zip；下载页含 SHA-256 校验与说明，见 `docs/RELEASE_NOTES_v0.2.1.md`）。
 - **状态**：macOS/Windows 构建已在 GitHub Actions 实跑；`v0.2.1` release 由 tag 触发自动发布（CI 重建产物；与本地验证的 app 内容一致，容器哈希会因打包时间戳不同）。Windows 实机仍未验证。
 
 ### 7.4 分发注意
