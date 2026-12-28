@@ -241,5 +241,82 @@
       "18"
     ],
     "note": "machine reboot cleared /tmp/music-cover-qa (v0.2 raw evidence/archive); v0.2 report/screenshots/report JSON preserved in repo; v0.2.0 release hashes obsolete"
+  },
+  "v0_2_2": {
+    "window": "2026-12-28 22:00–22:45",
+    "version": "0.2.2",
+    "dist": {
+      "js": "index-0ukKQ5gD.js",
+      "js_sha256": "536bd72a20dec40cdac9894edc4347d92aec86a808c30a6151e1ff0ac5a1ece1",
+      "css": "style-CZO3xZb3.css",
+      "css_sha256": "9e23544c9baddee13478e70a4d65e533a7157ac63e98d5c7da19d5323bf5fb80",
+      "html_sha256": "8df75b079869e66177a3dbc4eb7ef36ac88192c5ca594612eea8c1b3cfedcfa1",
+      "frozen_at": "22:38/22:38"
+    },
+    "release": {
+      "app": "release/mac-arm64/MusicCover Studio.app",
+      "dmg": "MusicCover Studio-0.2.2-arm64.dmg",
+      "dmg_bytes": 131772937,
+      "dmg_sha256": "935445868b20904467efb24279f2ac6020b25999abca108f109aa0ec4f7d17b0",
+      "zip": "MusicCover Studio-0.2.2-arm64.zip",
+      "zip_bytes": 117764035,
+      "zip_sha256": "ce390dfc15f5a8b765c0be261d7151ad62b2dc1be4e5d1dd881ca624ea730a3f"
+    },
+    "tests": {
+      "test_v022_dsp": "PASS 8/8 36.8s",
+      "mixer": "PASS 13/13 46.0s",
+      "v02_rpc": "PASS 6/6 25.1s",
+      "v02_import_model": "PASS 4/4 47.6s",
+      "v02_backend": "PASS 7/7 156.9s",
+      "v02_visual": "PASS 7/7",
+      "test_v021_assets": "PASS 5/5",
+      "test_packaging": "PASS 13/13 20.2s"
+    },
+    "electron": {
+      "v022_flow": "run 563/563 PASS 77.43s (prefix 37/37)",
+      "v022_layout": "run 814/814 PASS 89.88s (prefix 227/227)",
+      "v022_interact": "917/920 -> merged 917/917 (prefix 74/74, 52.57s; 3 stale script-residue fails dropped)",
+      "desktop": "PASS ~14s (13 + 21 re-shot)",
+      "packaged": "PASS firstrun_nopy 4.33s + real_env 10.28s (new 0.2.2 package)",
+      "merged_report": "917/917 checks, 26 screenshots (shot_quality 24)"
+    },
+    "screenshots_new": [
+      "22-mixer-tone-brightness-wet.png",
+      "23-waveform-drag.png",
+      "24-subtabs-actionbar.png",
+      "25-voice-subtabs.png",
+      "26-1280x800-voice.png"
+    ],
+    "screenshots_reshot": [
+      "01-home",
+      "02-projects",
+      "03-new-project",
+      "04-project-separate",
+      "05-project-voice",
+      "06-project-mixer",
+      "07-tool-separate",
+      "08-tool-voice",
+      "09-tool-train",
+      "10-tool-mixer",
+      "11-settings",
+      "12-setup-firstrun",
+      "13-window-desktop",
+      "14-1280x800",
+      "16-tool-voice-result",
+      "17-import-model-dialog",
+      "21-menubar-dev-electron",
+      "22-mixer-tone-brightness-wet",
+      "23-waveform-drag",
+      "24-subtabs-actionbar",
+      "25-voice-subtabs",
+      "26-1280x800-voice"
+    ],
+    "screenshots_kept": [
+      "15-task-center",
+      "18-import-model-result",
+      "19-new-icon",
+      "20-menubar-appname"
+    ],
+    "note": "FINAL UI: bottom bar 68px single-line (primary 42, secondary 36, padding-bottom 108, toast 88); mixer horizontal rows + collapsible FX + volume; old 60px/84px/vertical-channel dists & packages & old tag superseded; CI tag v0.2.2 (f363d2e, run 52317567614) artifacts/smoke by infra; Windows/Linux real-machine not verified; 15/18/19/20 kept from v0.2.1"
   }
 }

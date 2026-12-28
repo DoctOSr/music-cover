@@ -757,7 +757,7 @@ onBeforeUnmount(() => {
                   >
                     <span v-if="hasFx(t)" class="fx-dot" aria-hidden="true" />
                     <AppIcon name="sliders" :size="11" />
-                    <span class="fx-btn-text">{{ fxText(t) }}</span>
+                    <span class="fx-btn-label">特效</span>
                     <AppIcon name="chevronDown" :size="10" :class="['fx-caret', { open: fxOpenId === t.id }]" />
                   </button>
                   <button
@@ -912,7 +912,7 @@ onBeforeUnmount(() => {
                   <span class="ch-sub">主输出 · 立体声 · 导出按当前推子与 M/S 状态计算</span>
                 </div>
                 <div class="tr-vol-row">
-                  <span class="ch-mini-label">主音量</span>
+                  <span class="ch-mini-label master-vol-label">主音量</span>
                   <input
                     class="range tr-vol-range"
                     type="range"
@@ -1269,8 +1269,10 @@ onBeforeUnmount(() => {
 
 .tr-main {
   display: grid;
-  grid-template-columns: clamp(320px, 34%, 370px) minmax(0, 1fr);
-  gap: 12px;
+  /* v0.2.2d: compact left control column → longer waveform on the right.
+     1280: row inner ≈1000 → left 232, waveform ≈758; 1440: inner ≈1160 → left ≈244, waveform ≈906. */
+  grid-template-columns: clamp(232px, 21%, 268px) minmax(0, 1fr);
+  gap: 10px;
   align-items: center;
   min-width: 0;
 }
@@ -1285,7 +1287,7 @@ onBeforeUnmount(() => {
 .tr-head {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 3px;
   height: 24px;
   min-width: 0;
 }
@@ -1322,9 +1324,9 @@ onBeforeUnmount(() => {
 }
 
 .ms-btn {
-  height: 24px;
-  min-width: 24px;
-  width: 24px;
+  height: 22px;
+  min-width: 22px;
+  width: 22px;
   padding: 0;
   border-radius: 4px;
   border: 1px solid #4a4a4e;
@@ -1370,8 +1372,8 @@ onBeforeUnmount(() => {
 }
 
 .ch-del {
-  width: 22px;
-  height: 24px;
+  width: 20px;
+  height: 22px;
   display: grid;
   place-items: center;
   border: none;
@@ -1395,15 +1397,16 @@ onBeforeUnmount(() => {
 .tr-meta {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   height: 16px;
   min-width: 0;
+  overflow: hidden;
 }
 
 .ch-sub {
   flex: 1 1 auto;
   min-width: 0;
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--muted);
   line-height: 1.35;
   white-space: nowrap;
@@ -1420,39 +1423,47 @@ onBeforeUnmount(() => {
 
 .ch-tags .kind-badge,
 .ch-tags .badge {
-  height: 18px;
-  font-size: 10.5px;
-  padding: 0 5px;
+  height: 17px;
+  font-size: 10px;
+  padding: 0 4px;
+  gap: 3px;
 }
 
 .tr-vol-row {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 3px;
   height: 26px;
   min-width: 0;
+  flex-wrap: nowrap;
+  overflow: hidden;
 }
 
 .tr-vol-row .ch-mini-label {
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--muted);
   flex: none;
-  width: 30px;
+  width: 24px;
+  white-space: nowrap;
+}
+
+.tr-vol-row .ch-mini-label.master-vol-label {
+  width: 32px;
 }
 
 .tr-vol-range {
-  flex: 1 1 auto;
-  min-width: 56px;
+  flex: 1 1 40px;
+  min-width: 40px;
   height: 18px;
 }
 
 .tr-vol-row .ch-val {
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 500;
   color: var(--text-2);
   flex: none;
-  min-width: 44px;
+  min-width: 40px;
   text-align: right;
   white-space: nowrap;
 }
@@ -1460,21 +1471,18 @@ onBeforeUnmount(() => {
 .fx-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   height: 24px;
-  padding: 0 6px;
+  padding: 0 5px;
   border-radius: 5px;
   border: 1px solid #4a4a4e;
   background: #303034;
   color: var(--text-2);
   font-family: inherit;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 500;
   cursor: pointer;
-  flex: 1 1 auto;
-  min-width: 66px;
-  max-width: 210px;
-  overflow: hidden;
+  flex: none;
   white-space: nowrap;
   transition: background 0.13s ease, border-color 0.13s ease, color 0.13s ease;
 }
@@ -1500,12 +1508,8 @@ onBeforeUnmount(() => {
   color: #cfe6ff;
 }
 
-.fx-btn-text {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.fx-btn-label {
+  line-height: 1;
 }
 
 .fx-dot {
@@ -1514,6 +1518,7 @@ onBeforeUnmount(() => {
   border-radius: 50%;
   background: var(--accent);
   flex: none;
+  margin-right: -1px;
 }
 
 .fx-btn svg {
@@ -1532,13 +1537,13 @@ onBeforeUnmount(() => {
 
 .ch-reset {
   height: 24px;
-  padding: 0 7px;
+  padding: 0 5px;
   border-radius: 5px;
   border: 1px solid #3a3a3d;
   background: transparent;
   color: var(--text-2);
   font-family: inherit;
-  font-size: 11px;
+  font-size: 10.5px;
   cursor: pointer;
   flex: none;
   transition: background 0.13s ease, color 0.13s ease;
@@ -1722,7 +1727,7 @@ onBeforeUnmount(() => {
 }
 
 .master-vol-spacer {
-  width: 32px;
+  width: 36px;
   flex: none;
 }
 
@@ -2317,8 +2322,8 @@ onBeforeUnmount(() => {
 
 @media (max-width: 1120px) {
   .tr-main {
-    grid-template-columns: clamp(300px, 36%, 340px) minmax(0, 1fr);
-    gap: 10px;
+    grid-template-columns: clamp(220px, 26%, 250px) minmax(0, 1fr);
+    gap: 8px;
   }
 }
 

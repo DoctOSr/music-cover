@@ -274,8 +274,8 @@ window.musicCover = {
   - 分离：选项 / 原曲+时长 / 分轨数 / 项目或临时；训练：素材 N / 模型名 / N 轮·每 N 轮保存·F0 / 模型库 N / 已选源；新建：原唱 / 项目名 / 自动分离 / 默认选项 / 阻塞或就绪。
   - 联动：`html.has-actionbar .page-wrap` bottom padding = `--actionbar-h + 40px`；`.toast-host` bottom = `--actionbar-h + 20px`；底栏保持 opacity-only 入场、fixed、`bottom==innerHeight`。1440×920 与 1280×800 无横向滚动、单行摘要不裁剪关键数据/不溢出（次要 chip 可 1280 隐藏）、主按钮可见可点；切页签底栏 rect 稳定。
 - **混音台（MixWorkbench，项目+工具共用；替换竖向通道条）**：
-  - 每个音轨一行**横向轨道行**（`data-testid=channel`；保留 `.ch-name` 等可读类名）：左侧控制区（约 300–360px）含色点、音色名/kind、M / S / 试听 / **特效 ▾** / 重置，以及**响度**水平滑块（gain_db，`data-testid=mixer-volume`，显示 dB）；右侧为**横向长波形**（`data-testid=waveform`，高约 48–56px，点击/拖动 seek，静音变暗）。
-  - **特效下拉**（左侧）：按钮 `data-testid=mixer-fx-toggle`（`aria-expanded`），默认**关闭且不渲染面板**；点击后展开 `data-testid=mixer-fx-panel`（位于该轨下方/左侧），含 声像 Pan（`mixer-pan`）、透亮度（`mixer-tone-brightness` + `-value`）、干湿度（`mixer-tone-wet` + `-value`）；非默认值在按钮上显示摘要/圆点；同一时间只展开一轨；实时预览不重启、导出 payload/字段/日志/语义不变；重置还原响度/声像/透亮度/干湿度。
+  - 每个音轨一行**横向轨道行**（`data-testid=channel`；保留 `.ch-name` 等可读类名）：左侧控制区**紧凑**（`clamp(232px, 21%, 268px)`，1280≈232 / 1440≈248；早期 320–370px 作废）含色点、音色名、M / S / 试听 / 删除，以及**响度**水平滑块（gain_db，`data-testid=mixer-volume`，显示 dB）、**特效**按钮、重置（紧凑）；右侧为**横向长波形**（`data-testid=waveform`，高约 52px，1280 下宽约 750–780、1440 下约 880–910；点击/拖动 seek，静音变暗）。行高约 88px（折叠）。
+  - **特效下拉**（左侧）：按钮 `data-testid=mixer-fx-toggle`（`aria-expanded`、`aria-controls`；显示 `icon + 特效 + caret`，非默认值时显示小圆点；完整摘要（如「声像 左 40% · 透亮 +6.0 dB · 干湿 50%」）放 `title`/`aria-label`，不再内联长文本），默认**关闭且不渲染面板**；点击后展开 `data-testid=mixer-fx-panel`（位于该轨下方），含 声像 Pan（`mixer-pan`）、透亮度（`mixer-tone-brightness` + `-value`）、干湿度（`mixer-tone-wet` + `-value`）；同一时间只展开一轨；实时预览不重启、导出 payload/字段/日志/语义不变；重置还原响度/声像/透亮度/干湿度。
   - **Master 行**：`data-testid=master-row`，左侧色点 + Master + **主音量**水平滑块（`master-volume`，`-60..+6 dB`，显示 dB）；右侧主输出说明/摘要（不再用竖向推子）。
   - 保留子页签 `混音 | 导出` 与底栏（transport 播放/停止/时间/进度 + 导出按钮 + 两行摘要）；导出页签内容不变；tool-mixer 空态行为不变。
   - 1440×920 / 1280×800：无横向滚动；行完整；5 轨 + Master 可纵向滚动；行高折叠约 82–88px，展开特效面板增高；QA 需断言「默认不展示特效控件 → 点击特效后出现」并重拍 06/10/22/23 等。

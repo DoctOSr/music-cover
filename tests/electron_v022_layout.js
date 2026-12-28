@@ -167,11 +167,17 @@
     const mainR = mainEl().getBoundingClientRect();
     const geom = rows.map((r) => { const b = r.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height), top: Math.round(b.top), left: Math.round(b.left) }; });
     const mg = master ? (() => { const b = master.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height), top: Math.round(b.top), left: Math.round(b.left) }; })() : null;
-    const out = { rows: rows.length, geom, master: mg, mainW: Math.round(mainR.width), collapsed: !$('[data-testid=mixer-fx-panel]') && !$('[data-testid=mixer-tone-brightness]') && !$('[data-testid=mixer-tone-wet]') && !$('[data-testid=mixer-pan]'),
+    const leftW = rows.map((r) => { const l = r.querySelector('.tr-left'); return l ? Math.round(l.getBoundingClientRect().width) : null; });
+    const wfW = rows.map((r) => { const w = r.querySelector('[data-testid=waveform]'); return w ? Math.round(w.getBoundingClientRect().width) : null; });
+    const mLeft = master ? (() => { const l = master.querySelector('.tr-left'); return l ? Math.round(l.getBoundingClientRect().width) : null; })() : null;
+    const mWf = master ? (() => { const w = master.querySelector('[data-testid=waveform]'); return w ? Math.round(w.getBoundingClientRect().width) : null; })() : null;
+    const wfMin = label.includes('1280') ? 715 : 835;
+    const out = { rows: rows.length, geom, master: mg, mainW: Math.round(mainR.width), leftW, wfW, mLeft, mWf, wfMin, collapsed: !$('[data-testid=mixer-fx-panel]') && !$('[data-testid=mixer-tone-brightness]') && !$('[data-testid=mixer-tone-wet]') && !$('[data-testid=mixer-pan]'),
       toggles: rows.map((r) => { const b = r.querySelector('[data-testid=mixer-fx-toggle]'); return b ? b.getAttribute('aria-expanded') : null; }),
       volumes: rows.filter((r) => !!r.querySelector('[data-testid=mixer-volume]')).length, masterVol: !!(master && master.querySelector('[data-testid=master-volume]')), masterToggles: master ? master.querySelectorAll('[data-testid=mixer-fx-toggle]').length : -1 };
     artifacts.mixerRows = artifacts.mixerRows || {}; artifacts.mixerRows[label] = out;
     add(`${label}: mixer horizontal rows (${rows.length} track rows + master-row): width>=70% main, w>h*3, stacked, no overflow`, rows.length >= 2 && !!master && geom.every((g) => g.w >= mainR.width * 0.7 && g.w > g.h * 3) && !!mg && mg.w >= mainR.width * 0.7 && mg.w > mg.h * 3 && geom.every((g, i) => i === 0 || g.top > geom[i - 1].top + 20) && mg.top > geom[geom.length - 1].top && rows.every((r) => r.scrollWidth <= r.clientWidth + 2), JSON.stringify({ mainW: Math.round(mainR.width), geom, master: mg }));
+    add(`${label}: mixer compact left column 220-280px (232-268 spec) & long waveform >= ${wfMin}px (master row: left 200-320, no waveform by design)`, leftW.every((v) => v != null && v >= 220 && v <= 280) && wfW.every((v) => v != null && v >= wfMin) && (mLeft == null || (mLeft >= 200 && mLeft <= 320)), JSON.stringify({ leftW, wfW, mLeft, mWf, wfMin }));
     add(`${label}: mixer FX collapsed by default (no panel/pan/brightness/wet in DOM; toggle aria-expanded=false) + per-row 响度 + master-volume; master has no toggle`, out.collapsed && out.toggles.every((v) => v === 'false') && out.volumes === rows.length && out.masterVol && out.masterToggles === 0, JSON.stringify({ collapsed: out.collapsed, toggles: out.toggles, volumes: out.volumes, masterVol: out.masterVol, masterToggles: out.masterToggles }));
     return out;
   };
