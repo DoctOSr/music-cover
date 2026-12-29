@@ -71,9 +71,9 @@ const {
   setPan,
   setBrightnessDb,
   setWet,
-  setEqLowDb,
-  setEqMidDb,
-  setEqHighDb,
+  setEqBand,
+  setEqBands,
+  resetEqBands,
   toggleMute,
   toggleSolo,
   toggleTrackPlay,
@@ -273,25 +273,83 @@ const toneSummaryTitle = computed(() => {
 })
 const saveLocation = computed(() => (isProject.value ? '项目 exports' : '工作区 exports'))
 
+/* v0.2.3b 10-band graphic EQ (CONTRACT_V2 §9.3): fixed centre frequencies, ±12 dB step 0.5, peaking Q1.41.
+   The EQ panel is a Teleported dialog opened from the row's compact `EQ` button (never rendered by default). */
+const EQ_FREQS = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] as const
+const EQ_FREQ_LABELS = ['32Hz', '64Hz', '125Hz', '250Hz', '500Hz', '1kHz', '2kHz', '4kHz', '8kHz', '16kHz'] as const
+const EQ_FREQ_ARIA = ['32 Hz', '64 Hz', '125 Hz', '250 Hz', '500 Hz', '1 kHz', '2 kHz', '4 kHz', '8 kHz', '16 kHz'] as const
+/** 「清晰去闷」10-band preset: 32→16k = [0, 0, -1.0, -2.0, -1.5, -0.5, +1.0, +3.0, +2.5, +2.0] dB + 透亮 +1.5 dB + 干湿 12%. */
+const EQ_PRESET_BANDS = [0, 0, -1.0, -2.0, -1.5, -0.5, 1.0, 3.0, 2.5, 2.0] as const
+const EQ_PRESET_BRIGHTNESS = 1.5
+const EQ_PRESET_WET = 0.12
+
 /* v0.2.2b horizontal track rows: per-track FX dropdown (closed by default; only one open at a time).
    `mixer-pan` / `mixer-tone-brightness` / `mixer-tone-wet` exist in the DOM only while that track's
    panel is open (v-if). */
 const fxOpenId = ref<string | null>(null)
+/* v0.2.3b: floating 10-band EQ panel — Teleported to body, only one at a time, closed by Esc / overlay /
+   完成 / 切换页签 / 切轨 / 删轨 / 整轨重置. Default: not rendered at all. */
+const eqPanelId = ref<string | null>(null)
+const eqTrack = computed<MixerTrack | null>(() => (eqPanelId.value ? tracks.value.find((t) => t.id === eqPanelId.value) || null : null))
+function closeEq(): void {
+  eqPanelId.value = null
+}
+function onEqKeydown(e: KeyboardEvent): void {
+  if (e.key === 'Escape') {
+    e.preventDefault()
+    closeEq()
+  }
+}
+function toggleEq(id: string): void {
+  if (eqPanelId.value === id) {
+    closeEq()
+    return
+  }
+  fxOpenId.value = null
+  eqPanelId.value = id
+}
+watch(eqPanelId, (id) => {
+  if (id) window.addEventListener('keydown', onEqKeydown)
+  else window.removeEventListener('keydown', onEqKeydown)
+})
 function toggleFx(id: string): void {
+  if (eqPanelId.value) closeEq()
   fxOpenId.value = fxOpenId.value === id ? null : id
 }
 function closeFx(): void {
   fxOpenId.value = null
 }
+function eqBandsOf(t: MixerTrack): number[] {
+  const arr = Array.isArray(t.eqBands) ? t.eqBands : []
+  return Array.from({ length: 10 }, (_, i) => Number(arr[i]) || 0)
+}
 function eqActive(t: MixerTrack): boolean {
-  return Math.abs(Number(t.eqLowDb) || 0) > 0.0005 || Math.abs(Number(t.eqMidDb) || 0) > 0.0005 || Math.abs(Number(t.eqHighDb) || 0) > 0.0005
+  return eqBandsOf(t).some((v) => Math.abs(v) > 0.0005)
 }
 function eqDbText(db: number): string {
   const n = Math.round((Number(db) || 0) * 10) / 10
   return `${n >= 0 ? '+' : ''}${n.toFixed(1)}`
 }
+/** Non-zero bands summary, e.g. `EQ 10段 125Hz -1.0/4kHz +3.0 dB` (only non-zero bands listed). */
 function eqSummary(t: MixerTrack): string {
-  return `EQ 低 ${eqDbText(t.eqLowDb)}/中 ${eqDbText(t.eqMidDb)}/高 ${eqDbText(t.eqHighDb)} dB`
+  const bands = eqBandsOf(t)
+  const parts: string[] = []
+  bands.forEach((v, i) => {
+    if (Math.abs(v) > 0.0005) parts.push(`${EQ_FREQ_LABELS[i]} ${eqDbText(v)}`)
+  })
+  return `EQ 10段 ${parts.join('/')} dB`
+}
+function eqTitle(t: MixerTrack): string {
+  return eqActive(t) ? `均衡器 ${t.label}：${eqSummary(t)}（点击打开 10 段图示 EQ 面板）` : `均衡器 ${t.label}（10 段图示 EQ · 全 0 dB；点击打开面板）`
+}
+function eqAria(t: MixerTrack): string {
+  return eqActive(t) ? `均衡器 ${t.label}（${eqSummary(t)}）` : `均衡器 ${t.label}（10 段图示 EQ，全 0 dB）`
+}
+function eqBandFill(db: number): string {
+  return `${Math.max(0, Math.min(100, ((Math.max(-12, Math.min(12, Number(db) || 0)) + 12) / 24) * 100))}%`
+}
+function eqBandLabel(db: number): string {
+  return brightnessLabel(db)
 }
 function hasFx(t: MixerTrack): boolean {
   return Math.abs(Number(t.pan) || 0) > 0.0001 || Math.abs(Number(t.brightnessDb) || 0) > 0.0005 || (Number(t.wet) || 0) > 0.0005 || eqActive(t)
@@ -315,6 +373,7 @@ function fxAria(t: MixerTrack): string {
 watch(
   () => [tracks.value.map((t) => t.id).join('|'), tab.value, props.contextKey].join('#'),
   () => {
+    if (eqPanelId.value && (tab.value !== 'mix' || !tracks.value.some((t) => t.id === eqPanelId.value))) closeEq()
     if (!fxOpenId.value) return
     if (tab.value !== 'mix' || !tracks.value.some((t) => t.id === fxOpenId.value)) fxOpenId.value = null
   },
@@ -333,6 +392,7 @@ async function reloadProject(): Promise<void> {
   exportResult.value = null
   cancelScrub()
   fxOpenId.value = null
+  closeEq()
   await loadInputs(projectInputs())
 }
 
@@ -365,6 +425,7 @@ watch(
       exportResult.value = null
       cancelScrub()
       fxOpenId.value = null
+      closeEq()
       tab.value = 'mix'
     }
     if (isProject.value) void reloadProject()
@@ -436,28 +497,24 @@ function wetFill(wet: number): string {
 function wetLabel(wet: number): string {
   return `${wetPct(wet)}%`
 }
-function onEqLowInput(t: MixerTrack, e: Event): void {
-  setEqLowDb(t.id, Number((e.target as HTMLInputElement).value))
+function onEqBandInput(t: MixerTrack, index: number, e: Event): void {
+  setEqBand(t.id, index, Number((e.target as HTMLInputElement).value))
 }
-function onEqMidInput(t: MixerTrack, e: Event): void {
-  setEqMidDb(t.id, Number((e.target as HTMLInputElement).value))
-}
-function onEqHighInput(t: MixerTrack, e: Event): void {
-  setEqHighDb(t.id, Number((e.target as HTMLInputElement).value))
-}
-/** v0.2.3 「清晰去闷」EQ preset: low -1.0 / mid -2.0 / high +3.0 dB + 透亮 +1.5 dB + 干湿 12%. */
+/** v0.2.3b 「清晰去闷」10-band preset: bands [0,0,-1,-2,-1.5,-0.5,+1,+3,+2.5,+2] dB + 透亮 +1.5 dB + 干湿 12%
+    (声像/响度不变; can keep tweaking manually). */
 function applyEqPreset(t: MixerTrack): void {
-  setEqLowDb(t.id, -1)
-  setEqMidDb(t.id, -2)
-  setEqHighDb(t.id, 3)
-  setBrightnessDb(t.id, 1.5)
-  setWet(t.id, 0.12)
+  setEqBands(t.id, [...EQ_PRESET_BANDS])
+  setBrightnessDb(t.id, EQ_PRESET_BRIGHTNESS)
+  setWet(t.id, EQ_PRESET_WET)
 }
-/** Only the 3-band EQ back to 0 (keeps pan / brightness / wet / volume). */
+/** Only the 10 EQ bands back to 0 (keeps pan / brightness / wet / volume). */
 function resetEq(t: MixerTrack): void {
-  setEqLowDb(t.id, 0)
-  setEqMidDb(t.id, 0)
-  setEqHighDb(t.id, 0)
+  resetEqBands(t.id)
+}
+/** Whole-track reset: clears 响度/声像/透亮度/干湿度/10 段 EQ and closes the EQ panel if it is this track. */
+function onChannelReset(t: MixerTrack): void {
+  resetTrack(t.id)
+  if (eqPanelId.value === t.id) closeEq()
 }
 function isChannelDefault(t: MixerTrack): boolean {
   return (
@@ -465,9 +522,7 @@ function isChannelDefault(t: MixerTrack): boolean {
     t.pan === 0 &&
     t.brightnessDb === 0 &&
     t.wet === 0 &&
-    t.eqLowDb === 0 &&
-    t.eqMidDb === 0 &&
-    t.eqHighDb === 0
+    eqBandsOf(t).every((v) => Math.abs(v) < 0.0005)
   )
 }
 function trackPlayingAlone(t: MixerTrack): boolean {
@@ -520,6 +575,7 @@ async function onDeleteTrack(t: MixerTrack): Promise<void> {
     try {
       await call('delete_stem', props.projectId, t.id)
       if (fxOpenId.value === t.id) fxOpenId.value = null
+      if (eqPanelId.value === t.id) closeEq()
       await removeTrack(t.id)
       await refreshState({ silent: true, force: true })
       if (!tracks.value.length) onStop()
@@ -529,6 +585,7 @@ async function onDeleteTrack(t: MixerTrack): Promise<void> {
     }
   } else {
     if (fxOpenId.value === t.id) fxOpenId.value = null
+    if (eqPanelId.value === t.id) closeEq()
     emit('remove-file', t.id)
     toast.success(`已移除音轨「${t.label}」`)
   }
@@ -580,9 +637,7 @@ async function onExport(): Promise<void> {
         muted: t.muted,
         brightness_db: t.brightness_db,
         wet: t.wet,
-        eq_low_db: t.eq_low_db,
-        eq_mid_db: t.eq_mid_db,
-        eq_high_db: t.eq_high_db,
+        eq_bands_db: t.eq_bands_db,
       })),
       format: format.value,
       master_gain_db: master,
@@ -597,9 +652,7 @@ async function onExport(): Promise<void> {
         muted: t.muted,
         brightness_db: t.brightness_db,
         wet: t.wet,
-        eq_low_db: t.eq_low_db,
-        eq_mid_db: t.eq_mid_db,
-        eq_high_db: t.eq_high_db,
+        eq_bands_db: t.eq_bands_db,
       }))
       .filter((f) => !!f.path)
     if (!files.length) {
@@ -657,6 +710,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   loadToken++
   cancelScrub()
+  window.removeEventListener('keydown', onEqKeydown)
   exportResult.value = null
 })
 </script>
@@ -863,12 +917,27 @@ onBeforeUnmount(() => {
                   </button>
                   <button
                     type="button"
+                    class="eq-btn"
+                    :class="{ open: eqPanelId === t.id, 'has-eq': eqActive(t) }"
+                    :aria-expanded="eqPanelId === t.id ? 'true' : 'false'"
+                    aria-controls="eq-panel"
+                    :aria-label="eqAria(t)"
+                    :title="eqTitle(t)"
+                    data-testid="mixer-eq-toggle"
+                    :data-track-id="t.id"
+                    @click="toggleEq(t.id)"
+                  >
+                    <span v-if="eqActive(t)" class="eq-dot" aria-hidden="true" />
+                    <span class="eq-btn-label">EQ</span>
+                  </button>
+                  <button
+                    type="button"
                     class="ch-reset"
                     data-testid="channel-reset"
                     :disabled="t.loading || isChannelDefault(t)"
                     :aria-label="`重置 ${t.label} 音量、声像、透亮度、干湿度与 EQ`"
-                    :title="`重置 ${t.label}：响度 0 dB / 声像居中 / 透亮度 0 dB / 干湿度 0% / EQ 低中高 0 dB`"
-                    @click="resetTrack(t.id)"
+                    :title="`重置 ${t.label}：响度 0 dB / 声像居中 / 透亮度 0 dB / 干湿度 0% / EQ 10 段全 0 dB`"
+                    @click="onChannelReset(t)"
                   >
                     重置
                   </button>
@@ -921,7 +990,7 @@ onBeforeUnmount(() => {
             >
               <div class="fx-panel-head">
                 <span class="eyebrow">FX · 特效</span>
-                <span class="fx-panel-note">实时生效，不重启播放；默认值（居中 / 0 dB / 0%）不改变原声；导出使用相同参数</span>
+                <span class="fx-panel-note">实时生效，不重启播放；默认值（居中 / 0 dB / 0%）不改变原声；EQ 请用行内「EQ」按钮打开 10 段面板；导出使用相同参数</span>
                 <button type="button" class="icon-btn fx-close" aria-label="收起特效" title="收起特效" @click="closeFx">
                   <AppIcon name="x" :size="12" />
                 </button>
@@ -995,100 +1064,6 @@ onBeforeUnmount(() => {
                 </div>
               </div>
 
-              <!-- v0.2.3 高级 EQ（3 段） -->
-              <div class="fx-eq-head">
-                <span class="fx-eq-title"><AppIcon name="sliders" :size="11" /> 高级 EQ</span>
-                <span class="fx-eq-note">低架 120 Hz · 中频 1 kHz Q1 · 高架 8 kHz；与透亮度/干湿度同配方，试听与导出实时一致</span>
-                <button
-                  type="button"
-                  class="btn btn-sm fx-preset-btn"
-                  data-testid="mixer-eq-preset"
-                  :data-track-id="t.id"
-                  title="一键「清晰去闷」：低音 -1.0 dB / 中音 -2.0 dB / 高音 +3.0 dB / 透亮度 +1.5 dB / 干湿度 12%（可继续手调；模型与素材仍是第一因素）"
-                  @click="applyEqPreset(t)"
-                >
-                  <AppIcon name="sparkles" :size="11" /> 清晰去闷
-                </button>
-                <button
-                  type="button"
-                  class="btn btn-sm fx-eq-reset-btn"
-                  data-testid="mixer-eq-reset"
-                  :data-track-id="t.id"
-                  :disabled="!eqActive(t)"
-                  title="仅将三段 EQ 归零（不影响响度/声像/透亮度/干湿度）"
-                  @click="resetEq(t)"
-                >
-                  重置 EQ
-                </button>
-              </div>
-              <div class="fx-grid eq-grid">
-                <div class="fx-item">
-                  <div class="fx-item-head">
-                    <span class="fx-name">低音 <small>120 Hz</small></span>
-                    <span class="fx-val num" data-testid="mixer-eq-low-value" :data-track-id="t.id">{{ brightnessLabel(t.eqLowDb) }}</span>
-                  </div>
-                  <input
-                    class="range fx-range"
-                    type="range"
-                    min="-12"
-                    max="12"
-                    step="0.5"
-                    :value="t.eqLowDb"
-                    :style="{ '--fill': brightnessFill(t.eqLowDb) }"
-                    :disabled="t.loading"
-                    aria-label="低音（低架 120 Hz，dB）"
-                    data-testid="mixer-eq-low"
-                    :data-track-id="t.id"
-                    :data-value="t.eqLowDb"
-                    @input="onEqLowInput(t, $event)"
-                  />
-                  <div class="fx-hint"><span>-12 更薄</span><span>0 原声</span><span>+12 更厚</span></div>
-                </div>
-                <div class="fx-item">
-                  <div class="fx-item-head">
-                    <span class="fx-name">中音 <small>1 kHz · Q1</small></span>
-                    <span class="fx-val num" data-testid="mixer-eq-mid-value" :data-track-id="t.id">{{ brightnessLabel(t.eqMidDb) }}</span>
-                  </div>
-                  <input
-                    class="range fx-range"
-                    type="range"
-                    min="-12"
-                    max="12"
-                    step="0.5"
-                    :value="t.eqMidDb"
-                    :style="{ '--fill': brightnessFill(t.eqMidDb) }"
-                    :disabled="t.loading"
-                    aria-label="中音（峰值 1 kHz Q1，dB）"
-                    data-testid="mixer-eq-mid"
-                    :data-track-id="t.id"
-                    :data-value="t.eqMidDb"
-                    @input="onEqMidInput(t, $event)"
-                  />
-                  <div class="fx-hint"><span>-12 去浑浊</span><span>0 原声</span><span>+12 更突出</span></div>
-                </div>
-                <div class="fx-item">
-                  <div class="fx-item-head">
-                    <span class="fx-name">高音 <small>8 kHz</small></span>
-                    <span class="fx-val num" data-testid="mixer-eq-high-value" :data-track-id="t.id">{{ brightnessLabel(t.eqHighDb) }}</span>
-                  </div>
-                  <input
-                    class="range fx-range"
-                    type="range"
-                    min="-12"
-                    max="12"
-                    step="0.5"
-                    :value="t.eqHighDb"
-                    :style="{ '--fill': brightnessFill(t.eqHighDb) }"
-                    :disabled="t.loading"
-                    aria-label="高音（高架 8 kHz，dB）"
-                    data-testid="mixer-eq-high"
-                    :data-track-id="t.id"
-                    :data-value="t.eqHighDb"
-                    @input="onEqHighInput(t, $event)"
-                  />
-                  <div class="fx-hint"><span>-12 更暗</span><span>0 原声</span><span>+12 更亮</span></div>
-                </div>
-              </div>
             </div>
           </article>
 
@@ -1096,7 +1071,7 @@ onBeforeUnmount(() => {
 
         <div class="mixer-hint">
           <AppIcon name="info" :size="12" />
-          每轨一行：左侧调节「响度」，M 静音 / S 独奏 / 试听；声像、透亮度、干湿度收在「特效」下拉里（默认折叠，点开实时生效）；右侧长波形可点击或拖动跳转播放位置；「重置」一键还原响度 / 声像 / 透亮度 / 干湿度。独奏时仅独奏轨参与导出（所见即所得）。
+          每轨一行：左侧调节「响度」，M 静音 / S 独奏 / 试听；声像、透亮度、干湿度收在「特效」下拉里（默认折叠）；「EQ」按钮打开 10 段图示均衡器面板（默认不展示）；右侧长波形可点击或拖动跳转播放位置；「重置」一键还原响度 / 声像 / 透亮度 / 干湿度 / 10 段 EQ。独奏时仅独奏轨参与导出（所见即所得）。
         </div>
       </section>
 
@@ -1151,7 +1126,7 @@ onBeforeUnmount(() => {
             </div>
             <div class="export-tone-note">
               <AppIcon name="sliders" :size="12" />
-              <span>透亮度（高架滤波 3200 Hz，±12 dB）与干湿度（确定性卷积混响，0–100%）在「混音」页每轨调节；0 dB / 0% 时与旧输出一致。</span>
+              <span>透亮度（高架滤波 3200 Hz，±12 dB）与干湿度（确定性卷积混响，0–100%）在「特效」中调节；10 段图示 EQ 在每轨「EQ」按钮面板中调节（导出 `eq_bands_db`）；全 0 时与旧输出一致。</span>
             </div>
 
             <JobProgress v-if="exportJob" :job="exportJob" title="导出混音" compact />
@@ -1317,6 +1292,90 @@ onBeforeUnmount(() => {
         <div class="empty-desc">请先完成分离，或在混音台工具中添加音频文件。</div>
       </div>
     </div>
+
+    <!-- ============================== 10-BAND GRAPHIC EQ DIALOG (Teleported to body; not rendered by default) ============================== -->
+    <Teleport to="body">
+      <div v-if="eqTrack" class="eq-overlay" data-testid="mixer-eq-overlay" @click.self="closeEq">
+        <section
+          id="eq-panel"
+          class="eq-panel"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="eq-panel-title"
+          data-testid="mixer-eq-panel"
+          :data-track-id="eqTrack.id"
+          :aria-label="`均衡器 · ${eqTrack.label}`"
+        >
+          <header class="eq-head">
+            <div class="eq-head-main">
+              <div class="eq-title-row">
+                <span class="eq-icon"><AppIcon name="sliders" :size="15" /></span>
+                <h2 id="eq-panel-title" class="eq-title">均衡器 · {{ eqTrack.label }}</h2>
+                <span v-if="eqActive(eqTrack)" class="badge badge-accent">EQ 已调整</span>
+                <span v-else class="badge badge-neutral">全 0 dB</span>
+              </div>
+              <div class="eq-sub">10 段图示 EQ · 32 Hz–16 kHz · 每段 ±12 dB（步 0.5）· RBJ peaking Q 1.41 · 实时生效不重启播放；试听与导出同配方（0 dB 段跳过）</div>
+            </div>
+            <button type="button" class="icon-btn eq-x" aria-label="关闭均衡器" title="关闭（Esc）" @click="closeEq">
+              <AppIcon name="x" :size="15" />
+            </button>
+          </header>
+
+          <div class="eq-body">
+            <div class="eq-ruler" aria-hidden="true">
+              <span class="eq-tick" style="top: 2px">+12</span>
+              <span class="eq-tick" style="top: 25%">+6</span>
+              <span class="eq-tick eq-zero" style="top: 50%">0</span>
+              <span class="eq-tick" style="top: 75%">-6</span>
+              <span class="eq-tick" style="bottom: 2px">-12</span>
+            </div>
+            <div class="eq-bands" role="group" :aria-label="`${eqTrack.label} 10 段均衡器`">
+              <div v-for="(freq, i) in EQ_FREQS" :key="freq" class="eq-band-col">
+                <span class="eq-band-val num" :class="{ on: Math.abs(eqBandsOf(eqTrack)[i]) > 0.0005 }" :data-testid="`mixer-eq-band-${i}-value`" :data-track-id="eqTrack.id">{{ eqBandLabel(eqBandsOf(eqTrack)[i]) }}</span>
+                <div class="eq-band-slider">
+                  <input
+                    class="eq-band-range"
+                    type="range"
+                    min="-12"
+                    max="12"
+                    step="0.5"
+                    :value="eqBandsOf(eqTrack)[i]"
+                    :style="{ '--fill': eqBandFill(eqBandsOf(eqTrack)[i]) }"
+                    :aria-label="`${EQ_FREQ_ARIA[i]} 频段（dB）`"
+                    :data-testid="`mixer-eq-band-${i}`"
+                    :data-track-id="eqTrack.id"
+                    :data-band-index="i"
+                    :data-freq="freq"
+                    :data-value="eqBandsOf(eqTrack)[i]"
+                    @input="onEqBandInput(eqTrack, i, $event)"
+                  />
+                  <span class="eq-zero-line" aria-hidden="true" />
+                </div>
+                <span class="eq-band-freq num">{{ EQ_FREQ_LABELS[i] }}</span>
+              </div>
+            </div>
+          </div>
+
+          <footer class="eq-foot">
+            <div class="eq-foot-note">
+              <AppIcon name="info" :size="12" />
+              <span>先素材/模型，再预设；「清晰去闷」= 125 Hz −1.0 / 250 Hz −2.0 / 500 Hz −1.5 / 1 kHz −0.5 / 2 kHz +1.0 / 4 kHz +3.0 / 8 kHz +2.5 / 16 kHz +2.0 dB，并设 透亮度 +1.5 dB、干湿度 12%（声像/响度不变）；过度提亮可能刺耳（见 docs/DE_FAKE.md）。</span>
+            </div>
+            <div class="eq-actions">
+              <button type="button" class="btn btn-sm eq-preset-btn" data-testid="mixer-eq-preset" :data-track-id="eqTrack.id" title="一键「清晰去闷」：10 段 EQ + 透亮度 +1.5 dB + 干湿度 12%（可继续手调；声像/响度不变）" @click="applyEqPreset(eqTrack)">
+                <AppIcon name="sparkles" :size="12" /> 清晰去闷
+              </button>
+              <button type="button" class="btn btn-sm" data-testid="mixer-eq-reset" :data-track-id="eqTrack.id" :disabled="!eqActive(eqTrack)" title="仅将 10 段 EQ 归零（不影响响度/声像/透亮度/干湿度）" @click="resetEq(eqTrack)">
+                重置 EQ
+              </button>
+              <button type="button" class="btn btn-sm btn-primary" data-testid="mixer-eq-close" title="完成并关闭（Esc）" @click="closeEq">
+                <AppIcon name="check" :size="12" /> 完成
+              </button>
+            </div>
+          </footer>
+        </section>
+      </div>
+    </Teleport>
   </div>
 </template>
 
@@ -1584,7 +1643,7 @@ onBeforeUnmount(() => {
 .tr-vol-row {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   height: 26px;
   min-width: 0;
   flex-wrap: nowrap;
@@ -1592,30 +1651,30 @@ onBeforeUnmount(() => {
 }
 
 .tr-vol-row .ch-mini-label {
-  font-size: 10.5px;
+  font-size: 10px;
   color: var(--muted);
   flex: none;
-  width: 24px;
+  width: 22px;
   white-space: nowrap;
 }
 
 .tr-vol-row .ch-mini-label.master-vol-label {
-  width: 32px;
+  width: 30px;
 }
 
 .tr-vol-range {
-  flex: 1 1 40px;
-  min-width: 40px;
+  flex: 1 1 28px;
+  min-width: 28px;
   height: 18px;
 }
 
 .tr-vol-row .ch-val {
   font-family: var(--mono);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 500;
   color: var(--text-2);
   flex: none;
-  min-width: 40px;
+  min-width: 38px;
   text-align: right;
   white-space: nowrap;
 }
@@ -1623,15 +1682,15 @@ onBeforeUnmount(() => {
 .fx-btn {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   height: 24px;
-  padding: 0 5px;
+  padding: 0 4px;
   border-radius: 5px;
   border: 1px solid #4a4a4e;
   background: #303034;
   color: var(--text-2);
   font-family: inherit;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 500;
   cursor: pointer;
   flex: none;
@@ -1689,13 +1748,13 @@ onBeforeUnmount(() => {
 
 .ch-reset {
   height: 24px;
-  padding: 0 5px;
+  padding: 0 4px;
   border-radius: 5px;
   border: 1px solid #3a3a3d;
   background: transparent;
   color: var(--text-2);
   font-family: inherit;
-  font-size: 10.5px;
+  font-size: 10px;
   cursor: pointer;
   flex: none;
   transition: background 0.13s ease, color 0.13s ease;
@@ -1858,71 +1917,359 @@ onBeforeUnmount(() => {
   line-height: 1.2;
 }
 
-/* v0.2.3: advanced EQ block inside the FX panel */
-.fx-eq-head {
+/* v0.2.3b: compact EQ button + Teleported 10-band graphic EQ dialog */
+.fx-eq-hint {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 5px;
   margin-top: 2px;
   padding-top: 7px;
   border-top: 1px dashed var(--border);
-  min-width: 0;
-}
-
-.fx-eq-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--text-2);
-  flex: none;
-}
-
-.fx-eq-note {
-  flex: 1 1 auto;
-  min-width: 0;
   font-size: 10.5px;
   color: var(--muted);
+  line-height: 1.45;
+}
+
+.fx-eq-hint svg {
+  flex: none;
+}
+
+.eq-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 24px;
+  padding: 0 4px;
+  border-radius: 5px;
+  border: 1px solid #4a4a4e;
+  background: #303034;
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  flex: none;
   white-space: nowrap;
+  transition: background 0.13s ease, border-color 0.13s ease, color 0.13s ease;
+}
+
+.eq-btn:hover {
+  background: #3a3a3e;
+  color: var(--text);
+}
+
+.eq-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.eq-btn.open {
+  background: rgba(77, 163, 255, 0.14);
+  border-color: rgba(77, 163, 255, 0.6);
+  color: #cfe6ff;
+}
+
+.eq-btn.has-eq:not(.open) {
+  border-color: rgba(77, 163, 255, 0.5);
+  color: #cfe6ff;
+}
+
+.eq-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
+  margin-right: 1px;
+}
+
+.eq-btn-label {
+  line-height: 1;
+}
+
+/* ---- floating 10-band EQ dialog (Teleported to body) ---- */
+.eq-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 320;
+  background: rgba(0, 0, 0, 0.58);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  overflow: auto;
+  animation: eq-fade 0.13s ease both;
+}
+
+@keyframes eq-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.eq-panel {
+  width: min(880px, calc(100vw - 40px));
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+  background: #27272a;
+  border: 1px solid #48484e;
+  border-radius: 12px;
+  box-shadow: 0 22px 64px rgba(0, 0, 0, 0.55);
+  padding: 13px 16px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  color: var(--text);
+}
+
+.eq-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.eq-head-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.eq-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.eq-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  border: 1px solid rgba(77, 163, 255, 0.35);
+  color: #9ecbff;
+  flex: none;
+}
+
+.eq-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  color: #fff;
+  line-height: 1.35;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 520px;
 }
 
-.fx-preset-btn,
-.fx-eq-reset-btn {
-  height: 26px;
-  padding: 0 8px;
+.eq-sub {
   font-size: 11px;
-  border-radius: 5px;
-  flex: none;
-  gap: 4px;
+  color: var(--muted);
+  line-height: 1.5;
 }
 
-.fx-preset-btn {
+.eq-x {
+  width: 28px;
+  height: 28px;
+  flex: none;
+}
+
+.eq-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 4px 2px 2px;
+  min-width: 0;
+}
+
+.eq-ruler {
+  position: relative;
+  width: 28px;
+  height: 170px;
+  margin-top: 22px;
+  flex: none;
+}
+
+.eq-tick {
+  position: absolute;
+  right: 2px;
+  transform: translateY(-50%);
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--faint);
+  line-height: 1;
+}
+
+.eq-tick.eq-zero {
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.eq-bands {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.eq-band-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.eq-band-val {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--muted);
+  height: 18px;
+  line-height: 18px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.eq-band-val.on {
+  color: #bfe0ff;
+  font-weight: 600;
+}
+
+.eq-band-slider {
+  position: relative;
+  width: 100%;
+  height: 170px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.eq-zero-line {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 50%;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.09);
+  pointer-events: none;
+}
+
+.eq-band-range {
+  position: relative;
+  z-index: 1;
+  -webkit-appearance: none;
+  appearance: none;
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 28px;
+  height: 170px;
+  margin: 0;
+  background: transparent;
+  cursor: ns-resize;
+  --fill: 50%;
+}
+
+.eq-band-range::-webkit-slider-runnable-track {
+  width: 4px;
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(to top, var(--accent) 0%, var(--accent) var(--fill, 50%), #3f3f45 var(--fill, 50%), #3f3f45 100%);
+}
+
+.eq-band-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 11px;
+  border-radius: 3px;
+  border: 1px solid #141416;
+  background: #e9e9eb;
+  margin-left: -9px;
+  margin-top: 0;
+}
+
+.eq-band-range:hover::-webkit-slider-thumb {
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(77, 163, 255, 0.28);
+}
+
+.eq-band-range:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 5px;
+}
+
+.eq-band-freq {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--text-2);
+  height: 16px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.eq-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  border-top: 1px dashed var(--border);
+  padding-top: 8px;
+}
+
+.eq-foot-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  font-size: 10.5px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.eq-foot-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.eq-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.eq-preset-btn {
   color: #cfe6ff;
   border-color: rgba(77, 163, 255, 0.45);
   background: rgba(77, 163, 255, 0.1);
+  gap: 4px;
 }
 
-.fx-preset-btn:hover:not(:disabled) {
+.eq-preset-btn:hover:not(:disabled) {
   background: rgba(77, 163, 255, 0.18);
-  color: #ffffff;
+  color: #fff;
 }
 
-.fx-eq-reset-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
+.eq-actions .btn {
+  height: 30px;
+  padding: 0 11px;
+  font-size: 12px;
+  border-radius: 6px;
 }
 
-.eq-grid .fx-name small {
-  font-size: 10px;
-  font-weight: 400;
-  color: var(--muted);
-  margin-left: 3px;
-}
-
-/* Master output row */
+/* Master output row *//* Master output row */
 .track-row.master-row {
   background: #2c2c30;
   border-color: #4a4a4f;
@@ -2561,8 +2908,32 @@ onBeforeUnmount(() => {
     gap: 10px;
   }
   .fx-panel-note,
-  .fx-eq-note {
+  .fx-eq-hint {
     display: none;
+  }
+  .eq-overlay {
+    padding: 10px;
+  }
+  .eq-panel {
+    width: calc(100vw - 20px);
+    max-height: calc(100vh - 20px);
+    padding: 10px 10px 9px;
+  }
+  .eq-bands {
+    gap: 3px;
+  }
+  .eq-band-freq,
+  .eq-band-val {
+    font-size: 9.5px;
+  }
+  .eq-band-range,
+  .eq-band-slider,
+  .eq-ruler {
+    height: 150px;
+  }
+  .eq-title {
+    max-width: 60vw;
+    font-size: 13.5px;
   }
 }
 

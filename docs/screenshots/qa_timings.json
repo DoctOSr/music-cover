@@ -415,5 +415,123 @@
       "20-menubar-appname.png"
     ],
     "note": "v0.2.3 LOCAL candidate: progress merged / Master top / 3-band EQ + preset / de_muffle + presets (protect 0.33) / slim bottom bar; NOT published (no push/tag/Release); GitHub remains v0.2.2; RVC inference run-to-run non-deterministic (documented); screenshots 30 (01-30)."
+  },
+  "v0_2_3b": {
+    "window": "2026-12-29 09:08–09:29",
+    "version": "0.2.3b (v0.2.3 local candidate revision: EQ button + 10-band graphic EQ panel)",
+    "status": "LOCAL CANDIDATE (unpublished; no push/tag/CI/Release; GitHub remains v0.2.2)",
+    "dist": {
+      "js": "index-CwewHTdc.js",
+      "js_sha256": "4681f716e692c9dc5f4456f4830731eea7f6e84523e047755aa817d16ad63042",
+      "css": "style-CMcwKONn.css",
+      "css_sha256": "89a5f015406ae4f340dbcaa80a42de52b379737ca38ea3daec0f0c977617104b",
+      "html_sha256": "970b03a9f37c2c4333780564dd373198651a5c0cfe7d2dcb974d3496fbd1fa31",
+      "frozen_at": "09:17"
+    },
+    "release_local_candidate": {
+      "dmg": "MusicCover Studio-0.2.3-arm64.dmg",
+      "dmg_bytes": 131831214,
+      "dmg_sha256": "82d34ce30b6e7bcf3a709aecc99c1de1b3f0f6b6b9005b73aac86ad1168161f7",
+      "zip": "MusicCover Studio-0.2.3-arm64.zip",
+      "zip_bytes": 117791146,
+      "zip_sha256": "eb51ed5c0ff2f277bb521830076b67c16f7a6283cd0e948432bc685df931c224",
+      "info_plist": "0.2.3",
+      "published": false
+    },
+    "tests": {
+      "test_v023_eq_10band": "PASS 29.911s",
+      "test_mixer": "PASS 20 tests 66.513s",
+      "test_v023_demuffle": "prior v0.2.3 conclusion (test_01 + helper reference PASS; test_02-05 SIGKILL 137 host memory; cross-evidence rvc test_13/devmgr/frontend/flow)",
+      "v02_dsp": "PASS 8/8",
+      "v02_backend": "PASS 7/7",
+      "v02_rpc": "PASS 6/6",
+      "v02_import_model": "PASS 4/4",
+      "v02_visual": "PASS 7/7",
+      "v021_assets": "PASS 5/5"
+    },
+    "electron": {
+      "flow": "run 569/569 PASS 88.76s",
+      "layout": "run 822/822 PASS 90.12s",
+      "interact": "run 916/916 PASS 52.54s",
+      "v023": "run 73/73 PASS 16.56s",
+      "desktop": "PASS",
+      "packaged": "PASS firstrun_nopy 4.43s + real_env 10.36s",
+      "test_packaging": "PASS 13 in 20.169s",
+      "merged_report": "1006/1006 checks, 30 screenshots"
+    },
+    "eq10": {
+      "bands_hz": [
+        32,
+        64,
+        125,
+        250,
+        500,
+        1000,
+        2000,
+        4000,
+        8000,
+        16000
+      ],
+      "q": 1.41,
+      "range_db": [
+        -12,
+        12
+      ],
+      "step_db": 0.5,
+      "preset_bands_db": [
+        0,
+        0,
+        -1,
+        -2,
+        -1.5,
+        -0.5,
+        1,
+        3,
+        2.5,
+        2
+      ],
+      "preset_brightness_db": 1.5,
+      "preset_wet": 0.12
+    },
+    "screenshots_updated": [
+      "01-home.png",
+      "02-projects.png",
+      "03-new-project.png",
+      "04-project-separate.png",
+      "05-project-voice.png",
+      "06-project-mixer.png",
+      "07-tool-separate.png",
+      "08-tool-voice.png",
+      "09-tool-train.png",
+      "10-tool-mixer.png",
+      "11-settings.png",
+      "12-setup-firstrun.png",
+      "13-window-desktop.png",
+      "14-1280x800.png",
+      "16-tool-voice-result.png",
+      "17-import-model-dialog.png",
+      "21-menubar-dev-electron.png",
+      "22-mixer-tone-brightness-wet.png",
+      "23-waveform-drag.png",
+      "24-subtabs-actionbar.png",
+      "25-voice-subtabs.png",
+      "26-1280x800-voice.png",
+      "27-project-progress-merged.png",
+      "28-mixer-master-eq.png",
+      "30-voice-bottom-slim.png"
+    ],
+    "screenshots_kept": [
+      "15-task-center.png",
+      "18-import-model-result.png",
+      "19-new-icon.png",
+      "20-menubar-appname.png",
+      "29-tool-voice-demuffle.png"
+    ],
+    "note": "v0.2.3b LOCAL candidate (unpublished): EQ = button + 10-band graphic EQ panel (overlay dialog; default not rendered); old 3-band EQ (mixer-eq-low/mid/high, eq_low_db/eq_mid_db/eq_high_db, log EQ 低/中/高) OBSOLETE; export eq_bands_db; log EQ 10段 (non-zero bands only); screenshots 30 (01-30), 28 = EQ panel open, 14 = 1280 EQ panel open; NOT published (GitHub remains v0.2.2). | 14 re-shot by v023 as 1280x800 EQ panel open (09:28); 29 kept from v0.2.3 (23:55, same results page as 16).",
+    "scripts_side_fixes": [
+      "rowHFx TDZ",
+      "channel-reset closes panel -> reopen to read bands",
+      "15s track ended before final live check -> stop+replay; all script-side; v023 73/73; product independently verified by devmgr/frontend/infra"
+    ]
   }
 }

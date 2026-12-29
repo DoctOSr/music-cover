@@ -1223,10 +1223,10 @@ export function installMockBridge(options: MockOptions = {}): void {
     const format = p.format === 'mp3' ? 'mp3' : 'wav'
     const master = Number(p.master_gain_db) || 0
     const tracks = Array.isArray(p.tracks)
-      ? (p.tracks as Array<{ stem_id?: string; gain_db?: number; pan?: number; muted?: boolean; brightness_db?: unknown; wet?: unknown; eq_low_db?: unknown; eq_mid_db?: unknown; eq_high_db?: unknown }>)
+      ? (p.tracks as Array<{ stem_id?: string; gain_db?: number; pan?: number; muted?: boolean; brightness_db?: unknown; wet?: unknown; eq_bands_db?: unknown }>)
       : []
     const files = Array.isArray(p.files)
-      ? (p.files as Array<{ path?: string; gain_db?: number; pan?: number; muted?: boolean; brightness_db?: unknown; wet?: unknown; eq_low_db?: unknown; eq_mid_db?: unknown; eq_high_db?: unknown }>)
+      ? (p.files as Array<{ path?: string; gain_db?: number; pan?: number; muted?: boolean; brightness_db?: unknown; wet?: unknown; eq_bands_db?: unknown }>)
       : []
     const isProjectMode = tracks.length > 0 || (typeof p.project_id === 'string' && !!p.project_id && files.length === 0)
     // v0.2.2 tone params: optional brightness_db (clamp -12..12, default 0) / wet (clamp 0..1, default 0).
@@ -1242,16 +1242,27 @@ export function installMockBridge(options: MockOptions = {}): void {
       }
       return kind === 'brightness' ? clamp(n, -12, 12) : clamp(n, 0, 1)
     }
-    // v0.2.3 advanced EQ: optional eq_low_db/eq_mid_db/eq_high_db (clamp -12..12, default 0).
-    const eqNum = (v: unknown, key: string, label: string): number => {
-      if (v === undefined || v === null || v === '') return 0
-      const n = Number(v)
-      if (!Number.isFinite(n)) throw new Error(`导出失败：音轨 ${label} 的 ${key} 无效（需为 -12…12 的数字）`)
-      return clamp(n, -12, 12)
+    // v0.2.3b 10-band graphic EQ: optional eq_bands_db (must be a 10-number array; missing/null → all 0; clamp -12..12).
+    const EQ_FREQ_LABELS = ['32Hz', '64Hz', '125Hz', '250Hz', '500Hz', '1kHz', '2kHz', '4kHz', '8kHz', '16kHz'] as const
+    const eqBands = (v: unknown, label: string): number[] => {
+      if (v === undefined || v === null) return new Array<number>(10).fill(0)
+      if (!Array.isArray(v) || v.length !== 10) throw new Error(`导出失败：音轨 ${label} 的 eq_bands_db 无效（需为长度 10 的数值数组）`)
+      return v.map((x, i) => {
+        const bad = typeof x === 'boolean' || x === null || x === '' || typeof x === 'object' || (typeof x === 'string' && x.trim() === '')
+        const n = bad ? NaN : typeof x === 'number' ? x : Number(x)
+        if (!Number.isFinite(n)) throw new Error(`导出失败：音轨 ${label} 的 eq_bands_db[${i}] 无效（需为 -12…12 的数字）`)
+        return clamp(n, -12, 12)
+      })
     }
-    const eqText = (eL: number, eM: number, eH: number): string => {
-      const f = (x: number) => `${x >= 0 ? '+' : ''}${x.toFixed(1)}`
-      return `EQ 低 ${f(eL)}/中 ${f(eM)}/高 ${f(eH)} dB`
+    const eqText = (bands: number[]): string => {
+      const parts: string[] = []
+      bands.forEach((v, i) => {
+        if (Math.abs(v) > 0.0005) {
+          const n = Math.round(v * 10) / 10
+          parts.push(`${EQ_FREQ_LABELS[i]} ${n >= 0 ? '+' : ''}${n.toFixed(1)}`)
+        }
+      })
+      return `EQ 10段 ${parts.join('/')} dB`
     }
     let project: Project | undefined
     let duration = 14
@@ -1268,9 +1279,8 @@ export function installMockBridge(options: MockOptions = {}): void {
         if (!stem) throw new Error('导出失败：部分音轨已不存在，请刷新后重试')
         const b = toneNum(t.brightness_db, 'brightness', stem.label)
         const w = toneNum(t.wet, 'wet', stem.label)
-        const eL = eqNum(t.eq_low_db, 'eq_low_db', stem.label)
-        const eM = eqNum(t.eq_mid_db, 'eq_mid_db', stem.label)
-        const eH = eqNum(t.eq_high_db, 'eq_high_db', stem.label)
+        const eB = eqBands(t.eq_bands_db, stem.label)
+        const eqOn = eB.some((v) => Math.abs(v) > 0.0005)
         appliedTracks.push({
           stem_id: t.stem_id,
           gain_db: Number(t.gain_db) || 0,
@@ -1278,15 +1288,13 @@ export function installMockBridge(options: MockOptions = {}): void {
           muted: !!t.muted,
           brightness_db: b,
           wet: w,
-          eq_low_db: eL,
-          eq_mid_db: eM,
-          eq_high_db: eH,
+          eq_bands_db: eB,
         })
-        if (b !== 0 || w > 0 || eL !== 0 || eM !== 0 || eH !== 0) toneCount++
+        if (b !== 0 || w > 0 || eqOn) toneCount++
         if (!t.muted) {
           audible++
           duration = Math.max(duration, project.source?.duration || 0)
-          const eqPart = eL !== 0 || eM !== 0 || eH !== 0 ? `，${eqText(eL, eM, eH)}` : ''
+          const eqPart = eqOn ? `，${eqText(eB)}` : ''
           logLine(j, `音轨「${stem.label}」：透亮度 ${b >= 0 ? '+' : ''}${b.toFixed(1)} dB，干湿度 ${Math.round(w * 100)}%${eqPart}`)
         }
       }
@@ -1299,9 +1307,8 @@ export function installMockBridge(options: MockOptions = {}): void {
         const label = cleanUploadName(f.path)
         const b = toneNum(f.brightness_db, 'brightness', label)
         const w = toneNum(f.wet, 'wet', label)
-        const eL = eqNum(f.eq_low_db, 'eq_low_db', label)
-        const eM = eqNum(f.eq_mid_db, 'eq_mid_db', label)
-        const eH = eqNum(f.eq_high_db, 'eq_high_db', label)
+        const eB = eqBands(f.eq_bands_db, label)
+        const eqOn = eB.some((v) => Math.abs(v) > 0.0005)
         appliedFiles.push({
           path: f.path,
           gain_db: Number(f.gain_db) || 0,
@@ -1309,14 +1316,12 @@ export function installMockBridge(options: MockOptions = {}): void {
           muted: !!f.muted,
           brightness_db: b,
           wet: w,
-          eq_low_db: eL,
-          eq_mid_db: eM,
-          eq_high_db: eH,
+          eq_bands_db: eB,
         })
-        if (b !== 0 || w > 0 || eL !== 0 || eM !== 0 || eH !== 0) toneCount++
+        if (b !== 0 || w > 0 || eqOn) toneCount++
         if (!f.muted) {
           audible++
-          const eqPart = eL !== 0 || eM !== 0 || eH !== 0 ? `，${eqText(eL, eM, eH)}` : ''
+          const eqPart = eqOn ? `，${eqText(eB)}` : ''
           logLine(j, `音轨「${label}」：透亮度 ${b >= 0 ? '+' : ''}${b.toFixed(1)} dB，干湿度 ${Math.round(w * 100)}%${eqPart}`)
         }
       }
@@ -1324,9 +1329,9 @@ export function installMockBridge(options: MockOptions = {}): void {
       logLine(j, `文件模式：${files.length} 条音轨（${audible} 条发声）· 主音量 ${master > 0 ? '+' : ''}${master} dB`)
     }
     if (toneCount > 0) {
-      logLine(j, `音色处理：${toneCount} 轨启用高级 EQ/透亮度/干湿度（EQ 低 120Hz→中 1kHz Q1→高 8kHz → 高架 3200 Hz → 确定性卷积混响 1.2s；干湿线性混合）`)
+      logLine(j, `音色处理：${toneCount} 轨启用 EQ 10段/透亮度/干湿度（10 段 peaking 32Hz–16kHz Q1.41 → 高架 3200 Hz → 确定性卷积混响 1.2s；干湿线性混合）`)
     } else {
-      logLine(j, '音色处理：全部轨 EQ 0 dB / 透亮度 0 dB / 干湿度 0%（与旧输出一致，跳过处理）')
+      logLine(j, '音色处理：全部轨 EQ 全 0 dB / 透亮度 0 dB / 干湿度 0%（与旧输出一致，跳过处理）')
     }
     report(j, { progress: 10, stage: '准备导出', message: `按当前音量/声像/透亮度/干湿度/静音/独奏状态混音（${format.toUpperCase()}）…` })
     await sleepMs(520)

@@ -295,14 +295,16 @@ window.musicCover = {
 - **Master/主音量行移到轨道行列表上方**（顶部 Master 条：色点 + Master + 「主音量」水平滑块 -60..+6 dB 步 0.5 + dB 值 + 导出摘要；`data-testid=master-row`、`master-volume` 保留），轨道行在其下方依次排列；不再在底部重复 Master 行。布局/等高/无横滚约束保持；底栏 transport/导出不变。
 - 视觉上 Master 行可略强调（如更深的背景/顶部圆角），与轨道行同宽；无 FX/M/S/删除。
 
-### 9.3 每轨高级 EQ（3 段）
-- 在每轨「特效」折叠面板内新增 **高级 EQ**（默认折叠，随特效一起展开）：
-  - `eq_low_db` 低音：low-shelf 120 Hz，±12 dB，默认 0，步 0.5；
-  - `eq_mid_db` 中音：peaking 1000 Hz，Q=1.0，±12 dB，默认 0，步 0.5；
-  - `eq_high_db` 高音：high-shelf 8000 Hz，±12 dB，默认 0，步 0.5；
-  - testids：`mixer-eq-low` / `mixer-eq-mid` / `mixer-eq-high`（含 `-value` 显示）、`mixer-eq-preset`（一键「清晰去闷」）、`mixer-eq-reset`（仅 EQ 归零）；「重置」仍一次清空 响度/声像/透亮度/干湿度/EQ。
-  - **「清晰去闷」EQ 预设**（可继续手调）：低音 **-1.0 dB**、中音 **-2.0 dB**、高音 **+3.0 dB**、透亮度 **+1.5 dB**、干湿度 **12%**（或等价合理值，前后端/文档一致）；非默认时 FX 圆点与摘要包含 EQ。
-- **DSP 顺序与配方**：`EQ low(120 shelf) → EQ mid(1000 peak Q1) → EQ high(8000 shelf) → 透亮度(3200 shelf) → 增益 → 等功率声像 → 干湿 → 汇总 → Master`；全部 RBJ biquad（shelf S=1/Q0.7071、peaking Q=1.0）。Web Audio：增加 `BiquadFilterNode`（lowshelf 120 / peaking 1000,Q=1 / highshelf 8000）在 3200 shelf 前，实时 `setTargetAtTime` 不重启；导出 `tracks[]`/`files[]` 新增可选 `eq_low_db`/`eq_mid_db`/`eq_high_db`（clamp ±12，默认 0）。**默认/0 必须与旧输出逐位一致**；日志保留 `透亮度 ±x.x dB，干湿度 n%` 子串，非零 EQ 时追加 `EQ 低 +x.x/中 +x.x/高 +x.x dB`；非法值中文报错。`docs/MIXER_DSP.md` 补充 EQ 配方与验证。
+### 9.3 每轨 10 段图示均衡器（EQ 按钮 + 弹出面板；v0.2.3b 用户最终口径）
+> 用户反馈：EQ 要是**按钮选项**，点击打开 **EQ 面板**，做成 **10 段均衡器**即可（替代 3 段 EQ 内嵌在「特效」里的做法）。
+- **入口**：每轨左侧控制行新增紧凑 **「EQ」按钮**（`data-testid=mixer-eq-toggle`，`aria-expanded`/`aria-controls`，非默认时显示小圆点；与「特效」按钮并列，左列仍 `clamp(232px,21%,268px)` 不溢出）。**默认不展开**；点击打开该轨 EQ 面板（同一时间仅一个；`data-testid=mixer-eq-panel`；Esc/点外部/完成关闭）。Master 无 EQ。
+- **10 段图示 EQ**：中心频率固定为 `[32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] Hz`；每段 ±12 dB、步进 0.5 dB、默认 0；每段为 RBJ **peaking** 滤波器（Q=1.41，约 1 倍频程）。面板为 10 根竖直滑块（带频率刻度与 dB 数值，`data-testid=mixer-eq-band-0..9` + `mixer-eq-band-<i>-value`），标尺 ±12/0；实时生效（`setTargetAtTime`，不重启播放）。按钮 `清晰去闷`（`mixer-eq-preset`）、`重置 EQ`（`mixer-eq-reset`）、`完成`（`mixer-eq-close`）。
+- **「清晰去闷」预设**：EQ 10 段（32→16k）= `[0, 0, -1.0, -2.0, -1.5, -0.5, +1.0, +3.0, +2.5, +2.0]` dB，同时透亮度 +1.5 dB、干湿度 12%（声像/响度不变）；可继续手调。整轨「重置」清空 响度/声像/透亮度/干湿度/10 段 EQ。
+- **「特效」下拉面板**：仅保留 声像 Pan、透亮度（3200Hz high-shelf ±12）、干湿度（0–100% 卷积混响）；移除 3 段 EQ 区块。
+- **DSP 链**：`EQ band0..9 (peaking 32..16k Q1.41) → 透亮度(3200 shelf) → 增益 → 等功率声像 → 干湿 → 汇总 → Master`。默认/全 0/缺省 → 旧路径逐位一致；每个 0 dB 段跳过。
+- **导出**：`tracks[]`/`files[]` 新增可选 `eq_bands_db`（长度必须为 10 的数值数组；缺省/null → 全 0；每项 clamp [-12,12]；非数组/长度≠10/非数字/bool/NaN/Inf → 中文可读错误；数字字符串接受）；旧 `eq_low_db/eq_mid_db/eq_high_db` 字段废弃（不再使用）。日志保留 `透亮度 ±x.x dB，干湿度 n%` 子串；任一 EQ 段非零时追加 `，EQ 10段 32Hz +2.0/125Hz -1.5/4kHz +3.0 dB`（只列非零段；频率标签 32Hz…16kHz）。默认不追加。结果仍 `{rel,path,duration}`。
+- **Web Audio**：在 3200 highshelf 前串联 10 个 `BiquadFilterNode('peaking', freq, Q=1.41, gain=band)`；实时更新 `gain` 不重启；`exportTracks`/payload/mock/`__mcLastExport` 改为 `eq_bands_db`（10 元数组）；`docs/MIXER_DSP.md` 同步 10 段配方与验证（替换原 3 段 §10）；`docs/DE_FAKE.md`/README/QUICKSTART/PRODUCT/ACCEPTANCE/UI_NOTES 同步。
+- **测试**：默认/全 0/缺省逐位一致；单段与多段频响（32Hz/125Hz/1kHz/4kHz/16kHz 等）对独立 RBJ 参考；组合链（含透亮度/干湿/gain/pan）corr；`eq_bands_db` 长度/类型/clamp/错误无残留；tracks/files 同 SHA；3min 性能；Web Audio 与后端同配方；面板默认不渲染→点 EQ 按钮打开→10 滑块范围/实时/预设/重置/关闭；导出 payload/日志；旧 3 段测试与文档同步替换。
 
 ### 9.4 人声“闷/假”优化选项（转换阶段 + 混音阶段 + 研究文档）
 - 新调研文档 `docs/DE_FAKE.md`：系统梳理 AI 翻唱“假/电音/闷/齿音/机械/干瘪”的成因与去除/缓解路径（含引用与局限），并映射到本应用选项；不夸大、不做“一键变真人”承诺。

@@ -1,104 +1,110 @@
-# MusicCover Studio · 前端实现说明（UI Notes · v0.2.2）
+# MusicCover Studio · 前端实现说明（UI Notes · v0.2.3b）
 
-> 归属：frontend（task-9 / task-17）｜对应契约：`docs/CONTRACT_V2.md`（含 §6 Logic Pro 视觉规范、§6.5 模型导入）、`docs/PRODUCT.md`、`docs/ACCEPTANCE.md`
+> 归属：frontend（task-9 / task-17 / task-33 / task-43）｜对应契约：`docs/CONTRACT_V2.md`（含 §6 Logic Pro 视觉规范、§6.5 模型导入、§9.3 v0.2.3b 10 段 EQ）、`docs/PRODUCT.md`、`docs/ACCEPTANCE.md`
 > 源码：`web/`｜生产构建：`web/dist/`（随仓库提交，**已冻结**）｜Mock 构建：`web/dist-mock/`（gitignore）
-> **当前最终冻结产物（v0.2.3 本地候选，2026-12-28 23:39；未发布，不 push/tag/Release）**：
-> - `web/dist/index.html`（927 B，sha256 `ab789826fd35e0ce04f7e058434867dae2d95ce5d06be1653a734d4c578fe31b`）
-> - `web/dist/assets/index-C9rf-quE.js`（447,235 B，sha256 `644e4f0dd89b7a97f432d674d6abea47a72f538e9d8ee0f7e94ce8c6dd71298d`）
-> - `web/dist/assets/style-BJVYUMVb.css`（143,734 B，sha256 `aaecdf11660223b6070360db015e6d6f84f4d73d6ac8c734f312a542a0c8109c`）
+> **当前最终冻结产物（v0.2.3b 本地候选，2026-12-29 09:17；未发布，不 push/tag/Release）**：
+> - `web/dist/index.html`（970 B，sha256 `970b03a9f37c2c4333780564dd373198651a5c0cfe7d2dcb974d3496fbd1fa31`）
+> - `web/dist/assets/index-CwewHTdc.js`（449,153 B，sha256 `4681f716e692c9dc5f4456f4830731eea7f6e84523e047755aa817d16ad63042`）
+> - `web/dist/assets/style-CMcwKONn.css`（148,467 B，sha256 `89a5f015406ae4f340dbcaa80a42de52b379737ca38ea3daec0f0c977617104b`）
 > - `web/dist/brand-icon.svg`（616 B，md5 `ed5ea1d1…`）、`web/dist/favicon.svg`（1,014 B，md5 `391a6a46…`）未变。
 > - 可复现：`cd web && bun run build` 连跑两次得到相同三个 hash；`bun run build:mock` 同步生成 `web/dist-mock`。
-> - 冻结内容：frontend（进度合并 / Master 顶置 / 3 段高级 EQ + 清晰去闷预设 / de_muffle + 清晰（去闷）预设 / Voice·Mix 精简底栏）+ frontend-b 4 页精简底栏（23:28:59）+ backend 已落盘的 EQ/de_muffle 配方（pipeline task-35 / rvc task-36）；**最终 dist 仅由 frontend 执行 `bun run build` 生成**；**仅本地候选，未推远端/未打 tag/未发 Release**（发布纪律见 CONTRACT_V2 §9.5）。
-> - 本地候选包（infra 已按此 dist 打包并验证；**仅本地，未 push/tag/Release**）：`release/MusicCover Studio-0.2.3-arm64.dmg` **131,821,533 B** / sha256 `81d0926651726a2b6ae916e38ac76dc91a34f7962cd7187e9d501d2f961dab21`；`release/MusicCover Studio-0.2.3-arm64.zip` **117,785,528 B** / sha256 `879e34f0aed19605744203e70fcab9761472496d2f5b17fefaaf2efb38136a4c`；app 内 dist 与仓库冻结版同 hash（`644e4f0d…`/`aaecdf11…`/`ab789826…`）；Info.plist 0.2.3、`--app-version`=`MusicCover Studio 0.2.3`；DMG 挂载/拷出、zip 解压、无 Python 首启 13/13、7 路由@1280×800 无 JS 错误/无横向溢出、`state.version=0.2.3`、底栏 68/42/36/单行≤3/108 均通过（截图/记录见 `docs/ELECTRON.md`、`docs/RELEASE_NOTES_v0.2.3.md`、`docs/INSTALL.md`）；**23:36 候选包（`BHzPsr_x`/`BSe9XUpw`）已移出作废**。
+> - 冻结内容：**v0.2.3b（10 段图示 EQ：EQ 按钮 + 弹出面板；取代 v0.2.3 的 3 段内嵌 EQ）** + v0.2.3 全部功能（进度合并 / Master 顶置 / de_muffle + 清晰（去闷）预设 protect 0.33 / Voice·Mix 与 frontend-b 4 页精简底栏 / 版本 0.2.3）+ backend 10 段 EQ 配方（pipeline：`backend/dsp_eq.py`+`mixer.py`）与 de_muffle（rvc）；**最终 dist 仅由 frontend 执行 `bun run build` 生成**；**仅本地候选，未推远端/未打 tag/未发 Release**（发布纪律见 CONTRACT_V2 §9.5）。**旧 v0.2.3 的 3 段 EQ（`mixer-eq-low/mid/high`、`eq_low_db/eq_mid_db/eq_high_db`、`EQ 低/中/高` 日志）已作废**（仅保留历史说明，不再出现在 DOM/payload/日志）；旧 dist `C9rf-quE`/`BJVYUMVb`（23:39）已被本版取代。
+> - **本地候选包（infra 已按 v0.2.3b 新 dist 打包并核对；仅本地，未 push/tag/Release/gh）**：`release/MusicCover Studio-0.2.3-arm64.dmg` **131,831,214 B** / sha256 `82d34ce30b6e7bcf3a709aecc99c1de1b3f0f6b6b9005b73aac86ad1168161f7`；`release/MusicCover Studio-0.2.3-arm64.zip` **117,791,146 B** / sha256 `eb51ed5c0ff2f277bb521830076b67c16f7a6283cd0e948432bc685df931c224`；app 内 dist 与仓库冻结版同 hash（`4681f716…`/`89a5f015…`/`970b03a9…`）；Info.plist/`--app-version`=0.2.3；`icon.icns`=`876f3488…`；bundle 核对 `mixer-eq-toggle/panel/band-/preset/reset/close`、`eq_bands_db`、`EQ 10段`、`protect 0.33`、`de_muffle` 均在，旧 `mixer-eq-low`/`eq_low_db`=0；`build:web` 复现 856ms；**infra 打包 app 冒烟 + 10 段 EQ 实测通过**（真实「庐州月」5 轨：`master-row` 前、`mixer-eq-toggle`×5 默认 `aria-expanded=false`、面板默认不渲染；点首轨 `mixer-eq-panel` rect `{200,205,880,389}` → `(1080,595)`；10 滑块 -12/12/0.5/默认 0/`0.0 dB`×10；预设 `[0.0,0.0,-1.0,-2.0,-1.5,-0.5,+1.0,+3.0,+2.5,+2.0] dB`；重置全 0；完成关闭；混音底栏 `0:00.0 / 4:15.5 · 发声 2/5 · 主音量 0.0 dB · 格式 WAV`；无横向溢出；无残留 rpc；DMG 挂载/拷出、zip、无 Python 首启 13/13、7 路由、`state.version=0.2.3`、底栏 68/42/36/单行≤3/108/800 全通过）；打包与冒烟记录见 `docs/ELECTRON.md`、`docs/RELEASE_NOTES_v0.2.3.md`、`docs/INSTALL.md`。**旧 3 段包（`C9rf-quE`/`BJVYUMVb`，dmg sha256 `81d09266…`/zip `879e34f0…`）已移出 `release/`（`/tmp/mc-v023-old-eq3/`）作废**。**仅本地；不 push/tag/Release/gh**。
 >
-> 历史版本：v0.2.1 冻结于 2026-12-27 22:51（`index-C8uay1ls.js` / `style-D20E0S05.css`）；v0.2.0 冻结于 2026-12-27 21:22（`index-BiTXgRsq.js` / `style-Bw2FAmVa.css`）；v0.1（pywebview 六页签 / 深色玻璃拟态 / `#/library`）记录已归档到 git 历史。当前以 v0.2.2 为准（增量见下方「v0.2.2 增量」）。
+> 历史：v0.2.3 初版（3 段内嵌 EQ）冻结于 2026-12-28 23:39（`index-C9rf-quE.js` / `style-BJVYUMVb.css` / `index.html` `ab789826…`）→ 已被 v0.2.3b 取代；v0.2.2 最终 `index-Bx6pT2zf.js` / `style-Csk8zdlT.css`（22:48，已发布 GitHub v0.2.2）；v0.2.1 冻结于 2026-12-27 22:51（`index-C8uay1ls.js` / `style-D20E0S05.css`）；v0.2.0 冻结于 2026-12-27 21:22。GitHub 远端保持 v0.2.2（`dbc3c0d` / tag/Release v0.2.2）不动。
 
 ---
 
-## v0.2.3 增量（本地候选 · 进度合并 / 主音量上移 / 高级 EQ / 去闷优化 / 底栏精简）
+## v0.2.3b 增量（10 段图示均衡器：EQ 按钮 + 弹出面板；取代 3 段 EQ）
 
-> 对应 `docs/CONTRACT_V2.md` §9（**本地候选，未发布**）；用户反馈：① 项目进度两个面板重复 → 合并；② 混音台主音量移到上面；③ 每轨高级 EQ；④ AI 翻唱“假/闷”优化（`docs/DE_FAKE.md`）；⑤ 底栏标签过多 → **≤3 关键项、轻量文本**；⑥ **未明确要求不发布仓库/Release**（本轮未 push/tag/gh 远端）。
-> 改动文件：`ProjectDetailPage.vue`、`MixWorkbench.vue`、`VoiceWorkbench.vue`、`mixer-engine.ts`、`types.ts`、`mock-bridge.ts`、`main.css`（`.ab-text`/`.ab-dot`）、`store.ts`/`SidebarNav`/`SettingsPage`/`App.vue`（版本 0.2.3）、`docs/UI_NOTES.md`；frontend-b：`NewProjectPage.vue`/`ToolSeparatePage.vue`/`ProjectSeparateStage.vue`/`ToolTrainPage.vue`（底栏精简，23:28:59）；后端：`backend/dsp_eq.py`/`mixer.py`、`backend/de_muffle.py`/`rvc.py`（pipeline/rvc）。
-> **最终 dist：`index-C9rf-quE.js` / `style-BJVYUMVb.css` / `index.html` `ab789826…`（23:39，可复现）**。
+> 对应 `docs/CONTRACT_V2.md` §9.3（**v0.2.3b 用户最终口径：EQ 要是按钮选项，点击打开 EQ 面板，做成 10 段均衡器**；**本地候选，未发布；禁止 push/tag/Release/gh**）。用户反馈：3 段 EQ 内嵌在「特效」里不符合心智 → 改为行内紧凑 **EQ 按钮** + **10 段图示均衡器浮动面板**；「特效」仅保留 声像/透亮度/干湿度。
+> 改动文件：`web/src/components/MixWorkbench.vue`、`web/src/lib/mixer-engine.ts`、`web/src/lib/mock-bridge.ts`、`docs/UI_NOTES.md`（+ 配套后端 `backend/dsp_eq.py`/`mixer.py`、测试/文档由 pipeline/QA/PM 更新；无新增组件文件、frontend-b 4 页未动）。
+> **最终 dist：`index-CwewHTdc.js` / `style-CMcwKONn.css` / `index.html` `970b03a9…`（09:17，可复现）**；**旧 3 段实现（`mixer-eq-low/mid/high`、`eq_low_db/eq_mid_db/eq_high_db`、`fx-eq-head`、`EQ 低/中/高` 日志）已彻底移除**。
 
-### 1) 项目页进度合并（`ProjectDetailPage.vue`）
+### 1) 入口：每轨紧凑 EQ 按钮（默认不渲染面板）
 
-- **删除下方 `.pd-tabs` 三卡**（`.pd-tab`/`.pt-*` 一并移除）；**顶部 `.pd-progress`（`role=navigation`、`aria-label="制作阶段导航"`）成为唯一点击式阶段导航**，4 节点一行（不换行；1280/1440 不溢出）：
-  - `[data-testid="stage-step-import"]`：`导入` + summary `已完成`；`disabled`（不可点），无 `aria-current`。
-  - `[data-testid="stage-step-separate"]`：`分离` + `${stems.length} 条音轨`（无分轨时 `待分离`）；`done=progress.separated`。
-  - `[data-testid="stage-step-voice"]`：`音色` + `可选` 小标 + `${convertedCount} 条转换轨`（无转换轨：有人声 `可转换`，否则 `需先分离`）；`done=progress.voiced`。
-  - `[data-testid="stage-step-mixer"]`：`混音` + `已导出`（`isExported`）/`待导出`/`需先分离`；`done=progress.mixed`。
-  - 每个节点：圆点（done 勾/当前高亮环/待办序号）+ 阶段名 + `.step-summary`；连接线 `.step-line`×3（已完成段蓝色高亮、未完成灰）；当前节点 `.current` + `aria-current="step"`；`aria-label="分离阶段：5 条音轨（点击切换）"`；点击分离/音色/混音节点切阶段（与子页签/底栏不冲突）；导入不可点；任务中仍可切；无转换轨/无分轨时节点仍可点（对应阶段显示既有空态）；`.pd-tabs` 已删（QA/PM 探针已确认 0 次）。
-- 头部其余（歌名/元信息/操作按钮/任务进度）与 `stage-content`、空态逻辑不变。
+- 每轨左控制行顺序：`响度` 水平滑块（`mixer-volume`，-60..+6 步 0.5）+ dB 值 → **`特效`**（`mixer-fx-toggle`，icon+`特效`+caret）→ **`EQ`**（`mixer-eq-toggle`，文案固定 `EQ`，24×24）→ `重置`（`channel-reset`）。Master 行无 EQ/FX。
+- **默认只显示按钮、不渲染 EQ 面板**：DOM 中不存在 `[data-testid="mixer-eq-panel"]`/`[data-testid="mixer-eq-overlay"]`/`mixer-eq-band-*`/`mixer-eq-preset`/`mixer-eq-close`。
+- `mixer-eq-toggle` 属性：`aria-expanded="false|true"`、`aria-controls="eq-panel"`、`data-track-id`、`title`/`aria-label`；打开时加 `.open`；**非默认（任一 band 非 0）** 加 `.has-eq` 并显示 `.eq-dot` 小圆点；默认 `aria-label="均衡器 伴奏（10 段图示 EQ，全 0 dB）"`、`title="均衡器 伴奏（10 段图示 EQ · 全 0 dB；点击打开面板）"`。
+- 左列仍 `clamp(232px, 21%, 268px)`（1280=232 / 1440≈243），控制行紧凑不溢出、4 控件同排不重叠（1280 实测：fx 55 / eq 24 / 重置 30 / 音量 53；6 字符内）。重新点击当前轨 EQ 按钮 → 关闭面板。
+- 互斥：打开 EQ 面板会关闭该轨/其它轨的 FX 面板；打开 FX 面板会关闭 EQ 面板；同一时间仅一个 EQ 面板（点另一轨 EQ 按钮 → 面板切到该轨，不新增第二个）。
 
-### 2) 混音台：Master 行移到轨道列表上方（`MixWorkbench.vue`）
+### 2) 10 段图示均衡器浮动面板（Teleport 到 body）
 
-- `[data-testid="master-row"]` 为 `.channels.track-list` **首项**（5 轨时 `row order=[master-row, channel×5]`），视觉在轨道行上方；**底部不再有 Master 行**（仅 1 个）；行宽与轨道行一致（1020/1180），背景略强调（`#2c2c30`、`border #4a4a4f`）；`data-testid="channel-master"` 保留在 Master 行内层 `.tr-main`（兼容旧选择器）；主音量 `[data-testid="master-volume"]`（-60..+6 步 0.5，aria `主音量（dB）`）+ `master-volume-value`；右列导出摘要 `导出格式 WAV · 参与导出 N/M 条 · 保存至 项目 exports` + 提示；无 FX/M/S/删除/波形。
+- **形态**：`<Teleport to="body">` → 遮罩 `[data-testid="mixer-eq-overlay"]`（`position: fixed; inset: 0; z-index: 320; background: rgba(0,0,0,.58)`；`@click.self` 关闭）→ 面板 `[data-testid="mixer-eq-panel"]`（`id="eq-panel"`、`role="dialog"`、`aria-modal="true"`、`aria-labelledby="eq-panel-title"`、`aria-label="均衡器 · <轨名>"`；宽 `min(880px, calc(100vw - 40px))`、`max-height: calc(100vh - 40px)`、内部可滚动）。
+- **标题**：`<h2 id="eq-panel-title" class="eq-title">均衡器 · {{ 轨名 }}</h2>`（如 `均衡器 · 伴奏`、`均衡器 · 人声（已去混响/降噪）`）；右侧状态 badge `EQ 已调整` / `全 0 dB`；说明：`10 段图示 EQ · 32 Hz–16 kHz · 每段 ±12 dB（步 0.5）· RBJ peaking Q 1.41 · 实时生效不重启播放；试听与导出同配方（0 dB 段跳过）`；右上 `关闭均衡器` 图标按钮（`aria-label="关闭均衡器"`，Esc 亦可）。
+- **10 根竖直滑块**（`.eq-bands` 10 列同排；`.eq-band-range` 为 `input[type=range]`，`writing-mode: vertical-lr; direction: rtl`，高 170px；≤900 宽媒体查询高 150px，**1280 用 150px**；`min=-12`、`max=12`、`step=0.5`、默认 0）：
+  - 顺序/中心频率：`[32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]` Hz；`data-testid="mixer-eq-band-0"`…`"mixer-eq-band-9"`、`data-track-id`、`data-band-index="0..9"`、`data-freq="32..16000"`、`data-value="<dB>"`。
+  - `aria-label`：`32 Hz 频段（dB）`、`64 Hz 频段（dB）`、`125 Hz 频段（dB）`、`250 Hz 频段（dB）`、`500 Hz 频段（dB）`、`1 kHz 频段（dB）`、`2 kHz 频段（dB）`、`4 kHz 频段（dB）`、`8 kHz 频段（dB）`、`16 kHz 频段（dB）`。
+  - 数值显示 `[data-testid="mixer-eq-band-<i>-value"]`：`+3.0 dB` / `-2.0 dB` / `0.0 dB`（非零高亮 `.on`）；频率刻度 `.eq-band-freq`：`32Hz,64Hz,125Hz,250Hz,500Hz,1kHz,2kHz,4kHz,8kHz,16kHz`。
+  - 标尺 `.eq-ruler`（`aria-hidden`）：`+12 / +6 / 0 / -6 / -12`；每列 0 dB 处有参考线 `.eq-zero-line`。
+  - 150/170px 滑块区域高；面板在 **1280×800** 实测 rect `200,205 → 1080,595`（10 列同排、底部按钮可见、无横滚/纵滚）；**1440×920** 同样完整（mock panelFit 断言：面板/遮罩 `scrollWidth<=clientWidth`、10 滑块同排递增、按钮在面板内且在视口内）。
+- **面板底部**：
+  - 说明：`先素材/模型，再预设；「清晰去闷」= 125 Hz −1.0 / 250 Hz −2.0 / 500 Hz −1.5 / 1 kHz −0.5 / 2 kHz +1.0 / 4 kHz +3.0 / 8 kHz +2.5 / 16 kHz +2.0 dB，并设 透亮度 +1.5 dB、干湿度 12%（声像/响度不变）；过度提亮可能刺耳（见 docs/DE_FAKE.md）。`
+  - **`[data-testid="mixer-eq-preset"]`「清晰去闷」**（`<AppIcon sparkles/>`）：设 `eq_bands_db = [0, 0, -1.0, -2.0, -1.5, -0.5, +1.0, +3.0, +2.5, +2.0]`，同时 `brightness_db=+1.5`、`wet=0.12`（12%）；**声像/响度不变**；可继续手调；面板保持打开。
+  - **`[data-testid="mixer-eq-reset"]`「重置 EQ」**：仅 10 段归 0（保留响度/声像/透亮度/干湿度）；EQ 全 0 时 `disabled`。
+  - **`[data-testid="mixer-eq-close"]`「完成」**（primary）：关闭面板（保留已调值）。
+- **关闭方式**（全部实现并实测）：`完成`；Esc（window keydown）；点击遮罩（`@click.self` 或点面板外空白）；再次点击该轨 EQ 按钮；打开另一轨 EQ 面板（切到该轨，仍唯一）；打开 FX 面板；切导出页签；切项目/上下文；删除该轨；整轨「重置」；组件卸载。
+- **实时**：拖动滑块 `@input` → `setEqBand` → Web Audio 各 band `gain.setTargetAtTime`，**不重启播放**（真实 Electron：播放中调 16 kHz +2 时 `transport[data-playing]="true"`、`transport-play` aria 仍 `暂停`、无暂停态、播放进度前进、面板保持、数值即时 `+2.0 dB`）。
+- **按钮摘要**（非默认时，只列非零段，格式 `EQ 10段 <freq> <signed dB>/… dB`）：
+  - 预设后：`EQ 10段 125Hz -1.0/250Hz -2.0/500Hz -1.5/1kHz -0.5/2kHz +1.0/4kHz +3.0/8kHz +2.5/16kHz +2.0 dB`（32Hz/64Hz 为 0 不列）。
+  - 手动 125Hz -2 / 4kHz +3：`EQ 10段 125Hz -2.0/4kHz +3.0 dB`。
+  - EQ 按钮：`aria-label="均衡器 伴奏（EQ 10段 …）"`、`title="均衡器 伴奏：EQ 10段 …（点击打开 10 段图示 EQ 面板）"`；FX 按钮：`aria-label="特效 伴奏（透亮 +1.5 dB，干湿 12%，EQ 10段 …）"`、`title="特效 · 透亮 +1.5 dB · 干湿 12% · EQ 10段 … —— 声像 / 透亮度 / 干湿度（默认折叠；点击展开）"`；`has-fx`/`.fx-dot` 在 EQ 非零时同样出现。
+  - EQ 归零后：EQ 按钮圆点消失；若透亮/干湿非默认，FX 按钮仍保留 `has-fx`/圆点。
 
-### 3) 每轨高级 EQ（3 段）+「清晰去闷」预设
+### 3) 「特效」面板仅保留 声像 / 透亮度 / 干湿度；整轨重置
 
-- **位置**：每轨「特效」折叠面板内（`[data-testid="mixer-fx-panel"]`）；默认折叠不渲染；展开后行高由 88 → **297px**（含 EQ 区；仅声像/透亮/干湿时为 194，v0.2.3 起为 297，1280/1440 同）。
-- **控件**（均在面板内，带 `data-track-id`/`data-value`）：
-  - `[data-testid="mixer-eq-low"]`：`eq_low_db` low-shelf **120 Hz**，±12 dB 步 0.5；`aria-label="低音（低架 120 Hz，dB）"`；显示 `mixer-eq-low-value`（`+3.0 dB`/`-1.0 dB`/`0.0 dB`）。
-  - `[data-testid="mixer-eq-mid"]`：`eq_mid_db` peaking **1000 Hz Q 1.0**，±12 dB 步 0.5；`aria-label="中音（峰值 1 kHz Q1，dB）"`；显示 `mixer-eq-mid-value`。
-  - `[data-testid="mixer-eq-high"]`：`eq_high_db` high-shelf **8000 Hz**，±12 dB 步 0.5；`aria-label="高音（高架 8 kHz，dB）"`；显示 `mixer-eq-high-value`。
-  - 标题 `.fx-eq-head`（`高级 EQ` + 说明 `低架 120 Hz · 中频 1 kHz Q1 · 高架 8 kHz；与透亮度/干湿度同配方，试听与导出实时一致`）+ **`[data-testid="mixer-eq-preset"]`「清晰去闷」** + **`[data-testid="mixer-eq-reset"]`「重置 EQ」**（仅 3 段 EQ 归零；保留透亮/干湿/声像/响度；EQ 全 0 时 disabled）。
-  - **「清晰去闷」预设**：`eq_low_db=-1.0`、`eq_mid_db=-2.0`、`eq_high_db=+3.0`、`brightness_db=+1.5`、`wet=12%`（0.12）；可继续手调。
-  - FX 按钮仍精简为 icon+`特效`+caret；非默认（含 EQ 非 0）时 `.has-fx`+`.fx-dot`；`title`/`aria-label` 摘要包含 EQ：`特效 · 透亮 +1.5 dB · 干湿 12% · EQ 低 -1.0/中 -2.0/高 +3.0 dB` / `特效 伴奏（透亮 +1.5 dB，干湿 12%，EQ 低 -1.0/中 -2.0/高 +3.0 dB）`。
-  - **「重置」**（`channel-reset`）：一次清空 响度/声像/透亮度/干湿度/**EQ 三段**；aria `重置 X 音量、声像、透亮度、干湿度与 EQ`。
-- **DSP 链（`mixer-engine.ts`，与 `backend/mixer.py` 同配方）**：`EQ low(lowshelf 120) → EQ mid(peaking 1000 Q1) → EQ high(highshelf 8000) → 透亮度(highshelf 3200 Q0.7071) → gain → upmix(mono×0.7071) → splitter → GainL/R → merger → dry(1-wet)/Convolver→wet(wet) → master`；全部 `setTargetAtTime` 实时（不重启播放；真实 Electron：播放中调 EQ `data-playing` 保持 true、进度继续）；0 dB 恒等；`exportTracks()` 带 `eq_low_db/eq_mid_db/eq_high_db`（与 `brightness_db/wet/pan/gain_db`）；`mixer-eq-preset` 实时同步底栏无影响。
-- **导出 payload/日志**：`tracks[]`/`files[]` 新增 `eq_low_db`/`eq_mid_db`/`eq_high_db`（clamp ±12；0 仍带字段）；`window.__mcLastExport` 同步；后端/mock 日志保留 `透亮度 +x.x dB，干湿度 n%` 子串，非零 EQ 追加 `，EQ 低 -1.0/中 -2.0/高 +4.0 dB`；mock `applied_tracks/applied_files` 回显含 EQ；非法值中文报错（mock：`导出失败：音轨 X 的 eq_*_db 无效（需为 -12…12 的数字）`）。
+- `[data-testid="mixer-fx-panel"]`：`mixer-pan`/`mixer-pan-value`、`mixer-tone-brightness`/`-value`、`mixer-tone-wet`/`-value` 3 项；**无任何 EQ 控件/旧 `.fx-eq-head`/`.eq-grid`**（旧 3 段已删）；展开行高回到 **194px**（1280 实测 194，旧 3 段版为 297）；`fx-panel-note` 提示 EQ 请用行内「EQ」按钮；其余说明不变；默认折叠互斥。
+- 整轨「重置」（`channel-reset`，`@click="onChannelReset"`）：清空 响度/声像/透亮度/干湿度/**10 段 EQ**，并**关闭该轨 EQ 面板**（若打开）；按钮 disabled 条件 = 7 类全默认。
+- `mixer-hint` 与导出页说明同步为 10 段按钮/面板口径。
 
-### 4) 转换阶段：清晰人声（去闷/提亮）+ 预设
+### 4) mixer-engine：10 × peaking 链（与后端同配方）
 
-- **`de_muffle` 复选框**：`input[aria-label="清晰人声（去闷/提亮，实验性）"]`，**默认勾选**；badge `已开启 · 默认` / `已关闭（A/B 对比）`；与去电音同排、**独立开关**；`resetParams` 恢复两个默认开；提交 `convert`/`convert_file` 均带 `de_muffle: true|false`（连同 `de_electric`）；`pendingFileMeta.muffle` 快照。
-- **DSP 说明（UI 引用）**：只对转换后的干声：`70 Hz 高通 → 250 Hz 去浑浊 -2.5 dB → 3.5 kHz 临场感 +3.0 dB → 9 kHz 空气感 +2.5 dB`；不改语速/音高/时长；失败保留转换并提示；模型与素材仍是第一因素；引 `docs/DE_FAKE.md`（`docs/DE_ELECTRIC.md` 同步）。UI 显示 `de_muffle` 状态/失败回退（见下）。
-- **预设（保护语义：0.5=关闭保护、越低保护越强；两预设 protect 均为 0.33）**：
-  - `自然（少电音）`：protect **0.33** / index_rate 0.5 / rmvpe / 原调 0 / **去电音开** / **清晰人声关**（`applyNaturalPreset` 同时设 `deMuffle=false`；`naturalActive` 要求 `!deMuffle`）。
-  - `清晰（去闷）`：protect **0.33** / index_rate 0.6 / rmvpe / 原调 0 / **去电音开** / **清晰人声开**；`clarityActive` 对应匹配；note 引 `docs/DE_FAKE.md`。
-  - 两个预设均可继续手调；参数在 `#subtab-panel-convert` 内（`#vw-pitch/#vw-index/#vw-protect/#vw-f0`）；保护 hint 已改为「0.5=关闭保护；越低越保原声清辅音（默认 0.33，可试 0.3–0.45）」，无「提高 protect」残留。
-- **结果/历史/日志显示**：
-  - 项目结果区：`.de-result` 内新增 `[data-testid="muffle-result"]`：`清晰人声（去闷/提亮）：已应用（…）` / `已关闭（A/B 对比）` / `未能完成，已保留原始转换结果（err）`；`.de-result` 在 de 或 muffle 出错时 `.warn`；`de_result` 字段扩展 `{muffle, muffleError, muffleReported}`。
-  - 文件结果卡：新增 `[data-testid="muffle-line"]`（`.de-line.mu-line`，`.warn`/`.off`），文本 `清晰人声（去闷/提亮）：已应用…` / `已关闭（A/B 对比）` / `清晰人声失败，已保留转换结果：…`。
-  - 历史行 badge：`清晰人声`（已应用）/`清晰人声关`/`清晰人声失败 · 已回退`；副行显示 `de_muffle_error`；`ConvertFileResult` 扩展 `de_muffle`/`de_muffle_error` 并持久化。
-  - 日志（后端/mock）：`清晰人声（去闷/提亮）：已开启（…）` / 应用/关闭 / `警告：清晰人声（去闷/提亮）失败，已保留原转换结果（…）`；mock hook `?demuffle=fail`（URL search 在 `#` 前，如 `dev.html?scenario=demo&demuffle=fail#/tools/voice`）；成功 `de_muffle=true`，关闭 `de_muffle=false`，失败 `de_muffle=false` + `de_muffle_error`（转换保留）；与 `de_electric` 独立/可组合。
-- 后端字段对齐：`convert`/`convert_file` 返回 `de_muffle`（bool）、`de_muffle_error`（失败时）、可选 `de_muffle_chain`；旧后端缺省 → UI 不显示去闷行（`muffleReported=false`）。
+- `MixerTrack`：`eqBands: number[10]`（默认全 0）；`MixerTrackInput.eqBandsDb?: number[]`；`MixerExportTrack.eq_bands_db: number[10]`（**始终 10 元，全 0 也带**；旧 `eq_low_db/eq_mid_db/eq_high_db` 字段删除）。
+- 常量：`EQ_BAND_FREQS=[32,64,125,250,500,1000,2000,4000,8000,16000]`、`EQ_BAND_Q=1.41`、`EQ_MIN=-12`、`EQ_MAX=12`；`setEqBand(id,index,db)`、`setEqBands(id,bands)`、`resetEqBands(id)`；`resetTrack` 置全 0；`exportTracks()` 输出 `eq_bands_db`（四舍五入 0.1）。
+- Web Audio 链：`BufferSource → 10 × BiquadFilter('peaking', freq[i], Q=1.41, gain=band[i]) → BiquadFilter(highshelf 3200, Q0.7071, gain=brightness_db) → Gain(fader) → upmix(mono×0.7071) → splitter → GainL/R → merger → dry(1-wet)/Convolver(wet) → master`；`applyLive()` 对 10 个 band + shelf + gain/pan/wet 全部 `setTargetAtTime`，实时不重启；0 dB 段增益恒等；全 0 与旧路径一致。
+- 导出 payload：`tracks[]`/`files[]` 带 `eq_bands_db`（10 元数组，全 0 也带；无旧字段）；`window.__mcLastExport.payload.tracks/files[].eq_bands_db` 同步；`__mcLastExport` 结构不变。
+- 后端（已落盘，与前端同配方）：`eq_bands_db` 长度必须 10（缺省/null→全 0；每项 clamp ±12；bool/非数字/NaN/Inf/非数组/长度≠10 → 中文可读错误；数字字符串接受）；旧 `eq_low_db/mid_db/high_db` 忽略；日志保留 `透亮度 ±x.x dB，干湿度 n%` 子串，任一非零段追加 `，EQ 10段 <只列非零段> dB`（频率 `32Hz/64Hz/125Hz/250Hz/500Hz/1kHz/2kHz/4kHz/8kHz/16kHz`，升序）；全 0 不追加；tracks/files 同 SHA；3min 性能通过。
+- mock：`runExport` 支持/校验/clamp `eq_bands_db`（相同错误文案，如 `导出失败：音轨 X 的 eq_bands_db 无效（需为长度 10 的数值数组）`、`导出失败：音轨 X 的 eq_bands_db[k] 无效（需为 -12…12 的数字）`）、`applied_tracks/applied_files` 回显 `eq_bands_db`、日志同格式；旧 `eq_low_db/mid_db/high_db` 忽略；全 0 汇总行不再含 `EQ 10段` 字样。
 
-### 5) 底栏精简（≤3 关键项，轻量文本）
+### 5) v0.2.3 既有功能（保留/回归）
 
-- 视觉：`#summary` 改为无边框/无底色的 **`.ab-text`**（`<b>` 弱化标签 11px muted + 值 11.5px text-2；长值 `.ab-ell` 省略+title）+ 分隔 **`.ab-dot`**（`·` faint）；仅**关键阻塞/警告**使用 `.ab-chip.warn`（≤1）；不再用 chip 展示次要数据；底栏仍 68px、主按钮 42、次按钮 36、单行、留白 108、Toast 88；`actionbar`/`actionbar-summary`/`action-primary` 保留；无 `actionbar-summary-2`。
-- **Voice（项目/工具）**：≤3 项 = `源 N 条`（工具：`源 <文件名|未选择>`）· `音色 <model> · <保存点>`（如 `星野 · 温柔女声 · 第 60 轮 · step 1200`）· `去电音 开/关 · 清晰人声 开/关`；阻塞时追加 `.ab-chip.warn` `提示 <blockReason>`。**已删除**：参数摘要/结果数/输出位置/预设/修复提示/保存点独立 chip 等；`#actions` 保留「结果 N」快捷按钮。
-- **Mix（项目/工具）**：`[data-testid="transport"]`（播放/停止/时间/进度/EQ 指示）+ `发声 N/M` · `主音量 x dB` · `格式 WAV`；独奏时追加 `· 独奏 N 轨`；导出被阻塞（`exportBlockReason && !exportBusy`）时追加 `.ab-chip.warn`；**已删除**：音色摘要（透亮/干湿/EQ）、保存位置、普通状态下的长摘要。导出面板内仍显示完整统计/说明。
-- **frontend-b 4 页**（23:28:59）：新建=`原唱 …` · `项目 …` · `自动分离 开/关`（阻塞/缺资源时末尾 `.ab-chip.warn`；「就绪」平时不显示）；分离台=`选项 <模型/选项>` · `已有 N 条分轨` · `临时项目|待导入`（仅 `startBlockReason` 时 warn；不显示非阻塞「重新分离会清空」）；项目分离=`选项 …` · `已有 N 条分轨` · `正式项目`（转换轨数在 title；仅阻塞 warn）；训练=`素材 N 项` · `模型 <名>` · `N 轮`（仅 `blockReason` 时 warn；F0/保存间隔/模型库/已选源明细进 title）。`actionbar-summary` 保留、无 `.ab-row`/`actionbar-summary-2`。
+- **项目进度合并**（`ProjectDetailPage.vue`）：`.pd-tabs` 删除；顶部 `.pd-progress` 唯一导航 4 节点（`stage-step-import|separate|voice|mixer`、`aria-current="step"`、计数摘要、`.step-line`×3、点击切阶段、1280/1440 不换行溢出）。
+- **Master 行顶置**（`MixWorkbench.vue`）：`master-row` 为 `.track-list` 首项、底部无重复；`master-volume`/`master-volume-value`/`channel-master`/导出摘要保留；5 轨横向行 1020×88（1440：1180×88）。
+- **de_muffle + 预设**（`VoiceWorkbench.vue`）：`清晰人声（去闷/提亮，实验性）` 默认勾选、独立开关；`自然（少电音）`=protect **0.33**/index 0.5/rmvpe/原调/去电音开/**清晰人声关**；`清晰（去闷）`=protect **0.33**/index 0.6/rmvpe/原调/去电音开/**清晰人声开**（0.5=关闭保护、越低保护越强）；结果区 `[data-testid="muffle-result"]`、`[data-testid="muffle-line"]`、历史 badge、失败回退（`de_muffle=false`+`de_muffle_error`，保留转换）；mock `?demuffle=fail`。
+- **底栏精简**：Voice/Mix 与 frontend-b 4 页均 `.ab-text`≤3 + `.ab-dot` + 仅阻塞 `.ab-chip.warn`；68px/42/36/108/88 不变；无 `actionbar-summary-2`；1280/1440 不溢出（详见下文 v0.2.3 段）。
+- 版本 0.2.3（侧栏/设置/关于/`--app-version`/Info.plist/mock/后端）。
 
-### 6) 版本 / mock / 测试记录
+### 6) v0.2.3b 测试记录
 
-- 版本 **0.2.3**：`web/package.json`、`store.ts` 回退、`SidebarNav`/`SettingsPage` 回退、`App.vue` splash/无桥接说明、`mock-bridge` `state.version`/`ping`/`versions.app` 均 0.2.3；根/backend/electron 版本由 lead/infra 同步（本地候选，未发布）。
-- mock 新 hooks：`?demuffle=fail`（清晰人声失败回退）；`runConvert`/`runConvertFile` 返回 `de_muffle`/`de_muffle_error` 与 `applied_params.de_muffle`；`runExport` 支持/校验/clamp `eq_low_db`/`eq_mid_db`/`eq_high_db`、日志追加 `，EQ 低 ±x.x/中 ±x.x/高 ±x.x dB`、`applied_*` 回显含 EQ。
-- **Mock E2E `/tmp/mc-e2e-v23.mjs`（最终 dist-mock 同源码，23:39/23:40）**：**149 断言全 PASS、零 JS 错误**：
-  - A 进度：`.pd-tabs`=0、4 节点、import disabled、`aria-current="step"`、分离 `4 条音轨`/音色 `可选 · 2 条转换轨`/混音 `待导出`、`.step-line`×3、节点同行不溢出、点击 voice/mixer/separate 切阶段、导出后混音节点 `已导出`、1280+1440 无溢出。
-  - B Mix：`row order=[master-row,channel×4]`、仅 1 Master、master-volume+摘要；精简底栏（`.ab-text` 3：`发声`/`主音量`/`格式`，无旧次要项）；EQ 默认折叠 → 展开 → 三段属性/数值 `0.0 dB` → 清晰去闷 `-1/-2/+3/+1.5/12%` 与显示 `-1.0/-2.0/+3.0 dB`、`+1.5 dB`、`12%` → FX 圆点+title/aria 含 `EQ 低 -1.0/中 -2.0/高 +3.0 dB` → `mixer-eq-reset` 仅清 EQ → `channel-reset` 清 7 项 → 播放中调 EQ 不重启 → 导出 payload `eq_low_db=-1,eq_mid_db=-2,eq_high_db=4,brightness_db=1.5,wet=0.12`、applied 回显、日志 `透亮度 +1.5 dB，干湿度 12%` + `EQ 低 -1.0/中 -2.0/高 +4.0 dB`、导出结果；1440 无溢出。
-  - C Voice：两个独立复选框、清晰人声默认开+说明（70Hz/9kHz）；精简底栏 3 项（`源 1 条`/`音色 星野 · 温柔女声 · 第 60 轮 · step 1200`/`去电音 开 · 清晰人声 开`）；清晰（去闷）`0.33/0.6/rmvpe/0/去电音开/清晰人声开`+note；自然 `0.33/0.5/去电音开/清晰人声关`+note；项目 convert 返回 `de_muffle=true`+日志+`[data-testid=muffle-result]`；工具 A/B 关 → `de_muffle=false`+`清晰人声关`/结果卡「已关闭」；`?demuffle=fail` → 任务成功保留结果、`de_muffle=false`+`de_muffle_error`、日志 WARNING、`[data-testid=muffle-line].warn`、副行/历史 badge `清晰人声失败 · 已回退`；`clear` 后重勾恢复。
-  - D 底栏：分离台 `选项 HQ3 · 去混响 · 降噪 | 已有 0 条分轨 | 待导入`；训练 `素材 0 项 | 模型 我的音色 2026-12-28 | 60 轮`；新建 `原唱 未选择 | 项目 默认名称 | 自动分离 开`；项目分离 `选项 HQ3 · 去混响 · 降噪 | 已有 4 条分轨 | 正式项目`；`.ab-text` 3、无多余 chips、无 summary-2、单行不溢出；侧栏/设置 `v0.2.3`；1280/1440 无溢出。
-  - 截图：`/tmp/mc-shots/v23-01..12-*.png`。
-- **真实 Electron（真实后端 0.2.3、隔离 workspace 副本「庐州月」5 轨 + 「lead_clip」60s）**：
-  - 23:36 等价版（仅预设值 0.45/0.5，后改为 0.33；其它相同）：**92 断言全 PASS** —— 进度合并（`导入 已完成` / `分离 5 条音轨` / `音色 可选 3 条转换轨` / `混音 待导出`；点击切阶段；无 `.pd-tabs`；1280 不溢出）；Master 首行+5 轨（`row order=[master-row,channel×5]`）；精简底栏 `发声 2/5 | 主音量 0.0 dB | 格式 WAV`；真实 EQ 清晰去闷（-1/-2/+3/+1.5/12%）、播放中调 EQ 不重启、**真实导出成功** `exports/mix_20261228_233724.wav`（payload `eq_low_db=-1,eq_mid_db=-2,eq_high_db=4,brightness_db=1.5,wet=0.12`；日志 `音轨「伴奏」… 透亮度 +1.5 dB，干湿度 12%，EQ 低 -1.0/中 -2.0/高 +4.0 dB`）；`mixer-eq-reset` 仅清 EQ；**真实 convert 返回 `de_muffle=true`** + 日志含「清晰人声（去闷/提亮）」+ 结果区 `[data-testid=muffle-result]` 显示已应用；Voice 精简底栏 `源 1 条 | 音色 Naiteiy_music_train · naiteiy_best | 去电音 开 · 清晰人声 开`；分离/训练/新建各 3 项；截图 `/tmp/mc-fe-electron-shots-v23/fe-v23-01..08-*.png`。
-  - **最终 23:39 版（protect 0.33）补充真实 Electron 预设校验**：`/tmp/mc-electron-v23b.js` **7 断言全 PASS** —— de_muffle 默认勾选；清晰（去闷）= `protect 0.33 / index 0.6 / rmvpe / 原调 0 / 去电音开 / 清晰人声开`；自然（少电音）= `protect 0.33 / index 0.5 / 去电音开 / 清晰人声关`；底栏 `源 1 条 · 音色 Naiteiy_music_train · naiteiy_best · 去电音 开 · 清晰人声 开/关`（真实项目 5 轨）；截图 `fe-v23-09-voice-clarity-033.png`、`fe-v23-10-voice-natural-033.png`。
-- **外部**：QA `electron_v023` 等脚本按最终 hash `C9rf-quE` 重跑；devmgr 独立验证后端 EQ 16/16、de_muffle 15/16、Web Audio EQ 探针 0.000 dB、代码审阅通过（等最终 dist 跑 1440+1280 全套）；frontend-b 4 页 159/159 自测通过；PM 候选探针在 23:36 版全通过（预设 0.33 后复跑）。
+- **Mock E2E `/tmp/mc-e2e-v23b.mjs`（最终 dist-mock 同源码，09:17/09:18）**：**98 断言全 PASS、零 JS 错误**：
+  - A 默认/布局：无 overlay/panel/band/预设（DOM 0）；4 个 `EQ` 按钮（Master 无）、`EQ`/aria-expanded=false/aria-controls=eq-panel/无圆点；FX 按钮 4 个；旧 `mixer-eq-low/mid/high` 0 个；左列 1280=232、控制行不溢出、4 控件同排不重叠、EQ 按钮 24×24；1280 无横滚；FX 面板仅 pan/brightness/wet、无 EQ 控件/`.fx-eq-head`、展开行高 193.84px。
+  - B 面板：overlay+panel 唯一、Teleport body/fixed、role=dialog/aria-modal、标题 `均衡器 · 伴奏`；10 滑块顺序/range(-12..12,0.5)/默认 0/aria 10 项、默认值 `0.0 dB`×10、标尺 +12/0/-12、说明含 10 段/32Hz–16kHz/Q1.41/全 0 dB；1280 panelFit；预设 bands/显示/toggle `.has-eq`+`.eq-dot`+aria/title 摘要/FX 按钮含摘要/`EQ 已调整`；完成关闭→FX 读透亮 1.5/干湿 12/声像 0/响度 0；重开保留→重置 EQ 仅清 10 段（面板留/disabled/全 0 dB；EQ 圆点消失、FX 仍亮）；关→FX 读透亮/干湿仍 1.5/12；手动 125Hz -2/4kHz +3、摘要只列非零；播放中调 16kHz +2 不重启（progress 前进/playing=true/aria=暂停/无暂停态/面板留/值即时）；重开保留值；Esc 关；遮罩关；切轨唯一（标题 `均衡器 · 人声`、exp 切换）；FX↔EQ 互斥；整轨重置（vol=0/圆点消失/面板关/重开全 0/声像透亮干湿归零）；1440 panelFit + 左列 + 无溢出。
+  - C 项目导出：4 轨 `eq_bands_db` 恒 10 元（其余全 0 也带）；无旧字段；轨道0 `[0,0,-1,-2,-1.5,-0.5,1,4,2.5,2]`+透亮 1.5+干湿 0.12+声像/响度 0；日志 `透亮度 +1.5 dB，干湿度 12%` + `EQ 10段 125Hz -1.0/250Hz -2.0/500Hz -1.5/1kHz -0.5/2kHz +1.0/4kHz +4.0/8kHz +2.5/16kHz +2.0 dB`；`applied_tracks` 回显（含全 0 轨 10 元）；全 0 再导出：payload 全 10 元 0、日志无 `EQ 10段`、仍含 `透亮度 +0.0 dB，干湿度 0%`。
+  - D files 模式（mock API `submit('export_mix', {files})` 直测）：applied_files 回显 10 元（含全 0 文件）、预设 bands+透亮 1.5/干湿 0.12、日志只列非零；全 0 不追加；旧 `eq_low/mid/high` 字段忽略；clamp（`'20'→12`、`-99→-12`、`'3.5'`、`'12'`）；5 类非法（长度≠10/非数组/bool/null/NaN 字符串）→ error + 中文可读错误、无 result 残留；工具混音台空态正常；回归进度合并/预设 0.33/Voice 底栏 3 项。
+  - 截图：`/tmp/mc-shots/v23b-01..11-*.png`。
+- **真实 Electron（最终 dist + 真实后端 10 段；真实「庐州月」5 轨）**：**60 断言全 PASS**（`/tmp/mc-electron-v23b.js`；截图 `/tmp/mc-fe-electron-shots-v23b/fe-v23b-01..07-*.png`）：
+  - 默认无面板/无预设/5 个 EQ 按钮；左列 232、fx 55/eq 24/reset 30/音量 53 同排不重叠、行不溢出；5 条横向行；FX 展开仅 3 项、行高 **194px**；1280 无横滚。
+  - 面板：Teleport/fixed/dialog/aria-modal/标题 `均衡器 · 伴奏`；10 滑块顺序/aria/range/默认；1280×800 rect `200,205→1080,595`；预设 bands/显示/summary/FX 摘要/`EQ 已调整`；播放中调 16kHz +2 不重启（progress 前进）；完成/Esc/遮罩/切轨（标题 `均衡器 · 人声（已去混响/降噪）`）/FX 互斥/整轨重置（关面板+圆点消失+重开全 0）；EQ 重置仅 10 段（透亮 1.5/干湿 12 保留）；手动 125Hz -2/4kHz +3 摘要 `EQ 10段 125Hz -2.0/4kHz +3.0 dB`。
+  - **真实导出** `exports/mix_20261229_091803.wav`：payload 每轨恒 10 元 `eq_bands_db`（其余全 0）、无旧字段；轨道0 `[0,0,-1,-2,-1.5,-0.5,1,4,2.5,2]`+透亮 1.5+干湿 0.12；日志 `音轨「伴奏」：… 透亮度 +1.5 dB，干湿度 12%，EQ 10段 125Hz -1.0/250Hz -2.0/500Hz -1.5/1kHz -0.5/2kHz +1.0/4kHz +4.0/8kHz +2.5/16kHz +2.0 dB`；DSP 汇总 `EQ 10 段 32Hz–16kHz（RBJ peaking Q=1.41，0 dB 段跳过）→ 高架 3200 Hz…`；**全 0 再导出**：payload 全 0 10 元、日志无 `EQ 10段`、仍含 `透亮度 +0.0 dB，干湿度 0%`。
+  - 回归：进度合并（无 `.pd-tabs`/4 节点/`混音 已导出`）；Mix 底栏 3 项 `发声 2/5 | 主音量 0.0 dB | 格式 WAV`；清晰（去闷）0.33/0.6/去电音开/清晰人声开；自然 0.33/0.5/清晰人声关。
+- 外部（同步）：devmgr 后端独立验证 21/21（10 段 RBJ Q1.41 频响/组合 corr 0.99999999/默认逐位/旧字段忽略/日志只列非零/tracks==files/3min/DE_MUFFLE 不变）；pipeline `test_mixer` 20/20；QA `test_v023_eq` 7/7；QA Electron 脚本按本 hash 重跑；infra 按本 hash 重打本地包。
+- **历史（已作废，不再作为验收口径）**：v0.2.3 初版 3 段 EQ（`mixer-eq-low/mid/high`、`eq_low_db/eq_mid_db/eq_high_db`）；当时 mock E2E 149 断言、真实 Electron 92+7 断言、展开行高 297px、日志 `EQ 低/中/高` 均属于旧口径。
 
-### 7) v0.2.3 选择器 / 文案速查与已知事项
+### 7) v0.2.3b 选择器 / 文案速查与已知事项
 
-- 进度：`[data-testid="stage-step-import|separate|voice|mixer"]`；当前 `aria-current="step"`；`.pd-progress`、`.step-summary`、`.step-line`；`.pd-tabs` 不存在。`aria-label`：`分离阶段：N 条音轨（点击切换）` 等。
-- Mix：`master-row`（`.track-list` 首项；内层 `channel-master`）、`master-volume`/`master-volume-value`；`channel` 行 1020×88（1440：1180×88）；`mixer-volume`/`mixer-volume-value`；`mixer-fx-toggle`（文案恒 `特效`；title/aria 含摘要）；`mixer-fx-panel`（默认不渲染；单开互斥；`id="fx-panel-<id>"`）；`mixer-pan`/`mixer-pan-value`、`mixer-tone-brightness`/`-value`、`mixer-tone-wet`/`-value`、`mixer-eq-low`/`-value`、`mixer-eq-mid`/`-value`、`mixer-eq-high`/`-value`、`mixer-eq-preset`、`mixer-eq-reset`；`channel-reset`；`.fx-eq-head`；展开面板行高 297px（仅 3 项旧面板 194px）；导出 payload 字段 `gain_db/pan/muted/brightness_db/wet/eq_low_db/eq_mid_db/eq_high_db`；`window.__mcLastExport`。
-- Voice：`input[aria-label="去电音修复（S/SH 电音，实验性）"]`、`input[aria-label="清晰人声（去闷/提亮，实验性）"]`；预设按钮文本 `自然（少电音）`、`清晰（去闷）`；`#vw-pitch/#vw-index/#vw-protect/#vw-f0` 在 `#subtab-panel-convert`；`[data-testid="muffle-result"]`、`[data-testid="muffle-line"]`；历史 badge `清晰人声`/`清晰人声关`/`清晰人声失败 · 已回退`；结果/日志文案 `清晰人声（去闷/提亮）：已应用…`/`已关闭（A/B 对比）`/`清晰人声失败，已保留转换结果：…`。
-- 底栏：`.ab-text`（`<b>` + 值，可含 `.ab-ell`）、`.ab-dot`、`.ab-chip.warn`（仅阻塞/警告）；`actionbar`/`actionbar-summary`/`action-primary` 保留；`.ab-row` 已无页面使用（`display:contents` 兼容保留）；`actionbar-summary-2` 不存在；68px/42/36/108/88 不变。
-- 已知事项：
-  - **预设点击时序（非 bug）**：`.click()` 后 Vue 在下一 tick 更新 DOM/参数（约 30ms；同步读时 `checked`/`#vw-index`/`.preset-note.clarity` 可能尚未更新）；自动化请在点击后等待 100–300ms 或 `nextTick` 再断言（PM/QA 已告知）。
-  - 展开特效（含 EQ）行高 297px；5 轨+Master 在 1280×800 需纵向滚动（不挤压、行完整）。
-  - RVC protect 语义：0.5=关闭保护、越低保护越强；两预设均 0.33；自然=清晰人声关、清晰=清晰人声开（0.5 关闭保护已反映在 title/note/toast/hint）。
-  - 底栏次要信息移入 title/导出页/各阶段结果区；1280 下长名称/阻塞原因可省略+title（`.ab-ell`），关键数据不裁；不溢出。
-  - `docs/DE_FAKE.md` 由 research 撰写（§9.4 调研/对照表/局限）；UI 引用之；未做盲测的主观结论以该文档声明为准；后处理不改变音色身份、不修音准/咬字、不替代模型与素材。
-  - **发布纪律**：v0.2.3 仅本地候选；未执行 `git push`/`git tag`/GitHub Release/`gh`；远端保持 v0.2.2 状态（按 CONTRACT §9.5 与 lead 指示）。本地 release 包由 infra 构建（仅本地）。
+- **EQ 按钮**：`[data-testid="mixer-eq-toggle"]`（文案 `EQ`；`aria-expanded`、`aria-controls="eq-panel"`、`data-track-id`、`title`/`aria-label`；`.open` / `.has-eq` / `.eq-dot`）；每轨 1 个，Master 无。
+- **EQ 面板**：`[data-testid="mixer-eq-overlay"]`（fixed 遮罩）、`[data-testid="mixer-eq-panel"]`（`role=dialog`、`aria-modal=true`、`id=eq-panel`、`aria-labelledby=eq-panel-title`、`data-track-id`、`aria-label="均衡器 · <轨名>"`）；`.eq-title`（`均衡器 · <轨名>`）、`.eq-ruler`（+12/+6/0/-6/-12）、`.eq-bands`、`.eq-band-col`、`.eq-band-val`、`.eq-band-range`、`.eq-band-freq`；`[data-testid="mixer-eq-band-0..9"]`（`input[type=range]`、min -12/max 12/step 0.5、`data-band-index`/`data-freq`/`data-value`/`data-track-id`、`aria-label` 如 `125 Hz 频段（dB）`）；`[data-testid="mixer-eq-band-<i>-value"]`（`+3.0 dB`/`-2.0 dB`/`0.0 dB`）；`[data-testid="mixer-eq-preset"]`（`清晰去闷`）、`[data-testid="mixer-eq-reset"]`（`重置 EQ`）、`[data-testid="mixer-eq-close"]`（`完成`），三者均在面板 footer，preset/reset 带 `data-track-id`。
+- **特效**：`[data-testid="mixer-fx-toggle"]`（`特效`，`.has-fx`/`.fx-dot`、aria/title 含摘要）、`[data-testid="mixer-fx-panel"]`（仅 `mixer-pan`/`mixer-tone-brightness`/`mixer-tone-wet`；默认不渲染；互斥）；`[data-testid="channel-reset"]`（`重置`，整轨清 7 类并关 EQ 面板）；`[data-testid="channel"]` 行 1020×88 / 1440 1180×88；`master-row` 首项；`mixer-volume`、`mixer-pan`、`mixer-tone-*`、`mixer-eq-*`、`transport*`、`actionbar*`/`action-primary`/`actionbar-summary`、`subtab-*` 均保留。
+- **导出 payload**：`tracks[]`/`files[]` 字段 `gain_db/pan/muted/brightness_db/wet/eq_bands_db`（**`eq_bands_db` 恒 10 元**；无 `eq_low_db/eq_mid_db/eq_high_db`）；`window.__mcLastExport` 同步。
+- **已知事项 / 设计说明**：
+  - 3 段 EQ 作废：旧 `mixer-eq-low/mid/high`、`.fx-eq-head`、`eq_low_db/eq_mid_db/eq_high_db`、日志 `EQ 低/中/高`、展开行高 297px 均为 v0.2.3 初版历史，v0.2.3b 起不再出现；旧 3 段测试/截图作废（QA 重拍 14/28 等）。
+  - 预设按钮点击后 Vue 在下一 tick 更新 DOM/参数（约 30ms）；自动化请点击后等待 100–300ms 再断言（已在 QA/PM 说明）。
+  - 滑块竖直方向：`writing-mode: vertical-lr; direction: rtl`，最小 -12 在底部、最大 +12 在顶部；0 dB 在中间；fill 自底部延伸。
+  - 面板在 1280×800 完整可见（rect 200,205→1080,595）；遮罩覆盖全屏并阻止误点背景（面板内交互正常，底部按钮可点）；不改变页面纵向滚动位置；关闭后恢复。
+  - 与 3 段相比：预设现在作用于 8 个频段（32/64 保持 0），比原 3 段更精细；「清晰去闷」同时设透亮度 +1.5、干湿度 12%，声像/响度不变；重置 EQ 只清 10 段；整轨重置清 响度/声像/透亮度/干湿度/10 段 EQ。
+  - 音频配方/局限见 `docs/MIXER_DSP.md`、`docs/DE_FAKE.md`；前端 Web Audio 与后端 10 段 peaking（32..16k Q1.41）同配方（devmgr/QA 独立频响验证通过）；泛音/刺耳风险由预设说明与文档提示，不替代模型/素材。
+  - **发布纪律**：v0.2.3b 仍为本地候选（未发布）；未执行 `git push`/`git tag`/GitHub Release/`gh`；远端保持 v0.2.2（`dbc3c0d`/tag/Release v0.2.2）。本地 release 包由 infra 按新 dist 重建（仅本地）。
 
 ---
 

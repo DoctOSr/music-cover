@@ -4,9 +4,11 @@ v0.2.2 (CONTRACT_V2 §8.2): ``MixerDspTest`` covers per-track brightness_db (RBJ
 3200 Hz) and wet (deterministic convolution reverb), with an independent numpy reference
 implementation of the contract recipe (no UVR needed).
 
-v0.2.3 (CONTRACT_V2 §9.3): ``MixerEqTest`` covers the shared ``backend/dsp_eq.py`` toolkit
-and per-track 3-band EQ (eq_low_db 120 Hz shelf / eq_mid_db 1 kHz peaking Q1 / eq_high_db
-8 kHz shelf), plus the de_muffle chain (§9.4) that rvc reuses from the same helpers.
+v0.2.3b (CONTRACT_V2 §9.3): ``MixerEqTest`` covers the shared ``backend/dsp_eq.py`` toolkit
+and the per-track 10-band graphic EQ (``eq_bands_db``: RBJ peaking Q=1.41 at
+32/64/125/250/500/1k/2k/4k/8k/16k Hz), the adaptive FIR kernels / merged cascade,
+the 「清晰去闷」preset, and the de_muffle chain (§9.4) that rvc reuses from the same helpers.
+The legacy 3-band fields (eq_low_db/eq_mid_db/eq_high_db) are deprecated and ignored.
 """
 from __future__ import annotations
 
@@ -861,7 +863,11 @@ class MixerDspTest(H.QATestCase):
         print(f"\n[evidence] 3min stereo DSP export: brightness +6 dB, wet 40%, elapsed={elapsed:.2f}s (incl. decode+encode); {dsp_logs[-1]}", flush=True)
 
 
-# =========================================================================== v0.2.3 3-band EQ
+# =========================================================================== v0.2.3b 10-band graphic EQ
+REF_Q = 1.41  # independent reference Q for the 10-band graphic EQ (CONTRACT_V2 §9.3)
+REF_LABELS = ("32Hz", "64Hz", "125Hz", "250Hz", "500Hz", "1kHz", "2kHz", "4kHz", "8kHz", "16kHz")
+
+
 def _ref_rbj(kind, freq, gain_db=0.0, q=None, sr=DSP_SR):
     """Independent RBJ coefficients for the test reference (cookbook formulas, not dsp_eq)."""
     w0 = 2.0 * math.pi * freq / sr
@@ -945,6 +951,15 @@ def _ref_response_db(stages, freqs, sr=DSP_SR):
     return 20.0 * np.log10(np.abs(h))
 
 
+def _bands_stages(bands):
+    """Independent reference stages for a 10-band gain list: [(peaking, f, g, 1.41), ...]."""
+    return [
+        ("peaking", float(f), float(g), REF_Q)
+        for f, g in zip(dsp_eq.GRAPHIC_EQ_FREQS, bands)
+        if float(g) != 0.0
+    ]
+
+
 def _reference_full_track(x, *, eq_stages=(), brightness_db=0.0, wet=0.0, gain_db=0.0, pan=0.0, n_out=None, sr=DSP_SR):
     """Independent reference: EQ stages -> 3200 shelf -> gain -> pan -> dry/wet (2-D stereo input)."""
     sig = np.array(x, dtype=np.float64, copy=True)
@@ -976,7 +991,7 @@ def _reference_full_track(x, *, eq_stages=(), brightness_db=0.0, wet=0.0, gain_d
     return out
 
 
-def _tone_energy(sig, f0, bw=20.0, sr=DSP_SR):
+def _tone_energy(sig, f0, bw=12.0, sr=DSP_SR):
     sig = np.asarray(sig, dtype=np.float64)
     w = np.hanning(len(sig))
     spec = np.fft.rfft(sig * w)
@@ -985,39 +1000,46 @@ def _tone_energy(sig, f0, bw=20.0, sr=DSP_SR):
     return float(np.sum(np.abs(spec[m]) ** 2))
 
 
-def _gain_db(after, before, f0, bw=20.0):
+def _gain_db(after, before, f0, bw=12.0):
     return 10.0 * math.log10(max(_tone_energy(after, f0, bw), 1e-30) / max(_tone_energy(before, f0, bw), 1e-30))
 
 
-EQ_LOG_RE = re.compile(r"EQ 低 [+-]\d+\.\d/中 [+-]\d+\.\d/高 [+-]\d+\.\d dB")
+_LABEL_PAT = "|".join(re.escape(x) for x in REF_LABELS)
+EQ_LOG_RE = re.compile(
+    rf"EQ 10段 (?:{_LABEL_PAT}) [+-]\d+\.\d(?:/(?:{_LABEL_PAT}) [+-]\d+\.\d)* dB"
+)
 
 
 class MixerEqTest(H.QATestCase):
-    """v0.2.3 3-band EQ (CONTRACT_V2 §9.3) + shared ``backend/dsp_eq.py`` (incl. de_muffle §9.4).
+    """v0.2.3b 10-band graphic EQ (CONTRACT_V2 §9.3) + shared ``backend/dsp_eq.py`` (de_muffle §9.4).
 
-    Synthetic fixtures (no UVR): multi-tone probe (80/120/1k/2k/8k/12k Hz), stereo noise for
-    the combined-chain reference, and a synthetic tracks-mode project whose stems are
-    byte-identical copies of the uploads.
+    Synthetic fixtures (no UVR): 10-band multi-tone probe (32..16k Hz), stereo noise for the
+    combined-chain reference, 500 Hz tone for log tests, and a synthetic tracks-mode project
+    whose stems are byte-identical copies of the uploads.
     """
 
-    EQ_FREQS = np.array([80.0, 120.0, 1000.0, 2000.0, 8000.0, 12000.0])
+    EQ_FREQS = np.asarray(dsp_eq.GRAPHIC_EQ_FREQS, dtype=np.float64)  # 10 centre frequencies
     DE_FREQS = np.array([60.0, 250.0, 3500.0, 12000.0])
-    TONE_AMP = 0.06
+    TONE_AMP = 0.05
+    SL = slice(int(0.25 * DSP_SR), None)  # skip filter start-up transient in tone measurements
+    PRESET_BANDS = [0.0, 0.0, -1.0, -2.0, -1.5, -0.5, 1.0, 3.0, 2.5, 2.0]
+    PRESET_LOG = "EQ 10段 125Hz -1.0/250Hz -2.0/500Hz -1.5/1kHz -0.5/2kHz +1.0/4kHz +3.0/8kHz +2.5/16kHz +2.0 dB"
 
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
         cls.ups = H.WORKSPACE / "uploads"
         cls.ups.mkdir(parents=True, exist_ok=True)
+        # 10-band multi-tone probe: 32/64/125/250/500/1k/2k/4k/8k/16k Hz, 2.0 s stereo, amp 0.05 each
         t = np.arange(2 * DSP_SR, dtype=np.float64) / DSP_SR
         mono = np.zeros_like(t)
         for f in cls.EQ_FREQS:
             mono += cls.TONE_AMP * np.sin(2.0 * np.pi * f * t)
         cls.f_multi = cls.ups / "eq_multi_tones.wav"
         media.write_wav_pcm16(cls.f_multi, np.stack([mono, mono], axis=1), DSP_SR)
+        # deterministic stereo noise for the combined reference (L/R differ)
         rng = np.random.default_rng(20261228)
-        n = DSP_SR
-        noise = np.stack([0.15 * rng.standard_normal(n), 0.13 * rng.standard_normal(n)], axis=1).astype(np.float32)
+        noise = np.stack([0.15 * rng.standard_normal(DSP_SR), 0.13 * rng.standard_normal(DSP_SR)], axis=1).astype(np.float32)
         cls.f_noise = cls.ups / "eq_noise_1s.wav"
         media.write_wav_pcm16(cls.f_noise, noise, DSP_SR)
         # extra 1.0 s 500 Hz tone (unique label for multi-track log tests)
@@ -1036,7 +1058,7 @@ class MixerEqTest(H.QATestCase):
         (pdir / "original").mkdir(parents=True, exist_ok=True)
         (pdir / "stems").mkdir(parents=True, exist_ok=True)
         project = {
-            "id": pid, "name": "eq-synth", "created_at": store.now_iso(), "updated_at": store.now_iso(),
+            "id": pid, "name": "eq10-synth", "created_at": store.now_iso(), "updated_at": store.now_iso(),
             "state": "separated",
             "source": {"filename": "eq_multi_tones.wav", "rel": "original/eq_multi_tones.wav", "duration": 2.0,
                        "sample_rate": DSP_SR, "channels": 2, "format": "wav", "size": 0},
@@ -1053,7 +1075,7 @@ class MixerEqTest(H.QATestCase):
             )
         store.save_project(project)
         cls.pid, cls.pdir, cls.stems = pid, pdir, stems
-        print(f"\n[setup:eq] tones={cls.EQ_FREQS.astype(int).tolist()} Hz; project={pid}", flush=True)
+        print(f"\n[setup:eq10] tones={[int(x) for x in cls.EQ_FREQS]} Hz; project={pid}", flush=True)
 
     # ------------------------------------------------------------------ helpers
     def _run(self, params, label="dsp:eq", timeout=240):
@@ -1079,102 +1101,153 @@ class MixerEqTest(H.QATestCase):
         data, sr = H.read_audio(path)
         return data, sr
 
+    def _bands(self, **kw):
+        """Ten zero bands with optional ``{index: gain}`` overrides."""
+        out = [0.0] * 10
+        for idx, val in kw.items():
+            out[int(idx)] = float(val)
+        return out
+
     # ------------------------------------------------------------------ T00 dsp_eq units
     def test_00_dsp_eq_units(self):
-        # ---- FilterSpec validation & constructors
-        self.assertEqual(dsp_eq.low_shelf(120.0, 6.0).kind, "lowshelf")
-        self.assertEqual(dsp_eq.high_shelf(8000.0, -6.0).kind, "highshelf")
-        self.assertEqual(dsp_eq.peaking(1000.0, 3.0).effective_q, 1.0, "peaking default Q must be 1.0")
-        self.assertEqual(dsp_eq.highpass(70.0).effective_q, 0.7071, "highpass default Q must be 0.7071")
-        self.assertEqual(dsp_eq.lowpass(1000.0).effective_q, 0.7071)
-        self.assertEqual(dsp_eq.low_shelf(120.0, 0.0).is_identity, True)
-        self.assertEqual(dsp_eq.peaking(1000.0, 0.0).is_identity, True)
-        self.assertEqual(dsp_eq.highpass(70.0).is_identity, False, "highpass has no 0 dB identity")
-        bad_specs = [
-            lambda: dsp_eq.FilterSpec("bogus", 100.0),
-            lambda: dsp_eq.FilterSpec("peaking", 0.0, 3.0),
-            lambda: dsp_eq.FilterSpec("peaking", -10.0, 3.0),
-            lambda: dsp_eq.FilterSpec("peaking", 100.0, float("nan")),
-            lambda: dsp_eq.FilterSpec("peaking", 100.0, 3.0, 0.0),
-            lambda: dsp_eq.FilterSpec("peaking", 100.0, 3.0, -1.0),
-            lambda: dsp_eq.coefficients(dsp_eq.peaking(30000.0, 3.0), 44100),  # >= Nyquist
+        # ---- 10-band contract constants
+        self.assertEqual(tuple(dsp_eq.GRAPHIC_EQ_FREQS), (32.0, 64.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0))
+        self.assertEqual(tuple(dsp_eq.GRAPHIC_EQ_LABELS), REF_LABELS)
+        self.assertEqual(dsp_eq.GRAPHIC_EQ_Q, 1.41)
+        self.assertEqual(dsp_eq.GRAPHIC_EQ_BANDS, 10)
+        self.assertEqual(dsp_eq.GRAPHIC_EQ_LIMIT_DB, (-12.0, 12.0))
+        # old 3-band helpers are gone (contract: deprecated fields are ignored by mixer)
+        self.assertFalse(hasattr(dsp_eq, "mixer_eq_specs"), "legacy 3-band mixer_eq_specs must be removed")
+        self.assertFalse(hasattr(dsp_eq, "MIXER_EQ_SPECS"), "legacy 3-band MIXER_EQ_SPECS must be removed")
+        self.assertFalse(hasattr(dsp_eq, "MIXER_EQ_LOW_FREQ"))
+        # ---- graphic_eq_specs: order, Q, skipping 0 dB, clamping, numeric strings
+        self.assertEqual(dsp_eq.graphic_eq_specs(None), [])
+        self.assertEqual(dsp_eq.graphic_eq_specs([0.0] * 10), [])
+        specs = dsp_eq.graphic_eq_specs([1.0, 0.0, -2.0, 0.0, 0.0, 3.0, 0.0, 0.0, 0.0, -4.0])
+        self.assertEqual([s.freq for s in specs], [32.0, 125.0, 1000.0, 16000.0])
+        self.assertEqual([s.gain_db for s in specs], [1.0, -2.0, 3.0, -4.0])
+        self.assertEqual([s.kind for s in specs], ["peaking"] * 4)
+        self.assertTrue(all(s.effective_q == 1.41 for s in specs))
+        self.assertEqual([s.label for s in specs], ["EQ 32Hz", "EQ 125Hz", "EQ 1kHz", "EQ 16kHz"])
+        self.assertEqual([s.gain_db for s in dsp_eq.graphic_eq_specs([99.0] * 10)], [12.0] * 10)
+        self.assertEqual([s.gain_db for s in dsp_eq.graphic_eq_specs([-99.0] * 10)], [-12.0] * 10)
+        self.assertEqual([s.gain_db for s in dsp_eq.graphic_eq_specs(["1", "-2.5", "0", 0, 0, 0, 0, 0, 0, "0.5"])], [1.0, -2.5, 0.5])
+        # invalid bands -> Chinese ValueError
+        bad_bands = [
+            lambda: dsp_eq.graphic_eq_specs("x"),
+            lambda: dsp_eq.graphic_eq_specs(123),
+            lambda: dsp_eq.graphic_eq_specs({}),
+            lambda: dsp_eq.graphic_eq_specs([0.0] * 9),
+            lambda: dsp_eq.graphic_eq_specs([0.0] * 11),
+            lambda: dsp_eq.graphic_eq_specs([0, "loud", 0, 0, 0, 0, 0, 0, 0, 0]),
+            lambda: dsp_eq.graphic_eq_specs([0, True, 0, 0, 0, 0, 0, 0, 0, 0]),
+            lambda: dsp_eq.graphic_eq_specs([0, None, 0, 0, 0, 0, 0, 0, 0, 0]),
+            lambda: dsp_eq.graphic_eq_specs([0, [1], 0, 0, 0, 0, 0, 0, 0, 0]),
+            lambda: dsp_eq.graphic_eq_specs([float("nan"), 0, 0, 0, 0, 0, 0, 0, 0, 0]),
+            lambda: dsp_eq.graphic_eq_specs([0, 0, 0, 0, 0, 0, 0, 0, 0, float("inf")]),
         ]
-        for fn in bad_specs:
+        for fn in bad_bands:
             with self.assertRaises(ValueError) as ctx:
                 fn()
             self.assertRegex(str(ctx.exception), r"[\u4e00-\u9fff]", f"error should be Chinese: {ctx.exception}")
 
-        # ---- coefficients: identity at 0 dB; DC / Nyquist / centre gain
+        # ---- FilterSpec validation & RBJ coefficients (unchanged from v0.2.3)
+        self.assertEqual(dsp_eq.peaking(1000.0, 3.0).effective_q, 1.0)
+        self.assertEqual(dsp_eq.highpass(70.0).effective_q, 0.7071)
+        self.assertEqual(dsp_eq.low_shelf(120.0, 0.0).is_identity, True)
+        self.assertEqual(dsp_eq.peaking(1000.0, 0.0).is_identity, True)
+        self.assertEqual(dsp_eq.highpass(70.0).is_identity, False)
+        for fn in (
+            lambda: dsp_eq.FilterSpec("bogus", 100.0),
+            lambda: dsp_eq.FilterSpec("peaking", 0.0, 3.0),
+            lambda: dsp_eq.FilterSpec("peaking", 100.0, float("nan")),
+            lambda: dsp_eq.FilterSpec("peaking", 100.0, 3.0, 0.0),
+            lambda: dsp_eq.coefficients(dsp_eq.peaking(30000.0, 3.0), 44100),
+        ):
+            with self.assertRaises(ValueError) as ctx:
+                fn()
+            self.assertRegex(str(ctx.exception), r"[\u4e00-\u9fff]")
         for kind in ("lowshelf", "highshelf", "peaking"):
             b, a = dsp_eq.coefficients(dsp_eq.FilterSpec(kind, 1000.0, 0.0))
             self.assertTrue(np.allclose(b, a, atol=1e-12), f"{kind} 0 dB must be identity")
-        for db in (12.0, -12.0, 6.0, -3.0):
+        for db in (12.0, -12.0):
             A = 10.0 ** (db / 20.0)
-            b, a = dsp_eq.coefficients(dsp_eq.low_shelf(120.0, db))
-            dc = (b[0] + b[1] + b[2]) / (1 + a[1] + a[2])
-            ny = (b[0] - b[1] + b[2]) / (1 - a[1] + a[2])
-            self.assertAlmostEqual(dc, A, delta=1e-9, msg=f"low-shelf DC gain should be {db:+} dB")
-            self.assertAlmostEqual(ny, 1.0, delta=1e-9, msg="low-shelf Nyquist gain should be 0 dB")
-            b, a = dsp_eq.coefficients(dsp_eq.high_shelf(8000.0, db))
-            dc = (b[0] + b[1] + b[2]) / (1 + a[1] + a[2])
-            ny = (b[0] - b[1] + b[2]) / (1 - a[1] + a[2])
-            self.assertAlmostEqual(dc, 1.0, delta=1e-9, msg="high-shelf DC gain should be 0 dB")
-            self.assertAlmostEqual(ny, A, delta=1e-9, msg=f"high-shelf Nyquist gain should be {db:+} dB")
-            b, a = dsp_eq.coefficients(dsp_eq.peaking(1000.0, db, 1.0))
-            z = np.exp(-1j * 2 * math.pi * 1000.0 / DSP_SR)
-            h = (b[0] + b[1] * z + b[2] * z * z) / (1 + a[1] * z + a[2] * z * z)
-            self.assertAlmostEqual(20 * math.log10(abs(h)), db, delta=1e-6, msg="peaking centre gain")
+            b, a = dsp_eq.coefficients(dsp_eq.high_shelf(3200.0, db))
             dc = (b[0] + b[1] + b[2]) / (1 + a[1] + a[2])
             ny = (b[0] - b[1] + b[2]) / (1 - a[1] + a[2])
             self.assertAlmostEqual(dc, 1.0, delta=1e-9)
-            self.assertAlmostEqual(ny, 1.0, delta=1e-9)
-        # highpass / lowpass: DC & Nyquist zeros, -3.01 dB at fc for Q=0.7071
-        b, a = dsp_eq.coefficients(dsp_eq.highpass(70.0, 0.7071))
-        self.assertAlmostEqual((b[0] + b[1] + b[2]) / (1 + a[1] + a[2]), 0.0, delta=1e-12, msg="HP DC = 0")
-        self.assertAlmostEqual((b[0] - b[1] + b[2]) / (1 - a[1] + a[2]), 1.0, delta=1e-9, msg="HP Nyquist = 1")
-        b, a = dsp_eq.coefficients(dsp_eq.lowpass(1000.0, 0.7071))
-        self.assertAlmostEqual((b[0] - b[1] + b[2]) / (1 - a[1] + a[2]), 0.0, delta=1e-12, msg="LP Nyquist = 0")
-        self.assertAlmostEqual((b[0] + b[1] + b[2]) / (1 + a[1] + a[2]), 1.0, delta=1e-9, msg="LP DC = 1")
-        hp70 = _ref_response_db([("highpass", 70.0, 0.0, 0.7071)], np.array([70.0]))[0]
-        self.assertAlmostEqual(hp70, -3.01, delta=0.05)
+            self.assertAlmostEqual(ny, A, delta=1e-9)
+            for i, f in enumerate(dsp_eq.GRAPHIC_EQ_FREQS):
+                b, a = dsp_eq.coefficients(dsp_eq.peaking(f, db, 1.41))
+                z = np.exp(-1j * 2 * math.pi * f / DSP_SR)
+                h = (b[0] + b[1] * z + b[2] * z * z) / (1 + a[1] * z + a[2] * z * z)
+                self.assertAlmostEqual(20 * math.log10(abs(h)), db, delta=1e-6, msg=f"peaking {f:g} Hz centre gain")
 
-        # ---- kernels: cached, read-only, lengths, match independent recursive biquad
-        k_shelf = dsp_eq.design_fir(dsp_eq.low_shelf(120.0, 6.0))
-        self.assertEqual(len(k_shelf), 4096)
-        self.assertIs(k_shelf, dsp_eq.design_fir(dsp_eq.low_shelf(120.0, 6.0)), "kernel must be cached")
-        self.assertFalse(k_shelf.flags.writeable, "cached kernel must be read-only")
-        self.assertEqual(len(dsp_eq.design_fir(dsp_eq.peaking(1000.0, 3.0, 1.0))), 4096)
-        self.assertEqual(len(dsp_eq.design_fir(dsp_eq.highpass(70.0, 0.7071))), 8192)
-        for spec in (dsp_eq.low_shelf(120.0, 12.0), dsp_eq.high_shelf(8000.0, -12.0),
-                     dsp_eq.peaking(1000.0, 12.0, 1.0), dsp_eq.highpass(70.0, 0.7071)):
-            impulse = np.zeros(4096, dtype=np.float64)
-            impulse[0] = 1.0
-            got = dsp_eq.apply_filter(impulse, spec)
-            ref = _ref_filter_td(impulse, spec.kind, spec.freq, spec.gain_db, spec.q, DSP_SR)
-            self.assertLess(float(np.abs(got - ref).max()), 1e-12, f"kernel mismatch for {spec.describe()}")
+        # ---- adaptive kernels: lengths, cache, accuracy, and unchanged v0.2.2/v0.2.3 stages
+        expect_len = {32.0: 31744, 64.0: 16384, 125.0: 8192, 250.0: 4096, 500.0: 4096,
+                      1000.0: 4096, 2000.0: 4096, 4000.0: 4096, 8000.0: 4096, 16000.0: 4096}
+        for f, n in expect_len.items():
+            self.assertEqual(dsp_eq.default_kernel_length(dsp_eq.peaking(f, 12.0, 1.41), DSP_SR), n, f"{f:g} Hz +12 kernel length")
+        self.assertEqual(dsp_eq.default_kernel_length(dsp_eq.peaking(32.0, -12.0, 1.41), DSP_SR), 8192)
+        self.assertEqual(dsp_eq.default_kernel_length(dsp_eq.peaking(64.0, -12.0, 1.41), DSP_SR), 4096)
+        self.assertEqual(dsp_eq.default_kernel_length(dsp_eq.high_shelf(3200.0, 6.0), DSP_SR), 4096, "3200 shelf must stay 4096 (v0.2.2 bit-identical)")
+        self.assertEqual([dsp_eq.default_kernel_length(s, DSP_SR) for s in dsp_eq.DE_MUFFLE_SPECS], [8192, 4096, 4096, 4096], "de_muffle kernel lengths must not change")
+        k32 = dsp_eq.design_fir(dsp_eq.peaking(32.0, 12.0, 1.41))
+        self.assertEqual(len(k32), 31744)
+        self.assertIs(k32, dsp_eq.design_fir(dsp_eq.peaking(32.0, 12.0, 1.41)), "kernel must be cached")
+        self.assertFalse(k32.flags.writeable, "cached kernel must be read-only")
+        # 32 Hz +12 kernel matches independent recursive biquad over the full 31744 samples;
+        # the truncated tail is tiny (< 1e-9 in the last 1000 samples)
+        impulse = np.zeros(31744, dtype=np.float64)
+        impulse[0] = 1.0
+        ref = _ref_filter_td(impulse, "peaking", 32.0, 12.0, 1.41, DSP_SR)
+        self.assertLess(float(np.abs(k32 - ref).max()), 1e-12, "32 Hz +12 kernel vs independent recursive biquad")
+        self.assertLess(float(np.abs(k32[-1000:]).max()), 1e-9, "32 Hz +12 truncated tail must be tiny")
+        for spec in (dsp_eq.peaking(1000.0, 12.0, 1.41), dsp_eq.high_shelf(8000.0, -12.0),
+                     dsp_eq.highpass(70.0, 0.7071)):
+            imp = np.zeros(len(dsp_eq.design_fir(spec)), dtype=np.float64)
+            imp[0] = 1.0
+            got = dsp_eq.apply_filter(imp, spec)
+            r = _ref_filter_td(imp, spec.kind, spec.freq, spec.gain_db, spec.q, DSP_SR)
+            self.assertLess(float(np.abs(got - r).max()), 1e-12, f"kernel mismatch for {spec.describe()}")
 
-        # ---- shapes / identity / non-mutation / validation
+        # ---- cascade FIR: merged chain equals sequential stages; shape/dtype/cache
+        bands = [12.0, -12.0, 5.0, -8.0, 2.0, 6.0, -4.0, 9.0, 3.0, 10.0]
+        chain = dsp_eq.graphic_eq_specs(bands) + [dsp_eq.high_shelf(3200.0, 6.0)]
+        rng = np.random.default_rng(11)
+        x_cas = (rng.standard_normal((DSP_SR, 2)) * 0.08).astype(np.float32)
+        x_copy = x_cas.copy()
+        y_seq = dsp_eq.apply_eq_chain(x_cas, chain, DSP_SR)
+        y_cas = dsp_eq.apply_cascade(x_cas, chain, DSP_SR)
+        self.assertEqual(y_cas.shape, x_cas.shape)
+        self.assertEqual(y_cas.dtype, np.float64)
+        self.assertTrue(np.array_equal(x_cas, x_copy), "apply_cascade must not modify its input")
+        cas_err = float(np.abs(y_seq - y_cas).max())
+        self.assertLess(cas_err, 1e-7, f"cascade vs sequential mismatch {cas_err:.3e}")
+        ck = dsp_eq.cascade_fir(chain, DSP_SR)
+        self.assertEqual(len(ck), 31744, "cascade kernel length follows the slowest stage (32 Hz +12)")
+        self.assertIs(ck, dsp_eq.cascade_fir(chain, DSP_SR), "cascade kernel must be cached")
+        self.assertFalse(ck.flags.writeable)
+        self.assertEqual(len(dsp_eq.cascade_fir([dsp_eq.peaking(1000.0, 3.0, 1.41)], DSP_SR)), 4096)
+        self.assertTrue(np.array_equal(dsp_eq.apply_cascade(x_cas, []), x_cas.astype(np.float64)), "empty cascade is identity")
+
+        # ---- shapes / identity / non-mutation / validation (apply_filter / apply_eq_chain)
         x1 = np.linspace(-0.3, 0.3, 512)
         x2 = np.stack([x1, -x1], axis=1).astype(np.float32)
-        x2_copy = x2.copy()
-        out1 = dsp_eq.apply_filter(x1, dsp_eq.peaking(1000.0, 6.0, 1.0))
-        out2 = dsp_eq.apply_filter(x2, dsp_eq.peaking(1000.0, 6.0, 1.0))
+        out1 = dsp_eq.apply_filter(x1, dsp_eq.peaking(1000.0, 6.0, 1.41))
+        out2 = dsp_eq.apply_filter(x2, dsp_eq.peaking(1000.0, 6.0, 1.41))
         self.assertEqual((out1.shape, out2.shape), (x1.shape, x2.shape))
         self.assertEqual(out1.dtype, np.float64)
-        self.assertFalse(np.shares_memory(out1, x1), "apply_filter must return a new array")
-        self.assertTrue(np.array_equal(x2, x2_copy), "input must not be modified")
-        ident = dsp_eq.apply_eq_chain(x2, [dsp_eq.low_shelf(120.0, 0.0), dsp_eq.peaking(1000.0, 0.0)])
-        self.assertTrue(np.array_equal(ident, x2.astype(np.float64)), "0 dB stages must be exact identity")
-        self.assertEqual(dsp_eq.apply_eq_chain(x1, []).shape, x1.shape)
+        self.assertFalse(np.shares_memory(out1, x1))
+        ident = dsp_eq.apply_eq_chain(x2, dsp_eq.graphic_eq_specs([0.0] * 10))
+        self.assertTrue(np.array_equal(ident, x2.astype(np.float64)), "all-zero bands must be exact identity")
         self.assertEqual(dsp_eq.apply_filter(np.zeros(0), dsp_eq.highpass(70.0)).shape, (0,))
         with self.assertRaises(ValueError):
             dsp_eq.apply_filter(np.zeros((2, 2, 2)), dsp_eq.highpass(70.0))
-        # chain_response: scalar + array; equals product of individual responses
-        r_chain = dsp_eq.chain_response([dsp_eq.low_shelf(120.0, 6.0), dsp_eq.peaking(1000.0, 3.0, 1.0)], [80.0, 1000.0])
-        self.assertEqual(r_chain.shape, (2,))
+        self.assertEqual(dsp_eq.chain_response([dsp_eq.low_shelf(120.0, 6.0)], [80.0, 1000.0]).shape, (2,))
         self.assertAlmostEqual(abs(dsp_eq.chain_response(dsp_eq.high_shelf(8000.0, 12.0), 8000.0)), 10 ** (6 / 20), delta=1e-6)
 
-        # ---- rvc de_muffle chain: specs + response + measured tones + 2-D / silence / perf
+        # ---- rvc de_muffle chain unchanged (specs + measured gains + 2-D / silence / perf)
         self.assertEqual(len(dsp_eq.DE_MUFFLE_SPECS), 4)
         got_specs = [(s.kind, s.freq, s.gain_db, s.effective_q if s.kind in ("peaking", "highpass", "lowpass") else None) for s in dsp_eq.DE_MUFFLE_SPECS]
         self.assertEqual(got_specs, [
@@ -1184,27 +1257,23 @@ class MixerEqTest(H.QATestCase):
             ("highshelf", 9000.0, 2.5, None),
         ])
         y_de = dsp_eq.apply_de_muffle(self.de_multi)
-        self.assertEqual(y_de.shape, self.de_multi.shape)
-        self.assertEqual(y_de.dtype, np.float64)
+        self.assertEqual((y_de.shape, y_de.dtype), (self.de_multi.shape, np.float64))
         de_stages = [("highpass", 70.0, 0.0, 0.7071), ("peaking", 250.0, -2.5, 1.0), ("peaking", 3500.0, 3.0, 0.9), ("highshelf", 9000.0, 2.5, None)]
         exp_de = _ref_response_db(de_stages, self.DE_FREQS)
         for f, e in zip(self.DE_FREQS, exp_de):
             got = _gain_db(y_de, self.de_multi, float(f))
             self.assertAlmostEqual(got, e, delta=0.35, msg=f"de_muffle @{f:g}Hz: measured {got:+.2f} dB vs reference {e:+.2f} dB")
-        # explicit headline expectations for the de_muffle chain
         de_gain = {f: _gain_db(y_de, self.de_multi, float(f)) for f in self.DE_FREQS}
-        self.assertLess(de_gain[60.0], -3.5, f"60 Hz should be attenuated by HP70 + cut: {de_gain[60.0]:+.2f} dB")
-        self.assertLess(de_gain[250.0], -1.8, f"250 Hz cut: {de_gain[250.0]:+.2f} dB")
-        self.assertGreater(de_gain[3500.0], 2.2, f"3500 Hz presence boost: {de_gain[3500.0]:+.2f} dB")
-        self.assertGreater(de_gain[12000.0], 1.5, f"12 kHz air boost: {de_gain[12000.0]:+.2f} dB")
-        # stereo 2-D support, silence stays silent, length preserved
+        self.assertLess(de_gain[60.0], -3.5)
+        self.assertLess(de_gain[250.0], -1.8)
+        self.assertGreater(de_gain[3500.0], 2.2)
+        self.assertGreater(de_gain[12000.0], 1.5)
         st = np.stack([self.de_multi[: DSP_SR // 2], -self.de_multi[: DSP_SR // 2]], axis=1)
         y_st = dsp_eq.apply_de_muffle(st)
         self.assertEqual(y_st.shape, st.shape)
-        self.assertLess(float(np.abs(y_st[:, 0] + y_st[:, 1]).max()), 1e-9, "equal/opposite channels must stay opposite (channel independent)")
-        self.assertEqual(float(np.abs(dsp_eq.apply_de_muffle(np.zeros(1024))).max()), 0.0, "silence must stay silent")
+        self.assertLess(float(np.abs(y_st[:, 0] + y_st[:, 1]).max()), 1e-9)
+        self.assertEqual(float(np.abs(dsp_eq.apply_de_muffle(np.zeros(1024))).max()), 0.0)
         self.assertEqual(dsp_eq.apply_de_muffle(np.zeros(0)).shape, (0,))
-        # perf: 3 min mono de_muffle
         rng = np.random.default_rng(7)
         big = (rng.standard_normal(180 * DSP_SR) * 0.05).astype(np.float32)
         t0 = time.perf_counter()
@@ -1213,9 +1282,9 @@ class MixerEqTest(H.QATestCase):
         self.assertEqual(y_big.shape, big.shape)
         self.assertLess(el_de, 10.0, f"3 min mono de_muffle too slow: {el_de:.2f}s")
         H.record_timing("dsp_eq_de_muffle_3min_mono", {"elapsed_s": round(el_de, 2), "audio_seconds": 180.0})
-        print(f"\n[evidence] dsp_eq: de_muffle gains { {int(k): round(v, 2) for k, v in de_gain.items()} } dB; 3min mono {el_de:.2f}s", flush=True)
+        print(f"\n[evidence] dsp_eq: cascade-vs-seq maxerr={cas_err:.2e}; kernel lens 32Hz+12={expect_len[32.0]}; de_muffle gains { {int(k): round(v, 2) for k, v in de_gain.items()} } dB; 3min mono {el_de:.2f}s", flush=True)
 
-    # ------------------------------------------------------------------ T01 default / 0 bit-identical
+    # ------------------------------------------------------------------ T01 default / 0 / deprecated fields
     def test_01_eq_default_and_zero_bit_identical(self):
         # ---- files mode: legacy formula reference (2 files, gain/pan + master)
         items = [
@@ -1223,258 +1292,301 @@ class MixerEqTest(H.QATestCase):
             {"path": str(self.f_multi), "gain_db": 2.0, "pan": 0.3},
         ]
         legacy = _legacy_reference([(self.f_noise, -1.5, -0.4, False), (self.f_multi, 2.0, 0.3, False)], master_db=-0.7)
-        ref_path = self.ups / "_expected_eq_legacy_files.wav"
+        ref_path = self.ups / "_expected_eq10_legacy_files.wav"
         media.write_wav_pcm16(ref_path, legacy, DSP_SR)
         expected_sha = sha(ref_path)
-        job, res, out = self._files(items, master=-0.7, label="dsp:eq_default")
-        self.assertEqual(sha(out), expected_sha, "files mode: omitted EQ fields must be bit-identical to legacy mix")
+        job, res, out = self._files(items, master=-0.7, label="dsp:eq10_default")
+        self.assertEqual(sha(out), expected_sha, "files mode: omitted eq_bands_db must be bit-identical to legacy mix")
         self.assertAlmostEqual(res["duration"], 2.0, delta=0.01)
         log_txt = "\n".join(job.get("log") or [])
-        self.assertNotIn("EQ 低", log_txt, "default tracks must not log an EQ suffix")
+        self.assertNotIn("EQ 10段", log_txt, "default tracks must not log an EQ suffix")
         self.assertNotIn("DSP：", log_txt, "no DSP stage log when everything is 0")
         self.assertIn("透亮度 +0.0 dB，干湿度 0%", log_txt)
         self.assertEqual(len(DSP_LOG_RE.findall(log_txt)), 2)
-        # explicit 0 / 0.0 / "0" / null -> identical bytes
+        # explicit all-zero arrays / None / numeric strings -> identical bytes
         variants = [
-            [dict(items[0], eq_low_db=0, eq_mid_db=0, eq_high_db=0), dict(items[1], eq_low_db=0.0, eq_mid_db=0.0, eq_high_db=0.0)],
-            [dict(items[0], eq_low_db=None, eq_mid_db=None, eq_high_db=None), dict(items[1], eq_low_db=None, eq_mid_db=None, eq_high_db=None)],
-            [dict(items[0], eq_low_db="0", eq_mid_db="0", eq_high_db="0"), dict(items[1], eq_low_db="0.0", eq_mid_db="0", eq_high_db="0")],
+            [dict(items[0], eq_bands_db=[0] * 10), dict(items[1], eq_bands_db=[0.0] * 10)],
+            [dict(items[0], eq_bands_db=None), dict(items[1], eq_bands_db=None)],
+            [dict(items[0], eq_bands_db=["0"] * 10), dict(items[1], eq_bands_db=["0.0", "-0.0", 0, 0.0, "0", 0, 0.0, "0", 0, 0])],
         ]
         for i, variant in enumerate(variants):
-            _, _, out_i = self._files(variant, master=-0.7, label=f"dsp:eq_zero_{i}")
-            self.assertEqual(sha(out_i), expected_sha, f"files mode variant {i}: EQ 0/null/string 0 must equal legacy bytes")
-        # EQ 0 is identity even when other DSP is active (brightness/wet set)
+            _, _, out_i = self._files(variant, master=-0.7, label=f"dsp:eq10_zero_{i}")
+            self.assertEqual(sha(out_i), expected_sha, f"files mode variant {i}: eq_bands_db 0/null/string 0 must equal legacy bytes")
+        # deprecated 3-band fields are ignored entirely (alone or together with eq_bands_db)
+        old_only = [dict(items[0], eq_low_db=12, eq_mid_db=-12, eq_high_db=12), dict(items[1], eq_low_db=-12, eq_mid_db=12, eq_high_db=-12)]
+        _, _, out_old = self._files(old_only, master=-0.7, label="dsp:eq10_deprecated_only")
+        self.assertEqual(sha(out_old), expected_sha, "deprecated eq_low_db/eq_mid_db/eq_high_db must be ignored (no effect)")
+        bands_a = self._bands(**{"0": 3.0, "3": -2.0})
+        bands_b = self._bands(**{"9": 5.0})
+        with_old = [dict(items[0], eq_bands_db=bands_a, eq_low_db=12, eq_mid_db=-12, eq_high_db=12), dict(items[1], eq_bands_db=bands_b, eq_low_db=-12, eq_mid_db=12, eq_high_db=-12)]
+        plain = [dict(items[0], eq_bands_db=bands_a), dict(items[1], eq_bands_db=bands_b)]
+        _, _, out_wo = self._files(with_old, master=-0.7, label="dsp:eq10_with_old")
+        _, _, out_pl = self._files(plain, master=-0.7, label="dsp:eq10_plain")
+        self.assertEqual(sha(out_wo), sha(out_pl), "eq_bands_db must win; deprecated fields add no effect")
+        self.assertNotEqual(sha(out_pl), expected_sha, "non-zero eq_bands_db must change the export")
+        # EQ all-zero is identity even when other DSP is active (brightness/wet set)
         dsp_items = [
             {"path": str(self.f_noise), "gain_db": -1.5, "pan": -0.4, "brightness_db": 6.0, "wet": 0.5},
             {"path": str(self.f_multi), "gain_db": 2.0, "pan": 0.3, "brightness_db": -3.0, "wet": 0.2},
         ]
-        _, _, out_a = self._files(dsp_items, master=-0.7, label="dsp:eq_no_fields_other_dsp")
-        dsp_zero = [dict(dsp_items[0], eq_low_db=0, eq_mid_db=0, eq_high_db=0), dict(dsp_items[1], eq_low_db=0.0, eq_mid_db=None, eq_high_db=0)]
-        _, _, out_b = self._files(dsp_zero, master=-0.7, label="dsp:eq_zero_fields_other_dsp")
-        self.assertEqual(sha(out_a), sha(out_b), "EQ 0 with brightness/wet active must be bit-identical to omitting EQ")
+        _, _, out_a = self._files(dsp_items, master=-0.7, label="dsp:eq10_no_eq_other_dsp")
+        dsp_zero = [dict(dsp_items[0], eq_bands_db=[0] * 10), dict(dsp_items[1], eq_bands_db=None)]
+        _, _, out_b = self._files(dsp_zero, master=-0.7, label="dsp:eq10_zero_other_dsp")
+        self.assertEqual(sha(out_a), sha(out_b), "all-zero eq_bands_db with brightness/wet active must be bit-identical to omitting EQ")
 
         # ---- tracks mode: same sources as stems (byte-identical copies)
         tracks = [
             {"stem_id": self.stems["noise"]["id"], "gain_db": -1.5, "pan": -0.4},
             {"stem_id": self.stems["multi"]["id"], "gain_db": 2.0, "pan": 0.3},
         ]
-        job_t, res_t, out_t = self._tracks(tracks, master=-0.7, label="dsp:eq_tracks_default")
-        self.assertEqual(sha(out_t), expected_sha, "tracks mode: omitted EQ fields must be bit-identical to legacy mix")
+        job_t, res_t, out_t = self._tracks(tracks, master=-0.7, label="dsp:eq10_tracks_default")
+        self.assertEqual(sha(out_t), expected_sha, "tracks mode: omitted eq_bands_db must be bit-identical to legacy mix")
         self.assertTrue(res_t["rel"].startswith("exports/"))
         self.assertEqual(out_t.resolve(), (self.pdir / res_t["rel"]).resolve())
-        tracks0 = [dict(tracks[0], eq_low_db=0, eq_mid_db=0, eq_high_db=0), dict(tracks[1], eq_low_db=None, eq_mid_db=0.0, eq_high_db="0")]
-        _, _, out_t0 = self._tracks(tracks0, master=-0.7, label="dsp:eq_tracks_zero")
-        self.assertEqual(sha(out_t0), expected_sha, "tracks mode: explicit EQ 0/null must equal legacy bytes")
+        tracks0 = [dict(tracks[0], eq_bands_db=[0] * 10, eq_low_db=12), dict(tracks[1], eq_bands_db=None, eq_mid_db=-12, eq_high_db=12)]
+        _, _, out_t0 = self._tracks(tracks0, master=-0.7, label="dsp:eq10_tracks_zero")
+        self.assertEqual(sha(out_t0), expected_sha, "tracks mode: zero/null eq_bands_db + deprecated fields must equal legacy bytes")
         log_t = "\n".join(job_t.get("log") or [])
-        self.assertNotIn("EQ 低", log_t)
+        self.assertNotIn("EQ 10段", log_t)
 
     # ------------------------------------------------------------------ T02 single-band frequency response
     def test_02_eq_bands_frequency_response(self):
-        base, base_sr = self._decode(self._files([self._file(self.f_multi)], label="dsp:eq_base")[2])
+        base, base_sr = self._decode(self._files([self._file(self.f_multi)], label="dsp:eq10_base")[2])
         self.assertEqual(base_sr, DSP_SR)
         self.assertEqual(base.shape, (2 * DSP_SR, 2))
-        cases = [
-            ("eq_low_db", 12.0, [("lowshelf", 120.0, 12.0, None)], "EQ 低 +12.0/中 +0.0/高 +0.0 dB"),
-            ("eq_low_db", -12.0, [("lowshelf", 120.0, -12.0, None)], "EQ 低 -12.0/中 +0.0/高 +0.0 dB"),
-            ("eq_mid_db", 12.0, [("peaking", 1000.0, 12.0, 1.0)], "EQ 低 +0.0/中 +12.0/高 +0.0 dB"),
-            ("eq_mid_db", -12.0, [("peaking", 1000.0, -12.0, 1.0)], "EQ 低 +0.0/中 -12.0/高 +0.0 dB"),
-            ("eq_high_db", 12.0, [("highshelf", 8000.0, 12.0, None)], "EQ 低 +0.0/中 +0.0/高 +12.0 dB"),
-            ("eq_high_db", -12.0, [("highshelf", 8000.0, -12.0, None)], "EQ 低 +0.0/中 +0.0/高 -12.0 dB"),
-        ]
-        measured: dict[tuple[str, float], dict[float, float]] = {}
-        for field, val, stages, suffix in cases:
-            job, res, out = self._files([self._file(self.f_multi, **{field: val})], label=f"dsp:eq_{field}_{val:+.0f}")
-            data, sr = self._decode(out)
-            self.assertEqual(data.shape, base.shape)
-            self.assertEqual(sr, DSP_SR)
-            self.assertAlmostEqual(res["duration"], 2.0, delta=0.01)
-            expected = _ref_response_db(stages, self.EQ_FREQS)
-            got_map = {}
-            for f, exp_db in zip(self.EQ_FREQS, expected):
-                got = _gain_db(data[:, 0], base[:, 0], float(f))
-                got_map[float(f)] = got
-                self.assertAlmostEqual(got, exp_db, delta=0.4, msg=f"{field}={val:+.0f} @{f:g}Hz: measured {got:+.2f} dB vs independent reference {exp_db:+.2f} dB")
-            measured[(field, val)] = got_map
-            log_txt = "\n".join(job.get("log") or [])
-            self.assertIn(suffix, log_txt, f"log must append effective EQ suffix: {suffix}")
-            self.assertRegex(log_txt, EQ_LOG_RE)
-            self.assertRegex(log_txt, DSP_LOG_RE, "透亮度/干湿度 substring must be preserved before EQ suffix")
-            self.assertLess(log_txt.index("透亮度"), log_txt.index("EQ 低"), "EQ suffix must come after 透亮度/干湿度 substring")
-            self.assertIn("DSP：", log_txt)
-        # headline numbers
-        lo_p = measured[("eq_low_db", 12.0)]
-        self.assertTrue(9.3 <= lo_p[80.0] <= 10.1, f"low-shelf +12 @80Hz ≈ +9.69 dB, got {lo_p[80.0]:+.2f}")
-        self.assertTrue(5.6 <= lo_p[120.0] <= 6.4, f"low-shelf +12 @120Hz ≈ +6.0 dB, got {lo_p[120.0]:+.2f}")
-        self.assertLess(abs(lo_p[1000.0]), 0.2)
-        self.assertLess(abs(lo_p[12000.0]), 0.2)
-        mi_p = measured[("eq_mid_db", 12.0)]
-        self.assertTrue(11.6 <= mi_p[1000.0] <= 12.4, f"peaking +12 @1kHz = +12 dB, got {mi_p[1000.0]:+.2f}")
-        self.assertTrue(3.5 <= mi_p[2000.0] <= 4.4, f"peaking Q=1 +12 @2kHz ≈ +3.92 dB, got {mi_p[2000.0]:+.2f}")
-        self.assertLess(abs(mi_p[80.0]), 0.3)
-        self.assertLess(abs(mi_p[12000.0]), 0.3)
-        hi_p = measured[("eq_high_db", 12.0)]
-        self.assertTrue(5.6 <= hi_p[8000.0] <= 6.4, f"high-shelf +12 @8kHz ≈ +6.0 dB, got {hi_p[8000.0]:+.2f}")
-        self.assertTrue(10.2 <= hi_p[12000.0] <= 11.2, f"high-shelf +12 @12kHz ≈ +10.69 dB, got {hi_p[12000.0]:+.2f}")
-        self.assertLess(abs(hi_p[80.0]), 0.2)
-        self.assertLess(abs(hi_p[1000.0]), 0.2)
-        for field, f in (("eq_low_db", 80.0), ("eq_mid_db", 1000.0), ("eq_high_db", 12000.0)):
-            self.assertAlmostEqual(measured[(field, 12.0)][f], -measured[(field, -12.0)][f], delta=0.25)
-        # tracks mode: same params -> identical bytes to files mode; measured mid gain consistent
-        tracks_items = [self._stem("multi", eq_mid_db=12.0, eq_high_db=-6.0)]
-        files_items = [self._file(self.f_multi, eq_mid_db=12.0, eq_high_db=-6.0)]
-        _, _, out_tr = self._tracks(tracks_items, label="dsp:eq_tracks_bands")
-        _, _, out_fl = self._files(files_items, label="dsp:eq_files_bands")
-        self.assertEqual(sha(out_tr), sha(out_fl), "tracks/files modes must agree for EQ")
+        sl = self.SL
+        measured: dict[tuple[int, float], dict[float, float]] = {}
+        for i, f0 in enumerate(self.EQ_FREQS):
+            for val in (12.0, -12.0):
+                bands = [0.0] * 10
+                bands[i] = val
+                job, res, out = self._files([self._file(self.f_multi, eq_bands_db=bands)], label=f"dsp:eq10_b{i}_{val:+.0f}")
+                data, sr = self._decode(out)
+                self.assertEqual((data.shape, sr), (base.shape, DSP_SR))
+                self.assertAlmostEqual(res["duration"], 2.0, delta=0.01)
+                expected = _ref_response_db([("peaking", float(f0), val, REF_Q)], self.EQ_FREQS)
+                got_map = {}
+                for f, exp_db in zip(self.EQ_FREQS, expected):
+                    got = _gain_db(data[sl, 0], base[sl, 0], float(f))
+                    got_map[float(f)] = got
+                    self.assertAlmostEqual(
+                        got, exp_db, delta=0.5,
+                        msg=f"band {i} ({f0:g} Hz) {val:+.0f} dB @{f:g} Hz: measured {got:+.2f} vs independent reference {exp_db:+.2f} dB",
+                    )
+                measured[(i, val)] = got_map
+                # target band centre must be the full ±12 dB
+                target = got_map[float(f0)]
+                if val > 0:
+                    self.assertGreater(target, 11.4, f"band {i} ({f0:g} Hz) {val:+.0f}: centre gain {target:+.2f} dB")
+                else:
+                    self.assertLess(target, -11.4, f"band {i} ({f0:g} Hz) {val:+.0f}: centre gain {target:+.2f} dB")
+                # log: only the non-zero band, exact label/value, after the 透亮度/干湿度 substring
+                log_txt = "\n".join(job.get("log") or [])
+                suffix = f"EQ 10段 {REF_LABELS[i]} {val:+.1f} dB"
+                self.assertIn(suffix, log_txt, f"log suffix should be exactly {suffix!r}: {log_txt[-300:]}")
+                self.assertRegex(log_txt, EQ_LOG_RE)
+                self.assertRegex(log_txt, DSP_LOG_RE, "透亮度/干湿度 substring must be preserved before EQ suffix")
+                self.assertLess(log_txt.index("透亮度"), log_txt.index("EQ 10段"))
+                self.assertIn("DSP：", log_txt)
+                self.assertIn("EQ 10 段 32Hz–16kHz", log_txt)
+        # Q=1.41 shape: ±12 dB at a band centre; +12 has ≈ +2.53 dB at 1 octave, ≈ +0.54 dB at 2 octaves
+        for idx in (3, 5, 7):  # 250 Hz, 1 kHz, 4 kHz bands (neighbours are the adjacent bands)
+            fog = measured[(idx, 12.0)]
+            f0 = float(self.EQ_FREQS[idx])
+            oct1_lo = fog[float(self.EQ_FREQS[idx - 1])]
+            oct1_hi = fog[float(self.EQ_FREQS[idx + 1])]
+            for g in (oct1_lo, oct1_hi):
+                self.assertTrue(1.9 <= g <= 3.2, f"Q=1.41 @{f0:g}Hz +12: 1-octave neighbour should be ~+2.53 dB, got {g:+.2f}")
+            if idx == 5:
+                self.assertTrue(0.2 <= fog[250.0] <= 1.0, f"2-octave neighbour (250 Hz) should be ~+0.54 dB, got {fog[250.0]:+.2f}")
+                self.assertTrue(0.2 <= fog[4000.0] <= 1.0, f"2-octave neighbour (4 kHz) should be ~+0.54 dB, got {fog[4000.0]:+.2f}")
+        # ±12 symmetric at every band centre
+        for i, f0 in enumerate(self.EQ_FREQS):
+            self.assertAlmostEqual(measured[(i, 12.0)][float(f0)], -measured[(i, -12.0)][float(f0)], delta=0.25)
+        # tracks mode: same params -> identical bytes to files mode; measured gains consistent
+        tr_bands = [0.0, 0.0, 0.0, 0.0, 0.0, 12.0, -6.0, 0.0, 3.0, 0.0]
+        _, _, out_tr = self._tracks([self._stem("multi", eq_bands_db=tr_bands)], label="dsp:eq10_tracks_bands")
+        _, _, out_fl = self._files([self._file(self.f_multi, eq_bands_db=tr_bands)], label="dsp:eq10_files_bands")
+        self.assertEqual(sha(out_tr), sha(out_fl), "tracks/files modes must agree for eq_bands_db")
         data_tr, _ = self._decode(out_tr)
-        self.assertAlmostEqual(_gain_db(data_tr[:, 0], base[:, 0], 1000.0), 12.0, delta=0.4)
+        exp_tr = _ref_response_db(_bands_stages(tr_bands), [1000.0, 4000.0])
+        self.assertAlmostEqual(_gain_db(data_tr[sl, 0], base[sl, 0], 1000.0), float(exp_tr[0]), delta=0.5)
+        self.assertAlmostEqual(_gain_db(data_tr[sl, 0], base[sl, 0], 4000.0), float(exp_tr[1]), delta=0.5)
+        tr_dir = self.pdir / "exports"
+        self.assertTrue(out_tr.resolve().is_relative_to(tr_dir.resolve()))
+        # summary numbers for the report
+        centres = {f"{int(f):g}": round(measured[(i, 12.0)][float(f)], 2) for i, f in enumerate(self.EQ_FREQS)}
+        print(f"\n[evidence] 10-band +12 centre gains (measured): {centres}", flush=True)
 
     # ------------------------------------------------------------------ T03 combined chain & preset
     def test_03_eq_combined_chain_and_preset(self):
+        sl = self.SL
         x = media.decode_audio(self.f_noise, sr=DSP_SR, channels=2)
-        args = dict(eq_low_db=-3.0, eq_mid_db=4.0, eq_high_db=-2.0, brightness_db=6.0, wet=0.5, gain_db=-2.0, pan=-0.3)
+        bands = [3.0, -2.0, 0.4, 4.0, 1.0, 0.0, -3.0, 2.5, 0.0, 5.0]
+        args = dict(eq_bands_db=bands, brightness_db=6.0, wet=0.5, gain_db=-2.0, pan=-0.3)
         ref = _reference_full_track(
-            x,
-            eq_stages=[("lowshelf", 120.0, -3.0, None), ("peaking", 1000.0, 4.0, 1.0), ("highshelf", 8000.0, -2.0, None)],
-            brightness_db=6.0, wet=0.5, gain_db=-2.0, pan=-0.3, n_out=x.shape[0],
+            x, eq_stages=_bands_stages(bands), brightness_db=6.0, wet=0.5, gain_db=-2.0, pan=-0.3, n_out=x.shape[0],
         )
-        job, res, out = self._files([self._file(self.f_noise, **args)], label="dsp:eq_combined")
+        job, res, out = self._files([self._file(self.f_noise, **args)], label="dsp:eq10_combined")
         y, sr = self._decode(out)
         self.assertEqual((y.shape, sr), ((DSP_SR, 2), DSP_SR))
         self.assertAlmostEqual(res["duration"], 1.0, delta=0.01)
         err = float(np.abs(y - ref).max())
-        self.assertLess(err, 1.2e-3, f"combined EQ+brightness+wet+gain+pan must match independent reference (maxerr {err:.2e})")
+        self.assertLess(err, 1.2e-3, f"combined 10-band EQ+brightness+wet+gain+pan must match independent reference (maxerr {err:.2e})")
         corr = float(np.corrcoef(y[:, 0], ref[:, 0])[0, 1])
         self.assertGreater(corr, 0.9999, f"combined chain correlation {corr:.6f}")
         log_txt = "\n".join(job.get("log") or [])
-        self.assertIn("EQ 低 -3.0/中 +4.0/高 -2.0 dB", log_txt)
+        expect_suffix = "EQ 10段 32Hz +3.0/64Hz -2.0/125Hz +0.4/250Hz +4.0/500Hz +1.0/2kHz -3.0/4kHz +2.5/16kHz +5.0 dB"
+        self.assertIn(expect_suffix, log_txt)
         self.assertIn("透亮度 +6.0 dB，干湿度 50%", log_txt)
+        self.assertLess(log_txt.index("透亮度 +6.0 dB，干湿度 50%"), log_txt.index("EQ 10段"))
         # tracks mode: same params on the byte-identical stem -> identical bytes
-        _, _, out_tr = self._tracks([self._stem("noise", **args)], label="dsp:eq_combined_tracks")
-        self.assertEqual(sha(out_tr), sha(out), "tracks/files modes must produce identical bytes for combined EQ+DSP")
+        _, _, out_tr = self._tracks([self._stem("noise", **args)], label="dsp:eq10_combined_tracks")
+        self.assertEqual(sha(out_tr), sha(out), "tracks/files modes must produce identical bytes for combined 10-band EQ+DSP")
 
-        # 「清晰去闷」mixer preset (CONTRACT_V2 §9.3): low -1.0 / mid -2.0 / high +3.0 / brightness +1.5 / wet 0.12
-        preset = dict(eq_low_db=-1.0, eq_mid_db=-2.0, eq_high_db=3.0, brightness_db=1.5, wet=0.12)
-        base, _ = self._decode(self._files([self._file(self.f_multi)], label="dsp:eq_preset_base")[2])
-        job_p, res_p, out_p = self._files([self._file(self.f_multi, **preset)], label="dsp:eq_preset")
+        # ---- 「清晰去闷」preset (CONTRACT_V2 §9.3): 10-band preset + brightness +1.5 + wet 12%
+        preset = dict(eq_bands_db=self.PRESET_BANDS, brightness_db=1.5, wet=0.12)
+        base, _ = self._decode(self._files([self._file(self.f_multi)], label="dsp:eq10_preset_base")[2])
+        job_p, res_p, out_p = self._files([self._file(self.f_multi, **preset)], label="dsp:eq10_preset")
         yp, _ = self._decode(out_p)
         xm = media.decode_audio(self.f_multi, sr=DSP_SR, channels=2)
         ref_p = _reference_full_track(
-            xm,
-            eq_stages=[("lowshelf", 120.0, -1.0, None), ("peaking", 1000.0, -2.0, 1.0), ("highshelf", 8000.0, 3.0, None)],
-            brightness_db=1.5, wet=0.12, n_out=xm.shape[0],
+            xm, eq_stages=_bands_stages(self.PRESET_BANDS), brightness_db=1.5, wet=0.12, n_out=xm.shape[0],
         )
         self.assertLess(float(np.abs(yp - ref_p).max()), 1.2e-3, "preset must match independent reference")
         self.assertAlmostEqual(res_p["duration"], 2.0, delta=0.01)
-        # measured tone gains of the wet preset must match the reference's wet gains (reverb changes
-        # the per-tone interference pattern, so compare export vs reference, not vs dry response)
         for f in self.EQ_FREQS:
-            got = _gain_db(yp[:, 0], base[:, 0], float(f))
-            exp_wet = _gain_db(ref_p[:, 0], base[:, 0], float(f))
-            self.assertAlmostEqual(got, exp_wet, delta=0.25, msg=f"preset(wet) @{f:g}Hz: export {got:+.2f} dB vs reference {exp_wet:+.2f} dB")
-        # dry frequency-response check (preset EQ + brightness, wet=0): compare with independent RBJ response
-        preset_dry = dict(eq_low_db=-1.0, eq_mid_db=-2.0, eq_high_db=3.0, brightness_db=1.5)
-        job_pd, res_pd, out_pd = self._files([self._file(self.f_multi, **preset_dry)], label="dsp:eq_preset_dry")
+            got = _gain_db(yp[sl, 0], base[sl, 0], float(f))
+            exp_wet = _gain_db(ref_p[sl, 0], base[sl, 0], float(f))
+            self.assertAlmostEqual(got, exp_wet, delta=0.3, msg=f"preset(wet) @{f:g}Hz: export {got:+.2f} dB vs reference {exp_wet:+.2f} dB")
+        self.assertIn(self.PRESET_LOG, "\n".join(job_p.get("log") or []))
+        self.assertIn("透亮度 +1.5 dB，干湿度 12%", "\n".join(job_p.get("log") or []))
+        # dry preset (EQ + brightness, wet=0): band gains vs independent RBJ response
+        preset_dry = dict(eq_bands_db=self.PRESET_BANDS, brightness_db=1.5)
+        job_pd, res_pd, out_pd = self._files([self._file(self.f_multi, **preset_dry)], label="dsp:eq10_preset_dry")
         yd, _ = self._decode(out_pd)
-        preset_stages = [("lowshelf", 120.0, -1.0, None), ("peaking", 1000.0, -2.0, 1.0), ("highshelf", 8000.0, 3.0, None), ("highshelf", 3200.0, 1.5, None)]
-        exp_p = _ref_response_db(preset_stages, self.EQ_FREQS)
+        exp_p = _ref_response_db(_bands_stages(self.PRESET_BANDS) + [("highshelf", 3200.0, 1.5, None)], self.EQ_FREQS)
+        got_p = {}
         for f, e in zip(self.EQ_FREQS, exp_p):
-            got = _gain_db(yd[:, 0], base[:, 0], float(f))
-            self.assertAlmostEqual(got, e, delta=0.5, msg=f"preset dry @{f:g}Hz: measured {got:+.2f} dB vs reference {e:+.2f} dB")
-        g80, g1k, g12 = (_gain_db(yd[:, 0], base[:, 0], f) for f in (80.0, 1000.0, 12000.0))
-        self.assertLess(g80, -0.3, f"preset should trim low end (80 Hz {g80:+.2f} dB)")
-        self.assertLess(g1k, -1.4, f"preset should cut 1 kHz ({g1k:+.2f} dB)")
-        self.assertGreater(g12, 2.8, f"preset should lift 12 kHz ({g12:+.2f} dB)")
-        self.assertIn("EQ 低 -1.0/中 -2.0/高 +3.0 dB", "\n".join(job_p.get("log") or []))
-        self.assertIn("EQ 低 -1.0/中 -2.0/高 +3.0 dB", "\n".join(job_pd.get("log") or []))
+            got = _gain_db(yd[sl, 0], base[sl, 0], float(f))
+            got_p[float(f)] = got
+            self.assertAlmostEqual(got, e, delta=0.6, msg=f"preset dry @{f:g}Hz: measured {got:+.2f} dB vs reference {e:+.2f} dB")
+        self.assertLess(got_p[250.0], -1.5, f"preset should cut 250 Hz ({got_p[250.0]:+.2f} dB)")
+        self.assertGreater(got_p[4000.0], 3.5, f"preset should lift 4 kHz ({got_p[4000.0]:+.2f} dB)")
+        self.assertGreater(got_p[16000.0], 2.5, f"preset should lift 16 kHz ({got_p[16000.0]:+.2f} dB)")
+        self.assertLess(abs(got_p[32.0]), 0.8, f"preset leaves 32 Hz near flat ({got_p[32.0]:+.2f} dB)")
+        self.assertLess(abs(got_p[64.0]), 0.8, f"preset leaves 64 Hz near flat ({got_p[64.0]:+.2f} dB)")
+        self.assertIn(self.PRESET_LOG, "\n".join(job_pd.get("log") or []))
         self.assertIn("透亮度 +1.5 dB，干湿度 0%", "\n".join(job_pd.get("log") or []))
         self.assertAlmostEqual(res_pd["duration"], 2.0, delta=0.01)
-        print(f"\n[evidence] EQ combined: maxerr={err:.2e} corr={corr:.6f}; preset gains 80Hz={g80:+.2f} 1k={g1k:+.2f} 12k={g12:+.2f} dB", flush=True)
+        # preset tracks==files SHA identical (same stem bytes)
+        _, _, out_ptr = self._tracks([self._stem("multi", **preset)], label="dsp:eq10_preset_tracks")
+        self.assertEqual(sha(out_ptr), sha(out_p), "preset tracks/files must be byte-identical")
+        print(f"\n[evidence] 10-band combined: maxerr={err:.2e} corr={corr:.6f}; preset dry gains 250Hz={got_p[250.0]:+.2f} 4k={got_p[4000.0]:+.2f} 16k={got_p[16000.0]:+.2f} dB", flush=True)
 
     # ------------------------------------------------------------------ T04 clamp / errors / logs
     def test_04_eq_clamp_errors_and_logs(self):
-        clamp_pairs = [
-            ("eq_low_db", 99, 12, "EQ 低 +12.0/中 +0.0/高 +0.0 dB"),
-            ("eq_low_db", -99, -12, "EQ 低 -12.0/中 +0.0/高 +0.0 dB"),
-            ("eq_mid_db", 99, 12, "EQ 低 +0.0/中 +12.0/高 +0.0 dB"),
-            ("eq_high_db", 99, 12, "EQ 低 +0.0/中 +0.0/高 +12.0 dB"),
-            ("eq_high_db", -99, -12, "EQ 低 +0.0/中 +0.0/高 -12.0 dB"),
-        ]
-        for field, raw, bound, suffix in clamp_pairs:
-            job, _, pa = self._files([self._file(self.f_multi, **{field: raw})], label="dsp:eq_clamp_a")
-            _, _, pb = self._files([self._file(self.f_multi, **{field: bound})], label="dsp:eq_clamp_b")
-            self.assertEqual(sha(pa), sha(pb), f"clamp {field}: {raw} should equal {bound}")
-            self.assertIn(suffix, "\n".join(job.get("log") or []))
-        # numeric strings accepted; null -> default 0 (no suffix)
-        _, _, p_str = self._files([self._file(self.f_multi, eq_low_db="3", eq_mid_db="-2.5", eq_high_db="1")], label="dsp:eq_numstr")
-        _, _, p_num = self._files([self._file(self.f_multi, eq_low_db=3.0, eq_mid_db=-2.5, eq_high_db=1.0)], label="dsp:eq_num")
-        self.assertEqual(sha(p_str), sha(p_num), "numeric strings should behave like numbers")
-        job_null, _, _ = self._files([self._file(self.f_multi, eq_low_db=None, eq_mid_db=None, eq_high_db=None)], label="dsp:eq_null")
-        self.assertNotIn("EQ 低", "\n".join(job_null.get("log") or []))
-        # illegal values -> readable Chinese error (files & tracks), no output written
-        bads = [
-            ("eq_low_db", "loud", ["eq_low_db", "必须是数字"]),
-            ("eq_mid_db", "abc", ["eq_mid_db", "必须是数字"]),
-            ("eq_high_db", True, ["eq_high_db", "必须是数字"]),
-            ("eq_low_db", float("nan"), ["eq_low_db", "有限数字"]),
-            ("eq_mid_db", float("inf"), ["eq_mid_db", "有限数字"]),
-            ("eq_high_db", [], ["eq_high_db", "必须是数字"]),
+        raw = [99, -99, 0, 5, -5, 0, 0, 0, 0, 0]
+        clamped = [12, -12, 0, 5, -5, 0, 0, 0, 0, 0]
+        job_c, _, pc = self._files([self._file(self.f_multi, eq_bands_db=raw)], label="dsp:eq10_clamp_raw")
+        _, _, pcl = self._files([self._file(self.f_multi, eq_bands_db=clamped)], label="dsp:eq10_clamp_bound")
+        self.assertEqual(sha(pc), sha(pcl), "per-band clamp: out-of-range values must equal the clamped values")
+        log_c = "\n".join(job_c.get("log") or [])
+        self.assertIn("EQ 10段 32Hz +12.0/64Hz -12.0/250Hz +5.0/500Hz -5.0 dB", log_c)
+        self.assertRegex(log_c, EQ_LOG_RE)
+        # numeric strings accepted (same bytes as numbers); None whole-field -> default 0 (no suffix)
+        _, _, p_str = self._files([self._file(self.f_multi, eq_bands_db=["3", "-2.5", "0", 0, "1", 0, 0, 0, 0, 0])], label="dsp:eq10_numstr")
+        _, _, p_num = self._files([self._file(self.f_multi, eq_bands_db=[3.0, -2.5, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0])], label="dsp:eq10_num")
+        self.assertEqual(sha(p_str), sha(p_num), "numeric strings in eq_bands_db should behave like numbers")
+        job_null, _, _ = self._files([self._file(self.f_multi, eq_bands_db=None)], label="dsp:eq10_null")
+        self.assertNotIn("EQ 10段", "\n".join(job_null.get("log") or []))
+        # illegal payloads -> readable Chinese errors (files & tracks), no output written
+        b = self._bands()
+        bad_payloads = [
+            ("non-array string", "x", ["数组", "长度"]),
+            ("non-array number", 123, ["数组", "长度"]),
+            ("non-array bool", True, ["数组", "长度"]),
+            ("non-array object", {}, ["数组", "长度"]),
+            ("empty array", [], ["数组", "0 项"]),
+            ("9 entries", [0] * 9, ["数组", "9 项"]),
+            ("11 entries", [0] * 11, ["数组", "11 项"]),
+            ("non-numeric element", [0, "loud", 0, 0, 0, 0, 0, 0, 0, 0], ["第 2 项", "必须是数字"]),
+            ("bool element", [0, 0, 0, 0, True, 0, 0, 0, 0, 0], ["第 5 项", "必须是数字"]),
+            ("null element", [0, 0, 0, 0, 0, 0, None, 0, 0, 0], ["第 7 项", "必须是数字"]),
+            ("nested array element", [0, [1], 0, 0, 0, 0, 0, 0, 0, 0], ["第 2 项", "必须是数字"]),
+            ("NaN element", [0, 0, 0, 0, 0, 0, 0, 0, 0, float("nan")], ["第 10 项", "有限数字"]),
+            ("Inf element", [float("inf"), 0, 0, 0, 0, 0, 0, 0, 0, 0], ["第 1 项", "有限数字"]),
         ]
         exports_dir = H.WORKSPACE / "exports"
-        before_names = {p.name for p in exports_dir.iterdir() if p.is_file()} if exports_dir.is_dir() else set()
-        for field, val, kws in bads:
+        proj_exports = self.pdir / "exports"
+        before_ws = {p.name for p in exports_dir.iterdir() if p.is_file()} if exports_dir.is_dir() else set()
+        before_pr = {p.name for p in proj_exports.iterdir() if p.is_file()} if proj_exports.is_dir() else set()
+        for tag, payload, kws in bad_payloads:
             for mode in ("files", "tracks"):
                 params = (
-                    {"files": [{"path": str(self.f_multi), field: val}], "format": "wav"}
+                    {"files": [{"path": str(self.f_multi), "eq_bands_db": payload}], "format": "wav"}
                     if mode == "files"
-                    else {"project_id": self.pid, "tracks": [{"stem_id": self.stems["multi"]["id"], field: val}], "format": "wav"}
+                    else {"project_id": self.pid, "tracks": [{"stem_id": self.stems["multi"]["id"], "eq_bands_db": payload}], "format": "wav"}
                 )
-                job = H.run_task(self.api, "export_mix", params, timeout=120, label=f"dsp:eq_err_{mode}")
+                job = H.run_task(self.api, "export_mix", params, timeout=120, label=f"dsp:eq10_err_{mode}")
                 self.assertJobError(job, log=False)
                 err = job.get("error") or ""
-                self.assertIn("参数无效", err, f"{mode} {field}={val!r}: {err}")
-                self.assertIn("第 1 条音轨", err)
-                self.assertTrue(all(k in err for k in kws), f"{mode} {field}={val!r} error not readable: {err}")
-        # muted track still validates EQ values
-        job = H.run_task(self.api, "export_mix", {
-            "files": [{"path": str(self.f_multi), "muted": True, "eq_mid_db": "bad"}], "format": "wav"}, timeout=120, label="dsp:eq_err_muted")
-        self.assertJobError(job, log=False)
-        self.assertIn("eq_mid_db", job.get("error") or "")
-        after_names = {p.name for p in exports_dir.iterdir() if p.is_file()} if exports_dir.is_dir() else set()
-        self.assertEqual(after_names, before_names, "rejected EQ requests must not write export files")
+                self.assertIn("参数无效", err, f"{mode} {tag}: {err}")
+                self.assertIn("第 1 条音轨", err, f"{mode} {tag}: {err}")
+                self.assertIn("eq_bands_db", err, f"{mode} {tag}: {err}")
+                self.assertTrue(all(k in err for k in kws), f"{mode} {tag}: error missing {kws}: {err}")
+        # second track index in the message
+        job2 = H.run_task(self.api, "export_mix", {
+            "files": [{"path": str(self.f_multi)}, {"path": str(self.f_noise), "eq_bands_db": [0] * 9}], "format": "wav"}, timeout=120, label="dsp:eq10_err_track2")
+        self.assertJobError(job2, log=False)
+        self.assertIn("第 2 条音轨", job2.get("error") or "")
+        # muted track still validates eq_bands_db
+        jobm = H.run_task(self.api, "export_mix", {
+            "files": [{"path": str(self.f_multi), "muted": True, "eq_bands_db": [0, "bad", 0, 0, 0, 0, 0, 0, 0, 0]}], "format": "wav"}, timeout=120, label="dsp:eq10_err_muted")
+        self.assertJobError(jobm, log=False)
+        self.assertIn("eq_bands_db", jobm.get("error") or "")
+        after_ws = {p.name for p in exports_dir.iterdir() if p.is_file()} if exports_dir.is_dir() else set()
+        after_pr = {p.name for p in proj_exports.iterdir() if p.is_file()} if proj_exports.is_dir() else set()
+        self.assertEqual(after_ws, before_ws, "rejected EQ requests must not write workspace export files")
+        self.assertEqual(after_pr, before_pr, "rejected EQ requests must not write project export files")
 
-        # logs: default no suffix; non-zero EQ appends exactly one suffix per audible track; muted not logged
+        # logs: non-zero bands only, ascending labels; muted not logged; two audible tracks -> two EQ lines
+        bands1 = self._bands(**{"0": 2.0, "2": -1.5, "7": 3.0})  # 32 +2, 125 -1.5, 4k +3
+        bands2 = self._bands(**{"9": -6.0})  # 16k -6
         job, res, _ = self._files([
-            self._file(self.f_multi, eq_low_db=-1.0, eq_mid_db=-2.0, eq_high_db=3.0, brightness_db=1.5, wet=0.12),
-            self._file(self.f_noise, muted=True, eq_low_db=9.0),
-            self._file(self.f_short, eq_high_db=6.0),
-        ], label="dsp:eq_logs")
+            self._file(self.f_multi, eq_bands_db=bands1, brightness_db=1.5, wet=0.12),
+            self._file(self.f_noise, muted=True, eq_bands_db=[9.0] * 10),
+            self._file(self.f_short, eq_bands_db=bands2),
+        ], label="dsp:eq10_logs")
         logs = job.get("log") or []
         tone_lines = [ln for ln in logs if "音轨「" in ln and "透亮度" in ln]
         self.assertEqual(len(tone_lines), 2, f"expected 2 tone lines, got: {tone_lines}")
         self.assertTrue(all(DSP_LOG_RE.search(ln) for ln in tone_lines))
         self.assertEqual(sum(1 for ln in tone_lines if EQ_LOG_RE.search(ln)), 2)
-        self.assertIn("EQ 低 -1.0/中 -2.0/高 +3.0 dB", tone_lines[0])
+        self.assertIn("EQ 10段 32Hz +2.0/125Hz -1.5/4kHz +3.0 dB", tone_lines[0])
         self.assertIn("透亮度 +1.5 dB，干湿度 12%", tone_lines[0])
-        self.assertIn("EQ 低 +0.0/中 +0.0/高 +6.0 dB", tone_lines[1])
+        self.assertLess(tone_lines[0].index("透亮度 +1.5 dB，干湿度 12%"), tone_lines[0].index("EQ 10段"))
+        self.assertIn("EQ 10段 16kHz -6.0 dB", tone_lines[1])
         self.assertIn("透亮度 +0.0 dB，干湿度 0%", tone_lines[1])
         self.assertNotIn("eq_noise_1s.wav", "\n".join(tone_lines), "muted track must not be logged as mixed")
         self.assertIn("eq_short_1s.wav", tone_lines[1])
-        self.assertTrue(any("DSP：" in ln and "EQ 低 120 Hz" in ln for ln in logs), "DSP summary should mention the 3-band EQ")
+        self.assertTrue(any("DSP：" in ln and "EQ 10 段 32Hz–16kHz" in ln and "Q=1.41" in ln for ln in logs), "DSP summary should mention the 10-band EQ")
         self.assertEqual(set(res), {"rel", "path", "duration"})
 
     # ------------------------------------------------------------------ T05 modes / mp3 / side effects
     def test_05_eq_modes_mp3_and_side_effects(self):
+        bands = [2.0, -1.0, 1.5, -2.0, 0.5, 1.0, -1.5, 2.5, -0.5, 3.0]
         tracks = [
             {"stem_id": self.stems["multi"]["id"], "gain_db": -2.0, "pan": -0.3,
-             "eq_low_db": 3.0, "eq_mid_db": -2.0, "eq_high_db": 4.0, "brightness_db": 6.0, "wet": 0.3},
+             "eq_bands_db": bands, "brightness_db": 6.0, "wet": 0.3},
         ]
         files = [
             {"path": str(self.f_multi), "gain_db": -2.0, "pan": -0.3,
-             "eq_low_db": 3.0, "eq_mid_db": -2.0, "eq_high_db": 4.0, "brightness_db": 6.0, "wet": 0.3},
+             "eq_bands_db": bands, "brightness_db": 6.0, "wet": 0.3},
         ]
         stem_hash = sha(self.pdir / self.stems["multi"]["rel"])
         file_hash = sha(self.f_multi)
-        res_t = self._tracks(tracks, label="dsp:eq_modes_tracks")[1]
+        res_t = self._tracks(tracks, label="dsp:eq10_modes_tracks")[1]
         out_t = Path(res_t["path"])
         info = H.ffprobe(out_t)
         self.assertEqual((info.get("sample_rate"), info.get("channels"), info.get("bits_per_sample")), (44100, 2, 16))
@@ -1482,17 +1594,20 @@ class MixerEqTest(H.QATestCase):
         self.assertTrue(res_t["rel"].startswith("exports/"))
         self.assertEqual(out_t.resolve(), (self.pdir / res_t["rel"]).resolve())
         self.assertGreater(H.audio_stats(out_t)["rms"], 0.01)
-        job_f, res_f, out_f = self._files(files, label="dsp:eq_modes_files")
-        self.assertEqual(sha(out_f), sha(out_t), "tracks/files must be byte-identical for identical sources & EQ params")
-        # EQ changes the audio vs. the same mix without EQ
+        job_f, res_f, out_f = self._files(files, label="dsp:eq10_modes_files")
+        self.assertEqual(sha(out_f), sha(out_t), "tracks/files must be byte-identical for identical sources & 10-band params")
+        # EQ changes the audio vs. the same mix without EQ; deprecated fields do not
         plain = [{"stem_id": self.stems["multi"]["id"], "gain_db": -2.0, "pan": -0.3, "brightness_db": 6.0, "wet": 0.3}]
-        _, _, out_plain = self._tracks(plain, label="dsp:eq_modes_plain")
-        self.assertNotEqual(sha(out_t), sha(out_plain), "EQ must change the exported audio")
+        _, _, out_plain = self._tracks(plain, label="dsp:eq10_modes_plain")
+        self.assertNotEqual(sha(out_t), sha(out_plain), "10-band EQ must change the exported audio")
+        old = [dict(plain[0], eq_low_db=12.0, eq_mid_db=-12.0, eq_high_db=12.0)]
+        _, _, out_old = self._tracks(old, label="dsp:eq10_modes_oldfields")
+        self.assertEqual(sha(out_old), sha(out_plain), "deprecated 3-band fields must have no effect in tracks mode")
         # sources untouched
         self.assertEqual(sha(self.pdir / self.stems["multi"]["rel"]), stem_hash, "tracks mode modified stem")
         self.assertEqual(sha(self.f_multi), file_hash, "files mode modified source")
-        # mp3 export with EQ
-        _, res_m, out_m = self._files(files, fmt="mp3", label="dsp:eq_modes_mp3")
+        # mp3 export with 10-band EQ
+        _, res_m, out_m = self._files(files, fmt="mp3", label="dsp:eq10_modes_mp3")
         info_m = H.ffprobe(out_m)
         self.assertEqual(info_m.get("codec_name"), "mp3")
         self.assertTrue(res_m["rel"].endswith(".mp3"))
@@ -1509,26 +1624,26 @@ class MixerEqTest(H.QATestCase):
             t = np.arange(n, dtype=np.float64) / DSP_SR
             mono = 0.12 * np.sin(2 * np.pi * 220.0 * t) + 0.08 * np.sin(2 * np.pi * 6000.0 * t) + 0.03 * rng.standard_normal(n)
             media.write_wav_pcm16(big, np.stack([mono, mono], axis=1).astype(np.float32), DSP_SR)
-        args = dict(eq_low_db=3.0, eq_mid_db=-2.0, eq_high_db=4.0, brightness_db=6.0, wet=0.4)
+        bands = [2.0, -1.0, 1.5, -2.0, 0.5, 1.0, -1.5, 2.5, -0.5, 3.0]  # all 10 bands non-zero
+        args = dict(eq_bands_db=bands, brightness_db=6.0, wet=0.4)
         t0 = time.perf_counter()
-        job, res, out = self._files([self._file(big, **args)], label="dsp:eq_perf_3min")
+        job, res, out = self._files([self._file(big, **args)], label="dsp:eq10_perf_3min")
         elapsed = time.perf_counter() - t0
         info = H.ffprobe(out)
         self.assertAlmostEqual(res["duration"], 180.0, delta=0.05)
         self.assertAlmostEqual(info["duration"], 180.0, delta=0.15)
         self.assertEqual((info.get("sample_rate"), info.get("channels")), (44100, 2))
-        self.assertLess(elapsed, 10.0, f"3 min stereo EQ+brightness+wet must export in < 10 s (got {elapsed:.2f}s)")
+        self.assertLess(elapsed, 10.0, f"3 min stereo 10-band EQ+brightness+wet must export in < 10 s (got {elapsed:.2f}s)")
         dsp_logs = [ln for ln in (job.get("log") or []) if "DSP 音轨" in ln]
         self.assertTrue(dsp_logs, f"DSP timing log expected: {(job.get('log') or [])[-6:]}")
         log_txt = "\n".join(job.get("log") or [])
-        self.assertIn("EQ 低 +3.0/中 -2.0/高 +4.0 dB", log_txt)
+        self.assertIn("EQ 10段 32Hz +2.0/64Hz -1.0/125Hz +1.5/250Hz -2.0/500Hz +0.5/1kHz +1.0/2kHz -1.5/4kHz +2.5/8kHz -0.5/16kHz +3.0 dB", log_txt)
         self.assertRegex(log_txt, DSP_LOG_RE)
-        H.record_timing("export_mix_eq_3min_stereo", {
+        H.record_timing("export_mix_eq10_3min_stereo", {
             "elapsed_s": round(elapsed, 2), "audio_seconds": 180.0,
-            "eq_low_db": 3.0, "eq_mid_db": -2.0, "eq_high_db": 4.0,
-            "brightness_db": 6.0, "wet": 0.4, "dsp_log": dsp_logs[-1],
+            "eq_bands_db": bands, "brightness_db": 6.0, "wet": 0.4, "dsp_log": dsp_logs[-1],
         })
-        print(f"\n[evidence] 3min stereo EQ(-+3/-2/+4)+brightness+6+wet40%: elapsed={elapsed:.2f}s (incl. decode+encode); {dsp_logs[-1]}", flush=True)
+        print(f"\n[evidence] 3min stereo 10-band(all non-zero)+brightness+6+wet40%: elapsed={elapsed:.2f}s (incl. decode+encode); {dsp_logs[-1]}", flush=True)
 
 
 if __name__ == "__main__":

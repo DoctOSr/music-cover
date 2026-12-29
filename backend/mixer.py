@@ -54,25 +54,31 @@ Every ``tracks[]`` / ``files[]`` item may also carry:
   timeline, matching the Web Audio preview where a short source's ConvolverNode rings
   until transport end.  Equal-length tracks therefore behave as if truncated per-track.
 
-v0.2.3 3-band EQ (CONTRACT_V2 §9.3)
------------------------------------
-Every ``tracks[]`` / ``files[]`` item may also carry (all clamped to [-12, 12], default 0):
+v0.2.3b 10-band graphic EQ (CONTRACT_V2 §9.3)
+--------------------------------------------
+Every ``tracks[]`` / ``files[]`` item may carry one optional field:
 
-- ``eq_low_db``: low-shelf 120 Hz (S=1);
-- ``eq_mid_db``: peaking 1000 Hz, Q=1.0;
-- ``eq_high_db``: high-shelf 8000 Hz (S=1).
+- ``eq_bands_db``: JSON array of exactly **10** numbers (dB) for the fixed centre
+  frequencies ``[32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] Hz``; each band
+  is an RBJ **peaking** filter with **Q = 1.41** (~1 octave).  Each value is clamped to
+  [-12, 12]; missing field / ``null`` -> all zeros; numeric strings accepted; bool /
+  non-numeric / NaN / Inf / non-array / length != 10 / null element -> readable Chinese
+  error.  The legacy 3-band fields ``eq_low_db`` / ``eq_mid_db`` / ``eq_high_db`` are
+  **deprecated and completely ignored** (not validated, no effect; when both styles are
+  present only ``eq_bands_db`` is used).
 
 The RBJ biquad / OLA-FFT building blocks live in ``backend/dsp_eq.py`` (shared with rvc's
 de_muffle chain).
 
-Per-track order: EQ low -> EQ mid -> EQ high -> 透亮度 high-shelf(3200 Hz) -> gain_db ->
-equal-power pan -> dry/wet -> sum -> master_gain.
-A track with all of ``eq_low_db``/``eq_mid_db``/``eq_high_db``/``brightness_db``/``wet``
-== 0 (missing / null / 0) takes the exact legacy code path, so old exports stay
-bit-identical; 0 dB EQ stages are identity and are skipped, so adding e.g.
-``eq_low_db: 0`` never changes the bytes.  Logs keep the ``透亮度 ±x.x dB，干湿度 n%``
-substring and append ``EQ 低 +x.x/中 +x.x/高 +x.x dB`` when any EQ band is non-zero.
-Only numpy is used (FFT/OLA convolution; no scipy).
+Per-track order: EQ band0..9 -> 透亮度 high-shelf(3200 Hz) -> gain_db -> equal-power pan
+-> dry/wet -> sum -> master_gain.  The non-zero EQ stages + 透亮度 are merged into one
+cached cascade FIR and applied with a single OLA convolution per channel
+(``dsp_eq.apply_cascade``); 0 dB bands are skipped (identity).
+A track with all ten ``eq_bands_db`` values 0 (or field missing / null) and
+``brightness_db == 0`` and ``wet == 0`` takes the exact legacy code path, so old exports
+stay bit-identical.  Logs keep the ``透亮度 ±x.x dB，干湿度 n%`` substring and append
+``，EQ 10段 32Hz +2.0/125Hz -1.5/4kHz +3.0 dB`` (non-zero bands only, ascending frequency)
+when any band is non-zero.  Only numpy is used (FFT/OLA convolution; no scipy).
 
 numpy is imported lazily inside the task so importing this module never blocks the bridge.
 """
@@ -99,10 +105,8 @@ WET_LIMIT = (0.0, 1.0)
 SHELF_FC = 3200.0
 SHELF_Q = 0.7071  # RBJ shelf slope S=1 == Q 0.7071 (alpha = sin(w0)/(2*Q) = sin(w0)/sqrt(2))
 SHELF_KERNEL_LEN = 4096  # poles decay < 1e-200 within 2048 samples for all |dB| <= 12
-EQ_LOW_FREQ = dsp_eq.MIXER_EQ_LOW_FREQ  # 120 Hz low-shelf
-EQ_MID_FREQ = dsp_eq.MIXER_EQ_MID_FREQ  # 1000 Hz peaking
-EQ_MID_Q = dsp_eq.MIXER_EQ_MID_Q  # 1.0
-EQ_HIGH_FREQ = dsp_eq.MIXER_EQ_HIGH_FREQ  # 8000 Hz high-shelf
+EQ_BANDS = dsp_eq.GRAPHIC_EQ_BANDS  # 10
+EQ_LABELS = dsp_eq.GRAPHIC_EQ_LABELS  # ("32Hz", ..., "16kHz")
 IR_SECONDS = 1.2
 IR_PREDELAY_SECONDS = 0.02
 IR_FADE_SECONDS = 0.005
@@ -265,9 +269,7 @@ def reverb_ir(sr: int = SR):
 def _apply_track_dsp(
     data,
     *,
-    eq_low_db: float = 0.0,
-    eq_mid_db: float = 0.0,
-    eq_high_db: float = 0.0,
+    eq_bands_db=None,
     brightness_db: float,
     wet: float,
     gain_db: float,
@@ -275,11 +277,14 @@ def _apply_track_dsp(
     n_out: int | None = None,
     sr: int = SR,
 ):
-    """Per-track chain per §9.3/§8.2: 3-band EQ -> high-shelf -> gain -> pan -> dry/wet.
+    """Per-track chain per §9.3/§8.2: 10-band EQ -> high-shelf -> gain -> pan -> dry/wet.
 
-    Order: EQ low (120 Hz shelf) -> EQ mid (1 kHz peaking Q=1) -> EQ high (8 kHz shelf)
-    -> 透亮度 high-shelf (3200 Hz) -> gain_db -> equal-power pan -> dry/wet.  Zero-dB EQ
-    bands are skipped (identity).  EQ/shelf/convolution all run in float64 via
+    Order: EQ band0..9 (peaking 32..16k Hz, Q=1.41; non-zero bands only) -> 透亮度
+    high-shelf (3200 Hz) -> gain_db -> equal-power pan -> dry/wet.  The non-zero EQ
+    stages and the 3200 Hz shelf are merged into one cached cascade FIR and applied with
+    a single OLA convolution per channel (``dsp_eq.apply_cascade``); results match the
+    sequential chain to ~1e-11.  A brightness-only track (no EQ) is bit-identical to the
+    v0.2.2 path (same 4096-sample high-shelf kernel).  All DSP runs in float64 via
     ``backend.dsp_eq``.
 
     Returns a new float32 array (the input is never modified).  Without reverb (``wet==0``)
@@ -292,12 +297,11 @@ def _apply_track_dsp(
 
     n = int(data.shape[0])
     sig = np.array(data, dtype=np.float64, copy=True)
-    eq_specs = dsp_eq.mixer_eq_specs(eq_low_db, eq_mid_db, eq_high_db)
-    if eq_specs:
-        sig = dsp_eq.apply_eq_chain(sig, eq_specs, sr)
+    chain = list(dsp_eq.graphic_eq_specs(eq_bands_db or [0.0] * EQ_BANDS))
     if brightness_db != 0.0:
-        for c in range(CHANNELS):
-            sig[:, c] = _apply_highshelf(sig[:, c], brightness_db, sr)
+        chain.append(dsp_eq.high_shelf(SHELF_FC, float(brightness_db)))
+    if chain:
+        sig = dsp_eq.apply_cascade(sig, chain, sr)
     gain = 10.0 ** (gain_db / 20.0)
     gl, gr = _pan_gains(pan)
     sig[:, 0] *= gain * gl
@@ -403,14 +407,12 @@ def _detect_mode(params: dict) -> str:
 
 
 def _track_params(item: dict, index: int) -> dict:
-    """Parse per-track mixer parameters (gain/pan/mute + v0.2.2 tone + v0.2.3 3-band EQ)."""
+    """Parse per-track mixer parameters (gain/pan/mute + v0.2.2 tone + v0.2.3b 10-band EQ)."""
     return {
         "gain_db": _clamp(_num(item.get("gain_db", 0.0), f"第 {index} 条音轨 gain_db"), *GAIN_LIMIT_DB),
         "pan": _clamp(_num(item.get("pan", 0.0), f"第 {index} 条音轨 pan"), -1.0, 1.0),
         "muted": _as_bool(item.get("muted", False)),
-        "eq_low_db": _clamp(_num_dsp(item, "eq_low_db", index, 0.0), *EQ_LIMIT_DB),
-        "eq_mid_db": _clamp(_num_dsp(item, "eq_mid_db", index, 0.0), *EQ_LIMIT_DB),
-        "eq_high_db": _clamp(_num_dsp(item, "eq_high_db", index, 0.0), *EQ_LIMIT_DB),
+        "eq_bands_db": _parse_eq_bands(item, index),
         "brightness_db": _clamp(
             _num_dsp(item, "brightness_db", index, 0.0), *BRIGHTNESS_LIMIT_DB
         ),
@@ -418,18 +420,64 @@ def _track_params(item: dict, index: int) -> dict:
     }
 
 
+def _parse_eq_bands(item: dict, index: int) -> list[float]:
+    """Parse the optional ``eq_bands_db`` 10-band graphic EQ payload (CONTRACT_V2 §9.3).
+
+    Missing key or explicit ``None`` -> ten zeros.  Otherwise it must be a JSON array of
+    exactly 10 entries; each entry is a finite number or numeric string (clamped to
+    [-12, 12]).  ``bool``, non-numeric strings, ``None`` / array / object elements,
+    ``NaN``/``Inf``, non-arrays and wrong lengths raise a readable Chinese error.
+    """
+    if "eq_bands_db" not in item or item["eq_bands_db"] is None:
+        return [0.0] * EQ_BANDS
+    raw = item["eq_bands_db"]
+    if not isinstance(raw, (list, tuple)):
+        raise RuntimeError(
+            f"参数无效：第 {index} 条音轨 eq_bands_db 必须是长度为 10 的数组（收到 {raw!r}）"
+        )
+    if len(raw) != EQ_BANDS:
+        raise RuntimeError(
+            f"参数无效：第 {index} 条音轨 eq_bands_db 必须是长度为 10 的数组（收到 {len(raw)} 项）"
+        )
+    bands: list[float] = []
+    for k, value in enumerate(raw, start=1):
+        if isinstance(value, bool) or isinstance(value, (list, tuple, dict)):
+            raise RuntimeError(
+                f"参数无效：第 {index} 条音轨 eq_bands_db 第 {k} 项必须是数字（收到 {value!r}）"
+            )
+        try:
+            v = float(value)
+        except (TypeError, ValueError):
+            raise RuntimeError(
+                f"参数无效：第 {index} 条音轨 eq_bands_db 第 {k} 项必须是数字（收到 {value!r}）"
+            ) from None
+        if not math.isfinite(v):
+            raise RuntimeError(
+                f"参数无效：第 {index} 条音轨 eq_bands_db 第 {k} 项必须是有限数字"
+            )
+        bands.append(_clamp(v, *EQ_LIMIT_DB))
+    return bands
+
+
 def _track_has_eq(spec: dict) -> bool:
-    """True when any of the 3 EQ bands is non-zero (after clamping)."""
-    return spec["eq_low_db"] != 0.0 or spec["eq_mid_db"] != 0.0 or spec["eq_high_db"] != 0.0
+    """True when any of the 10 graphic-EQ bands is non-zero (after clamping)."""
+    return any(value != 0.0 for value in spec["eq_bands_db"])
 
 
 def _eq_log_suffix(spec: dict) -> str:
-    """Log suffix appended when EQ is active: ``，EQ 低 +x.x/中 +x.x/高 +x.x dB``."""
-    if not _track_has_eq(spec):
+    """Log suffix appended when EQ is active: ``，EQ 10段 32Hz +2.0/125Hz -1.5/4kHz +3.0 dB``.
+
+    Only non-zero bands are listed, in ascending frequency order (labels from
+    ``dsp_eq.GRAPHIC_EQ_LABELS``); all-zero EQ returns ``""`` (no suffix).
+    """
+    parts = [
+        f"{label} {value:+.1f}"
+        for label, value in zip(EQ_LABELS, spec["eq_bands_db"])
+        if value != 0.0
+    ]
+    if not parts:
         return ""
-    return (
-        f"，EQ 低 {spec['eq_low_db']:+.1f}/中 {spec['eq_mid_db']:+.1f}/高 {spec['eq_high_db']:+.1f} dB"
-    )
+    return "，EQ 10段 " + "/".join(parts) + " dB"
 
 
 def _track_specs(project: dict, tracks) -> list[dict]:
@@ -562,9 +610,10 @@ def export_mix_task(job, params: dict) -> dict:
     dsp_tracks = [s for s in audible if _track_has_eq(s) or s["brightness_db"] != 0.0 or s["wet"] > 0.0]
     if dsp_tracks:
         job.log(
-            "[混音] DSP：EQ 低 120 Hz/中 1k(Q1)/高 8k（RBJ S=1，0 dB 跳过）→ 高架 3200 Hz（S=1）"
-            "→ 增益 → 等功率声像 → 干湿混合"
-            "（IR 1.2s/20ms 预延迟/单位能量；wet=0 不卷积；全 0 轨走原始路径）"
+            "[混音] DSP：EQ 10 段 32Hz–16kHz（RBJ peaking Q=1.41，0 dB 段跳过）"
+            "→ 高架 3200 Hz（S=1）→ 增益 → 等功率声像 → 干湿混合"
+            "（EQ+高架合并为单次级联 FIR/OLA；IR 1.2s/20ms 预延迟/单位能量；"
+            "wet=0 不卷积；全 0 轨走原始路径）"
         )
     mix = np.zeros((total_len, CHANNELS), dtype=np.float32)
     for spec, data in decoded:
@@ -582,9 +631,7 @@ def export_mix_task(job, params: dict) -> dict:
         t_dsp = time.time()
         processed = _apply_track_dsp(
             data,
-            eq_low_db=spec["eq_low_db"],
-            eq_mid_db=spec["eq_mid_db"],
-            eq_high_db=spec["eq_high_db"],
+            eq_bands_db=spec["eq_bands_db"],
             brightness_db=spec["brightness_db"],
             wet=spec["wet"],
             gain_db=spec["gain_db"],

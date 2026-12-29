@@ -1,36 +1,37 @@
-# 混音台 DSP：透亮度（高架）、干湿度（卷积混响）与 3 段高级 EQ
+# 混音台 DSP：透亮度（高架）、干湿度（卷积混响）与 10 段图示 EQ
 
-> 版本：v0.2.2（CONTRACT_V2 §8.2）+ **v0.2.3 增量**（§9.3 每轨 3 段 EQ、§9.4 de_muffle 共享工具；见 **§10**）· 实现：`backend/mixer.py`、`backend/dsp_eq.py`（共享 RBJ 工具）· 测试：`tests/test_mixer.py::MixerDspTest`/`MixerEqTest`、`tests/test_v022_dsp.py`、`tests/test_v023_eq.py`、`tests/test_v023_demuffle.py`（QA）
+> 版本：v0.2.2（CONTRACT_V2 §8.2）+ **v0.2.3b 增量**（§9.3 **10 段图示 EQ** `eq_bands_db`、§9.4 de_muffle 共享工具；见 **§10**）· 实现：`backend/mixer.py`、`backend/dsp_eq.py`（共享 RBJ 工具）· 测试：`tests/test_mixer.py::MixerDspTest`/`MixerEqTest`、`tests/test_v022_dsp.py`、`tests/test_v023_eq.py`（QA，10 段）、`tests/test_v023_demuffle.py`（QA）
 > 本文是前后端共用的**唯一实现配方**：前端 Web Audio 实时预览与后端 `export_mix` 导出按同一组系数、同一个 IR、同一处理顺序实现。
-> 结论：Web Audio 预览与 Python 导出在**高架滤镜 / 3 段 EQ / 卷积混响 / 干湿 / 声像律 / 处理顺序**上逐项实测一致（见 §7、§10），差异仅来自 float32 vs float64 的舍入（约 1e-7 量级）。
-> 前端实现：`web/src/lib/mixer-engine.ts`（`buildReverbIR`、`panGains`、`MONO_UPGAIN = Math.SQRT1_2`；v0.2.3 起 3 段 EQ 为 `BiquadFilter` lowshelf 120 / peaking 1000 Q1 / highshelf 8000，位于 3200 shelf 之前）；声像已按 lead 裁决改为 `upmix → ChannelSplitter(2) → GainL/GainR → ChannelMerger(2)`，**不再使用 StereoPannerNode**，与后端 `_pan_gains` 完全同律（见 §4/§7-B）。
+> 结论：Web Audio 预览与 Python 导出在**高架滤镜 / 10 段图示 EQ / 卷积混响 / 干湿 / 声像律 / 处理顺序**上逐项实测一致（见 §7、§10），差异仅来自 float32 vs float64 的舍入（约 1e-7 量级）。
+> 前端实现：`web/src/lib/mixer-engine.ts`（`buildReverbIR`、`panGains`、`MONO_UPGAIN = Math.SQRT1_2`；v0.2.3b 起 10 段 EQ 为 10 个 `BiquadFilter('peaking', 32..16k, Q=1.41)`，位于 3200 shelf 之前；EQ 按钮 + 弹出面板）；声像已按 lead 裁决改为 `upmix → ChannelSplitter(2) → GainL/GainR → ChannelMerger(2)`，**不再使用 StereoPannerNode**，与后端 `_pan_gains` 完全同律（见 §4/§7-B）。
 
 ## 1. 参数（`tracks[]` 与 `files[]` 每项均可选）
 
 | 字段 | 类型 | 范围 | 默认 | 含义 |
 |---|---|---|---|---|
-| `eq_low_db` | number | clamp 到 **[-12, 12]** | `0` | 低音：low-shelf **120 Hz**（S=1）增益（dB）。v0.2.3 |
-| `eq_mid_db` | number | clamp 到 **[-12, 12]** | `0` | 中音：peaking **1000 Hz, Q=1.0** 增益（dB）。v0.2.3 |
-| `eq_high_db` | number | clamp 到 **[-12, 12]** | `0` | 高音：high-shelf **8000 Hz**（S=1）增益（dB）。v0.2.3 |
+| `eq_bands_db` | number[10] | 每项 clamp **[-12, 12]** | 全 `0` | **10 段图示 EQ**：长度必须为 10 的数组，依次对应 `[32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] Hz`，每段 RBJ **peaking Q=1.41**（≈1 倍频程）增益（dB）。v0.2.3b |
 | `brightness_db` | number | clamp 到 **[-12, 12]** | `0` | 透亮度：3200 Hz 高架滤波增益（dB）。正=更亮/更透，负=更闷。 |
 | `wet` | number | clamp 到 **[0, 1]** | `0` | 干湿度：混响送入量；`dry = 1 - wet`，`wet = wet`，线性混合。 |
 
-- **缺省 / `null` / 数值 0** → 默认 0，**该段完全不进入 DSP**；一轨 `eq_low_db`/`eq_mid_db`/`eq_high_db`/`brightness_db`/`wet` 全部为 0（或缺失）时走 v0.1/v0.2 原始代码路径，输出与旧版**逐位一致**（同一 WAV 字节）。`wet == 0` 时不做卷积；`brightness_db == 0` 时不做 3200 Hz 高架；某段 EQ 为 0 时该段恒等并被跳过（所以「只加 `eq_*: 0`」不会改变任何字节）。
+- **旧 3 段字段 `eq_low_db` / `eq_mid_db` / `eq_high_db` 已废弃（v0.2.3b）**：**完全忽略**（不校验、不生效、不打印 EQ 日志）；只传旧字段等同未传 EQ（旧路径逐位一致）；与 `eq_bands_db` 同时传时只用 `eq_bands_db`。
+- **`eq_bands_db` 缺省 / `null`（整字段）/ 全 0 数组** → 全 0，**完全不进入 EQ DSP**；一轨 10 段全 0（或缺失）且 `brightness_db == 0`、`wet == 0` 时走 v0.1/v0.2 原始代码路径，输出与旧版**逐位一致**（同一 WAV 字节）。`wet == 0` 时不做卷积；`brightness_db == 0` 时不做 3200 Hz 高架；某段为 0 dB 时该段恒等并被跳过（「只加 `eq_bands_db: [0]*10`」不会改变任何字节）。
+- **`eq_bands_db` 校验**：必须是长度为 10 的 JSON 数组（`list`）；缺省/整字段 `null` → 全 0；每项为有限数字或数字字符串（`"3"`、`"-2.5"`）→ clamp [-12, 12]；`bool` / 非数字字符串 / `NaN` / `±Inf` / **元素 `null`** / 元素数组 / 非数组 / 长度≠10 → 中文可读错误，例如：
+  - 非数组/长度错：`参数无效：第 N 条音轨 eq_bands_db 必须是长度为 10 的数组（收到 'x'）` / `…（收到 9 项）` / `…（收到 0 项）`
+  - 元素错：`参数无效：第 N 条音轨 eq_bands_db 第 K 项必须是数字（收到 'loud' / True / None / [1]）`（K 为 1..10）
+  - 非有限：`参数无效：第 N 条音轨 eq_bands_db 第 K 项必须是有限数字`
+  - files/tracks 同规则；`muted` 轨仍校验；校验失败不写导出、无残留。`brightness_db`/`wet` 的校验口径不变（`参数无效：第 N 条音轨 brightness_db 必须是数字（收到 'loud'）` / `…必须是有限数字`）。
 - **超范围数字 → clamp（不报错）**，DSP 与日志使用 clamp 后的有效值（如 `20 → +12.0`、`-99 → -12.0`、`wet=1.7 → 100%`、`wet=-0.2 → 0%`）。
-- **数值字符串**（`"6"`、`"0.5"`、`"-2.5"`）按 `float()` 解析，与既有 `gain_db`/`pan` 的 `_num` 口径一致；**非数字字符串 / `bool` / `NaN` / `±Inf` / 数组等 → 中文可读错误**（`参数无效：第 N 条音轨 brightness_db 必须是数字（收到 'loud'）` / `…必须是有限数字`；EQ 字段同理 `eq_low_db`/`eq_mid_db`/`eq_high_db`）。
 - `muted` 轨整轨跳过（不做 DSP、不参与混音、不计长度、不打印单轨日志），但其参数仍会校验（与 `gain_db`/`pan` 一致）。
 - `master_gain_db` 语义不变（所有轨求和后再乘）；**Master 没有**透亮度/干湿度/EQ；`export_mix` 返回结构仍为 `{rel, path, duration}`。
 - 日志（每条**参与混音**的轨一行，追加在既有行尾）：
-  `[混音] 音轨「{label}」：{dur:.2f}s，增益 {gain:+.1f} dB，声像 {pan:+.2f}，透亮度 {brightness_db:+.1f} dB，干湿度 {round(wet*100)}%`，任一 EQ 段非零时**再追加** `，EQ 低 {eq_low_db:+.1f}/中 {eq_mid_db:+.1f}/高 {eq_high_db:+.1f} dB`。
-  例：`…，透亮度 +6.0 dB，干湿度 50%`、`…，透亮度 +0.0 dB，干湿度 0%`（默认也会打印，按 clamp 后有效值）；`…，透亮度 +1.5 dB，干湿度 12%，EQ 低 -1.0/中 -2.0/高 +3.0 dB`。**`透亮度 ±x.x dB，干湿度 n%` 子串始终保留在 EQ 后缀之前**。另在任一轨启用 DSP 时打印一条 `[混音] DSP：…` 汇总（v0.2.3 起含 `EQ 低 120 Hz/中 1k(Q1)/高 8k`）；每条 DSP 轨打印 `[混音] DSP 音轨「label」用时 x.xxs`。
+  `[混音] 音轨「{label}」：{dur:.2f}s，增益 {gain:+.1f} dB，声像 {pan:+.2f}，透亮度 {brightness_db:+.1f} dB，干湿度 {round(wet*100)}%`，任一 EQ 段非零时**再追加** `，EQ 10段 {label} {v:+.1f}/{label} {v:+.1f}… dB`（只列非零段、频率升序、标签 `32Hz/64Hz/125Hz/250Hz/500Hz/1kHz/2kHz/4kHz/8kHz/16kHz`、1 位小数带符号、clamp 后有效值）。
+  例：`…，透亮度 +6.0 dB，干湿度 50%`、`…，透亮度 +0.0 dB，干湿度 0%`（默认也会打印，按 clamp 后有效值）；`…，透亮度 +1.5 dB，干湿度 12%，EQ 10段 125Hz -1.0/250Hz -2.0/500Hz -1.5/1kHz -0.5/2kHz +1.0/4kHz +3.0/8kHz +2.5/16kHz +2.0 dB`；单段例：`EQ 10段 32Hz +12.0 dB`、`EQ 10段 16kHz -6.0 dB`。**`透亮度 ±x.x dB，干湿度 n%` 子串始终保留在 EQ 后缀之前**；全 0 不追加 EQ 后缀。另在任一轨启用 DSP 时打印一条 `[混音] DSP：…` 汇总（v0.2.3b 起含 `EQ 10 段 32Hz–16kHz（RBJ peaking Q=1.41，0 dB 段跳过）`）；每条 DSP 轨打印 `[混音] DSP 音轨「label」用时 x.xxs`。
 
 ## 2. 处理顺序（每轨）
 
 ```
 decode(44.1k stereo float32)
-  → EQ low：low-shelf 120 Hz（仅 eq_low_db ≠ 0）
-  → EQ mid：peaking 1000 Hz Q=1（仅 eq_mid_db ≠ 0）
-  → EQ high：high-shelf 8000 Hz（仅 eq_high_db ≠ 0）
+  → EQ band0..9：peaking 32/64/125/250/500/1k/2k/4k/8k/16k Hz，Q=1.41（仅非零段，升序）
   → 高架 RBJ high-shelf（仅 brightness_db ≠ 0）
   → 推子 gain = 10^(gain_db/20)
   → 等功率 pan（与 v0.1 完全同一公式 `_pan_gains`）
@@ -39,7 +40,8 @@ decode(44.1k stereo float32)
 全部轨求和 → master_gain_db → 削波 [-1,1] → PCM16 WAV / MP3
 ```
 
-- **EQ 在透亮度之前**（顺序：EQ low→mid→high → 透亮度 3200 shelf → gain → pan → dry/wet）；三者与透亮度均为线性滤波，但顺序按契约固定（数值上串联滤波器可交换，实现仍严格按此顺序执行，便于与 Web Audio 对照）。0 dB 的 EQ 段为恒等并被跳过；`wet` 分支取 pan 之后信号。
+- **EQ 在透亮度之前**（顺序：EQ band0..9 → 透亮度 3200 shelf → gain → pan → dry/wet）；10 段 EQ 与透亮度均为线性滤波，串联顺序按契约固定（数值上可交换，实现仍按此顺序级联，便于与 Web Audio 对照）。0 dB 的段为恒等并被跳过；`wet` 分支取 pan 之后信号。
+- **实现优化（等价）**：非零 EQ 段 + 3200 透亮度被合并为**一个缓存的级联 FIR**（`dsp_eq.cascade_fir`，长度取各段所需最大值；32 Hz +12 dB 时 31744 采样），每声道只做**一次 OLA 卷积**（`dsp_eq.apply_cascade`）；与逐段串联（`apply_eq_chain`）的数值差 ~1e-13 量级（实测 2e-13）。仅透亮度（无 EQ）时仍用 v0.2.2 的 4096 采样高架 kernel，输出逐位不变。
 - 高架在增益/声像**之前**；**wet 分支取 pan 之后的信号**，因此干湿都受 `gain_db` 与 `pan` 影响（`pan=-1` 时右声道干湿全为 0）。
 - **声像（与 v0.1 后端公式完全相同，v0.2.2 前端已对齐）**：`gl = min(1, √2·cos((pan+1)·π/4))`、`gr = min(1, √2·sin((pan+1)·π/4))`（pan=0 → 1/1；-1 → 1/0；+1 → 0/1；-0.6 → 1.0/0.437），左声道乘 `gl`、右声道乘 `gr`。mono 源先上混为 L=R=`0.7071×mono`（后端 ffmpeg `-ac 2` 上混；前端 mono Buffer 用 `upmix ×0.7071`、stereo ×1），再应用 `gl/gr`——因此 mono 中心相对 mono 源为 −3.01 dB，与 ffmpeg 上混一致。
 - **混响尾部按总时长截断，不延长导出**：`total_len = 所有发声轨的最长长度`；短轨的湿声会继续响到 `total_len`（IR 有限长 1.2 s，超出部分自然为 0），干声只占 `[:n]`，`n` 之后补零。等长轨（项目混音的常见情况）与按轨截断等价；单轨导出即其自身长度。这样与 Web Audio 预览一致（`ConvolverNode` 在短源结束后会继续响到 transport 结束）。
@@ -232,13 +234,13 @@ merger.connect(conv); conv.connect(wetGain); wetGain.connect(master);
 
 **C. 回归**
 
-- `tests/test_mixer.py`（v0.2.2 时）：**13/13 OK**（`MixerTest` 6 + `MixerDspTest` 7，38.9 s）；v0.2.3 增补 `MixerEqTest` 7 项后全文件 **20/20 OK**（194.1 s，含真实 UVR 25 s 分离；旧 13 项未改动继续通过）。
-- `tests/test_v022_dsp.py`（QA 独立参考链，含不等长轨尾部、pan/level law）：**8/8 OK**（v0.2.2 时 19.3 s）；**v0.2.3 EQ 改动后复跑 8/8 OK**（`/tmp/v022-dsp3.log`，高负载下 151 s）——透亮度/干湿/声像/默认逐位均未受 EQ 改动影响。
-- `tests/test_v023_eq.py`（QA v0.2.3 EQ 独立参考，7 项；修正脚本 L494 `d_high→d_hi` 笔误后）：**7/7 OK**（28.0 s，`/tmp/v023-eq.log`）；`tests/test_v023_demuffle.py`（rvc de_muffle）：见 §10.7。
-- `tests/test_v02_backend.py`（export_mix files 旧行为等）：**7/7 OK**（185.8 s，v0.2.2 时；v0.2.3 未改默认路径）；`tests/test_pipeline.py --skip-uvr`：191 passed / 0 failed。
-- devmgr 独立 DSP 复核：**32/32 PASS**（独立 RBJ/IR/FFT 参考；T7.2 短轨尾 1–2 s rms=0.0318 与按总时长卷积参考一致；`MixerDspTest` 独立跑 7/7 OK 17.8 s）。
+- `tests/test_mixer.py`：v0.2.2 时 13/13；v0.2.3（3 段）时 20/20；**v0.2.3b（10 段）**：旧 `MixerTest` 6 + `MixerDspTest` 7 未改动继续通过，`MixerEqTest` 重写为 10 段 7 项 → 全文件 **20/20 OK（66.5 s，`/tmp/mixer-v023b.log`）**；`MixerEqTest` 单独 7/7 OK（24.2 s，`/tmp/eq10-test3.log`）。
+- `tests/test_v022_dsp.py`（QA 独立参考链，含不等长轨尾部、pan/level law）：v0.2.2 时 8/8；v0.2.3 时 8/8；**v0.2.3b 后复跑 8/8 OK**（42.9 s，`/tmp/v022-dsp-v023b.log`）——透亮度/干湿/声像/默认逐位均不受 EQ 改动影响。
+- `tests/test_v023_eq.py`（QA，已重写为 **10 段独立参考**）：**7/7 OK（26.7 s，`/tmp/v023b-eq.log`）**；`tests/test_v023_demuffle.py`（rvc de_muffle，未受本次改动影响；rvc `test_13_de_muffle` PASS 144.6 s）：见 §10.7。
+- `tests/test_v02_backend.py`：v0.2.2 时 7/7（185.8 s）；`tests/test_pipeline.py --skip-uvr`：191 passed / 0 failed（v0.2.2/0.2.3 时；v0.2.3b 未改默认路径）。
+- devmgr 独立复核（v0.2.3 3 段）：32/32 PASS；**v0.2.3b 10 段：21/21 PASS**（独立 RBJ peaking Q=1.41 参考；单段 ±12 worst maxdiff 2.9e-5 / 中心 |Δ|≤0.122 dB；组合 preset+brightness+gain+pan+wet+master maxdiff 2.1e-5 / corr 0.99999999；无 EQ 时 v0.2.2 回归 maxdiff 2.2e-5；旧字段忽略、clamp、数字字符串、10 类非法中文错、日志精确、tracks==files 同 SHA、3min 性能、DE_MUFFLE 不变均通过）。
 
-v0.2.3 增量证据见 **§10.7**（`MixerEqTest` 7/7、`test_v023_eq.py`、`test_v023_demuffle.py`、`dsp_eq` 单元与性能）。
+v0.2.3b 增量证据见 **§10.7**（`MixerEqTest` 7/7、10 段频响/组合/预设/日志/错误/性能、`test_v023_eq.py`、devmgr 21/21）。
 
 ## 8. 已知限制（非缺陷）
 
@@ -246,16 +248,16 @@ v0.2.3 增量证据见 **§10.7**（`MixerEqTest` 7/7、`test_v023_eq.py`、`tes
 2. **高架 FIR 近似**：kernel 截断到 4096 采样；对 |dB|≤12、3200 Hz/44.1 kHz 误差 < 1e-15；若未来改 fc 极低/采样率极低需复核 kernel 长度。
 3. **声像律**：后端 `_pan_gains` **未改动**（沿用 v0.1 等功率 balance：中心 1/1、硬左 1/0、硬右 0/1；`pan=-0.6 → 1.0/0.437`），故缺省/旧参数导出仍逐位一致。v0.2.2 前端已按 lead 裁决改为同一律：`upmix(mono ×0.7071；stereo ×1) → ChannelSplitter(2) → GainL(gl)/GainR(gr) → ChannelMerger(2)`（不再用 StereoPannerNode）；mono→stereo 与 ffmpeg `-ac 2` 的 ×0.7071 一致。旧 StereoPanner 立体声中心 −3.01 dB 的差异已消除，前后端声像/电平已对齐（仍属 float32 vs float64 容差）。
 4. **混响 IR 固定**：1.2 s、固定种子、无预延迟/hold 可调；不做立体声宽度、高通（湿声含低频）、LFE 处理；不做自动增益/限幅（峰值 >0 dBFS 仍按旧规则削波并警告，混响可能使峰值升高，日志会提示）。
-5. **性能**：O(N log N)；3 min 1 轨（仅透亮度+干湿）~0.7 s DSP；3 min 立体声（3 段 EQ + 透亮度 + 干湿，每段独立 OLA）约 2.7–4.9 s DSP（总导出 2.1–6.4 s，视负载），仍 < 10 s/轨目标；10 min 级仍线性增长；多轨顺序处理，内存峰值约 2–3 个 3 min 立体声 float 数组（数百 MB 级）。`_apply_track_dsp` 仅在该轨 EQ/透亮度/wet 任一非零时分配 float64 副本；全 0 轨不额外分配。
+5. **性能**：O(N log N)；3 min 1 轨（仅透亮度+干湿）~0.7 s DSP；**3 min 立体声 10 段 EQ（全 10 段非零）+ 透亮度 + 干湿：总导出约 1.0–1.8 s（DSP 0.7–1.4 s；EQ+透亮合并单次级联 FIR/OLA，wet 单独一次）**，远低于 10 s/轨目标；10 min 级仍线性增长；多轨顺序处理，内存峰值约 2–3 个 3 min 立体声 float 数组（数百 MB 级）。`_apply_track_dsp` 仅在该轨 EQ/透亮度/wet 任一非零时分配 float64 副本；全 0 轨不额外分配。
 6. **参数校验**：`muted` 轨也校验新字段；`null` 视为缺省 0；`bool` 拒绝；数字字符串接受（与既有 `gain_db`/`pan` 口径一致）。
 7. **仅 tracks/files 项级参数**：不支持整段/主输出透亮度/干湿度/EQ；`wet` 为线性干湿比（非等功率），与合同一致（`dry=1-wet`）。
 8. **混响尾部与 Web Audio**：短轨混响按总时长截断（与 `ConvolverNode` 自然行为一致）；若未来前端改成按轨停止 Convolver，需要同步调整后端（当前不需要）。
-9. **3 段 EQ 为固定频点/固定 Q**：low-shelf 120 Hz（S=1）、peaking 1000 Hz Q=1.0、high-shelf 8000 Hz（S=1）；无频率/Q 可调参数，也不支持段数扩展（新增段需扩展契约与前端）；EQ 与透亮度/干湿均为线性滤波，串联顺序按契约固定。
-10. **dsp_eq 的 FIR/OLA 近似**：每个 biquad 以冲激响应 FIR 施加（shelf/peaking 4096 采样、HP/LP 8192 采样），与递归 biquad 最大误差 ~1e-15；若未来切到极低截止频率（如 HP < 20 Hz）或极低采样率，需复核 kernel 长度。`dsp_eq` 只做滤波（不重采样/不削波/不归一化），量化与文件写回由调用方负责。
+9. **10 段 EQ 为固定频点/固定 Q**：中心 `[32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] Hz`，每段 peaking Q=1.41；无频率/Q 可调，也不支持段数扩展；EQ 与透亮度/干湿均为线性滤波，串联顺序按契约固定。
+10. **dsp_eq 的 FIR/OLA 近似**：每个 biquad 以冲激响应 FIR 施加；kernel 长度按极点衰减自适应（shelf/中高频 peaking 4096、HP/LP 8192；32 Hz +12 dB peaking 31744、64 Hz +12 16384、125 Hz +12 8192），截断尾 <1e-11，与递归 biquad 误差 ~1e-15；若未来极端改变频点/Q 或采样率，需复核长度（上限 65536）。`dsp_eq` 只做滤波（不重采样/不削波/不归一化），量化与文件写回由调用方负责。
 
 ## 9. 参考公式速查
 
-- **3 段 EQ（v0.2.3）**：low-shelf 120 Hz（S=1）→ peaking 1000 Hz Q=1.0 → high-shelf 8000 Hz（S=1），再接透亮度 high-shelf 3200 Hz（S=1）；RBJ 系数见 §10.2。
+- **10 段图示 EQ（v0.2.3b）**：10 个 RBJ peaking（Q=1.41）@ `[32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] Hz`（非零段按升序）→ 透亮度 high-shelf 3200 Hz（S=1）；RBJ 系数见 §10.2；旧 3 段字段作废。
 - 高架（S=1）：`alpha = sin(w0)/sqrt(2)`；`A = 10^(dB/40)`；`w0 = 2π·3200/sr`；系数见 §3。
 - 声像：`gl = min(1, √2·cos((pan+1)·π/4))`、`gr = min(1, √2·sin((pan+1)·π/4))`；mono 源先 `L=R=0.7071·mono`（ffmpeg `-ac 2`；前端 `upmix ×0.7071`），再 `L*=gl, R*=gr`。
 - 干湿：`out[n] = (1-wet)·sig[n] + wet·Σ_k sig[n-k]·ir[k]`，`ir` 每声道单位能量，`sig` 为高架+增益+声像之后信号。
@@ -264,114 +266,123 @@ v0.2.3 增量证据见 **§10.7**（`MixerEqTest` 7/7、`test_v023_eq.py`、`tes
 
 ---
 
-## 10. v0.2.3 增量：每轨 3 段高级 EQ 与共享 `backend/dsp_eq.py`
+## 10. v0.2.3b 增量：每轨 10 段图示 EQ（`eq_bands_db`）与共享 `backend/dsp_eq.py`
 
-> 本地候选 v0.2.3（**未发布**；CONTRACT_V2 §9.3 混音 EQ、§9.4 rvc de_muffle 复用同一工具）。
-> 实现：`backend/dsp_eq.py`（新，共享 RBJ 工具）、`backend/mixer.py`（`export_mix` 接入）；测试：`tests/test_mixer.py::MixerEqTest`（7 项）、QA `tests/test_v023_eq.py` / `tests/test_v023_demuffle.py`；前端 `web/src/lib/mixer-engine.ts`（3 个 `BiquadFilter` 加在 3200 透亮度 shelf 之前）。
+> 用户最终口径（CONTRACT_V2 §9.3 重写）：EQ 改为**按钮 + 10 段图示均衡器面板**（替代 3 段内嵌「特效」做法）。旧 3 段字段与 3 段 helper **作废**；de_muffle 链（§9.4）不变。
+> 实现：`backend/dsp_eq.py`（共享 RBJ 工具；新增 `GRAPHIC_EQ_FREQS` / `graphic_eq_specs` / `cascade_fir` / `apply_cascade`，移除 `mixer_eq_specs` / `MIXER_EQ_*`）、`backend/mixer.py`（`export_mix` 接入 `eq_bands_db`）；测试：`tests/test_mixer.py::MixerEqTest`（重写为 10 段 7 项）、QA `tests/test_v023_eq.py`（重写为 10 段独立参考）；前端 `web/src/lib/mixer-engine.ts`（10 个 `BiquadFilter('peaking')` + EQ 按钮/面板）。
+> 本地候选（**未发布**；不 commit/push/tag/Release）。
 
 ### 10.1 参数与行为（`tracks[]` / `files[]` 每项可选）
 
-| 字段 | 类型 | 范围 | 默认 | 滤波器 |
+| 字段 | 类型 | 范围 | 默认 | 说明 |
 |---|---|---|---|---|
-| `eq_low_db` | number | clamp **[-12, 12]** | `0` | RBJ low-shelf **120 Hz**，S=1（⇔ Q 0.7071） |
-| `eq_mid_db` | number | clamp **[-12, 12]** | `0` | RBJ peaking **1000 Hz**，Q=1.0 |
-| `eq_high_db` | number | clamp **[-12, 12]** | `0` | RBJ high-shelf **8000 Hz**，S=1（⇔ Q 0.7071） |
+| `eq_bands_db` | number[10] | 每项 clamp **[-12, 12]** | 全 `0` | 10 段图示 EQ；索引 0..9 ↔ `[32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] Hz`；每段 RBJ **peaking Q=1.41**（≈1 倍频程）增益（dB） |
 
-- **顺序（§9.3）**：`EQ low(120 shelf) → EQ mid(1000 peak Q1) → EQ high(8000 shelf) → 透亮度(3200 shelf) → gain_db → 等功率 pan → dry/wet → 汇总 → master_gain_db → 削波`。EQ 与透亮度都在增益/声像之前；wet 分支仍取 pan 之后信号。
-- **缺省 / `null` / 0** → 该段恒等并被跳过；一轨的 `eq_low_db`/`eq_mid_db`/`eq_high_db`/`brightness_db`/`wet` 全为 0（或缺失）时走旧路径，**与旧输出逐位一致**（同一 WAV 字节）。只加 `eq_*: 0` 不会改变任何字节（包括与其他 DSP 共存时）。
-- **超范围数字 → clamp（不报错）**，DSP 与日志按 clamp 后有效值；**数值字符串**（`"3"`、`"-2.5"`）接受；**`bool` / 非数字字符串 / `NaN` / `±Inf` / 数组 → 中文错误** `参数无效：第 N 条音轨 eq_low_db 必须是数字（收到 'loud'）` / `…必须是有限数字`；`muted` 轨仍校验（整轨跳过混音/日志）；`master_gain_db` 与结果结构 `{rel, path, duration}` 不变；tracks/files 输出位置、校验、mp3、源文件只读不变。
-- **日志**：保留既有 `透亮度 ±x.x dB，干湿度 n%` 子串；任一 EQ 段非零时在其后追加 `，EQ 低 {low:+.1f}/中 {mid:+.1f}/高 {high:+.1f} dB`（clamp 后有效值；默认不追加；如 `…，透亮度 +1.5 dB，干湿度 12%，EQ 低 -1.0/中 -2.0/高 +3.0 dB`）。`DSP：` 汇总行含 `EQ 低 120 Hz/中 1k(Q1)/高 8k`。
+- **顺序（§9.3）**：`EQ band0..9（peaking，非零段升序）→ 透亮度 high-shelf 3200 Hz（S=1）→ gain_db → 等功率 pan → dry/wet → 汇总 → master_gain_db → 削波`。EQ/透亮度均在增益/声像之前；wet 分支仍取 pan 之后信号。
+- **缺省 / 整字段 `null` / 全 0 数组** → 不进 EQ DSP；一轨 10 段全 0（或缺失）且 `brightness_db == 0`、`wet == 0` 时走旧路径 → **与旧输出逐位一致**（同一 WAV 字节）。0 dB 段恒等跳过（只加 `eq_bands_db: [0]*10` 不改字节，含与其它 DSP 共存时）。
+- **旧 3 段字段 `eq_low_db` / `eq_mid_db` / `eq_high_db` 已废弃并完全忽略**：不校验、不生效、不打印 EQ 日志；只传旧字段 = 未传 EQ（旧路径逐位一致）；与 `eq_bands_db` 同传时只用 `eq_bands_db`。
+- **`eq_bands_db` 校验**：必须是长度 10 的 JSON 数组（`list`）；每项有限数字或数字字符串（`"3"`、`"-2.5"`）→ clamp [-12, 12]；`bool` / 非数字串 / `NaN` / `±Inf` / **元素 `null`** / 元素数组 / 非数组 / 长度≠10 → 中文可读错误：
+  - 非数组 / 长度错：`参数无效：第 N 条音轨 eq_bands_db 必须是长度为 10 的数组（收到 'x'）`、`…（收到 9 项）`、`…（收到 0 项）`
+  - 元素错：`参数无效：第 N 条音轨 eq_bands_db 第 K 项必须是数字（收到 'loud' / True / None / [1]）`（K=1..10）
+  - 非有限：`参数无效：第 N 条音轨 eq_bands_db 第 K 项必须是有限数字`
+  - files/tracks 同规则；`muted` 轨仍校验；失败不落盘（workspace/exports 与项目 exports 均无残留）；第 2 条轨报 `第 2 条音轨`。
+- `brightness_db`/`wet`/`gain_db`/`pan` 校验与 clamp 口径不变；`master_gain_db` 与结果结构 `{rel, path, duration}` 不变；tracks/files 输出位置、校验、mp3、源文件只读不变。
+- **日志**：保留 `透亮度 ±x.x dB，干湿度 n%` 子串；任一 EQ 段非零时其后追加 `，EQ 10段 {label} {v:+.1f}/{label} {v:+.1f}… dB`（只列非零段、频率升序、`label` ∈ `32Hz/64Hz/125Hz/250Hz/500Hz/1kHz/2kHz/4kHz/8kHz/16kHz`、1 位小数带符号、clamp 后有效值）。例：`…，透亮度 +6.0 dB，干湿度 50%，EQ 10段 32Hz +2.0/125Hz -1.5/4kHz +3.0 dB`；预设：`…，透亮度 +1.5 dB，干湿度 12%，EQ 10段 125Hz -1.0/250Hz -2.0/500Hz -1.5/1kHz -0.5/2kHz +1.0/4kHz +3.0/8kHz +2.5/16kHz +2.0 dB`；单段：`EQ 10段 32Hz +12.0 dB`。全 0 不追加。`DSP：` 汇总行含 `EQ 10 段 32Hz–16kHz（RBJ peaking Q=1.41，0 dB 段跳过）`。
 
-### 10.2 RBJ 公式（`backend/dsp_eq.py`）
+### 10.2 RBJ peaking Q=1.41 与频响形状
 
-`w0 = 2π·f/sr`，`A = 10^(dB/40)`，`c = cos w0`，`s = sin w0`；所有系数除以 `a0` 归一化（`a0` 项为 1）：
+`w0 = 2π·f/sr`，`A = 10^(dB/40)`，`c = cos w0`，`s = sin w0`，`alpha = s/(2Q)`（**Q=1.41**）：
 
-- **Shelf（low/high，S=1）**：`alpha = s/2·sqrt((A + 1/A)(1/S − 1) + 2) = s/√2`（= `s/(2·0.7071)`，与 Web Audio `Q=0.7071` 一致）
-  - high-shelf：`b0 = A((A+1) + (A−1)c + 2√A·α)`；`b1 = −2A((A−1) + (A+1)c)`；`b2 = A((A+1) + (A−1)c − 2√A·α)`；`a0 = (A+1) − (A−1)c + 2√A·α`；`a1 = 2((A−1) − (A+1)c)`；`a2 = (A+1) − (A−1)c − 2√A·α`
-  - low-shelf：`b0 = A((A+1) − (A−1)c + 2√A·α)`；`b1 = 2A((A−1) − (A+1)c)`；`b2 = A((A+1) − (A−1)c − 2√A·α)`；`a0 = (A+1) + (A−1)c + 2√A·α`；`a1 = −2((A−1) + (A+1)c)`；`a2 = (A+1) + (A−1)c − 2√A·α`
-- **Peaking**：`alpha = s/(2Q)`；`b0 = 1 + αA`；`b1 = −2c`；`b2 = 1 − αA`；`a0 = 1 + α/A`；`a1 = −2c`；`a2 = 1 − α/A`
-- **Highpass**（de_muffle 70 Hz，Q=0.7071）：`alpha = s/(2Q)`；`b0 = (1+c)/2`；`b1 = −(1+c)`；`b2 = (1+c)/2`；`a0 = 1+α`；`a1 = −2c`；`a2 = 1−α`
-- **Lowpass**：`alpha = s/(2Q)`；`b0 = (1−c)/2`；`b1 = 1−c`；`b2 = (1−c)/2`；`a0 = 1+α`；`a1 = −2c`；`a2 = 1−α`
-- 0 dB 的 shelf/peaking 满足 `b == a`（恒等，实现直接跳过）。校验点：low-shelf DC=10^(dB/20)、Nyquist=1；high-shelf DC=1、Nyquist=10^(dB/20)；peaking 中心=10^(dB/20)、DC/Nyquist=1；HP/LP 在 fc 处 −3.01 dB（Q=0.7071）、DC/Nyquist 分别为 0/1 与 1/0。
-- **实现**：biquad → 因果冲激响应 FIR（shelf/peaking **4096** 采样；HP/LP **8192** 采样）→ OLA FFT（块 `2^17`，短信号单次 FFT）；与递归 biquad 最大误差 ~1e-15；kernel 缓存（线程安全、只读）。仅 numpy，无 scipy/librosa。
-
-### 10.3 共享工具 `backend/dsp_eq.py`（稳定接口；mixer 与 rvc de_muffle 共用）
-
-- **`FilterSpec(kind, freq, gain_db=0.0, q=None, label="")`**（frozen dataclass）；`kind ∈ {lowshelf, highshelf, peaking, highpass, lowpass}`。shelf 固定 S=1、忽略 `q`；默认 `q`：peaking 1.0、highpass/lowpass 0.7071。构造时校验（未知类型 / 频率≤0 / 非有限 / Q≤0 → 中文 `ValueError`）；`coefficients` 另校验 `freq < sr/2`。
-- **构造器**：`low_shelf(freq, gain_db)`、`high_shelf(freq, gain_db)`、`peaking(freq, gain_db, q=1.0)`、`highpass(freq, q=0.7071)`、`lowpass(freq, q=0.7071)`（均可带 `label=`）。
-- **函数**：
-  - `coefficients(spec, sr=44100)` → `((b0,b1,b2),(1.0,a1,a2))`；
-  - `design_fir(spec, sr=44100, length=None)` → 缓存只读 kernel；
-  - `apply_filter(samples, spec, sr=44100)` → 新 float64 数组，同 shape/长度（不原地、无尾音、输入不改）；
-  - `apply_eq_chain(samples, specs, sr=44100)` → 顺序级联（0 dB 段跳过），同上返回约定；
-  - `chain_response(specs, freqs, sr=44100)` → 复数 `H(e^{jw})`（用于频响验证/测试）；
-  - `fft_convolve_truncated(x, ir, n_out)` → OLA 线性卷积（超出部分补零；mixer 混响复用）；
-  - `clear_cache()`；常量 `KERNEL_LEN_GAIN=4096`、`KERNEL_LEN_IIR=8192`、`SHELF_SLOPE=1.0`、`Q_BUTTERWORTH=0.7071`。
-  - `samples` 支持 `(n,)` mono 与 `(n, ch)`（逐声道独立）；任意 float dtype 输入；**任意 `sr`**（mixer/rvc 用 44100）；仅 numpy（函数内 lazy import）；无文件 I/O；线程安全。
-- **预设/helper**：`MIXER_EQ_SPECS`/`mixer_eq_specs(low_db, mid_db, high_db)`（仅非零段，顺序 low→mid→high）；`MIXER_BRIGHTNESS_SPEC`；**`DE_MUFFLE_SPECS`** = `(highpass(70, 0.7071), peaking(250, -2.5, 1.0), peaking(3500, 3.0, 0.9), high_shelf(9000, 2.5))`；**`apply_de_muffle(samples, sr=44100)`**。
-- **mixer 侧**：`_apply_track_dsp` 先 `apply_eq_chain(mixer_eq_specs(...))` → `apply_filter(high_shelf(3200, brightness_db))` → gain → pan → dry/wet；`mixer.highshelf_coefficients/highshelf_kernel/_fft_convolve_truncated` 保留为 `dsp_eq` 的薄封装，且 3200 Hz 高架的系数/kernel 与 v0.2.2 旧实现**逐位相同**（`array_equal` 实测）→ 透亮度/干湿旧行为不变。
-- **rvc 侧（`backend/de_muffle.py`，rvc 负责；已接入 dsp_eq）**：`from . import dsp_eq`；`apply_de_muffle` 链直接调 `dsp_eq.apply_de_muffle`，`muffle_chain()` 从 `dsp_eq.DE_MUFFLE_SPECS` 派生（单一事实来源，不会漂移）；`convert`/`convert_file` 可选 `de_muffle`（默认 false；`de_electric` 之后执行；只作用于转换后干声；不改时长/采样率/声道；未启用不读不写转换 WAV → **逐位一致**；失败保留原转换并回填 `de_muffle=false` + `de_muffle_error` + 警告日志；成功 `de_muffle=true`；仅请求时返回 `de_muffle_chain`）。`de_muffle_chain` 的 `type` 直接取 `FilterSpec.kind` = `["highpass","peaking","peaking","highshelf"]`，`gains` = `[0.0, -2.5, 3.0, 2.5]`，`freq_hz` = `[70, 250, 3500, 9000]`；日志口径（已与 UI/PM/QA 对齐）：成功 `清晰人声（去闷/提亮）：已应用（70Hz 高通 / 250Hz -2.5dB / 3500Hz +3.0dB / 9000Hz +2.5dB，实验性 DSP，耗时 xs）— {name}`，失败 `警告：清晰人声（去闷/提亮）失败，已保留原转换结果：{err}（{name}）`；实现记录见 `docs/DE_FAKE_IMPL.md`。de_muffle 是转换阶段开关，无 Web Audio 实时预览（§9.4 未要求）。
-
-### 10.4 前端 Web Audio（`web/src/lib/mixer-engine.ts`，v0.2.3）
-
-每轨链（在 v0.2.2 链前插入 3 个 BiquadFilter）：
-
-```text
-BufferSource → BiquadFilter(lowshelf 120 Hz, gain=eq_low_db)
-  → BiquadFilter(peaking 1000 Hz, Q=1, gain=eq_mid_db)
-  → BiquadFilter(highshelf 8000 Hz, gain=eq_high_db)
-  → BiquadFilter(highshelf 3200 Hz, Q=0.7071, gain=brightness_db)
-  → Gain(10^(gain_db/20)) → upmix → splitter/GainL/GainR/merger → dry/wet（Convolver normalize=false）→ master
+```
+b0 = 1 + alpha*A          a0 = 1 + alpha/A
+b1 = -2c                  a1 = -2c
+b2 = 1 - alpha*A          a2 = 1 - alpha/A      （系数均除以 a0；0 dB → b == a 恒等）
 ```
 
-- 0 dB 段恒等；实时改动用 `setTargetAtTime`，不重启播放；导出 payload 增加 `eq_low_db`/`eq_mid_db`/`eq_high_db`（默认 0）。
-- **「清晰去闷」是纯前端预设**（后端无 preset 接口）：`eq_low_db=-1.0, eq_mid_db=-2.0, eq_high_db=+3.0, brightness_db=+1.5, wet=0.12`；导出时前端把展开后的字段放进 `tracks[]`/`files[]`。
+- Q=1.41 ≈ 1 倍频程：**+12 dB 时**中心 **+12.00 dB**、1 倍频程邻段（上一/下一段）≈ **+2.53 dB**、2 倍频程 ≈ **+0.54 dB**；−12 dB 对称。
+- 10 段中心 `[32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000] Hz`；每段独立 peaking，多段为各传递函数相乘。
+- 透亮度 high-shelf 3200 Hz 仍为 §3 公式（S=1）；de_muffle 链不变。
+
+### 10.3 共享工具 `backend/dsp_eq.py`（v0.2.3b 接口）
+
+- **常量**：`GRAPHIC_EQ_FREQS = (32.0, 64.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0)`；`GRAPHIC_EQ_LABELS = ("32Hz", ..., "16kHz")`；`GRAPHIC_EQ_Q = 1.41`；`GRAPHIC_EQ_BANDS = 10`；`GRAPHIC_EQ_LIMIT_DB = (-12.0, 12.0)`；`MIXER_BRIGHTNESS_FREQ = 3200.0`。
+- **`graphic_eq_specs(bands_db) -> list[FilterSpec]`**：`None` → `[]`；长度≠10 / 非数组 / 元素非法 → 中文 `ValueError`；每项 clamp ±12、0 dB 跳过；返回升序 `FilterSpec(kind="peaking", freq=GRAPHIC_EQ_FREQS[i], gain_db=..., q=1.41, label="EQ 32Hz"...)`。
+- **保留（兼容 rvc）**：`FilterSpec`、`low_shelf/high_shelf/peaking/highpass/lowpass`、`coefficients`、`design_fir`、`apply_filter`、`apply_eq_chain`、`chain_response`、`fft_convolve_truncated`、`clear_cache`、`DE_MUFFLE_SPECS`、`apply_de_muffle`。
+- **移除（旧 3 段）**：`mixer_eq_specs`、`MIXER_EQ_SPECS`、`MIXER_EQ_*_FREQ`（`MixerEqTest` 断言不存在；rvc 未使用）。
+- **自适应 FIR kernel 长度**：`default_kernel_length(spec, sr)` 按极点半径选长度使截断尾 < 1e-11（round 1024、上限 65536）。44.1 kHz 实测：32 Hz +12 → **31744**、32 Hz −12 → 8192、64 Hz +12 → 16384、125 Hz +12 → 8192；≥250 Hz 各段 → **4096**；3200 透亮度高架 → 4096、`DE_MUFFLE_SPECS` → `[8192, 4096, 4096, 4096]`（**与 v0.2.2/v0.2.3 完全一致 → 旧输出不变**）。32 Hz +12 kernel 与独立递归 biquad 最大差 <1e-12，末 1000 采样尾 <1e-9。
+- **级联 FIR（mixer 用）**：`cascade_fir(specs, sr, length=None)`（缓存只读；默认长度=各非恒等段 `default_kernel_length` 最大值；含 32 Hz +12 时 31744；按顺序把单位冲激跑过各 biquad）；`apply_cascade(samples, specs, sr)`（单次 OLA；返回新 float64 同 shape/长度、不原地、无尾音；空/全恒等链=恒等副本）。与逐段 `apply_eq_chain` 实测最大差 **2.03e-13**；含 32 Hz +12 级联核 31744 与逐段一致。
+- **mixer 侧**：`_apply_track_dsp` 构造 `graphic_eq_specs(eq_bands_db)` +（透亮度非 0 时）`high_shelf(3200, brightness_db)` → `apply_cascade` 一次卷积 → gain → pan → dry/wet。仅透亮度（无 EQ）时与 v0.2.2 逐位一致（同 4096 kernel、同 OLA、同通道顺序）。
+- **rvc/de_muffle 侧**：`DE_MUFFLE_SPECS`/`apply_de_muffle`/`muffle_chain` 全部不变（`de_muffle_chain` 仍 `["highpass","peaking","peaking","highshelf"]`、gains `[0.0,-2.5,3.0,2.5]`；`docs/DE_FAKE_IMPL.md` 无需改）。
+
+### 10.4 Web Audio（`web/src/lib/mixer-engine.ts`，v0.2.3b 参考 JS）
+
+```js
+// EQ 链：在 3200 highshelf 之前串联 10 个 peaking（freqs 固定，Q=1.41）
+const GRAPHIC_EQ_FREQS = [32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
+const GRAPHIC_EQ_Q = 1.41
+const EQ_BANDS = 10
+const bands = Array.from({ length: EQ_BANDS }, (_, i) =>
+  Math.max(-12, Math.min(12, Number(t.eqBandsDb?.[i] ?? 0) || 0)))
+let prev = source
+const eqNodes = GRAPHIC_EQ_FREQS.map((freq, i) => {
+  const bq = ctx.createBiquadFilter()
+  bq.type = 'peaking'
+  bq.frequency.value = freq
+  bq.Q.value = GRAPHIC_EQ_Q
+  bq.gain.value = bands[i]          // 0 dB 段 = 恒等
+  prev.connect(bq); prev = bq
+  return bq
+})
+// prev → BiquadFilter('highshelf', 3200, Q=0.7071, gain=brightnessDb)
+//      → Gain(10^(gain_db/20)) → upmix → splitter/GainL/GainR/merger → dry/wet → master
+// 实时改段（不重启）：eqNodes[i].gain.setTargetAtTime(clamp(v, -12, 12), ctx.currentTime, 0.012)
+// 导出 payload（tracks[]/files[] 每项）：{ ..., eq_bands_db: bands }  // 始终 10 元数组，含全 0
+// 不再发送旧 eq_low_db / eq_mid_db / eq_high_db
+```
+
+- `BiquadFilterNode('peaking')` 的系数即 RBJ peaking（`Q` 即 RBJ Q）；10 个节点与后端 `graphic_eq_specs` 同频点/同 Q；0 dB 段恒等。
+- **面板（前端）**：每轨左侧紧凑 **EQ 按钮** `data-testid=mixer-eq-toggle`（`aria-expanded`/`aria-controls`；非默认时小圆点）→ 弹出 `data-testid=mixer-eq-panel`（默认不渲染；同一时间仅一轨；Esc/点外部/完成关闭；Master 无 EQ）；10 根竖直滑块 `mixer-eq-band-0..9` + `mixer-eq-band-<i>-value`（±12/0 标尺、步 0.5）；按钮 `mixer-eq-preset`（清晰去闷）、`mixer-eq-reset`（仅 EQ 归零）、`mixer-eq-close`；实时 `setTargetAtTime` 不重启播放；「特效」面板仅保留声像/透亮度/干湿度。
+- **「清晰去闷」预设（纯前端，后端无 preset 接口）**：`eq_bands_db = [0, 0, -1.0, -2.0, -1.5, -0.5, +1.0, +3.0, +2.5, +2.0]`（32→16k）+ 透亮度 `+1.5 dB` + 干湿度 `12%`；声像/响度不变，可继续手调。整轨「重置」清空 响度/声像/透亮度/干湿度/10 段 EQ。
+- **payload 回填**：`eq_bands_db` 始终为 10 元数组（含全 0）由前端 `exportTracks`/payload/mock/`__mcLastExport` 负责；后端只消费 `eq_bands_db`，**不回填参数**，结果仍 `{rel, path, duration}`。
 
 ### 10.5 预设「清晰去闷」实测
 
-- 2 s 多音 `eq_multi_tones.wav`（80/120/1k/2k/8k/12k Hz）预设 dry 版（不含 wet）相对平坦基线：80 Hz **−0.85 dB**、1 kHz **−1.99 dB**、12 kHz **+4.22 dB**（与独立 RBJ 参考 ≤0.5 dB）。
-- 预设完整版（含 wet 0.12）与独立参考链（RBJ + 3200 shelf + IR 卷积 + 干湿）逐样本 maxerr < 1.2e-3；tone 带增益与参考含混响结果一致（±0.25 dB）。
-- QA `test_v023_eq` 在 15 s 真实分离项目人声上的 A/B：`d_low=-1.81 dB`（60–110 Hz）、`d_mid=-2.89 dB`（900–1100 Hz）、`d_high=+3.02 dB`（10–14 kHz）；tracks == files **SHA/PCM 相同**。
+- 2 s 多音（10 段中心）**仅预设 10 段 EQ**（不含透亮度/wet；QA 10 段参考实测）：32 Hz **−0.06**、64 Hz **−0.28**、125 Hz **−1.42**、250 Hz **−2.46**、500 Hz **−1.93**、1 kHz **−0.55**、2 kHz **+1.44**、4 kHz **+3.52**、8 kHz **+3.06**、16 kHz **+2.16** dB（与独立参考 corr 1.000000 / rel 0.00000；逐段 ≤0.8 dB）。
+- 预设 **dry 完整版**（10 段 + 透亮度 +1.5，不含 wet）相对平坦基线：32 Hz **−0.06**、64 Hz **−0.28**、125 Hz **−1.42**、250 Hz **−2.46**、500 Hz **−1.93**、1 kHz **−0.54**、2 kHz **+1.63**、4 kHz **+4.60**、8 kHz **+4.53**、16 kHz **+3.66** dB（与上一行的差即 3200 shelf 在各频点的贡献；与独立 RBJ 参考 ≤0.6 dB）。
+- 完整预设（+ wet 12%）与独立参考链（10 段 RBJ + 3200 shelf + IR 卷积 + 干湿）逐样本 maxerr < 1.2e-3；各段湿声增益与参考 ≤0.3 dB。
+- tracks 与 files 同源同参 **SHA 相同**（含完整预设）。
+- QA `tests/test_v023_eq.py`（10 段重写，15 s 真实项目预设 A/B、tracks==files SHA）结果见 §10.7。
 
-### 10.6 性能（M4 / 16GB / 本机；随并发负载有波动）
+### 10.6 性能（本机，随并发负载波动）
 
 | 场景 | 结果 |
 |---|---|
-| 3 min 立体声：3 段 EQ + 透亮度 +6 dB + wet 40% | 导出总耗时 **2.1–6.4 s**（含解码+写文件；DSP 1.75–4.86 s，视机器负载；目标 <10 s/轨）；QA `test_v023_eq` 同一场景 **4.11 s**（limit 25 s） |
-| 3 min 立体声：仅 3 段 EQ（独立 dsp_eq 调用） | ~0.9 s |
-| 3 min 单声道：de_muffle 4 段（`dsp_eq.apply_de_muffle`） | **0.6–0.9 s** |
-| 2 s 合成测试（EQ/组合/预设） | 每次导出 ~0.2–0.4 s |
+| 3 min 立体声：10 段全非零 `[2,-1,1.5,-2,0.5,1,-1.5,2.5,-0.5,3]` + 透亮度 +6 + wet 40% | 总导出 **1.0–1.8 s**（含解码+写文件；DSP 0.7–1.4 s；目标 <10 s/轨） |
+| 3 min 立体声：10 段预设 + 透亮度 +6 + wet 12%（QA 场景） | **1.24 s**（QA `test_v023_eq` 实测；limit 25 s） |
+| 3 min 单声道：de_muffle 4 段 | 0.6–0.9 s（不变） |
 
-内存：各滤波器按顺序 OLA 处理（float64），3 min 立体声峰值约 2–3 个缓冲（数百 MB 级）；全 0/缺省轨不分配 float64 副本。
+- 实现：非零 EQ 段 + 透亮度合并为**单次级联 FIR/OLA**（一次卷积/声道）；wet 另一次（仅 wet>0）；级联核生成一次并缓存（含 32 Hz +12 时 31744 采样；~0.03 s/段）。
+- 内存：约 2–3 个 3 min 立体声 float64 缓冲；全 0 轨无额外分配。
 
-### 10.7 测试与证据（v0.2.3）
+### 10.7 测试与证据（v0.2.3b）
 
-- **`tests/test_mixer.py`（20/20 OK，194.1 s，`/tmp/mixer-v023.log`）**：旧 `MixerTest` 6 + `MixerDspTest` 7（未改动，继续通过）+ 新增 **`MixerEqTest` 7**（单独 25.7 s）：
-  - `test_00_dsp_eq_units`：FilterSpec 校验、0 dB 恒等、low/high shelf DC/Nyquist、peaking 中心、HP/LP、kernel 缓存/长度/与独立递归 biquad 误差 <1e-12、形状/不原地/空输入、`chain_response`、`DE_MUFFLE_SPECS` 值与 60/250/3500/12000 Hz 实测（−4.71/−2.51/+3.02/+2.31 dB，与独立参考 ≤0.35 dB）、静音/双声道、3 min mono 0.6–0.9 s。
-  - `test_01_eq_default_and_zero_bit_identical`：缺省/显式 0/0.0/"0"/null → 与旧公式参考 WAV **SHA 相同**；EQ 全 0 + 透亮度/wet 非零 → 与不传 EQ **字节相同**；tracks 模式同；默认日志无 EQ 后缀。
-  - `test_02_eq_bands_frequency_response`：多音 80/120/1k/2k/8k/12k；六种单段 ±12 设置与独立 RBJ 参考逐频点误差 ≤0.4 dB；表：
+- **`tests/test_mixer.py`：20/20 OK（66.5 s，`/tmp/mixer-v023b.log`）**：旧 `MixerTest` 6 + 旧 `MixerDspTest` 7（未改动，继续通过）+ 重写 `MixerEqTest` 7（单独 7/7 OK，24.2 s，`/tmp/eq10-test3.log`）：
+  - `test_00_dsp_eq_units`：10 段常量/`graphic_eq_specs`（顺序/Q=1.41/跳过 0 dB/clamp/数字串/10+ 类非法中文 ValueError/旧 helper 不存在）；系数（peaking 中心 ±12、高架 DC/Nyquist、0 dB 恒等）；自适应 kernel 长度（32+12=31744、64+12=16384、125+12=8192、≥250=4096；3200 shelf=4096、de_muffle=[8192,4096,4096,4096]）；32 Hz +12 kernel vs 独立递归 biquad <1e-12、尾 <1e-9；`cascade_fir`/`apply_cascade` vs 逐段 maxerr **2.03e-13**、缓存/只读/空链恒等；de_muffle 链不变（60/250/3500/12k = −4.71/−2.51/+3.02/+2.31 dB；静音/双声道；3 min mono 0.6 s）。
+  - `test_01_eq_default_and_zero_bit_identical`：缺省/`[0]*10`/`[0.0]*10`/`["0"]*10`/`null` 与旧公式参考 WAV **SHA 相同**；旧 `eq_low_db/mid/high` 单独传或与 `eq_bands_db` 同传 → 被忽略（前者=旧字节；后者=仅 `eq_bands_db` 字节）；`eq_bands_db=[0]*10` + 透亮度/wet 非零 == 不传 EQ 字节；tracks 缺省/0 同；默认无 EQ 日志、无 DSP 行。
+  - `test_02_eq_bands_frequency_response`：10 段 × ±12（20 次导出）多音 32/64/125/250/500/1k/2k/4k/8k/16k：实测 vs 独立 RBJ peaking Q=1.41 参考全频点误差 ≤0.5 dB；**10 段中心 +12 实测全部 +12.00 dB**；±12 对称；Q=1.41 形状（1 倍频程邻段 ≈ +2.53、2 倍频程 ≈ +0.54 dB）；日志单段后缀精确；tracks/files **SHA 相同**。
+  - `test_03_eq_combined_chain_and_preset`：10 段 `[3,-2,0.4,4,1,0,-3,2.5,0,5]` + 透亮度 +6 + wet 0.5 + gain −2 + pan −0.3 → 独立参考 **maxerr 3.15e-5 / corr 1.000000**；tracks/files SHA 相同；预设 dry 增益 32 −0.06/64 −0.28/125 −1.42/250 −2.46/500 −1.93/1k −0.54/2k +1.63/4k +4.60/8k +4.53/16k +3.66 dB（参考 ≤0.6 dB，250/4k/16k/32/64 断言）；预设（wet 12%）与参考 maxerr <1.2e-3、湿声各段 ≤0.3 dB；tracks/files 预设 SHA 相同；日志精确。
+  - `test_04_eq_clamp_errors_and_logs`：99→12、−99→−12 逐位一致；数字字符串=数字；`null` 无后缀；**13 类非法 payload × files/tracks**（非数组 str/num/bool/obj、空/9/11 项、元素非数字/bool/null/嵌套、NaN/Inf）→ 中文错误含 `参数无效`/`第 1 条音轨`/`eq_bands_db`/对应关键词，第 2 条轨报 `第 2 条音轨`，muted 仍校验，导出目录无残留；日志非零段精确（`EQ 10段 32Hz +2.0/125Hz -1.5/4kHz +3.0 dB`、`EQ 10段 16kHz -6.0 dB`）、muted 不记、DSP 汇总含 `EQ 10 段 32Hz–16kHz`/`Q=1.41`。
+  - `test_05_eq_modes_mp3_and_side_effects`：tracks/files SHA 相同；旧字段 tracks 无效果；EQ 改变输出；源文件/stem 未改；mp3 可用；44.1k/2ch/PCM16；结果结构不变。
+  - `test_06_eq_performance_3min_stereo`：3 min 立体声全 10 段非零 + 透亮 +6 + wet 40% → 总耗时 **1.0–1.8 s**（<10 s 断言；`/tmp/eq10-test3.log` 1.81 s）。
+- **QA `tests/test_v023_eq.py`（10 段独立参考重写）：7/7 OK（26.7 s，`/tmp/v023b-eq.log`）**：默认/`[0]*10`/`null`/`["0"]*10` 逐位一致（352800 PCM bytes）、无 `EQ 10段` 日志；单段 +12：32/125/1k/4k/16k 目标带 **+12.00 dB**（参考 +12.00）、远端带 ≤0.01 dB、corr 1.000000；125/4k −12 → −12.00 dB；预设 10 段多音 corr 1.000000/rel 0.00000（逐段 deltas 见 §10.5）；混合多段 corr 1.000000；组合链（10 段 EQ + 透亮度 + wet + gain + pan + master）corr **0.999812**、rel 0.01937、日志段 `EQ 10段 32Hz +3.0/125Hz -6.0/500Hz +4.0/1kHz -3.0/4kHz +8.0/8kHz -4.0 dB`；clamp ±12 逐位、数字串接受、旧 3 段字段忽略（=默认）、**13 类非法 `eq_bands_db`** 中文错且无残留；15 s 真实项目预设 tracks==files **PCM 逐位相同**（d125 −2.76/d250 −3.11/d1k −1.51/d4k +3.41/d8k +3.29 dB，8 段日志）；3 min 立体声全链 **1.24 s**（limit 25 s）。
+- **QA `tests/test_v022_dsp.py`（v0.2.2 回归）：8/8 OK（42.9 s，`/tmp/v022-dsp-v023b.log`）**：默认/透亮度/干湿/不等长轨/声像/错误全部不变。
+- **devmgr 独立复核（v0.2.3b）**：**21/21 PASS**（独立 RBJ peaking Q=1.41 参考；单段 ±12 worst maxdiff 2.9e-5 / 中心 |Δ|≤0.122 dB；多段 mixed <0.002；组合 preset+brightness 1.5+gain −3+pan −0.2+wet 0.12+master −1 maxdiff 2.1e-5 / corr 0.99999999；EQ 在干湿前；无 EQ 时 v0.2.2 回归 maxdiff 2.2e-5；旧字段忽略、clamp、数字串、10 类非法中文错无残留、tracks==files 同 SHA、日志精确、3min 性能、DE_MUFFLE 不变、`graphic_eq_specs` 跳过 0 dB 均通过）。
+- **rvc `test_13_de_muffle`**：`DE_MUFFLE_SPECS`/kernel 长度/`apply_de_muffle` 未变 → 仍 PASS（v0.2.3 时 144.6 s，`/tmp/rvc_v023_t13c.log`；本任务未改 de_muffle；rvc 的 `de_muffle_chain`/日志口径不变，`docs/DE_FAKE_IMPL.md` 无需改）。**rvc 在 v0.2.3b 工作区只读 sanity 复核**：`de_muffle_chain()` 仍 `[('highpass',70,0.0,Q0.7071),('peaking',250,-2.5,Q1.0),('peaking',3500,3.0,Q0.9),('highshelf',9000,2.5,S1)]`；`DE_MUFFLE_SPECS` kinds 与 kernel 长度 `[8192,4096,4096,4096]` 不变；解析频响 60Hz −4.71 / 250Hz −2.51 / 3500Hz +3.02 / 12kHz +2.31 dB，合成信号 helper 实测 250Hz −2.51 / 3.5k +3.02 dB，`apply_de_muffle` 正常（sr/ch/frames 保持）；`docs/DE_FAKE_IMPL.md` 无需改。
 
-    | 设置 | 80 Hz | 120 Hz | 1 kHz | 2 kHz | 8 kHz | 12 kHz |
-    |---|---|---|---|---|---|---|
-    | `eq_low_db=+12` | +9.69 | +6.00 | ~0 | ~0 | ~0 | ~0 |
-    | `eq_mid_db=+12` | ~0 | ~0 | +12.00 | +3.92 | ~0 | ~0 |
-    | `eq_high_db=+12` | ~0 | ~0 | ~0 | ~0 | +6.00 | +10.69 |
+### 10.8 已知限制（v0.2.3b）
 
-    非目标带偏差 <0.2–0.3 dB；±12 对称（±0.25 dB）；tracks 模式同参数与 files **SHA 相同**。
-  - `test_03_eq_combined_chain_and_preset`：`EQ(-3/+4/−2) + 透亮度+6 + wet0.5 + gain−2 + pan−0.3` 与独立参考 maxerr **2.82e-5**、corr **1.000000**；tracks/files SHA 相同；预设 dry 频响 80Hz −0.85 / 1k −1.99 / 12k +4.22 dB；预设 wet 参考一致。
-  - `test_04_eq_clamp_errors_and_logs`：`99→+12`、`−99→−12` 逐位一致；数值字符串=数字；`null`→0；非法 `"loud"`/`"abc"`/`true`/`NaN`/`Inf`/`[]` → 中文 `参数无效：第 1 条音轨 eq_* …`（files & tracks；muted 仍校验；不落盘）；日志：2 条发声轨各含 `透亮度 …，干湿度 …，EQ 低 …/中 …/高 … dB`，muted 不计；`DSP：` 含 `EQ 低 120 Hz`。
-  - `test_05_eq_modes_mp3_and_side_effects`：tracks/files **SHA 相同**；与无 EQ 不同；源文件/stem 未改；mp3 输出可用；44.1k/2ch/PCM16。
-  - `test_06_eq_performance_3min_stereo`：3 min 立体声全链 2.1–6.4 s（<10 s 断言通过）。
-- **QA `tests/test_v023_eq.py`：7/7 OK（28.0 s，`/tmp/v023-eq.log`；修正 QA 脚本 L494 `d_high→d_hi` 笔误后）**：默认/0/null 逐位一致（352800 PCM bytes）；low+12 @80Hz +9.69、mid+12 @1k +12.00、high+12 @12k +10.69、其余 ~0、corr 1.000000；signed chain；组合链 corr 0.999872；clamp 逐位；7 类非法 EQ 中文错误无残留；15 s 真实项目预设 tracks==files SHA 相同、d_low=-1.81/d_mid=-2.89/d_high=+3.02；3 min 全链 4.11 s。
-- **QA `tests/test_v022_dsp.py`（v0.2.2 回归）：8/8 OK**（EQ 改动后复跑，`/tmp/v022-dsp3.log`；默认/透亮度/干湿/不等长轨/声像/错误全部不变）。
-- **rvc `de_muffle`（task-36，rvc 负责；`dsp_eq` 数值已由独立测试验证）**：rvc 自己的 `test_13_de_muffle` 单跑 **PASS**（144.6 s，`/tmp/rvc_v023_t13c.log`），helper 输出 vs `dsp_eq.apply_de_muffle` 参考 **corr=1.0、maxdiff=0.0**，实测带/频响与本文一致（60Hz −4.71 / 250Hz −2.51 / 3500Hz +3.02 / 12k +2.31 dB）；`de_muffle_chain` type/日志文案已按 §10.3 对齐，`docs/DE_FAKE_IMPL.md` 记录实现；QA `tests/test_v023_demuffle.py` 已按新口径更新（raw helper 参考 + 跨 run 方向、channels mono）并在 MPS 空闲下串行重跑——首轮 5 项失败均为 rvc/QA 对齐项（chain type、日志/失败文案、默认 vs 显式 false 的 RVC 推理非确定性 corr≈0.94），非 `dsp_eq` 数值；最终通过数以 rvc/QA 报告为准。
-- 其它回归（v0.2.2 时）：`tests/test_v02_backend.py` 7/7；`tests/test_pipeline.py --skip-uvr` 191 passed / 0 failed；v0.2.3 未改默认路径。
-
-### 10.8 已知限制（v0.2.3 增量）
-
-1. **频点/Q 固定**：3 段 EQ 固定 120 Hz / 1000 Hz Q1 / 8000 Hz，不可调频率/Q/段数；没有「仅 EQ 重置」的后端概念（前端 `mixer-eq-reset` 只把三个字段置 0）。
-2. **预设纯前端**：后端无 preset 接口；「清晰去闷」= 前端一次写入 `eq_low_db=-1, eq_mid_db=-2, eq_high_db=+3, brightness_db=+1.5, wet=0.12`（可继续手调）。
-3. **级联方式**：每个非零段独立 OLA 卷积（顺序执行，非合并 FIR）；3 min 立体声 4–5 段 DSP 约 1.8–4.9 s（负载相关），仍满足 <10 s/轨；若未来要更快可把 EQ+透亮度合并为级联 kernel（数值等价 ~1e-13，当前未做以保持 3200 shelf 逐位兼容）。
-4. **de_muffle 为转换阶段后处理**：只作用于转换后的干声（44.1k；`de_muffle.py` 负责 WAV 读/写与量化），无 Web Audio 预览；失败回退、字段与日志由 rvc/de_muffle 负责；训练/生成模型本身导致的机械感、音色身份不由此修复（见 `docs/DE_FAKE.md`；未做听感盲测）。
-5. **精度/近似**：float64 内部（与 Web Audio float32 容差 ~1e-7）；FIR 近似误差 ~1e-15；HP/LP kernel 8192 采样、shelf/peaking 4096 采样；极端低截止/极低采样率需复核。
-6. **参数校验**：`muted` 轨仍校验 EQ 字段；`null`=缺省 0；`bool` 拒绝；数字字符串接受（与既有 `gain_db`/`pan` 一致）。
+1. **固定 10 段频点 / Q=1.41**：`[32,64,125,250,500,1000,2000,4000,8000,16000] Hz`；不支持自定义频点/Q/段数；无后端 preset 接口（「清晰去闷」= 前端写入 10 元数组 + 透亮度/wet）。
+2. **实现为级联 FIR/OLA 近似**：自适应 kernel（32 Hz +12 需 31744 采样；上限 65536；截断尾 <1e-11）；与逐段 biquad 差 ~1e-13；float64 内部 vs Web Audio float32 容差 ~1e-7；极端低频/Q/采样率需复核。
+3. **旧 3 段遗留**：`eq_low_db/eq_mid_db/eq_high_db` 被忽略（不报错）；`mixer_eq_specs`/`MIXER_EQ_*` 已删除（rvc 未使用）；旧 3 段测试（`test_v023_eq.py` 旧版、`MixerEqTest` 3 段版）已由 10 段版替换；旧 3 段预设 `-1/-2/+3` 作废，新预设见 §10.4。
+4. **面板/交互**（EQ 按钮、10 滑块、预设/重置/完成、实时生效、payload/`__mcLastExport`/mock）由前端实现并由 QA Electron 测试覆盖；后端只消费 `eq_bands_db` 并输出日志，不回填参数。
+5. **de_muffle 不变**：仍为转换阶段开关（`de_muffle` 默认 false；`de_electric` 之后；未启用不触碰；失败回退；无 Web Audio 预览）；见 §10.3/§9.4 与 `docs/DE_FAKE_IMPL.md`。

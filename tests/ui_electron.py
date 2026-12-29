@@ -1164,8 +1164,8 @@ def mode_v022_interact() -> None:
 
 def mode_v023() -> None:
     """v0.2.3 (LOCAL candidate, unpublished) acceptance on the retained real workspace: merged single progress nav
-    (stage-step-*), Master row above tracks, per-track advanced 3-band EQ (folded -> preset 清晰去闷 -> reset), de_muffle
-    controls/presets, slim bottom bar (<=3 key items) at 1440 + 1280; new shots 27/28/30 (29 shot by flow)."""
+    (stage-step-*), Master row above tracks, per-track EQ button -> 10-band graphic EQ panel (32..16k; preset 清晰去闷 -> reset/close), de_muffle
+    controls/presets, slim bottom bar (<=3 key items) at 1440 + 1280; shots 27/28/30 at 1440 + 14 (1280 EQ panel open); 29 shot by flow."""
     case = _v022_retained_case("v023")
     REPORT["modes"]["v023_case"] = {"data": str(case["data"]), "userdata": str(case["userdata"])}
     js = _js("electron_v023.js", {}, case["base"])

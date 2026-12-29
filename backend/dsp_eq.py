@@ -2,9 +2,9 @@
 
 Stable, dependency-free DSP toolkit shared by:
 
-- ``backend/mixer.py`` — per-track 3-band EQ (``eq_low_db`` low-shelf 120 Hz,
-  ``eq_mid_db`` peaking 1000 Hz Q=1, ``eq_high_db`` high-shelf 8000 Hz) and 透亮度
-  high-shelf 3200 Hz (CONTRACT_V2 §8.2 / §9.3);
+- ``backend/mixer.py`` — per-track **10-band graphic EQ** (``eq_bands_db``: RBJ peaking
+  at 32/64/125/250/500/1k/2k/4k/8k/16k Hz, Q=1.41) and 透亮度 high-shelf 3200 Hz
+  (CONTRACT_V2 §8.2 / §9.3, v0.2.3b);
 - ``backend/de_muffle.py`` / ``backend/rvc.py`` — 「清晰人声」de_muffle chain
   (highpass 70 Hz Q=0.7071 -> peaking 250 Hz -2.5 dB Q=1.0 -> peaking 3500 Hz +3.0 dB
   Q=0.9 -> high-shelf 9000 Hz +2.5 dB) (CONTRACT_V2 §9.4).
@@ -14,8 +14,12 @@ Design
 Every filter is a standard RBJ Audio-EQ-Cookbook biquad with ``a0`` normalised to 1.
 To stay numpy-only (bridge env has no scipy) and fast on long audio, a biquad is applied
 as its causal impulse response (a short FIR kernel; poles have decayed far below float32
-precision long before the end of the kernel) via overlap-add FFT convolution.  Cascades
-are applied sequentially.  All arithmetic is float64; callers cast/quantise as needed.
+precision long before the end of the kernel) via overlap-add FFT convolution.  The
+kernel length adapts to the pole radius (low peaking bands such as 32 Hz +12 dB need
+32768 samples; higher bands use 4096; highpass/lowpass use 8192).  Cascades can be
+applied stage-by-stage (:func:`apply_eq_chain`) or as one merged cached FIR kernel
+(:func:`cascade_fir` / :func:`apply_cascade`, used by mixer for EQ + 透亮度).
+All arithmetic is float64; callers cast/quantise as needed.
 
 Public API (stable; mixer + rvc/de_muffle rely on it)
 ----------------------------------------------------
@@ -30,12 +34,14 @@ Public API (stable; mixer + rvc/de_muffle rely on it)
 - :func:`apply_filter` — filter ``(n,)`` mono or ``(n, ch)`` samples; returns a new
   float64 array of the same shape/length (input is never modified; no tail).
 - :func:`apply_eq_chain` — apply a sequence of specs in order (same shape/length).
+- :func:`cascade_fir` / :func:`apply_cascade` — merged cascade FIR kernel / single-OLA
+  cascade application (identical result to sequential stages within ~1e-11 truncation).
 - :func:`chain_response` — complex frequency response ``H(e^{jw})`` (product of stages)
   at given frequencies, for verification/tests.
 - :func:`fft_convolve_truncated` — OLA FFT linear convolution, zero-padded to ``n_out``
   (also used by mixer's reverb).
-- presets: :data:`MIXER_EQ_SPECS` / :func:`mixer_eq_specs`, :data:`DE_MUFFLE_SPECS` /
-  :func:`apply_de_muffle`.
+- presets: :data:`GRAPHIC_EQ_FREQS` / :data:`GRAPHIC_EQ_LABELS` / :func:`graphic_eq_specs`,
+  :data:`DE_MUFFLE_SPECS` / :func:`apply_de_muffle`.
 
 Only numpy is required (imported lazily inside functions, so importing this module is
 free).  No scipy / librosa / torch; no file or I/O side effects.  Sample rate is a
@@ -61,21 +67,28 @@ Q_SHELF = 0.7071  # informational only; shelves use S=1 exactly (alpha = sin(w0)
 Q_BUTTERWORTH = 0.7071  # default Q for highpass/lowpass
 Q_PEAKING_DEFAULT = 1.0
 
-#: FIR kernel lengths (samples).  Poles of shelf/peaking at 44.1 kHz decay below 1e-200
-#: within 4096 samples; 70 Hz highpass/lowpass poles need 8192 (tail < 1e-20).
+#: FIR kernel lengths (samples).  Shelves and mid/high peaking bands decay below 1e-200
+#: within 4096 samples; highpass/lowpass use 8192; low peaking bands (32-125 Hz) extend
+#: automatically so the truncated tail stays below KERNEL_TAIL_TARGET (10^-11).
 KERNEL_LEN_GAIN = 4096
 KERNEL_LEN_IIR = 8192
+KERNEL_TAIL_TARGET = 1e-11
+KERNEL_LEN_MAX = 65536
+KERNEL_LEN_ROUND = 1024
 
 _CONV_BLOCK = 1 << 17  # OLA block size (same as backend/mixer.py)
 _KERNEL_CACHE: dict[tuple, object] = {}
+_CASCADE_CACHE: dict[tuple, object] = {}
 _CACHE_LOCK = threading.Lock()
 
 # --------------------------------------------------------------------------- presets
-# Mixer 3-band EQ centres (CONTRACT_V2 §9.3) and 透亮度 shelf (CONTRACT_V2 §8.2).
-MIXER_EQ_LOW_FREQ = 120.0
-MIXER_EQ_MID_FREQ = 1000.0
-MIXER_EQ_MID_Q = 1.0
-MIXER_EQ_HIGH_FREQ = 8000.0
+# 10-band graphic EQ (CONTRACT_V2 §9.3, v0.2.3b): peaking filters, Q=1.41 (~1 octave).
+GRAPHIC_EQ_FREQS = (32.0, 64.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0)
+GRAPHIC_EQ_LABELS = ("32Hz", "64Hz", "125Hz", "250Hz", "500Hz", "1kHz", "2kHz", "4kHz", "8kHz", "16kHz")
+GRAPHIC_EQ_Q = 1.41
+GRAPHIC_EQ_BANDS = len(GRAPHIC_EQ_FREQS)
+GRAPHIC_EQ_LIMIT_DB = (-12.0, 12.0)
+#: 透亮度 shelf (CONTRACT_V2 §8.2).
 MIXER_BRIGHTNESS_FREQ = 3200.0
 
 # rvc / de_muffle 「清晰人声」 chain (CONTRACT_V2 §9.4).
@@ -283,24 +296,57 @@ def _biquad_impulse_response(
     return out
 
 
-def default_kernel_length(spec: FilterSpec) -> int:
-    """Kernel length used when ``design_fir`` gets no explicit ``length``."""
-    return KERNEL_LEN_GAIN if spec.kind in GAIN_KINDS else KERNEL_LEN_IIR
+def _pole_radius(a: tuple[float, float, float]) -> float:
+    """Spectral radius (max |pole|) of a normalised biquad denominator."""
+    a1, a2 = a[1], a[2]
+    disc = a1 * a1 - 4.0 * a2
+    if disc >= 0.0:
+        r = math.sqrt(disc)
+        return max(abs((-a1 + r) / 2.0), abs((-a1 - r) / 2.0))
+    return math.sqrt(max(0.0, a2))
+
+
+def default_kernel_length(spec: FilterSpec, sr: float = DEFAULT_SR) -> int:
+    """Kernel length used when ``design_fir`` gets no explicit ``length``.
+
+    Base is 4096 samples for shelf/peaking stages and 8192 for highpass/lowpass.  When
+    the poles decay slowly (e.g. low peaking bands near 32 Hz), the length is extended
+    (rounded up to 1024, capped at 65536) so the truncated impulse-response tail stays
+    below :data:`KERNEL_TAIL_TARGET` (1e-11).  For 44.1 kHz:
+
+    - 32 Hz +12 dB peaking Q=1.41 -> 31744; 64 Hz +12 -> 16384; 125 Hz +12 -> 8192;
+      32 Hz -12 -> 8192; bands >= 250 Hz -> 4096;
+    - 3200 Hz high-shelf / de_muffle stages -> 4096; 70 Hz highpass -> 8192
+      (unchanged from the v0.2.2/v0.2.3 recipes).
+    """
+    spec = _as_spec(spec)
+    base = KERNEL_LEN_GAIN if spec.kind in GAIN_KINDS else KERNEL_LEN_IIR
+    _, a = coefficients(spec, sr)
+    radius = _pole_radius(a)
+    if radius <= 0.0:
+        return base
+    if radius >= 1.0:
+        return KERNEL_LEN_MAX
+    need = int(math.ceil(math.log(KERNEL_TAIL_TARGET) / math.log(radius)))
+    if need <= base:
+        return base
+    n = int(math.ceil(need / KERNEL_LEN_ROUND)) * KERNEL_LEN_ROUND
+    return int(min(max(n, base), KERNEL_LEN_MAX))
 
 
 def design_fir(spec: FilterSpec, sr: float = DEFAULT_SR, length: int | None = None):
     """Cached causal FIR kernel (float64, read-only) for one :class:`FilterSpec`.
 
-    For shelf/peaking stages the kernel is the biquad impulse response (4096 samples by
-    default); highpass/lowpass use 8192 samples (low-frequency poles decay slower).
-    Convolving with this kernel is numerically identical to running the recursive biquad
-    (max error ~1e-15) while allowing FFT/OLA processing.
+    The default length is :func:`default_kernel_length` (4096 shelf/peaking, 8192
+    highpass/lowpass; extended for slow low-frequency peaking poles so the truncated tail
+    stays below 1e-11).  Convolving with this kernel is numerically identical to running
+    the recursive biquad (max error ~1e-15) while allowing FFT/OLA processing.
     """
     import numpy as np
 
     spec = _as_spec(spec)
     sr_f = float(sr)
-    n = default_kernel_length(spec) if length is None else int(length)
+    n = default_kernel_length(spec, sr_f) if length is None else int(length)
     if n <= 0:
         raise ValueError(f"kernel 长度必须为正整数：{length!r}")
     q_key = spec.effective_q if spec.kind in ("peaking", "highpass", "lowpass") else None
@@ -352,6 +398,98 @@ def fft_convolve_truncated(x, ir, n_out: int):
         if end <= start:
             break
         out[start:end] += conv[:end - start]
+    return out
+
+
+# --------------------------------------------------------------------------- cascade
+def _biquad_filter_inplace(x, b: tuple[float, float, float], a: tuple[float, float, float]):
+    """Run a DF2T biquad recurrence over ``x`` in place (float64 array), returning ``x``."""
+    b0, b1, b2 = b
+    _, a1, a2 = a
+    s1 = 0.0
+    s2 = 0.0
+    for n in range(x.size):
+        xn = float(x[n])
+        yn = b0 * xn + s1
+        s1 = b1 * xn - a1 * yn + s2
+        s2 = b2 * xn - a2 * yn
+        x[n] = yn
+    return x
+
+
+def cascade_fir(specs, sr: float = DEFAULT_SR, length: int | None = None):
+    """Cached causal FIR kernel of the cascade of ``specs`` (applied in order).
+
+    Built by running a unit impulse through the biquad recurrences sequentially, so the
+    result is the exact combined impulse response truncated to ``length``.  The default
+    length is ``max(default_kernel_length(spec, sr))`` across the non-identity stages
+    (truncation tail < ~1e-11 for every chain used by mixer).  Identity (0 dB) stages are
+    skipped.  Returns a read-only float64 array; an empty/identity chain returns ``[1.0]``.
+    """
+    import numpy as np
+
+    if isinstance(specs, FilterSpec):
+        specs = [specs]
+    stages = [s for s in (_as_spec(x) for x in (specs or ())) if not s.is_identity]
+    if not stages:
+        kernel = np.ones(1, dtype=np.float64)
+        kernel.setflags(write=False)
+        return kernel
+    sr_f = float(sr)
+    n = int(length) if length is not None else max(default_kernel_length(s, sr_f) for s in stages)
+    if n <= 0:
+        raise ValueError(f"kernel 长度必须为正整数：{length!r}")
+    sig_key = tuple(
+        (
+            s.kind,
+            s.freq,
+            s.gain_db,
+            s.effective_q if s.kind in ("peaking", "highpass", "lowpass") else None,
+        )
+        for s in stages
+    )
+    key = (sig_key, sr_f, n)
+    with _CACHE_LOCK:
+        cached = _CASCADE_CACHE.get(key)
+        if cached is not None:
+            return cached
+    kernel = np.zeros(n, dtype=np.float64)
+    kernel[0] = 1.0
+    for spec in stages:
+        b, a = coefficients(spec, sr_f)
+        _biquad_filter_inplace(kernel, b, a)
+    kernel.setflags(write=False)
+    with _CACHE_LOCK:
+        _CASCADE_CACHE[key] = kernel
+    return kernel
+
+
+def apply_cascade(samples, specs, sr: float = DEFAULT_SR):
+    """Apply a chain of specs in ONE OLA convolution using :func:`cascade_fir`.
+
+    Equivalent to :func:`apply_eq_chain` (sequential stages) within the kernel truncation
+    error (~1e-11); used by mixer to apply the 10-band EQ + 透亮度 with a single FFT
+    convolution per channel.  Returns a new float64 array of the same shape/length
+    (input untouched, no tail).  Identity stages are skipped.
+    """
+    import numpy as np
+
+    x, empty = _check_samples(samples)
+    x64 = np.array(x, dtype=np.float64, copy=True)
+    if empty:
+        return x64
+    if isinstance(specs, FilterSpec):
+        specs = [specs]
+    stages = [s for s in (_as_spec(s) for s in (specs or ())) if not s.is_identity]
+    if not stages:
+        return x64
+    kernel = cascade_fir(stages, sr)
+    n = int(x64.shape[0])
+    if x64.ndim == 1:
+        return fft_convolve_truncated(x64, kernel, n)
+    out = np.empty_like(x64)
+    for c in range(x64.shape[1]):
+        out[:, c] = fft_convolve_truncated(x64[:, c], kernel, n)
     return out
 
 
@@ -452,15 +590,10 @@ def clear_cache() -> None:
     """Drop cached FIR kernels (tests/maintenance only)."""
     with _CACHE_LOCK:
         _KERNEL_CACHE.clear()
+        _CASCADE_CACHE.clear()
 
 
 # --------------------------------------------------------------------------- presets / helpers
-#: Mixer 3-band EQ frequencies (CONTRACT_V2 §9.3) — use :func:`mixer_eq_specs` for a gain set.
-MIXER_EQ_SPECS = {
-    "low": low_shelf(MIXER_EQ_LOW_FREQ, 0.0, label="EQ 低"),
-    "mid": peaking(MIXER_EQ_MID_FREQ, 0.0, MIXER_EQ_MID_Q, label="EQ 中"),
-    "high": high_shelf(MIXER_EQ_HIGH_FREQ, 0.0, label="EQ 高"),
-}
 #: 透亮度 high-shelf (3200 Hz, S=1) template — set ``gain_db`` per track.
 MIXER_BRIGHTNESS_SPEC = high_shelf(MIXER_BRIGHTNESS_FREQ, 0.0, label="透亮度")
 
@@ -475,15 +608,39 @@ DE_MUFFLE_SPECS = (
 )
 
 
-def mixer_eq_specs(eq_low_db: float = 0.0, eq_mid_db: float = 0.0, eq_high_db: float = 0.0) -> list[FilterSpec]:
-    """Build the mixer 3-band EQ chain (non-zero stages only), in contract order low→mid→high."""
+def graphic_eq_specs(bands_db) -> list[FilterSpec]:
+    """Build the 10-band graphic EQ chain (non-zero peaking stages) in contract order.
+
+    ``bands_db``: sequence of 10 gains in dB for :data:`GRAPHIC_EQ_FREQS` (``None`` ->
+    empty chain); each entry is clamped to [-12, 12] (idempotent if the caller already
+    clamped) and 0 dB bands are omitted (identity).  Band *i* is a RBJ peaking filter at
+    ``GRAPHIC_EQ_FREQS[i]`` Hz with ``Q = GRAPHIC_EQ_Q`` (1.41).  Raises ``ValueError``
+    for a wrong length or a non-numeric / bool / non-finite entry (mixer validates the
+    payload first with Chinese ``RuntimeError`` messages).
+    """
+    if bands_db is None:
+        return []
+    if isinstance(bands_db, (str, bytes)) or isinstance(bands_db, dict):
+        raise ValueError("eq_bands_db 必须是长度为 10 的数组")
+    try:
+        vals = list(bands_db)
+    except TypeError:
+        raise ValueError("eq_bands_db 必须是长度为 10 的数组") from None
+    if len(vals) != GRAPHIC_EQ_BANDS:
+        raise ValueError(f"eq_bands_db 必须是长度为 10 的数组（收到 {len(vals)} 项）")
     out: list[FilterSpec] = []
-    if eq_low_db:
-        out.append(low_shelf(MIXER_EQ_LOW_FREQ, float(eq_low_db), label="EQ 低"))
-    if eq_mid_db:
-        out.append(peaking(MIXER_EQ_MID_FREQ, float(eq_mid_db), MIXER_EQ_MID_Q, label="EQ 中"))
-    if eq_high_db:
-        out.append(high_shelf(MIXER_EQ_HIGH_FREQ, float(eq_high_db), label="EQ 高"))
+    for i, (freq, label, raw) in enumerate(zip(GRAPHIC_EQ_FREQS, GRAPHIC_EQ_LABELS, vals)):
+        if isinstance(raw, bool) or isinstance(raw, (list, tuple, dict)):
+            raise ValueError(f"eq_bands_db 第 {i + 1} 项必须是数字（收到 {raw!r}）")
+        try:
+            value = float(raw)
+        except (TypeError, ValueError):
+            raise ValueError(f"eq_bands_db 第 {i + 1} 项必须是数字（收到 {raw!r}）") from None
+        if not math.isfinite(value):
+            raise ValueError(f"eq_bands_db 第 {i + 1} 项必须是有限数字")
+        value = max(GRAPHIC_EQ_LIMIT_DB[0], min(GRAPHIC_EQ_LIMIT_DB[1], value))
+        if value != 0.0:
+            out.append(peaking(freq, value, GRAPHIC_EQ_Q, label=f"EQ {label}"))
     return out
 
 

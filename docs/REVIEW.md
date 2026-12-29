@@ -960,3 +960,88 @@ V21-F04（只读 DMG stderr 噪声/`--debug` 映射/dev 限制均已文档化）
   - 2 旧 fail 处置：`v0.2.2-flow: preset applied: protect=0.5…` 与 `convert result: de_muffle=true (default on)` 为旧 flow 脚本；QA 更新脚本（自然/清晰=0.33、先点清晰再 convert）后重跑通过；旧条目从合并报告清除（F23-05 闭环）。
   - 未发布核对（我在 QA 落盘后复核）：`git ls-remote origin` main `dbc3c0d`、tag v0.2.2 `d4a33c03…`、无 v0.2.3 tag；`gh release list` 最新 v0.2.2；无新 CI run；本地 HEAD `dbc3c0d`（工作区改动待 lead 本地 commit）；我未执行任何 push/tag/Release（**不 push**）。
 - **REV-23 关闭结论**：**v0.2.3 本地候选审核通过（未发布）**；QA task-38 complete；devmgr task-40 于 2026-12-28 23:58 签署并 complete。后续若决定发布，须由用户明确指示后按 CONTRACT_V2 §9.5 重新评估并执行 tag/CI/Release；本记录不构成发布。
+
+---
+
+# 第六部分（v0.2.3b 修订附录）· EQ 改为「EQ」按钮 + 10 段图示均衡器面板（2026-12-29 09:08–09:32；本地候选、**未发布**）
+
+> 审核人：devmgr（task-46，独立复核）。**用户新反馈（v0.2.3b 最终口径）**：EQ 不应是「特效」内嵌的 3 段，而应是**按钮选项**，点击打开 **10 段图示均衡器面板**。本附录**取代**第五部分中关于「3 段高级 EQ」的全部实现/验收记录（第五部分保留为 v0.2.3 第一版历史）；v0.2.3 其余增量（进度合并、Master 顶置、`de_muffle`/预设 0.33、底栏 ≤3）继续有效并已回归。**发布纪律**：本轮**未执行**任何 `git push` / `git tag` / GitHub Release / `gh release` / `gh repo edit`；GitHub 仍为 v0.2.2；`v0.2.3` 仅本地候选（本地 commit `97dc20b` 为 v0.2.3 第一版；v0.2.3b 改动在工作区，待 lead 本地 commit）。**3 段中间版 dist/包作废**：`index-C9rf-quE.js`/`style-BJVYUMVb.css`、dmg `81d09266…`/zip `879e34f0…` 已移出 `release/`（`/tmp/mc-v023-old-eq3/`），旧 0.2.2 本地包在 `/tmp/mc-obsolete-release-v022/`。
+
+## V23b.0 契约与交付物（最终冻结）
+
+- **契约**：`docs/CONTRACT_V2.md` §9.3 已改写为「每轨 10 段图示均衡器（EQ 按钮 + 弹出面板；v0.2.3b 用户最终口径）」：入口 `mixer-eq-toggle`（默认无面板、`aria-expanded`/`aria-controls`、非默认圆点、左列 `clamp(232px,21%,268px)` 不溢出、Master 无 EQ）；10 段中心 `[32,64,125,250,500,1000,2000,4000,8000,16000] Hz`、RBJ **peaking Q=1.41**、±12 dB 步 0.5、默认 0；面板 `mixer-eq-panel`（Teleport、唯一、Esc/遮罩/完成关闭、`mixer-eq-band-0..9` + `-value`、`mixer-eq-preset`/`mixer-eq-reset`/`mixer-eq-close`）；预设 bands `[0,0,-1,-2,-1.5,-0.5,+1,+3,+2.5,+2]` + 透亮度 +1.5 + 干湿度 12%；「特效」面板仅 声像/透亮度/干湿度；导出 `eq_bands_db`（10 元；缺省/null=全 0；clamp ±12；非法中文错误；数字字符串接受；旧 `eq_low_db/mid/high` 废弃/忽略）；日志 `透亮度 ±x.x dB，干湿度 n%` 保留，非零段追加 `，EQ 10段 32Hz +2.0/125Hz -1.5/4kHz +3.0 dB`（只列非零段）；Web Audio 10×peaking→3200 shelf→…；默认/全 0/缺省旧路径逐位一致。
+- **最终 dist（09:17 冻结；两次 build 同 hash；`C9rf`/`BJVYUMVb` 作废）**：`web/dist/assets/index-CwewHTdc.js` **449,153 B**，sha256 `4681f716e692c9dc5f4456f4830731eea7f6e84523e047755aa817d16ad63042`；`style-CMcwKONn.css` **148,467 B**，sha256 `89a5f015406ae4f340dbcaa80a42de52b379737ca38ea3daec0f0c977617104b`；`index.html` **927 B**，sha256 `970b03a9f37c2c4333780564dd373198651a5c0cfe7d2dcb974d3496fbd1fa31`。bundle 含 `mixer-eq-toggle`/`mixer-eq-panel`/`mixer-eq-band-`/`mixer-eq-preset`/`mixer-eq-reset`/`mixer-eq-close`/`eq_bands_db`（6 处）/`EQ 10段`/`protect 0.33`/`0.5=关闭保护`；**旧 `mixer-eq-low`/`eq_low_db` = 0**。
+- **最终本地候选包（仅本地；未发布）**：`release/MusicCover Studio-0.2.3-arm64.dmg` **131,831,214 B**，sha256 `82d34ce30b6e7bcf3a709aecc99c1de1b3f0f6b6b9005b73aac86ad1168161f7`；`...-arm64.zip` **117,791,146 B**，sha256 `eb51ed5c0ff2f277bb521830076b67c16f7a6283cd0e948432bc685df931c224`；`release/` 仅新 0.2.3b 包；`docs/RELEASE_NOTES_v0.2.3.md`/`ELECTRON.md`/`INSTALL.md` 已回填新 hashes/10 段口径/旧 3 段与旧包作废声明（无占位符）。
+- **实现/文档增量**：`backend/dsp_eq.py`（`GRAPHIC_EQ_FREQS/LABELS/Q=1.41`、`graphic_eq_specs`（0 dB 段跳过）、自适应 kernel 长度、`cascade_fir`/`apply_cascade`；`DE_MUFFLE_SPECS`/`apply_de_muffle` 不变）；`backend/mixer.py`（`eq_bands_db` 解析/clamp/中文错误；旧字段忽略；`EQ 10段` 只列非零段日志；**EQ+3200 高架合并单次级联 FIR/OLA**、自适应 kernel；无 EQ 走旧路径）；`tests/test_mixer.py`（`MixerEqTest` 重写 10 段 7 项；旧 13 项未改）；`web/src/components/MixWorkbench.vue`（EQ 按钮+Teleport 面板+关闭矩阵+预设/重置/整轨重置；FX 仅声像/透亮度/干湿度；导出 payload `eq_bands_db`）；`web/src/lib/mixer-engine.ts`（10×peaking Q1.41→3200 shelf→gain→upmix→pan→dry/wet；`eq_bands_db`）；`web/mock-bridge.ts`；`tests/electron_v023.js`/`electron_v022_flow.js`/`interact.js`；`tests/test_v023_eq.py`（QA 重写 10 段）；`docs/MIXER_DSP.md` §10 整节重写（388 行）；`docs/DE_FAKE.md`/`PRODUCT.md`/`ACCEPTANCE.md`/`QUICKSTART.md`/`README.md`/`UI_NOTES.md`/`ELECTRON.md`/`INSTALL.md`/`RELEASE_NOTES_v0.2.3.md` 全量 10 段口径；`docs/DE_FAKE_IMPL.md`（de_muffle）未变。
+
+## V23b.1 独立实测（devmgr 亲自执行；材料 `/tmp/mc-v023b/`）
+
+**A. 后端 10 段（`verify_eq10.py`，最终 backend sha `c8b46c78…`/`c65be905…`；21/21 PASS，跑两次一致）**
+- **默认恒等**：`eq_bands_db` 省略 / `[0]*10` / `null` 三者 SHA 相同；默认输出 int16 与旧基线公式**逐位一致**；默认日志保留 `透亮度…干湿度…` 且无 `EQ 10段`；**旧 `eq_low_db/eq_mid_db/eq_high_db` 被忽略**（无效果/无错误/无 EQ 日志，含与 `eq_bands_db` 同传只用后者）。
+- **API/频率**：`GRAPHIC_EQ_FREQS == [32..16000]`；`graphic_eq_specs(preset)` 仅返回 8 个非零 peaking（125…16k，Q=1.41），全 0 → `[]`。
+- **clamp/字符串**：+20≡+12、−30≡−12（逐位）；`["0","0","-1.5","2",…]` ≡ 数值。
+- **频响**：10 段各 ±12 单段输出 vs 独立 RBJ peaking Q1.41 参考链 **worst maxdiff 2.9e-5**、中心增益 |Δ|≤**0.122 dB**；多段混合 ±（10 中心）vs RBJ 乘积 maxdiff<0.002、中心 |Δ|<0.25 dB。
+- **组合链**：预设 bands + 透亮 1.5 + gain −3 + pan −0.2 + wet 0.12 + master −1 vs 独立参考链（10 peaking→3200 shelf→gain→pan→dry/wet→master）**maxdiff 2.1e-5、corr 0.99999999**；EQ 在干湿/卷积前（tail maxdiff<0.002）。
+- **v0.2.2 回归（无 EQ）**：透亮 3.5 + wet 0.25 + gain −2 + pan 0.3 + master −1.5 vs 独立参考 **maxdiff 2.2e-5、corr 0.99999998**、日志无 `EQ 10段`。
+- **日志精确**：`透亮度 +1.5 dB，干湿度 12%，EQ 10段 125Hz -1.0/250Hz -2.0/500Hz -1.5/1kHz -0.5/2kHz +1.0/4kHz +3.0/8kHz +2.5/16kHz +2.0 dB`（8 非零段、32/64 不列）；32Hz/1kHz/4kHz/16kHz 用例 `EQ 10段 32Hz +2.0/1kHz -1.5/4kHz +3.0/16kHz +2.0 dB`；DSP 汇总行 `EQ 10 段 32Hz–16kHz（RBJ peaking Q=1.41，0 dB 段跳过）→ 高架 3200 Hz → 增益 → 等功率声像 → 干湿混合（EQ+高架合并 FIR/OLA）`。
+- **校验**：10 类非法（字符串/数字/对象/长度 9/11/元素字符串/bool/NaN/Inf/嵌套）→ 中文可读错误、无残留输出；tracks==files 同 SHA；3min 立体声 10 段+透亮+wet 性能满足；**DE_MUFFLE_SPECS 4 段链与 `apply_de_muffle` 不变**（vs 独立 RBJ maxdiff<0.002）。
+
+**B. Web Audio 10 段探针（`eq10_probe.js`，OfflineAudioContext）**
+- 单段 peaking Q1.41 与独立 RBJ：125Hz −2（64/125/250 = −0.392/−2.000/−0.367）、125 +12、4k +3（1k/4k/8k = +0.100/+3.000/+0.437）、16k +2、32 +6、64 −12、1k +12、8k −3 → **全部测点 0.000 dB 差**。
+- 组合 10 段预设 + 3200 shelf +1.5（10 频点多音）：实测 vs RBJ 乘积 diff ≤ **0.021 dB**（125Hz −0.021、250 −0.007、500 −0.004，2k/4k/8k/16k = 0.000）；`mixer-engine.ts` 读码确认 10×peaking→3200 shelf→gain→upmix→pan→dry/wet，`applyLive` 用 `setTargetAtTime` 不重建 source。
+
+**C. 真实 Electron（`js_v023b_ui.js`；冻结 dist；真实 3 轨项目 `p_66172f7b`；headless 1440×920 与 1280×800；**1440 33/33 PASS、1280 33/33 PASS**；截图 `/tmp/mc-v023b/shots/v023b-*.png`）**
+- **默认**：Master 顶置（1440 top 443/h 88/w 1180；3 行 88）；左列 **243@1440 / 232@1280**（`scrollWidth<=clientWidth` 不溢出）；每轨 1 个紧凑 EQ 按钮（24×24、FX 后/重置前、均位于左列内、Master 无）；**面板/遮罩/band 滑块/预设/重置/关闭默认均不在 DOM**；`aria-expanded=false`、`aria-controls=eq-panel`、无圆点、aria/title `全 0 dB`；无旧 `mixer-eq-low/mid/high`。
+- **打开面板**：Teleport 到 body、唯一 panel+overlay、`role=dialog aria-modal=true`、标题 `均衡器 · test01`；面板 1440 rect **280..1160 × 265..655（880×389）**、1280 rect **200..1080 × 205..595（880×389）**，均在视口内、无横滚、内部无裁剪（`sw<=cw`、`sh<=ch`）、10 滑块全可见；10 滑块竖直 28×170、`-12..12`/步 0.5/默认 0、`data-freq` 32..16000、aria `32 Hz 频段（dB）`…`16 kHz 频段（dB）`、`data-value`/显示 `0.0 dB`、频率刻度 `32Hz…16kHz`；`清晰去闷`/`重置 EQ`/`完成`/关闭 X 可见。
+- **特效面板**：仅 声像/透亮度/干湿度 三控件；无任何 EQ 控件/旧斑块；打开 EQ 自动关闭 FX；打开 FX 自动关闭 EQ（互斥）。
+- **关闭矩阵**：再点同一 EQ 按钮关闭；点遮罩（overlay self）关闭；`完成` 关闭；`Esc` 关闭；切到另一轨 EQ → 仍唯一 panel、标题变 `均衡器 · 伴奏`（`data-track-id` 更新）；FX 按钮关闭 EQ；切轨/FX 后均恢复 `aria-expanded=false`。
+- **实时**：播放中在面板设 4kHz +3 / 125Hz −2 → `createBufferSource` 计数不变（3）、`playing=true`、时间 0:00.1→0:02.2 前进、显示 `+3.0/−2.0 dB`；不重启播放。
+- **预设**：`清晰去闷` → bands `[0,0,-1,-2,-1.5,-0.5,1,3,2.5,2]`（显示 `0.0/0.0/-1.0/-2.0/-1.5/-0.5/+1.0/+3.0/+2.5/+2.0 dB`）；面板关闭后 EQ 按钮圆点 + `has-eq` + aria/title 含 `EQ 10段 125Hz -1.0/…/16kHz +2.0 dB`；FX 面板读得 透亮 `+1.5 dB`、干湿 `12%`、声像 0、响度 0；FX 圆点与 aria 亦含 EQ 摘要。
+- **重置**：`mixer-eq-reset` 仅 10 段归 0，透亮 1.5/干湿 12/声像 0/响度 0 保留、EQ 圆点消失、aria `全 0 dB`、按钮转 disabled；**整轨「重置」在 EQ 面板打开时**：面板关闭（1→0）、10 段+响度/声像/透亮/干湿全 0、EQ 圆点消失、channel-reset 转 disabled、Master 不受影响。
+- **导出**：payload `tracks[]` 转换轨 `eq_bands_db=[0,0,-1,-2,-1.5,-0.5,1,3,2.5,2]`、其余轨 10 元全 0；**无 `eq_low_db/eq_mid_db/eq_high_db`**；`master_gain_db=-6`；结果 `exports/mix_20261229_091814.wav`（15 s）；日志精确 `透亮度 +1.5 dB，干湿度 12%，EQ 10段 125Hz -1.0/…/16kHz +2.0 dB` + `主增益 -6.0 dB`、无旧 `EQ 低/中/高`；Master 播放中设 −6 显示 `-6.0 dB`。
+- **回归**：进度合并（`.pd-tabs`=0、单 `.pd-progress`、4 steps、import disabled、aria-current、3 连线、单行）；底栏 4 页（New/Project-Separate/Project-Mix/Project-Voice）68/42/36、≤3 关键项、无旧次要 chips、不裁剪、内容不遮挡；`de_muffle` 默认勾选 + 自然/清晰预设 **protect 0.33**（自然 0.33/0.5/rmvpe/原调/清晰关；清晰 0.33/0.6/rmvpe/原调/清晰开）；无渲染 JS 错误；无横滚。
+- 说明：首轮 1440/1280 各 32/33 的唯 fail 是我脚本误以为“打开 EQ 后 FX 仍开着”（产品正确互斥：打开 EQ 关闭 FX；已修正为 FX 关闭 → 两个视口 33/33）。
+
+**D. 包/首启（独立复核）**：dmg/zip hashes 与大小（同上）；DMG 只读挂载拷出 app → app 内 dist 与仓库同 hash（`CwewHTdc`/`CMcwKONn`/index `970b03a9…`）、icon `876f3488…`=`build/icon.icns`、Info.plist 0.2.3/0.2.3、无 `engines/workspace/models/release`、bundle markers 正确且旧 `mixer-eq-low`/`eq_low_db`=0；`--app-version`=`MusicCover Studio 0.2.3`；`--print-runtime --no-python` → `python_found:false`、app_dir 在 .app 内；zip 解压 app dist 同 hash + `--app-version` 0.2.3；**`tests/test_packaging.py` 13/13 OK（20.2 s）**；infra 冒烟：DMG/zip/无 Python 首启 13/13、7 路由@1280 无 JS 错/无横滚、`state.version=0.2.3`；真实项目「庐州月」5 轨 EQ 面板 rect 200,205→1080,595、10 滑块/预设/重置/完成/底栏/无横滚。
+
+**E. 各 owner 交叉证据**：pipeline `test_mixer.py` **20/20 OK**（66.5 s；旧 `MixerTest` 6 + `MixerDspTest` 7 未改 + `MixerEqTest` 10 段 7）；`test_v022_dsp.py` 8/8；QA `test_v023_eq.py`（10 段重写）**7/7 OK**（26.7–29.9 s）；rvc `test_13_de_muffle`（de_muffle 未改）PASS；frontend mock E2E **98 断言 ALL PASS**（默认无面板/打开/10 滑块/预设/实时/关闭矩阵/整轨重置/导出 payload/日志/全 0 无 EQ 日志/files 模式/旧字段忽略/非法/1440 面板 fit/回归）、真实 Electron **60 断言 PASS**（真实导出 `exports/mix_20261229_091803.wav`、FX 行高 **194px**、左列 232、5 轨）；PM 文档链接检查 0；infra 见 D。
+
+**F. 文档复核**：`CONTRACT_V2.md` §9.3（v0.2.3b 口径）；`MIXER_DSP.md` 388 行整节 10 段（参数/错误/日志/RBJ/自适应 kernel/合并级联 FIR/Web Audio 参考 JS/验证/限制/旧 3 段作废）；`DE_FAKE.md`/`PRODUCT.md`/`ACCEPTANCE.md`/`QUICKSTART.md`/`README.md`/`UI_NOTES.md`（555 行）/`ELECTRON.md`/`INSTALL.md`/`RELEASE_NOTES_v0.2.3.md` 全量 10 段（旧 3 段/旧字段/旧 dist/旧包仅存于“作废/历史”说明；`eq_low_db`/`mixer-eq-low`/`C9rf-quE`/`BJVYUMVb`/`81d09266`/`879e34f0` 逐处核对均为作废/历史语境；无 `{{}}` 占位、无占位符）；截图 30 张同名（28=EQ 面板打开、14=1280 EQ 面板打开；由 QA 重拍，见 G）。
+
+## V23b.2 问题清单（F23b）
+
+- **F23b-01 [已闭环/测试侧] pipeline `MixerEqTest.test_02` 首轮失败**（`/tmp/eq10-test{,2}.log`）→ pipeline 调整测试/实现后 `test_mixer` 20/20、`MixerEqTest` 7/7，QA 独立 7/7；非产品缺陷。
+- **F23b-02 [已完成/用户口径] 3 段 EQ → EQ 按钮 + 10 段面板**：代码（dsp_eq/mixer/MixWorkbench/mixer-engine/mock/types）、测试（test_mixer/test_v023_eq/electron_*）、文档（MIXER_DSP/DE_FAKE/README/PRODUCT/ACCEPTANCE/QUICKSTART/UI_NOTES/RELEASE_NOTES/ELECTRON/INSTALL/CONTRACT）、dist、包全部切换；旧 3 段字段被后端忽略、导出 payload/UI 不再出现、旧 dist/包移出并标作废。
+- **F23b-03 [已修复/文档] PM 文档首轮残留旧 3 段**（DE_FAKE:121、PRODUCT:1022–24/1179/1427、ACCEPTANCE:577 等）→ PM 全量清理并复核（旧值仅存“作废/历史”）；`UI_NOTES.md` 旧 3 段由 frontend 全量改 10 段（09:19，555 行）；我 grep 复核通过。
+- **F23b-04 [观察/实现说明] 后端 EQ 实现改为「EQ 10 段 + 3200 高架合并单次级联 FIR/OLA」并自适应 kernel 长度**（32Hz+12=31744、64+12=16384、125+12=8192、≥250=4096；3200=4096；de_muffle=[8192,4096,4096,4096] 不变）——相对 v0.2.3 逐段独立 OLA 的变更，已在 `MIXER_DSP.md` §10 说明；我的独立验证：默认/全 0/缺省逐位一致；有 EQ 时 vs 独立逐段 RBJ 参考 maxdiff 2.9e-5（组合 2.1e-5、corr 0.99999999）；无 EQ 路径 v0.2.2 回归 maxdiff 2.2e-5、corr 0.99999998；3min 1.0–1.8 s。**数值/听感等价且更快；非缺陷**（若未来要求逐段 OLA 字节级一致需另评估；当前默认/全 0 已逐位）。
+- **F23b-05 [已修复/测试侧] frontend mock E2E 工具混音台 waitFor 超时**（fresh profile 空 `tool_mixer` 无轨）→ 改 files 模式 API 直测 + 空态校验后 **98 断言 ALL PASS**；非产品问题（真实 tool-mixer 有文件时正常，QA `interact`/`v023` 覆盖）。
+- **F23b-06 [已修复/测试侧] 我的 Electron 脚本首轮 32/33**（误以为打开 EQ 后 FX 仍开；产品正确互斥关闭 FX）→ 修正期望后 **1440 33/33、1280 33/33**。
+- **F23b-07 [已修复/测试侧] QA `electron_v023.js` 首轮 4 fail**（`ReferenceError: Cannot access 'rowHFx' before initialization`，QA 脚本 TDZ；连带 28/30 截图未产出与 export artifact `{}`）→ QA 修脚本（`rowHFx` 旧生成物/变量；`afterChReset` 改为关面板后重开读 10 段=0；`live2` 前重置播放位置并在 FX 打开时读 pan；清空重建合并报告）后 **v023 73/73、合并 1006/1006、0 failed（09:29）**；非产品缺陷（我在同一最终 dist/真实后端的导出、28 对应面板交互与截图均通过；infra/frontend 真实导出亦通过）。
+- **F23b-08 [已处理] 旧 3 段包/dist 作废**：`81d09266…`/`879e34f0…`、`C9rf-quE`/`BJVYUMVb` 移出 `release/`；`release/` 仅最终 0.2.3b；旧包在 `/tmp/mc-v023-old-eq3/`；文档标作废。
+- **F23b-09 [观察/既有] 导出页签 `.export-grid` 双列高度差、`已导出` 基于本机 profile 历史、RVC 跨 run 非确定性** 等 v0.2.3 观察继续沿用（第五部分 F23-03/06/07）；非 v0.2.3b 回归。
+- **F23b-10 [观察/记录] `docs/RELEASE_NOTES_v0.2.3.md` 保留「未发布 · 本地候选」；本地 commit 基线 `97dc20b`（v0.2.3 第一版），v0.2.3b 改动（42 文件）待 lead 本地 commit；GitHub main/tag/Release 保持 v0.2.2。**
+
+## V23b.3 QA 最终数据与交叉核对
+
+- **QA 最终落盘（devmgr 逐项读取复核）**：
+  - `docs/QA_REPORT.md` = **210,449 B / mtime 2026-12-29 09:29**：标题/§0.3b 为 **v0.2.3b 本地候选（未发布）**（§0.3 v0.2.3 3 段版保留为历史）；§0.3b.1 最终产物（dist `CwewHTdc`/`CMcwKONn`、dmg `82d34ce3…`/131,831,214 B、zip `eb51ed5c…`/117,791,146 B、旧 3 段/旧包作废、GitHub 保持 v0.2.2）；§0.3b.2 后端 10 段（QA 独立 `test_v023_eq` **7/7 PASS 29.911 s**：单段 ±12 五频带 +12.00、预设 corr 1.000000/rel 0.00000、组合 corr 0.999812、13 类非法、旧 3 段忽略、tracks==files PCM 逐位、3 min 1.02 s；pipeline `test_mixer` 20/20 66.513 s）；§0.3b.3 前端 EQ 按钮/面板/10 滑块/实时/预设/重置/整轨重置/关闭矩阵/FX 仅 3 项/导出/1280/截图（FX 行高 **193px**、EQ 浮动面板时行高 88px、左列 232/243）；§0.3b.4 回归/打包/截图/合并报告；§0.3b.5 风险/未验证/未发布；30 图同名不新增（28=EQ 面板打开+预设+播放中；14=1280 面板打开；06/10/22/30 重拍；29 与 16 字节相同沿用，报告已注明）。
+  - `docs/screenshots/ui_electron_report.json` = **595,637 B / mtime 09:29:13 / 1006 checks / 1006 passed / 0 failed / 0 JS error / 30 图**；各模式终值：flow **43/43**、layout **229/229**、interact **76/76**、v023 **73/73**（含 10 段按钮/面板/实时/预设/重置/关闭/整轨重置/FX/导出/日志/1440+1280）、desktop PASS（13/21 重拍）、packaged PASS（firstrun_nopy 4.43 s + real_env 10.36 s）、`test_packaging` **13/13**（20.169 s）、v022_dsp 8/8、v02_backend 7/7、v02_rpc 6/6、v02_import_model 4/4、v02_visual 7/7、v021_assets 5/5、test_v023_eq 7/7；`test_v023_demuffle` 沿用 v0.2.3 结论（`test_01`+helper 独立参考 PASS；`test_02–05` 主机内存 SIGKILL、无断言失败；rvc `test_13`+devmgr 独立+frontend/QA 真实 E2E 交叉覆盖；de_muffle 代码未改）。
+  - **QA 4 次 v023 失败的处置（均测试侧，已闭环）**：v023b/c 4 fail 为 QA 脚本/生成物：`rowHFx` TDZ（旧 `_gen`/变量顺序）、`afterChReset` 在面板关闭后读 band 得 null（应重开面板读 0 或断言 DOM 无 band）、`live2` 在开 EQ 后读 FX 的 pan 得 null（FX 已互斥关闭）且 15s 轨自然播完致 `playing=false`；QA 修脚本（关面板后重开读 10 段=0；live2 前 `transport-stop` 重置位置 0；FX 打开时读 pan/aria）+ 清空重建合并报告后 **v023 73/73、合并 1006/1006、0 failed**。我在同最终 dist/真实后端独立 1440/1280 各 33/33；frontend 真实 Electron 60、infra 5 轨实测、我的导出 `mix_20261229_091814.wav` 与 QA `mix_20261229_092719.wav` 均正确（payload `eq_bands_db` 10 元+无旧字段+日志精确）。
+  - 2 旧 3 段/旧包项：旧 `81d09266…`/`879e34f0…` 与 `C9rf-quE`/`BJVYUMVb` 移出并标作废；`release/` 仅最终 0.2.3b；QA `v023` 与 layout/interact/flow 均按 10 段重写并 0 failed。
+- **QA 收尾与 task-46 关闭**：QA task-44 完成（`QA_REPORT.md` §0.3b、report、30 图、`qa_timings` 落盘）；devmgr task-46 于 **2026-12-29 09:32** 签署并 complete。
+
+## V23b.4 未验证项、限制与遗留
+
+1. **听感/盲测**：10 段 EQ 与「清晰去闷」预设的听感改善未做 ABX/盲测；仅验证频响、数值与交互；效果主观、因素材/曲风/监听而异，不承诺“一键去假/变真人”（`DE_FAKE.md` 边界不变）。
+2. **`test_v023_demuffle` 部分通过**沿用 v0.2.3 结论（`test_01`+helper 独立参考 PASS；`test_02–05` 本机内存 SIGKILL、无断言失败；rvc `test_13` + devmgr 独立 7/7+16/16+5/5 + QA flow 真实 E2E 交叉覆盖）；本轮 de_muffle 代码未改，rvc `test_13` 仍 PASS。
+3. **RVC 推理跨 run 非确定性**（既有，非本轮回归）；跨 run 逐位比较不适用。
+4. **固定配方限制**：10 段固定中心频率/固定 Q=1.41/±12 步 0.5；无扫频、无动态去齿音/压缩/限幅/LUFS；EQ 合并级联 FIR 的数值等价比（F23b-04）已记录；`MIXER_DSP.md` §10 限制。
+5. **UI 细项**：面板键盘仅验证 Esc 关闭与 range 原生方向键；未做完整焦点陷阱/读屏 AX 树审计；面板 880×389 在 1280×800/1440×920 完整；更小窗口（<1024）未验证（v0.2.3 基线 1280×800 起）。
+6. **系统/发布**：Windows/Linux 实机、未签名/公证、空机器完整首装、长素材/多实例/断电、CI/Release 未做（本轮不发布）；`release/` 仅本地候选包；远端保持 v0.2.2。
+7. **既有观察**：F23b-09（导出页签高度差、已导出语义、RVC 非确定性）；截图 30 张同名不新增：28/14/06/10/22/30 已重拍，29 与 16 字节相同（de_muffle 未改，427,343B）沿用并在 QA §0.3b.5 注明。
+
+## V23b.5 结论与签署
+
+**结论：通过（v0.2.3b 本地候选；未发布）**。用户新反馈「EQ 改为按钮 + 10 段图示均衡器面板」**全部落地**：EQ 按钮（默认无面板、圆点/aria 摘要）→ 点击打开 Teleport 10 段面板（32…16k Hz peaking Q1.41 ±12 步 0.5；10 竖直滑块+值/刻度；实时不重启；清晰去闷预设 bands `[0,0,-1,-2,-1.5,-0.5,+1,+3,+2.5,+2]`+透亮 1.5+干湿 12%；重置 EQ 仅 10 段；整轨重置清 5 项+EQ 并关面板；Esc/遮罩/完成/切轨/FX 互斥）；「特效」面板仅声像/透亮度/干湿度；导出 `eq_bands_db`（10 元、旧字段作废/忽略、无旧字段）+ 日志 `EQ 10段` 只列非零段；旧 3 段实现/文档/dist/包全部作废。独立复核：后端 **21/21**（默认逐位/10 段频响/组合/v0.2.2 回归/校验/日志/tracks==files/性能/DE_MUFFLE 不变）；Web Audio 10 段 **0.000 dB**（组合 ≤0.021 dB）；真实 Electron **1440 33/33、1280 33/33**（面板/实时/预设/重置/整轨重置/关闭矩阵/导出 payload+日志/回归）；新包 **82d34ce3…/eb51ed5c…** 独立复核 + `test_packaging` **13/13**；文档全量 10 段、无旧值残留（除作废/历史）；远端未变（GitHub v0.2.2）、无 push/tag/Release。**无 P0/P1 阻断**；遗留为听感未盲测、demuffle 部分通过（交叉覆盖）、RVC 非确定性、既有观察与系统项（V23b.4）。
+
+**签署（devmgr，2026-12-29 09:32，v0.2.3b 本地候选、未发布）**：**通过（本地候选）**。审核范围：CONTRACT_V2 §9.3（v0.2.3b 口径）+ task-46 清单；证据见 V23b.1/V23b.2/V23b.3；第五部分（v0.2.3 3 段版）为历史记录，3 段实现/包/dist 作废，以本附录为准。**不 push/tag/Release；GitHub 保持 v0.2.2；是否发布待用户明确指示。**
