@@ -2,16 +2,92 @@
 
 > 归属：frontend（task-9 / task-17 / task-33 / task-43）｜对应契约：`docs/CONTRACT_V2.md`（含 §6 Logic Pro 视觉规范、§6.5 模型导入、§9.3 v0.2.3b 10 段 EQ）、`docs/PRODUCT.md`、`docs/ACCEPTANCE.md`
 > 源码：`web/`｜生产构建：`web/dist/`（随仓库提交，**已冻结**）｜Mock 构建：`web/dist-mock/`（gitignore）
-> **当前最终冻结产物（v0.2.3b 本地候选，2026-12-29 09:17；未发布，不 push/tag/Release）**：
-> - `web/dist/index.html`（970 B，sha256 `970b03a9f37c2c4333780564dd373198651a5c0cfe7d2dcb974d3496fbd1fa31`）
-> - `web/dist/assets/index-CwewHTdc.js`（449,153 B，sha256 `4681f716e692c9dc5f4456f4830731eea7f6e84523e047755aa817d16ad63042`）
-> - `web/dist/assets/style-CMcwKONn.css`（148,467 B，sha256 `89a5f015406ae4f340dbcaa80a42de52b379737ca38ea3daec0f0c977617104b`）
+> **当前最终冻结产物（v0.2.3 / issue #1 修复，本地候选，2026-12-29 09:43；未发布，不 push/tag/Release）**：
+> - `web/dist/index.html`（971 B，sha256 `bff8579072640f3bc0657a2244f39872e54e7fcb3ea6d46b230c5b3f6db92aa3`）
+> - `web/dist/assets/index-yOEpaKbd.js`（452,518 B，sha256 `55995a244ddd82665f1eb4d7582524064771a8db338bd5c0760ead44caa38dd7`）
+> - `web/dist/assets/style-BqPuBp_R.css`（148,972 B，sha256 `582ede4108e661499e1471cfd285fe7e371e95d7618eab057e7e93ef84bb1438`）
 > - `web/dist/brand-icon.svg`（616 B，md5 `ed5ea1d1…`）、`web/dist/favicon.svg`（1,014 B，md5 `391a6a46…`）未变。
-> - 可复现：`cd web && bun run build` 连跑两次得到相同三个 hash；`bun run build:mock` 同步生成 `web/dist-mock`。
-> - 冻结内容：**v0.2.3b（10 段图示 EQ：EQ 按钮 + 弹出面板；取代 v0.2.3 的 3 段内嵌 EQ）** + v0.2.3 全部功能（进度合并 / Master 顶置 / de_muffle + 清晰（去闷）预设 protect 0.33 / Voice·Mix 与 frontend-b 4 页精简底栏 / 版本 0.2.3）+ backend 10 段 EQ 配方（pipeline：`backend/dsp_eq.py`+`mixer.py`）与 de_muffle（rvc）；**最终 dist 仅由 frontend 执行 `bun run build` 生成**；**仅本地候选，未推远端/未打 tag/未发 Release**（发布纪律见 CONTRACT_V2 §9.5）。**旧 v0.2.3 的 3 段 EQ（`mixer-eq-low/mid/high`、`eq_low_db/eq_mid_db/eq_high_db`、`EQ 低/中/高` 日志）已作废**（仅保留历史说明，不再出现在 DOM/payload/日志）；旧 dist `C9rf-quE`/`BJVYUMVb`（23:39）已被本版取代。
-> - **本地候选包（infra 已按 v0.2.3b 新 dist 打包并核对；仅本地，未 push/tag/Release/gh）**：`release/MusicCover Studio-0.2.3-arm64.dmg` **131,831,214 B** / sha256 `82d34ce30b6e7bcf3a709aecc99c1de1b3f0f6b6b9005b73aac86ad1168161f7`；`release/MusicCover Studio-0.2.3-arm64.zip` **117,791,146 B** / sha256 `eb51ed5c0ff2f277bb521830076b67c16f7a6283cd0e948432bc685df931c224`；app 内 dist 与仓库冻结版同 hash（`4681f716…`/`89a5f015…`/`970b03a9…`）；Info.plist/`--app-version`=0.2.3；`icon.icns`=`876f3488…`；bundle 核对 `mixer-eq-toggle/panel/band-/preset/reset/close`、`eq_bands_db`、`EQ 10段`、`protect 0.33`、`de_muffle` 均在，旧 `mixer-eq-low`/`eq_low_db`=0；`build:web` 复现 856ms；**infra 打包 app 冒烟 + 10 段 EQ 实测通过**（真实「庐州月」5 轨：`master-row` 前、`mixer-eq-toggle`×5 默认 `aria-expanded=false`、面板默认不渲染；点首轨 `mixer-eq-panel` rect `{200,205,880,389}` → `(1080,595)`；10 滑块 -12/12/0.5/默认 0/`0.0 dB`×10；预设 `[0.0,0.0,-1.0,-2.0,-1.5,-0.5,+1.0,+3.0,+2.5,+2.0] dB`；重置全 0；完成关闭；混音底栏 `0:00.0 / 4:15.5 · 发声 2/5 · 主音量 0.0 dB · 格式 WAV`；无横向溢出；无残留 rpc；DMG 挂载/拷出、zip、无 Python 首启 13/13、7 路由、`state.version=0.2.3`、底栏 68/42/36/单行≤3/108/800 全通过）；打包与冒烟记录见 `docs/ELECTRON.md`、`docs/RELEASE_NOTES_v0.2.3.md`、`docs/INSTALL.md`。**旧 3 段包（`C9rf-quE`/`BJVYUMVb`，dmg sha256 `81d09266…`/zip `879e34f0…`）已移出 `release/`（`/tmp/mc-v023-old-eq3/`）作废**。**仅本地；不 push/tag/Release/gh**。
+> - 可复现：`cd web && bun run build` 连跑两次得到相同三个 hash（09:43 两次同 hash）；`bun run build:mock` 同步生成 `web/dist-mock`（含 `?rvcpre=missing`）。
+> - 冻结内容：**issue #1 修复（v0.2.3）**：设置页提示框内「一键下载缺失依赖（约 X MB）」、安装/修复运行环境含模型文案（约 1.5 GB / RVC 预训练约 780 MB）、`--with-models`/`-WithModels` 手动命令、`runSetup` 完成仍有依赖 warning toast、RVC 预训练 issue/Banner「（设置页可一键下载）」、mock `?rvcpre=missing` 注入；**叠加 v0.2.3b 10 段图示 EQ（EQ 按钮+面板）与 v0.2.3 全部功能（进度合并 / Master 顶置 / de_muffle + 预设 0.33 / 底栏精简 / frontend-b 4 页）**；后端/electron/脚本由 rvc/infra 同步落盘（下载重试/续传、ModelScope 镜像、`run_setup` 带 `--with-models`/`-WithModels`、setup 模型失败非致命）。**最终 dist 仅由 frontend 执行 `bun run build` 生成**；**仅本地候选，未推远端/未打 tag/未发 Release**（发布纪律见 CONTRACT_V2 §9.5/§10）。旧版 dist（v0.2.3b `CwewHTdc`/`CMcwKONn` 09:17；v0.2.3 3 段 `C9rf-quE`/`BJVYUMVb` 23:39）已被本版取代；旧 3 段 EQ 实现（`mixer-eq-low/mid/high`、`eq_low_db/eq_mid_db/eq_high_db`、`EQ 低/中/高` 日志、297px 行高）仅保留历史说明。
+> - **本地候选包（infra 已按 issue #1 新 dist 重打；仅本地，未 push/tag/Release/gh）**：`release/MusicCover Studio-0.2.3-arm64.dmg` **131,848,584 B** / sha256 `72a86953ce03ab2de475585516ea7e0ec34bcf7508f90e95a944a7395371a44d`；`release/MusicCover Studio-0.2.3-arm64.zip` **117,801,744 B** / sha256 `3f7ceebd1067b3d4547b0355df5a8adbd98c474838d90603c0e2dcbbca81b426`；包内 app/web/dist = 仓库冻结版（`index-yOEpaKbd.js` `55995a24…` + `style-BqPuBp_R.css` `582ede41…` + `index.html` `bff85790…`）；Info.plist/`--app-version`=0.2.3；旧包（v0.2.3b `CwewHTdc`/`CMcwKONn` 的 dmg `82d34ce3…`/zip `eb51ed5c…`；v0.2.3 初版 `C9rf-quE` 的 `81d09266…`/`879e34f0…`）均**作废**（infra 已移出旧包）。infra 冒烟/打包记录待其回填（`docs/ELECTRON.md`/`RELEASE_NOTES_v0.2.3.md`/`INSTALL.md` 同步）。**仅本地；不 push/tag/Release/gh**。
 >
-> 历史：v0.2.3 初版（3 段内嵌 EQ）冻结于 2026-12-28 23:39（`index-C9rf-quE.js` / `style-BJVYUMVb.css` / `index.html` `ab789826…`）→ 已被 v0.2.3b 取代；v0.2.2 最终 `index-Bx6pT2zf.js` / `style-Csk8zdlT.css`（22:48，已发布 GitHub v0.2.2）；v0.2.1 冻结于 2026-12-27 22:51（`index-C8uay1ls.js` / `style-D20E0S05.css`）；v0.2.0 冻结于 2026-12-27 21:22。GitHub 远端保持 v0.2.2（`dbc3c0d` / tag/Release v0.2.2）不动。
+> 历史：v0.2.3b（10 段 EQ）冻结于 2026-12-29 09:17（`index-CwewHTdc.js` / `style-CMcwKONn.css` / `index.html` `970b03a9…`）→ 已被 issue #1 版取代；v0.2.3 初版（3 段内嵌 EQ）冻结于 2026-12-28 23:39（`index-C9rf-quE.js` / `style-BJVYUMVb.css` / `index.html` `ab789826…`）→ 已被 v0.2.3b 取代；v0.2.2 最终 `index-Bx6pT2zf.js` / `style-Csk8zdlT.css`（22:48，已发布 GitHub v0.2.2）；v0.2.1 冻结于 2026-12-27 22:51（`index-C8uay1ls.js` / `style-D20E0S05.css`）；v0.2.0 冻结于 2026-12-27 21:22。GitHub 远端保持 v0.2.2（`dbc3c0d` / tag/Release v0.2.2）不动。
+
+---
+
+## v0.2.3c / issue #1 修复增量（安装含模型 + 提示框一键下载 + 国内镜像/重试；本地候选）
+
+> 对应 `docs/CONTRACT_V2.md` §10（GitHub issue #1：v0.2.1 macOS 装完运行环境仍提示 RVC 预训练缺失 contentvec/rmvpe/fcpe/f0G40k/f0D40k；**本地候选，未发布；禁止 push/tag/Release/gh**）。根因：① Electron `run_setup` 只装 Python/UVR/Applio/FFmpeg 不下载模型；② RVC 预训练走 HuggingFace Xet 国内易失败；③ 提示框无直接重试入口；④ 可选 `swift.onnx` 拖累整批。修复跨 infra（`electron/main.js` `--with-models`/`-WithModels`、setup 脚本模型失败非致命 + `MODELS_STATE`）、rvc（重试/续传、ModelScope 回退、swift optional）、frontend（本文件）。
+> 前端改动文件：`web/src/pages/SettingsPage.vue`、`web/src/components/RuntimeSetupCard.vue`、`web/src/components/SystemBanner.vue`、`web/src/lib/store.ts`、`web/src/lib/derived.ts`、`web/src/lib/mock-bridge.ts`、`docs/UI_NOTES.md`。
+> **最终 dist：`index-yOEpaKbd.js` / `style-BqPuBp_R.css` / `index.html` `bff85790…`（09:43，可复现）**；版本/侧栏仍 **v0.2.3**（不升版本号）。
+
+### 1) 设置页：提示框内直接一键下载（`SettingsPage.vue`）
+
+- **提示框** `[data-testid="settings-warning"]`（`.callout.warn`）：条件 `issues.length || taskErrorEntries.length || deps.length`；标题 `检测到 {{ warningCount }} 项需要处理`，`warningCount = issues.length + taskErrorEntries.length`，两者为 0 时退回 `deps.length`（如真实仅缺 contentvec config → `检测到 1 项需要处理`；`?rvcpre=missing` → `检测到 1 项需要处理`；`?scenario=deps` → `1 项`）。
+- 缺依赖（`deps.length > 0`）时提示框内出现动作区 `[data-testid="settings-warning-actions"]`：
+  - 主按钮 **`[data-testid="settings-warning-download"]`**（`.btn.btn-primary.btn-sm.warning-dl-btn`）：默认文案 **`一键下载缺失依赖（约 X MB）`**，`X = Math.round(全部缺失 deps 的 size_mb 合计)`（真实仅缺 contentvec config：`size_mb=1` → `约 1 MB`；`?scenario=deps` 242 MB；`?rvcpre=missing` 782 MB；`?scenario=firstrun` 212 MB）；`disabled = !canDownload`（与下方「缺失依赖」按钮同源：`hasBackend && !needsSetup && deps.length>0 && !downloading`）；`aria-busy="true|false"`；`title` 含当前状态/下载说明。
+  - **下载中**：按钮禁用 + `.spinner` + 文案 `正在下载…` + `aria-busy="true"`；下方「缺失依赖」按钮同步禁用 + spinner + `正在下载…`；行内提示切换为 `下载中，进度见下方「缺失依赖」；完成后自动重新检测并刷新本提示。`
+  - 点击 → 复用 `onDownloadDeps()` → `depsRunner.submit({})` → bridge `submit('download_deps')`（mock：`window.musicCover.api.submit('download_deps')`）；完成后自动刷新：缺依赖清空 → 提示框与按钮消失、依赖区 `全部就绪`、按钮 `无缺失依赖` disabled；若仍有缺失（部分失败）→ 按钮恢复可用，可重试。
+  - 说明文案（默认）：`若提示 RVC 预训练资源（contentvec / rmvpe / fcpe / f0G40k / f0D40k）缺失，点此即可补齐（RVC 预训练约 780 MB；上方按钮按全部缺失项合计约 X MB）。也可重新运行上方「安装 / 修复运行环境」（现在会自动下载缺失模型）。`
+  - 提示框底部提示：`部分功能可能不可用；可点上方按钮下载缺失模型（或到下方「缺失依赖」），也可重新运行「安装 / 修复运行环境」后刷新检测。`
+  - 布局：`.issue-actions` flex-wrap；按钮 32px 高、`.issue-action-hint` 弹性占满；1280 提示框宽 1020（按钮 225 + 说明 735 同行，均在框内）；1440 宽 1180；无横向溢出；≤900 按钮占满行。
+- **「缺失依赖」区保留**（`[data-testid="settings-deps"]`）：按钮仍 `一键下载全部缺失依赖`（文案不变），与提示框按钮状态一致；说明更新为 `…约 X MB；RVC 预训练约 780 MB，支持重试与断点续传）。下载过程中会实时刷新进度与日志，完成后自动重新检测引擎；上方提示框与本区按钮状态一致。`
+- 引擎区副标题更新：`检测结果来自本地后端；缺失项可在上方提示框或下方「缺失依赖」一键下载（安装/修复运行环境也会自动下载缺失模型）`。
+- 无缺失：提示框与按钮**均不渲染**；依赖区显示 `全部就绪` + `无缺失依赖`（disabled）。
+
+### 2) `RuntimeSetupCard`：安装/修复含模型文案（设置页 + 首启）
+
+- 标题/按钮：`安装 / 修复运行环境`（按钮加 `data-testid="runtime-setup-run"`，`title="安装 Python / UVR / Applio / FFmpeg 并自动下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB）"`）；已就绪标题仍 `本地运行环境已就绪`。
+- `pythonOk` 说明：`Python 与引擎环境已检测到；若模型仍缺失，点下方「缺失依赖」的「一键下载」补齐（安装脚本也会自动下载缺失模型）。`
+- 未就绪说明（设置页/首启同）：`…点击「安装 / 修复运行环境」会调用安装脚本（需要网络），自动安装上述运行环境并下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB），首次较久，完成后自动重新检测。模型下载失败不影响运行环境，可在设置页「缺失依赖」重试；也可以按下方命令在终端手动执行。`
+- 首启 3 步：1 `安装运行环境并下载模型` — `Python + UVR 人声分离 + Applio (RVC) + FFmpeg + 自动下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB），由安装脚本自动完成；模型下载失败不影响运行环境完成。`；2 `补齐模型资源（如仍有缺失）` — `安装脚本会自动下载；若仍有缺失或网络中断，可在「设置 → 缺失依赖」或提示框内「一键下载」补齐（支持重试与断点续传）。`；3 `开始制作` 不变。
+- 按钮旁 `.rt-note`：`含自动下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB）；模型下载失败不影响运行环境，可稍后一键重试；脚本日志见下方`。
+- 手动命令块：`code[data-testid="setup-manual-command"]`（`.rt-manual`）；hint 增加 `命令已含 --with-models（Windows 为 -WithModels），会自动下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB）；模型下载失败不影响运行环境，可稍后在设置页一键重试。`
+
+### 3) store：手动命令 / `runSetup` 完成提示（`store.ts`）
+
+- `setupManualCommand`：macOS `bash "<script>" --engines-dir "<engines>" --with-models`；Windows `powershell -ExecutionPolicy Bypass -File "<script>" --engines-dir "<engines>" -WithModels`（真实 Electron 实测 mac 命令含 `--with-models`）。
+- `runSetup()` 完成（`setup_status = done` → `loadRuntime()` → `refreshState()`）后：
+  - 若 `state.deps.length > 0` → **`toast.warning`**：标题 **`运行环境已就绪，仍有 N 项模型未下载`**；描述 **`点「一键下载全部缺失依赖」重试（约 X MB）；也可重新运行安装/修复`**（`N = deps.length`，`X = Math.round(sum size_mb)`）。
+  - 否则 → `toast.success('运行环境安装完成', '已重新检测 Python 与引擎状态；缺失模型已全部就绪')`。
+  - 超时（45 分钟）/启动失败/脚本失败（`setup_status=error`）文案保留不变。
+- 可重复测试（纯 mock，不跑真实安装）：`?scenario=deps`（2 项 / 242 MB）、`?scenario=demo&rvcpre=missing`（**issue #1 精确**：5 项 / 782 MB）、`?scenario=demo`（success）、`?scenario=firstrun`（3 项 / 212 MB）；点击 `[data-testid="runtime-setup-run"]`，mock `run_setup` 约 3.6s 后完成；toast DOM `.toast.toast-warning` > `.toast-msg` / `.toast-detail`。
+
+### 4) `derived.ts` / `SystemBanner`：RVC 预训练详情提示
+
+- `engineIssues` 的 `rvc-pretraineds`（`rvc.ok && pretraineds 中非 swift 项为 false`）detail：**`缺少 contentvec / rmvpe / fcpe / f0G40k / f0D40k（设置页可一键下载）`**；`swift` 仍不参与 issue（optional）。
+- `SystemBanner`：新增 `data-testid="system-banner"` / `data-testid="system-banner-text"`（`title` 全文）；`text` 由 issues（前 3 条）+ deps 组成；`?rvcpre=missing` 时：`RVC 预训练资源（缺少 contentvec / rmvpe / fcpe / f0G40k / f0D40k（设置页可一键下载））；5 项依赖待下载（约 782 MB）`；`.sb-text` 2 行截断（h≈33px）+ `title` 全文；1280/1440 无横向溢出、banner 在视口内；设置页不显示 banner（按旧逻辑）。
+- 真实缺 contentvec config 时：`RVC 预训练资源（缺少 contentvec（设置页可一键下载））；1 项依赖待下载（约 1 MB）`（QA 真实端到端）。
+
+### 5) mock：新增 `?rvcpre=missing` 注入（issue #1 精确场景）
+
+- URL search（`#` 前）加 `rvcpre=missing`：`engines.rvc.pretraineds = {contentvec:false, rmvpe:false, fcpe:false, f0G40k:false, f0D40k:false, swift:false}`（`rvc.ok=true`），`deps` = 5 项 `DEPS_RVCPRE`（ContentVec 378 / rmvpe 180 / fcpe 80 / f0G40k 72 / f0D40k 72 = **782 MB ≈ 780 MB**；id `rvc.contentvec`/`rvc.rmvpe`/`rvc.fcpe`/`rvc.f0G40k`/`rvc.f0D40k`；label/filename 见 mock）；`download_deps` 逐项把对应 pretraineds 置 true 并移出 deps；`run_setup` 完成后仍保留缺失（用于 warning toast 注入）。`?scenario=deps` 保持原样（uvr.denoise 62 + rvc.swift 180 = 242 MB）。
+- `web/dist-mock/` 保留（`dev.html` 入口；`python3 -m http.server 8811 --directory web/dist-mock`）；`?rvcpre=missing` 仅模拟用途，不影响默认 `demo`。
+
+### 6) 测试记录
+
+- **Mock E2E `/tmp/mc-e2e-v23c.mjs`（最终 dist-mock 同源码，09:43）**：**73 断言全 PASS、零 JS 错误**：
+  - A `?scenario=deps`：提示框存在、标题 `检测到 1 项需要处理`；按钮 `一键下载缺失依赖（约 242 MB）` enabled；依赖区按钮 `一键下载全部缺失依赖` enabled、徽标 `2 项 · 约 242 MB`；说明含 RVC 预训练约 780MB + 安装修复自动下载；按钮/说明在框内、框无横滚、页面无横滚；点击 → 出现 `download_deps` 任务；下载中提示框按钮与依赖区按钮均 disabled + spinner + `正在下载…` + `aria-busy=true`、提示切「下载中…」、提示框保留；完成刷新 → 提示框/按钮消失、依赖区 `全部就绪`、按钮 `无缺失依赖` disabled、引擎就绪；离开再回设置页仍无提示框/按钮。
+  - B `?rvcpre=missing`：项目页 Banner 文本含 `RVC 预训练资源` + `缺少 contentvec / rmvpe / fcpe / f0G40k / f0D40k（设置页可一键下载）` + `5 项依赖待下载（约 782 MB）`；banner 在 1280 视口内、无横滚、`.sb-text` ≤2 行且 `title` 全文；设置页标题 `检测到 1 项需要处理`、按钮 `一键下载缺失依赖（约 782 MB）`、依赖区 `5 项 · 约 782 MB`；点击下载中 disabled+spinner；完成后提示框消失、项目页 Banner 消失、引擎卡片就绪。
+  - C 无缺失（`?scenario=demo`）：无提示框/按钮；依赖区 `全部就绪`/`无缺失依赖`；RuntimeSetupCard `若模型仍缺失…` / `含自动下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB）` / `模型下载失败不影响运行环境`；mac 命令 `bash "…setup_macos.sh" --engines-dir "…" --with-models`；hint 含 `--with-models`/`-WithModels`/1.5GB/780MB；1280+1440 无溢出；Windows（`?platform=win32`）命令 `powershell … -WithModels`、不含 `--with-models`。
+  - D `runSetup`：`?scenario=deps` → warning toast `运行环境已就绪，仍有 2 项模型未下载` / `点「一键下载全部缺失依赖」重试（约 242 MB）；也可重新运行安装/修复`（无 success 误报；安装状态 安装完成；提示框按钮可重试）；`?scenario=demo&rvcpre=missing` → `仍有 5 项模型未下载` / `约 782 MB`；`?scenario=demo` → success toast `运行环境安装完成` / `已重新检测 Python 与引擎状态；缺失模型已全部就绪`（无 warning/警告框）。
+  - E 首启（`?scenario=firstrun`）：首启说明含 `自动安装上述运行环境并下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB）`、`模型下载失败不影响运行环境`；步骤 1/2 新文案；按钮旁说明；手动命令 `--with-models`；1280/1440 无溢出。
+  - F 1440×920 `?rvcpre=missing`：提示框宽 1180、按钮 225、说明 895 同行在框内、无横滚；按钮 `一键下载缺失依赖（约 782 MB）`。
+  - 截图：`/tmp/mc-shots/v23c-01..14-*.png`。
+- **真实 Electron（最终 dist + 真实后端；真实工作区 deps=0、rvc pretraineds 全 true）**：**21 断言全 PASS**（`/tmp/mc-electron-v23c.js`；截图 `/tmp/mc-fe-electron-shots-v23c/fe-v23c-01..03-*.png`）：
+  - 真实无缺失：设置页不显示提示框/一键下载按钮；依赖区 `全部就绪`；RuntimeSetupCard 文案（`若模型仍缺失…` / `含自动下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB）` / `模型下载失败不影响运行环境`）；手动命令 `bash "…setup_macos.sh" --engines-dir "…" --with-models`；hint 含两者与大小；1280 无横滚；项目页无 SystemBanner。
+  - 回归：进度合并（无 `.pd-tabs`/4 节点）；10 段 EQ 按钮每轨 1 个 + Master 首行 + 面板可打开（`均衡器 · 伴奏`）；混音页无横滚。
+  - 真实缺依赖/一键下载：本机真实工作区模型齐全（deps=0），未在共享 engines 上做删除注入（避免与 QA 真实缺 config 用例冲突）；真实点击/下载中/完成刷新由 **mock 73 断言** + **QA 真实缺 contentvec config 端到端** 覆盖；ModelScope 镜像实测可达（`config.json` HEAD 200）。真实 `run_setup`（会跑完整安装脚本/联网）未在真实 Electron 触发，warning/success toast 由 mock 注入验证。
+- 外部（同步）：rvc 后端（重试/续传/镜像/`de_muffle` 不变）、infra（`electron/main.js` `--with-models`/`-WithModels`、setup 脚本模型失败非致命、新本地包）、QA（真实缺 contentvec config 端到端 + `31-settings-warning-download.png` + 11/12/01 重拍）、PM（README/QS/INSTALL/PRODUCT/ACC/RELEASE_NOTES/FAQ）、devmgr 复核。
+- **infra 新包 + 打包冒烟（09:44–09:45；仅本地）**：dmg `131,848,584 B` / `72a86953…`、zip `117,801,744 B` / `3f7ceebd…`；解压/挂载 app 内 dist = `index-yOEpaKbd.js`（`55995a24…`）+`style-BqPuBp_R.css`（`582ede41…`）+ index `bff85790…`（=仓库冻结版）；`--app-version`=`MusicCover Studio 0.2.3`、Info.plist 0.2.3、`icon.icns`=`876f3488…`；旧 0.2.3b 包已移出 `release/`（`/tmp/mc-v023b-issue1-old/` 作废）；包内 `electron/main.js`/`scripts/*`/`backend/downloads.py`/`rvc.py` 与仓库同 hash。冒烟：DMG 挂载/拷出→0.2.3、`--print-runtime --no-python`（`python_found:false`、app_dir 在 .app 内）、zip 解压→0.2.3、无 Python 首启 13/13、7 路由@1280×800 无 JS 错误/无横向溢出、`state.version=0.2.3`。**Issue #1 实测**：设置页 `setup-manual-command`=`bash ".../setup_macos.sh" --engines-dir ".../engines" --with-models`；设置页/首页含 `约 1.5 GB`、`安装运行环境并下载模型`；`runtime-setup-run` 存在、无横向溢出；`--no-python` 下 `settings-warning-download` 不显示（预期：无后端缺项；真实缺项/`?rvcpre=missing` 由 QA E2E 验证）；bundle 含 `一键下载缺失依赖`/`with-models`/`WithModels`/`eq_bands_db`/`mixer-eq-toggle`，旧 `mixer-eq-low`=0。
+
+### 7) issue #1 选择器 / 文案速查与已知事项
+
+- 设置页提示框：`[data-testid="settings-warning"]`（标题 `.callout-title`、明细 `.issue-line`）、`[data-testid="settings-warning-actions"]`、`[data-testid="settings-warning-download"]`（`一键下载缺失依赖（约 X MB）` / 下载中 `正在下载…`）；说明 `.issue-action-hint`；依赖区 `[data-testid="settings-deps"]` 按钮保持 `一键下载全部缺失依赖`。
+- 设置页/首启：`[data-testid="runtime-setup-run"]`（`安装 / 修复运行环境`）、`[data-testid="setup-manual-command"]`（`--with-models` / `-WithModels`）。
+- Banner：`[data-testid="system-banner"]`、`[data-testid="system-banner-text"]`（`title` 全文）。
+- 文案关键串：`检测到 N 项需要处理`、`一键下载缺失依赖（约 X MB）`、`一键下载全部缺失依赖`、`无缺失依赖`、`全部就绪`、`RVC 预训练约 780 MB`、`约 1.5 GB`、`自动下载缺失模型`、`模型下载失败不影响运行环境`、`（设置页可一键下载）`、`运行环境已就绪，仍有 N 项模型未下载`、`点「一键下载全部缺失依赖」重试（约 X MB）；也可重新运行安装/修复`、`运行环境安装完成`、`已重新检测 Python 与引擎状态；缺失模型已全部就绪`。
+- 已知事项：X 为全部缺失依赖 `size_mb` 合计四舍五入（真实仅缺 contentvec config=1 → `约 1 MB`；`?rvcpre=missing` 782 MB）；`?rvcpre=missing` 为 mock 注入（5 项 RVC 预训练）；`swift` 为 optional，不计入 issue/必需下载（mock `?scenario=deps` 仍含 swift 以兼容旧场景）；真实 Electron 无缺失时不显示按钮；真实缺 config 端到端由 QA 备份/恢复执行（我的 Electron 未改共享 engines）；真实 `run_setup` 未在 Electron 触发（mock 覆盖 warning/success toast；真实链路由 infra 打包冒烟 + QA 可控验证）；`docs/DE_FAKE.md` 等文档由 PM/infra 同步；**发布纪律：本地候选未发布，不 push/tag/Release/gh**（GitHub 仍 v0.2.2）。
 
 ---
 

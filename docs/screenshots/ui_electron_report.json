@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-29 09:29:43",
+  "at": "2026-12-29 09:52:18",
   "modes": {
     "flow": {
       "rc": 0,
@@ -3108,7 +3108,7 @@
     },
     "desktop": {
       "rc": 0,
-      "elapsed_s": 13.52,
+      "elapsed_s": 13.6,
       "result": {
         "title": "首页 · MusicCover Studio",
         "hash": "",
@@ -5037,7 +5037,7 @@
       ]
     },
     "desktop_app_name": {
-      "pid": 39845,
+      "pid": 57522,
       "asn": "",
       "lsappinfo": "",
       "ps_comm": ""
@@ -5045,20 +5045,20 @@
     "v022_flow": {
       "jobs": {
         "convert": {
-          "id": "j_9a2c5af1",
+          "id": "j_4e3b636c",
           "result": {
             "de": true,
             "segs": 1,
             "ids": [
-              "s_58c62478"
+              "s_38d192ea"
             ]
           }
         },
         "project_export": {
-          "id": "j_0a18b73e",
+          "id": "j_7f3089a3",
           "result": {
-            "rel": "exports/mix_20261229_091833.wav",
-            "path": "/private/tmp/music-cover-qa/ui_electron/v022_flow/data/projects/p_c8b1abc3/exports/mix_20261229_091833.wav",
+            "rel": "exports/mix_20261229_094527.wav",
+            "path": "/private/tmp/music-cover-qa/ui_electron/v022_flow/data/projects/p_5932bd68/exports/mix_20261229_094527.wav",
             "duration": 15
           },
           "log_tone": [
@@ -5067,39 +5067,39 @@
           ]
         },
         "tool_convert": {
-          "id": "j_f90f63b6",
+          "id": "j_e38bd9f8",
           "result": {
             "label": "test01",
             "de": true,
             "segs": 0,
-            "rel": "tools/convert/convert_20261229_091848_test01.wav",
+            "rel": "tools/convert/convert_20261229_094543_test01.wav",
             "dur": 11.98
           }
         }
       },
       "files": {
         "project_mix": {
-          "rel": "exports/mix_20261229_091833.wav",
-          "path": "/private/tmp/music-cover-qa/ui_electron/v022_flow/data/projects/p_c8b1abc3/exports/mix_20261229_091833.wav",
+          "rel": "exports/mix_20261229_094527.wav",
+          "path": "/private/tmp/music-cover-qa/ui_electron/v022_flow/data/projects/p_5932bd68/exports/mix_20261229_094527.wav",
           "duration": 15
         },
         "tool_convert": {
-          "path": "/private/tmp/music-cover-qa/ui_electron/v022_flow/data/tools/convert/convert_20261229_091848_test01.wav",
-          "rel": "tools/convert/convert_20261229_091848_test01.wav",
+          "path": "/private/tmp/music-cover-qa/ui_electron/v022_flow/data/tools/convert/convert_20261229_094543_test01.wav",
+          "rel": "tools/convert/convert_20261229_094543_test01.wav",
           "duration": 11.98,
           "label": "test01",
           "de_electric": true,
           "de_electric_segments": 0
         }
       },
-      "project_id": "p_c8b1abc3",
+      "project_id": "p_5932bd68",
       "last_export_project": {
         "mode": "project",
         "payload": {
-          "project_id": "p_c8b1abc3",
+          "project_id": "p_5932bd68",
           "tracks": [
             {
-              "stem_id": "s_5b71bc15",
+              "stem_id": "s_b33a5f01",
               "gain_db": 0,
               "pan": 0,
               "muted": false,
@@ -5119,7 +5119,7 @@
               ]
             },
             {
-              "stem_id": "s_a4bffdaa",
+              "stem_id": "s_7c5ef6be",
               "gain_db": 0,
               "pan": 0,
               "muted": true,
@@ -5139,7 +5139,7 @@
               ]
             },
             {
-              "stem_id": "s_58c62478",
+              "stem_id": "s_38d192ea",
               "gain_db": 0,
               "pan": 0,
               "muted": false,
@@ -5162,12 +5162,12 @@
           "format": "wav",
           "master_gain_db": 0
         },
-        "at": "2026-12-29T01:18:33.268Z"
+        "at": "2026-12-29T01:45:27.664Z"
       },
       "final": {
         "projects": [
           {
-            "id": "p_c8b1abc3",
+            "id": "p_5932bd68",
             "name": "v0.2.2 验收 · 夏夜最后的烟火",
             "stems": [
               [
@@ -5210,7 +5210,7 @@
             "n": 10,
             "pairs": [
               {
-                "a": "stat-card card card-hover:1 项目 1 个已转换 · 1 个已导出",
+                "a": "stat-card card card-hover:1 项目 1 个已转换 · 0 个已导出",
                 "b": "stat-card card card-hover:1 RVC 音色模型 可在音色转换页试听保存点",
                 "ah": 83,
                 "bh": 83,
@@ -5218,7 +5218,7 @@
                 "dt": 0
               },
               {
-                "a": "stat-card card card-hover:1 项目 1 个已转换 · 1 个已导出",
+                "a": "stat-card card card-hover:1 项目 1 个已转换 · 0 个已导出",
                 "b": "stat-card card card-hover:3/3 引擎就绪 UVR · RVC · 多人声均就绪",
                 "ah": 83,
                 "bh": 83,
@@ -5226,7 +5226,7 @@
                 "dt": 0
               },
               {
-                "a": "stat-card card card-hover:1 项目 1 个已转换 · 1 个已导出",
+                "a": "stat-card card card-hover:1 项目 1 个已转换 · 0 个已导出",
                 "b": "stat-card card card-hover:0 最近任务 点击查看任务中心",
                 "ah": 83,
                 "bh": 83,
@@ -5836,7 +5836,7 @@
             "n": 10,
             "pairs": [
               {
-                "a": "stat-card card card-hover:1 项目 1 个已转换 · 1 个已导出",
+                "a": "stat-card card card-hover:1 项目 1 个已转换 · 0 个已导出",
                 "b": "stat-card card card-hover:1 RVC 音色模型 可在音色转换页试听保存点",
                 "ah": 83,
                 "bh": 83,
@@ -5844,7 +5844,7 @@
                 "dt": 0
               },
               {
-                "a": "stat-card card card-hover:1 项目 1 个已转换 · 1 个已导出",
+                "a": "stat-card card card-hover:1 项目 1 个已转换 · 0 个已导出",
                 "b": "stat-card card card-hover:3/3 引擎就绪 UVR · RVC · 多人声均就绪",
                 "ah": 83,
                 "bh": 83,
@@ -5852,7 +5852,7 @@
                 "dt": 0
               },
               {
-                "a": "stat-card card card-hover:1 项目 1 个已转换 · 1 个已导出",
+                "a": "stat-card card card-hover:1 项目 1 个已转换 · 0 个已导出",
                 "b": "stat-card card card-hover:0 最近任务 点击查看任务中心",
                 "ah": 83,
                 "bh": 83,
@@ -6763,7 +6763,7 @@
           ]
         }
       },
-      "project_id": "p_c8b1abc3",
+      "project_id": "p_5932bd68",
       "mixerRows": {
         "project-mixer": {
           "rows": 3,
@@ -6874,10 +6874,10 @@
     "v022_interact": {
       "jobs": {
         "project_export": {
-          "id": "j_ebb7d87e",
+          "id": "j_fdd8106f",
           "result": {
-            "rel": "exports/mix_20261229_092112.wav",
-            "path": "/private/tmp/music-cover-qa/ui_electron/v022_flow/data/projects/p_c8b1abc3/exports/mix_20261229_092112.wav",
+            "rel": "exports/mix_20261229_094805.wav",
+            "path": "/private/tmp/music-cover-qa/ui_electron/v022_flow/data/projects/p_5932bd68/exports/mix_20261229_094805.wav",
             "duration": 15
           },
           "log_tone": [
@@ -6886,10 +6886,10 @@
           ]
         },
         "files_export": {
-          "id": "j_f0534cc7",
+          "id": "j_e4ff7bee",
           "result": {
-            "rel": "exports/mix_20261229_092120.wav",
-            "path": "/private/tmp/music-cover-qa/ui_electron/v022_flow/data/exports/mix_20261229_092120.wav",
+            "rel": "exports/mix_20261229_094814.wav",
+            "path": "/private/tmp/music-cover-qa/ui_electron/v022_flow/data/exports/mix_20261229_094814.wav",
             "duration": 15
           },
           "log_tone": [
@@ -6900,13 +6900,13 @@
       },
       "files": {
         "project_mix": {
-          "rel": "exports/mix_20261229_092112.wav",
-          "path": "/private/tmp/music-cover-qa/ui_electron/v022_flow/data/projects/p_c8b1abc3/exports/mix_20261229_092112.wav",
+          "rel": "exports/mix_20261229_094805.wav",
+          "path": "/private/tmp/music-cover-qa/ui_electron/v022_flow/data/projects/p_5932bd68/exports/mix_20261229_094805.wav",
           "duration": 15
         },
         "tool_mix": {
-          "rel": "exports/mix_20261229_092120.wav",
-          "path": "/private/tmp/music-cover-qa/ui_electron/v022_flow/data/exports/mix_20261229_092120.wav",
+          "rel": "exports/mix_20261229_094814.wav",
+          "path": "/private/tmp/music-cover-qa/ui_electron/v022_flow/data/exports/mix_20261229_094814.wav",
           "duration": 15
         }
       },
@@ -6970,7 +6970,7 @@
         },
         "voice_keyboard": {
           "home": 0.016,
-          "right": 0.052,
+          "right": 0.053,
           "end": 1
         },
         "voice_converted": {
@@ -7100,7 +7100,7 @@
               "dragging": "true",
               "seekable": "true",
               "kind": "converted",
-              "trackId": "s_58c62478"
+              "trackId": "s_38d192ea"
             },
             "playing": "true",
             "time": "0:05.6",
@@ -7117,7 +7117,7 @@
               "dragging": "false",
               "seekable": "true",
               "kind": "converted",
-              "trackId": "s_58c62478"
+              "trackId": "s_38d192ea"
             },
             "playing": "true",
             "time": "0:11.5"
@@ -7135,7 +7135,7 @@
               "dragging": "true",
               "seekable": "true",
               "kind": "converted",
-              "trackId": "s_58c62478"
+              "trackId": "s_38d192ea"
             },
             "playing": "false",
             "time": "0:09.1"
@@ -7151,7 +7151,7 @@
               "dragging": "false",
               "seekable": "true",
               "kind": "converted",
-              "trackId": "s_58c62478"
+              "trackId": "s_38d192ea"
             },
             "playing": "false",
             "time": "0:04.7"
@@ -7177,14 +7177,14 @@
           }
         }
       },
-      "project_id": "p_c8b1abc3",
+      "project_id": "p_5932bd68",
       "last_export_project": {
         "mode": "project",
         "payload": {
-          "project_id": "p_c8b1abc3",
+          "project_id": "p_5932bd68",
           "tracks": [
             {
-              "stem_id": "s_5b71bc15",
+              "stem_id": "s_b33a5f01",
               "gain_db": 0,
               "pan": 0,
               "muted": false,
@@ -7204,7 +7204,7 @@
               ]
             },
             {
-              "stem_id": "s_a4bffdaa",
+              "stem_id": "s_7c5ef6be",
               "gain_db": 0,
               "pan": 0,
               "muted": true,
@@ -7224,7 +7224,7 @@
               ]
             },
             {
-              "stem_id": "s_58c62478",
+              "stem_id": "s_38d192ea",
               "gain_db": 0,
               "pan": -0.3,
               "muted": false,
@@ -7247,14 +7247,14 @@
           "format": "wav",
           "master_gain_db": 0
         },
-        "at": "2026-12-29T01:21:11.769Z"
+        "at": "2026-12-29T01:48:05.745Z"
       },
       "last_export_files": {
         "mode": "files",
         "payload": {
           "files": [
             {
-              "path": "/private/tmp/music-cover-qa/ui_electron/v022_flow/data/uploads/u_aa4cb1b7/v022_ref_12.wav",
+              "path": "/private/tmp/music-cover-qa/ui_electron/v022_flow/data/uploads/u_2d4c7a9f/v022_ref_12.wav",
               "gain_db": 0,
               "pan": 0.2,
               "muted": false,
@@ -7274,7 +7274,7 @@
               ]
             },
             {
-              "path": "/private/tmp/music-cover-qa/ui_electron/v022_flow/data/uploads/u_e73803c8/v022_short_15.mp3",
+              "path": "/private/tmp/music-cover-qa/ui_electron/v022_flow/data/uploads/u_02952c8d/v022_short_15.mp3",
               "gain_db": 0,
               "pan": 0,
               "muted": false,
@@ -7297,7 +7297,7 @@
           "format": "wav",
           "master_gain_db": 0
         },
-        "at": "2026-12-29T01:21:20.498Z"
+        "at": "2026-12-29T01:48:14.549Z"
       }
     },
     "v023_case": {
@@ -7319,7 +7319,7 @@
             "已完成",
             "3 条音轨",
             "1 条转换轨",
-            "已导出"
+            "待导出"
           ],
           "cur": [
             null,
@@ -7337,7 +7337,7 @@
             true,
             true,
             true,
-            true
+            false
           ],
           "geom": [
             {
@@ -7554,7 +7554,7 @@
         },
         "live2": {
           "playing": "true",
-          "time": "0:03.8",
+          "time": "0:03.7",
           "pn": "-0.3",
           "pnV": "左 30%",
           "mvol": "-3",
@@ -8053,13 +8053,13 @@
       },
       "export": {
         "result": {
-          "rel": "exports/mix_20261229_092719.wav",
-          "path": "/private/tmp/music-cover-qa/ui_electron/v022_flow/data/projects/p_c8b1abc3/exports/mix_20261229_092719.wav",
+          "rel": "exports/mix_20261229_094906.wav",
+          "path": "/private/tmp/music-cover-qa/ui_electron/v022_flow/data/projects/p_5932bd68/exports/mix_20261229_094906.wav",
           "duration": 15
         },
         "payload_tracks": [
           {
-            "stem_id": "s_5b71bc15",
+            "stem_id": "s_b33a5f01",
             "gain_db": 0,
             "pan": 0,
             "muted": false,
@@ -8079,7 +8079,7 @@
             ]
           },
           {
-            "stem_id": "s_a4bffdaa",
+            "stem_id": "s_7c5ef6be",
             "gain_db": 0,
             "pan": 0,
             "muted": true,
@@ -8099,7 +8099,7 @@
             ]
           },
           {
-            "stem_id": "s_58c62478",
+            "stem_id": "s_38d192ea",
             "gain_db": 0,
             "pan": -0.3,
             "muted": false,
@@ -8123,10 +8123,10 @@
         "last_export": {
           "mode": "project",
           "payload": {
-            "project_id": "p_c8b1abc3",
+            "project_id": "p_5932bd68",
             "tracks": [
               {
-                "stem_id": "s_5b71bc15",
+                "stem_id": "s_b33a5f01",
                 "gain_db": 0,
                 "pan": 0,
                 "muted": false,
@@ -8146,7 +8146,7 @@
                 ]
               },
               {
-                "stem_id": "s_a4bffdaa",
+                "stem_id": "s_7c5ef6be",
                 "gain_db": 0,
                 "pan": 0,
                 "muted": true,
@@ -8166,7 +8166,7 @@
                 ]
               },
               {
-                "stem_id": "s_58c62478",
+                "stem_id": "s_38d192ea",
                 "gain_db": 0,
                 "pan": -0.3,
                 "muted": false,
@@ -8189,12 +8189,67 @@
             "format": "wav",
             "master_gain_db": -3
           },
-          "at": "2026-12-29T01:27:18.836Z"
+          "at": "2026-12-29T01:49:06.083Z"
         }
       },
       "finalInner": {
         "w": 1280,
         "h": 800
+      }
+    },
+    "v023c_case": {
+      "data": "/private/tmp/music-cover-qa/ui_electron/v022_flow/data",
+      "userdata": "/private/tmp/music-cover-qa/ui_electron/v023c/userdata",
+      "backup": "/tmp/music-cover-qa/issue1-backup/config.json",
+      "orig_sha256": "2ddde063b795d38d9051a7215a092fecf4cfe148b54251e38de51d88d356898b"
+    },
+    "v023c": {
+      "before": {
+        "deps": [
+          [
+            "rvc.contentvec.config",
+            1
+          ]
+        ]
+      },
+      "banner": {
+        "text": "RVC 预训练资源（缺少 contentvec（设置页可一键下载））；1 项依赖待下载（约 1 MB）",
+        "info": {
+          "rect": {
+            "l": 236,
+            "t": 64,
+            "r": 1416,
+            "b": 123,
+            "w": 1180,
+            "h": 59
+          },
+          "sw": 1178,
+          "cw": 1178,
+          "sh": 57,
+          "ch": 57,
+          "text": "运行环境尚未完全就绪 RVC 预训练资源（缺少 contentvec（设置页可一键下载））；1 项依赖待下载（约 1 MB） 1 项依赖待下载 前往设置"
+        }
+      },
+      "warning": {},
+      "download": {
+        "job": {
+          "id": "j_f9083c7b",
+          "status": "done",
+          "error": null,
+          "tail": [
+            "== 下载 RVC · ContentVec 配置（config.json） ==",
+            "尝试 RVC · ContentVec 配置（config.json） ← hf-mirror 国内镜像：https://hf-mirror.com/IAHispano/Applio/resolve/main/Resources/embedders/contentvec/config.json（最多 1 次）",
+            "下载完成 RVC · ContentVec 配置（config.json）：0.0 MB（来源：hf-mirror 国内镜像）",
+            "完成: RVC · ContentVec 配置（config.json）（来源：hf-mirror 国内镜像）"
+          ]
+        },
+        "sawBusy": false,
+        "busySnap": null
+      },
+      "after": {
+        "rvcDeps": 0,
+        "warningGone": true,
+        "text": "返回首页 SETTINGS · 系统 设置 运行环境安装/修复、引擎与依赖状态、数据与工作区清理、高级路径设置，以及版本与合规说明。 刷新检测 打开工作区 RUNTIME · 运行环境 本地运行环境已就绪 Python 与引擎环境已检测到；若模型仍缺失，点下方「缺失依赖」的「一键下载」补齐（安装脚本也会自动下载缺失模型）。 Python 已就绪 Python"
       }
     }
   },
@@ -10787,7 +10842,7 @@
     {
       "name": "v0.2.2 flow ran (rc=0, JS result)",
       "ok": true,
-      "detail": "nds_db\":[0,0,0,0,0,0,0,0,0,0]},{\"stem_id\":\"s_58c62478\",\"gain_db\":0,\"pan\":0,\"muted\":false,\"brightness_db\":6,\"wet\":0.5,\"eq_bands_db\":[0,0,0,0,0,0,0,0,0,0]}],\"format\":\"wav\",\"master_gain_db\":0},\"at\":\"2026-12-29T01:18:33.268Z\"},\"final\":{\"projects\":[{\"id\":\"p_c8b1abc3\",\"name\":\"v0.2.2 验收 · 夏夜最后的烟火\",\"stems\":[[\"instrumental\",\"伴奏\",null],[\"vocals\",\"人声（已去混响/降噪）\",null],[\"converted\",\"test01\",\"test01\"]]}],\"models\":[\"test01\"]}}}\nTEST_SCREENSHOT: /private/tmp/music-cover-qa/ui_electron/v022_flow/shots/window.png\n"
+      "detail": "nds_db\":[0,0,0,0,0,0,0,0,0,0]},{\"stem_id\":\"s_38d192ea\",\"gain_db\":0,\"pan\":0,\"muted\":false,\"brightness_db\":6,\"wet\":0.5,\"eq_bands_db\":[0,0,0,0,0,0,0,0,0,0]}],\"format\":\"wav\",\"master_gain_db\":0},\"at\":\"2026-12-29T01:45:27.664Z\"},\"final\":{\"projects\":[{\"id\":\"p_5932bd68\",\"name\":\"v0.2.2 验收 · 夏夜最后的烟火\",\"stems\":[[\"instrumental\",\"伴奏\",null],[\"vocals\",\"人声（已去混响/降噪）\",null],[\"converted\",\"test01\",\"test01\"]]}],\"models\":[\"test01\"]}}}\nTEST_SCREENSHOT: /private/tmp/music-cover-qa/ui_electron/v022_flow/shots/window.png\n"
     },
     {
       "name": "v0.2.2-flow: app ready",
@@ -10817,7 +10872,7 @@
     {
       "name": "v0.2.2-flow: redirected to project detail",
       "ok": true,
-      "detail": "#/projects/p_c8b1abc3"
+      "detail": "#/projects/p_5932bd68"
     },
     {
       "name": "v0.2.2-flow: auto separate done (stems>=2)",
@@ -10887,7 +10942,7 @@
     {
       "name": "v0.2.2-flow: converted stem label == 音色名 test01 (no 源→模型), model_label/source_stem_id kept",
       "ok": true,
-      "detail": "{\"label\":\"test01\",\"model_label\":\"test01\",\"source_stem_id\":\"s_a4bffdaa\"}"
+      "detail": "{\"label\":\"test01\",\"model_label\":\"test01\",\"source_stem_id\":\"s_7c5ef6be\"}"
     },
     {
       "name": "v0.2.2-flow: voice 转换结果 subtab: converted card 音色名=test01 + 去电音 status (已修复 N 个 S/SH…)",
@@ -10937,17 +10992,17 @@
     {
       "name": "v0.2.2-flow: export payload tracks[]: converted row brightness_db=6, wet=0.5 (0..1), pan=0, gain_db=0",
       "ok": true,
-      "detail": "{\"mode\":\"project\",\"tracks\":[{\"s\":\"s_5b71bc15\",\"b\":0,\"w\":0,\"pan\":0,\"g\":0},{\"s\":\"s_a4bffdaa\",\"b\":0,\"w\":0,\"pan\":0,\"g\":0},{\"s\":\"s_58c62478\",\"b\":6,\"w\":0.5,\"pan\":0,\"g\":0}]}"
+      "detail": "{\"mode\":\"project\",\"tracks\":[{\"s\":\"s_b33a5f01\",\"b\":0,\"w\":0,\"pan\":0,\"g\":0},{\"s\":\"s_7c5ef6be\",\"b\":0,\"w\":0,\"pan\":0,\"g\":0},{\"s\":\"s_38d192ea\",\"b\":6,\"w\":0.5,\"pan\":0,\"g\":0}]}"
     },
     {
       "name": "v0.2.2-flow: export log: 透亮度 +6.0 dB，干湿度 50% (+ default tracks 0/0)",
       "ok": true,
-      "detail": "+0.0 dB，声像 +0.00，透亮度 +6.0 dB，干湿度 50%\n[混音] DSP：EQ 10 段 32Hz–16kHz（RBJ peaking Q=1.41，0 dB 段跳过）→ 高架 3200 Hz（S=1）→ 增益 → 等功率声像 → 干湿混合（EQ+高架合并为单次级联 FIR/OLA；IR 1.2s/20ms 预延迟/单位能量；wet=0 不卷积；全 0 轨走原始路径）\n[混音] DSP 音轨「test01」用时 0.11s\n[混音] 警告：混音峰值 1.010（+0.09 dBFS）超过 0 dBFS，2 个采样将被削波；建议降低音量或主增益。\n[混音] 导出完成：/private/tmp/music-cover-qa/ui_electron/v022_flow/data/projects/p_c8b1abc3/exports/mix_20261229_091833.wav（时长 15.00s，用时 0.2s）"
+      "detail": "+0.0 dB，声像 +0.00，透亮度 +6.0 dB，干湿度 50%\n[混音] DSP：EQ 10 段 32Hz–16kHz（RBJ peaking Q=1.41，0 dB 段跳过）→ 高架 3200 Hz（S=1）→ 增益 → 等功率声像 → 干湿混合（EQ+高架合并为单次级联 FIR/OLA；IR 1.2s/20ms 预延迟/单位能量；wet=0 不卷积；全 0 轨走原始路径）\n[混音] DSP 音轨「test01」用时 0.12s\n[混音] 警告：混音峰值 1.009（+0.08 dBFS）超过 0 dBFS，4 个采样将被削波；建议降低音量或主增益。\n[混音] 导出完成：/private/tmp/music-cover-qa/ui_electron/v022_flow/data/projects/p_5932bd68/exports/mix_20261229_094527.wav（时长 15.00s，用时 0.2s）"
     },
     {
       "name": "v0.2.2-flow: export result {rel,path,duration} ~15s",
       "ok": true,
-      "detail": "{\"rel\":\"exports/mix_20261229_091833.wav\",\"path\":\"/private/tmp/music-cover-qa/ui_electron/v022_flow/data/projects/p_c8b1abc3/exports/mix_20261229_091833.wav\",\"duration\":15}"
+      "detail": "{\"rel\":\"exports/mix_20261229_094527.wav\",\"path\":\"/private/tmp/music-cover-qa/ui_electron/v022_flow/data/projects/p_5932bd68/exports/mix_20261229_094527.wav\",\"duration\":15}"
     },
     {
       "name": "v0.2.2-flow: tool-voice navigated",
@@ -10992,7 +11047,7 @@
     {
       "name": "v0.2.2-flow: tool-voice results: 清晰人声（去闷/提亮）status shown (已应用/失败回退)",
       "ok": true,
-      "detail": "返回首页 TOOL · 独立使用 音色转换 上传一段人声文件，选择 RVC 模型与保存点（可逐个试听、设为当前，也可导入自己的模型），直接转换成新文件；结果保存在工作区，不依赖当前项目。 训练新音色 先去分离人声 音色转换任务 已完成 100% RVC 音色转换 · 转换完成：convert_20261229_091848_test01.wav 用时 9 秒 日志 （13 行） 已刷新工作区状态 转换 模型库 (1) 转换结果 (1) 转换结果 1 个文件 清空结果列表 本次"
+      "detail": "返回首页 TOOL · 独立使用 音色转换 上传一段人声文件，选择 RVC 模型与保存点（可逐个试听、设为当前，也可导入自己的模型），直接转换成新文件；结果保存在工作区，不依赖当前项目。 训练新音色 先去分离人声 音色转换任务 已完成 100% RVC 音色转换 · 转换完成：convert_20261229_094543_test01.wav 用时 9 秒 日志 （13 行） 已刷新工作区状态 转换 模型库 (1) 转换结果 (1) 转换结果 1 个文件 清空结果列表 本次"
     },
     {
       "name": "v0.2.2-flow: no renderer JS errors during v0.2.2 fresh flow",
@@ -11057,7 +11112,7 @@
     {
       "name": "v0.2.2-layout: retained real project available (with converted stem)",
       "ok": true,
-      "detail": "[[\"p_c8b1abc3\",null]]"
+      "detail": "[[\"p_5932bd68\",null]]"
     },
     {
       "name": "v0.2.2-layout: home navigated",
@@ -12247,7 +12302,7 @@
     {
       "name": "quality: 06-project-mixer.png sharp (Laplacian var 914.8 >= 12.0)",
       "ok": true,
-      "detail": "var=914.78 edge=4.90"
+      "detail": "var=914.83 edge=4.89"
     },
     {
       "name": "quality: 07-tool-separate.png native resolution 1440x920 or 2x (got 2880x1840)",
@@ -12312,7 +12367,7 @@
     {
       "name": "v0.2.2 interaction run (rc=0, JS result)",
       "ok": true,
-      "detail": "/uploads/u_aa4cb1b7/v022_ref_12.wav\",\"gain_db\":0,\"pan\":0.2,\"muted\":false,\"brightness_db\":-3.5,\"wet\":0.25,\"eq_bands_db\":[0,0,0,0,0,0,0,0,0,0]},{\"path\":\"/private/tmp/music-cover-qa/ui_electron/v022_flow/data/uploads/u_e73803c8/v022_short_15.mp3\",\"gain_db\":0,\"pan\":0,\"muted\":false,\"brightness_db\":0,\"wet\":0,\"eq_bands_db\":[0,0,0,0,0,0,0,0,0,0]}],\"format\":\"wav\",\"master_gain_db\":0},\"at\":\"2026-12-29T01:21:20.498Z\"}}}\nTEST_SCREENSHOT: /private/tmp/music-cover-qa/ui_electron/v022_interact/shots/window.png\n"
+      "detail": "/uploads/u_2d4c7a9f/v022_ref_12.wav\",\"gain_db\":0,\"pan\":0.2,\"muted\":false,\"brightness_db\":-3.5,\"wet\":0.25,\"eq_bands_db\":[0,0,0,0,0,0,0,0,0,0]},{\"path\":\"/private/tmp/music-cover-qa/ui_electron/v022_flow/data/uploads/u_02952c8d/v022_short_15.mp3\",\"gain_db\":0,\"pan\":0,\"muted\":false,\"brightness_db\":0,\"wet\":0,\"eq_bands_db\":[0,0,0,0,0,0,0,0,0,0]}],\"format\":\"wav\",\"master_gain_db\":0},\"at\":\"2026-12-29T01:48:14.549Z\"}}}\nTEST_SCREENSHOT: /private/tmp/music-cover-qa/ui_electron/v022_interact/shots/window.png\n"
     },
     {
       "name": "v0.2.2-interact: app ready",
@@ -12322,7 +12377,7 @@
     {
       "name": "v0.2.2-interact: retained real project found (instrumental+vocals+converted)",
       "ok": true,
-      "detail": "[[\"p_c8b1abc3\",null,[\"instrumental\",\"vocals\",\"converted\"]]]"
+      "detail": "[[\"p_5932bd68\",null,[\"instrumental\",\"vocals\",\"converted\"]]]"
     },
     {
       "name": "v0.2.2-interact: project-voice navigated",
@@ -12407,7 +12462,7 @@
     {
       "name": "v0.2.2-interact: voice waveform keyboard: Home→~0, ArrowRight→increases, End→~1 (aria-valuenow updates)",
       "ok": true,
-      "detail": "{\"home\":0.016,\"right\":0.052,\"end\":1,\"aria\":100,\"vt\":\"0:14 / 0:14（100%）\"}"
+      "detail": "{\"home\":0.016,\"right\":0.053,\"end\":1,\"aria\":100,\"vt\":\"0:14 / 0:14（100%）\"}"
     },
     {
       "name": "v0.2.2-interact: voice result tab: converted track waveform present (data-kind=converted or track)",
@@ -12497,7 +12552,7 @@
     {
       "name": "v0.2.2-interact: mixer volumes: per-row 响度 mixer-volume (min -60 max 6 step 0.5 default 0, aria 响度) + value; Master master-volume; Master row has no fx-toggle",
       "ok": true,
-      "detail": "{\"vol\":{\"min\":\"-60\",\"max\":\"6\",\"step\":\"0.5\",\"value\":\"0\",\"aria\":\"test01 响度（dB）\",\"type\":\"range\",\"trackId\":\"s_58c62478\"},\"volV\":\"0.0 dB\",\"mvol\":{\"min\":\"-60\",\"max\":\"6\",\"step\":\"0.5\",\"value\":\"0\",\"aria\":\"主音量（dB）\",\"type\":\"range\",\"trackId\":null},\"masterHasToggle\":false}"
+      "detail": "{\"vol\":{\"min\":\"-60\",\"max\":\"6\",\"step\":\"0.5\",\"value\":\"0\",\"aria\":\"test01 响度（dB）\",\"type\":\"range\",\"trackId\":\"s_38d192ea\"},\"volV\":\"0.0 dB\",\"mvol\":{\"min\":\"-60\",\"max\":\"6\",\"step\":\"0.5\",\"value\":\"0\",\"aria\":\"主音量（dB）\",\"type\":\"range\",\"trackId\":null},\"masterHasToggle\":false}"
     },
     {
       "name": "v0.2.2-interact: mixer: per-row 重置 (channel-reset) present; default state disabled",
@@ -12507,7 +12562,7 @@
     {
       "name": "v0.2.2-interact: mixer FX open: mixer-fx-panel + pan(-1..1 step .05)/brightness(-12..12 step .5)/wet(0..100 step 1), defaults 0, aria labels",
       "ok": true,
-      "detail": "{\"br\":{\"min\":\"-12\",\"max\":\"12\",\"step\":\"0.5\",\"value\":\"0\",\"aria\":\"透亮度（dB）\",\"type\":\"range\",\"trackId\":\"s_58c62478\"},\"wt\":{\"min\":\"0\",\"max\":\"100\",\"step\":\"1\",\"value\":\"0\",\"aria\":\"干湿度（%）\",\"type\":\"range\",\"trackId\":\"s_58c62478\"},\"pn\":{\"min\":\"-1\",\"max\":\"1\",\"step\":\"0.05\",\"value\":\"0\",\"aria\":\"声像（左 -1 到右 +1）\",\"type\":\"range\",\"trackId\":\"s_58c62478\"},\"brV\":\"0.0 dB\",\"wtV\":\"0%\",\"pnV\":\"居中\"}"
+      "detail": "{\"br\":{\"min\":\"-12\",\"max\":\"12\",\"step\":\"0.5\",\"value\":\"0\",\"aria\":\"透亮度（dB）\",\"type\":\"range\",\"trackId\":\"s_38d192ea\"},\"wt\":{\"min\":\"0\",\"max\":\"100\",\"step\":\"1\",\"value\":\"0\",\"aria\":\"干湿度（%）\",\"type\":\"range\",\"trackId\":\"s_38d192ea\"},\"pn\":{\"min\":\"-1\",\"max\":\"1\",\"step\":\"0.05\",\"value\":\"0\",\"aria\":\"声像（左 -1 到右 +1）\",\"type\":\"range\",\"trackId\":\"s_38d192ea\"},\"brV\":\"0.0 dB\",\"wtV\":\"0%\",\"pnV\":\"居中\"}"
     },
     {
       "name": "v0.2.2-interact: mixer FX open: toggle aria-expanded=true; displays 0.0 dB / 0% / 居中",
@@ -12517,12 +12572,12 @@
     {
       "name": "v0.2.2-interact: mixer FX: only one panel open at a time (opening another row closes previous; panel id=fx-panel-<track-id>)",
       "ok": true,
-      "detail": "{\"count\":1,\"ids\":[\"fx-panel-s_5b71bc15\"],\"otherId\":\"s_5b71bc15\"}"
+      "detail": "{\"count\":1,\"ids\":[\"fx-panel-s_b33a5f01\"],\"otherId\":\"s_b33a5f01\"}"
     },
     {
       "name": "v0.2.2-interact: mixer FX: reopening converted row restores its panel (one panel, toggle aria-expanded=true)",
       "ok": true,
-      "detail": "{\"panels\":[\"fx-panel-s_58c62478\"],\"expanded\":\"true\"}"
+      "detail": "{\"panels\":[\"fx-panel-s_38d192ea\"],\"expanded\":\"true\"}"
     },
     {
       "name": "v0.2.2-interact: mixer transport: play/stop/time/progress present (bottom bar row1)",
@@ -12547,22 +12602,22 @@
     {
       "name": "v0.2.2-interact: mixer channel row: waveform with data-track-id/data-playing + seekable (horizontal right column)",
       "ok": true,
-      "detail": "{\"progress\":0.109,\"now\":11,\"vt\":\"0:01 / 0:14（11%）\",\"role\":\"slider\",\"tabindex\":\"0\",\"playing\":\"true\",\"dragging\":\"false\",\"seekable\":\"true\",\"kind\":\"converted\",\"trackId\":\"s_58c62478\"}"
+      "detail": "{\"progress\":0.109,\"now\":11,\"vt\":\"0:01 / 0:14（11%）\",\"role\":\"slider\",\"tabindex\":\"0\",\"playing\":\"true\",\"dragging\":\"false\",\"seekable\":\"true\",\"kind\":\"converted\",\"trackId\":\"s_38d192ea\"}"
     },
     {
       "name": "v0.2.2-interact: mixer channel drag while playing: drag does NOT stop playback (transport/channel data-playing stays true), pointer follows to mid 0.378",
       "ok": true,
-      "detail": "{\"wf\":{\"progress\":0.378,\"now\":38,\"vt\":\"0:05 / 0:14（38%）\",\"role\":\"slider\",\"tabindex\":\"0\",\"playing\":\"true\",\"dragging\":\"true\",\"seekable\":\"true\",\"kind\":\"converted\",\"trackId\":\"s_58c62478\"},\"playing\":\"true\",\"time\":\"0:05.6\",\"chPlaying\":\"true\"}"
+      "detail": "{\"wf\":{\"progress\":0.378,\"now\":38,\"vt\":\"0:05 / 0:14（38%）\",\"role\":\"slider\",\"tabindex\":\"0\",\"playing\":\"true\",\"dragging\":\"true\",\"seekable\":\"true\",\"kind\":\"converted\",\"trackId\":\"s_38d192ea\"},\"playing\":\"true\",\"time\":\"0:05.6\",\"chPlaying\":\"true\"}"
     },
     {
       "name": "v0.2.2-interact: mixer channel drag: after release keeps playing from new position (progress ≥0.70, transport time consistent)",
       "ok": true,
-      "detail": "{\"wf\":{\"progress\":0.774,\"now\":77,\"vt\":\"0:11 / 0:14（77%）\",\"role\":\"slider\",\"tabindex\":\"0\",\"playing\":\"true\",\"dragging\":\"false\",\"seekable\":\"true\",\"kind\":\"converted\",\"trackId\":\"s_58c62478\"},\"playing\":\"true\",\"time\":\"0:11.5\"}"
+      "detail": "{\"wf\":{\"progress\":0.774,\"now\":77,\"vt\":\"0:11 / 0:14（77%）\",\"role\":\"slider\",\"tabindex\":\"0\",\"playing\":\"true\",\"dragging\":\"false\",\"seekable\":\"true\",\"kind\":\"converted\",\"trackId\":\"s_38d192ea\"},\"playing\":\"true\",\"time\":\"0:11.5\"}"
     },
     {
       "name": "v0.2.2-interact: mixer channel drag while paused: pointer follows to mid 0.608, release at 0.32, remains paused (no restart)",
       "ok": true,
-      "detail": "{\"mid\":{\"wf\":{\"progress\":0.608,\"now\":61,\"vt\":\"0:09 / 0:14（61%）\",\"role\":\"slider\",\"tabindex\":\"0\",\"playing\":\"false\",\"dragging\":\"true\",\"seekable\":\"true\",\"kind\":\"converted\",\"trackId\":\"s_58c62478\"},\"playing\":\"false\",\"time\":\"0:09.1\"},\"after\":{\"wf\":{\"progress\":0.32,\"now\":32,\"vt\":\"0:04 / 0:14（32%）\",\"role\":\"slider\",\"tabindex\":\"0\",\"playing\":\"false\",\"dragging\":\"false\",\"seekable\":\"true\",\"kind\":\"converted\",\"trackId\":\"s_58c62478\"},\"playing\":\"false\",\"time\":\"0:04.7\"}}"
+      "detail": "{\"mid\":{\"wf\":{\"progress\":0.608,\"now\":61,\"vt\":\"0:09 / 0:14（61%）\",\"role\":\"slider\",\"tabindex\":\"0\",\"playing\":\"false\",\"dragging\":\"true\",\"seekable\":\"true\",\"kind\":\"converted\",\"trackId\":\"s_38d192ea\"},\"playing\":\"false\",\"time\":\"0:09.1\"},\"after\":{\"wf\":{\"progress\":0.32,\"now\":32,\"vt\":\"0:04 / 0:14（32%）\",\"role\":\"slider\",\"tabindex\":\"0\",\"playing\":\"false\",\"dragging\":\"false\",\"seekable\":\"true\",\"kind\":\"converted\",\"trackId\":\"s_38d192ea\"},\"playing\":\"false\",\"time\":\"0:04.7\"}}"
     },
     {
       "name": "v0.2.2-interact: transport drag while playing: dragging=true, pointer follows (~0.65), playing stays true",
@@ -12612,17 +12667,17 @@
     {
       "name": "v0.2.2-interact: export payload (project tracks): converted row brightness_db=6, wet=0.5 (0..1), pan=-0.3, gain_db=0; other rows 0/0/0",
       "ok": true,
-      "detail": "{\"mode\":\"project\",\"tracks\":[{\"stem_id\":\"s_5b71bc15\",\"g\":0,\"pan\":0,\"muted\":false,\"b\":0,\"w\":0,\"eq\":[0,0,0,0,0,0,0,0,0,0]},{\"stem_id\":\"s_a4bffdaa\",\"g\":0,\"pan\":0,\"muted\":true,\"b\":0,\"w\":0,\"eq\":[0,0,0,0,0,0,0,0,0,0]},{\"stem_id\":\"s_58c62478\",\"g\":0,\"pan\":-0.3,\"muted\":false,\"b\":6,\"w\":0.5,\"eq\":[0,0,0,0,0,0,0,0,0,0]}]}"
+      "detail": "{\"mode\":\"project\",\"tracks\":[{\"stem_id\":\"s_b33a5f01\",\"g\":0,\"pan\":0,\"muted\":false,\"b\":0,\"w\":0,\"eq\":[0,0,0,0,0,0,0,0,0,0]},{\"stem_id\":\"s_7c5ef6be\",\"g\":0,\"pan\":0,\"muted\":true,\"b\":0,\"w\":0,\"eq\":[0,0,0,0,0,0,0,0,0,0]},{\"stem_id\":\"s_38d192ea\",\"g\":0,\"pan\":-0.3,\"muted\":false,\"b\":6,\"w\":0.5,\"eq\":[0,0,0,0,0,0,0,0,0,0]}]}"
     },
     {
       "name": "v0.2.2-interact: export backend log echoes 透亮度 +6.0 dB，干湿度 50% (and default tracks +0.0 / 0%)",
       "ok": true,
-      "detail": " 音轨「伴奏」：15.00s，增益 +0.0 dB，声像 +0.00，透亮度 +0.0 dB，干湿度 0%\n[混音] 音轨「test01」：14.98s，增益 +0.0 dB，声像 -0.30，透亮度 +6.0 dB，干湿度 50%\n[混音] DSP：EQ 10 段 32Hz–16kHz（RBJ peaking Q=1.41，0 dB 段跳过）→ 高架 3200 Hz（S=1）→ 增益 → 等功率声像 → 干湿混合（EQ+高架合并为单次级联 FIR/OLA；IR 1.2s/20ms 预延迟/单位能量；wet=0 不卷积；全 0 轨走原始路径）\n[混音] DSP 音轨「test01」用时 0.10s\n[混音] 警告：混音峰值 1.010（+0.09 dBFS）超过 0 dBFS，2 个采样将被削波；建议降低音量或主增益。\n[混音] 导出完成：/private/tmp/music-cover-qa/ui_electron/v022_flow/data/projects/p_c8b1abc3/exports/mix_20261229_092112.wav（时长 15.00s，用时 0.2s）"
+      "detail": " 音轨「伴奏」：15.00s，增益 +0.0 dB，声像 +0.00，透亮度 +0.0 dB，干湿度 0%\n[混音] 音轨「test01」：14.98s，增益 +0.0 dB，声像 -0.30，透亮度 +6.0 dB，干湿度 50%\n[混音] DSP：EQ 10 段 32Hz–16kHz（RBJ peaking Q=1.41，0 dB 段跳过）→ 高架 3200 Hz（S=1）→ 增益 → 等功率声像 → 干湿混合（EQ+高架合并为单次级联 FIR/OLA；IR 1.2s/20ms 预延迟/单位能量；wet=0 不卷积；全 0 轨走原始路径）\n[混音] DSP 音轨「test01」用时 0.10s\n[混音] 警告：混音峰值 1.009（+0.08 dBFS）超过 0 dBFS，4 个采样将被削波；建议降低音量或主增益。\n[混音] 导出完成：/private/tmp/music-cover-qa/ui_electron/v022_flow/data/projects/p_5932bd68/exports/mix_20261229_094805.wav（时长 15.00s，用时 0.2s）"
     },
     {
       "name": "v0.2.2-interact: export result structure {rel,path,duration} + file exists",
       "ok": true,
-      "detail": "{\"rel\":\"exports/mix_20261229_092112.wav\",\"path\":\"/private/tmp/music-cover-qa/ui_electron/v022_flow/data/projects/p_c8b1abc3/exports/mix_20261229_092112.wav\",\"duration\":15}"
+      "detail": "{\"rel\":\"exports/mix_20261229_094805.wav\",\"path\":\"/private/tmp/music-cover-qa/ui_electron/v022_flow/data/projects/p_5932bd68/exports/mix_20261229_094805.wav\",\"duration\":15}"
     },
     {
       "name": "v0.2.2-interact: tool-mixer navigated",
@@ -12672,7 +12727,7 @@
     {
       "name": "v0.2.2-interact: tool-mixer backend log echoes 透亮度 -3.5 dB，干湿度 25%",
       "ok": true,
-      "detail": "像 +0.00，透亮度 +0.0 dB，干湿度 0%\n[混音] DSP：EQ 10 段 32Hz–16kHz（RBJ peaking Q=1.41，0 dB 段跳过）→ 高架 3200 Hz（S=1）→ 增益 → 等功率声像 → 干湿混合（EQ+高架合并为单次级联 FIR/OLA；IR 1.2s/20ms 预延迟/单位能量；wet=0 不卷积；全 0 轨走原始路径）\n[混音] DSP 音轨「v022_ref_12.wav」用时 0.06s\n[混音] 警告：混音峰值 1.123（+1.01 dBFS）超过 0 dBFS，41 个采样将被削波；建议降低音量或主增益。\n[混音] 导出完成：/private/tmp/music-cover-qa/ui_electron/v022_flow/data/exports/mix_20261229_092120.wav（时长 15.00s，用时 0.2s）"
+      "detail": "像 +0.00，透亮度 +0.0 dB，干湿度 0%\n[混音] DSP：EQ 10 段 32Hz–16kHz（RBJ peaking Q=1.41，0 dB 段跳过）→ 高架 3200 Hz（S=1）→ 增益 → 等功率声像 → 干湿混合（EQ+高架合并为单次级联 FIR/OLA；IR 1.2s/20ms 预延迟/单位能量；wet=0 不卷积；全 0 轨走原始路径）\n[混音] DSP 音轨「v022_ref_12.wav」用时 0.06s\n[混音] 警告：混音峰值 1.123（+1.01 dBFS）超过 0 dBFS，41 个采样将被削波；建议降低音量或主增益。\n[混音] 导出完成：/private/tmp/music-cover-qa/ui_electron/v022_flow/data/exports/mix_20261229_094814.wav（时长 15.00s，用时 0.1s）"
     },
     {
       "name": "v0.2.2-interact: tool-voice navigated",
@@ -12782,7 +12837,7 @@
     {
       "name": "v0.2.3 run (rc=0, JS result)",
       "ok": true,
-      "detail": "\"project_id\":\"p_c8b1abc3\",\"tracks\":[{\"stem_id\":\"s_5b71bc15\",\"gain_db\":0,\"pan\":0,\"muted\":false,\"brightness_db\":0,\"wet\":0,\"eq_bands_db\":[0,0,0,0,0,0,0,0,0,0]},{\"stem_id\":\"s_a4bffdaa\",\"gain_db\":0,\"pan\":0,\"muted\":true,\"brightness_db\":0,\"wet\":0,\"eq_bands_db\":[0,0,0,0,0,0,0,0,0,0]},{\"stem_id\":\"s_58c62478\",\"gain_db\":0,\"pan\":-0.3,\"muted\":false,\"brightness_db\":1.5,\"wet\":0.12,\"eq_bands_db\":[0,0,-1,-2,-1.5,-0.5,1,3,2.5,2]}],\"format\":\"wav\",\"master_gain_db\":-3},\"at\":\"2026-12-29T01:27:18.836Z\"}},\"finalInner\":{\"w\":1280,\"h\":800}}}\nTEST_SCREENSHOT: /private/tmp/music-cover-qa/ui_electron/v023/shots/window.png\n"
+      "detail": "\"project_id\":\"p_5932bd68\",\"tracks\":[{\"stem_id\":\"s_b33a5f01\",\"gain_db\":0,\"pan\":0,\"muted\":false,\"brightness_db\":0,\"wet\":0,\"eq_bands_db\":[0,0,0,0,0,0,0,0,0,0]},{\"stem_id\":\"s_7c5ef6be\",\"gain_db\":0,\"pan\":0,\"muted\":true,\"brightness_db\":0,\"wet\":0,\"eq_bands_db\":[0,0,0,0,0,0,0,0,0,0]},{\"stem_id\":\"s_38d192ea\",\"gain_db\":0,\"pan\":-0.3,\"muted\":false,\"brightness_db\":1.5,\"wet\":0.12,\"eq_bands_db\":[0,0,-1,-2,-1.5,-0.5,1,3,2.5,2]}],\"format\":\"wav\",\"master_gain_db\":-3},\"at\":\"2026-12-29T01:49:06.083Z\"}},\"finalInner\":{\"w\":1280,\"h\":800}}}\nTEST_SCREENSHOT: /private/tmp/music-cover-qa/ui_electron/v023/shots/window.png\n"
     },
     {
       "name": "v0.2.3-v023: app ready",
@@ -12792,7 +12847,7 @@
     {
       "name": "v0.2.3-v023: retained real project available (with converted stem)",
       "ok": true,
-      "detail": "[[\"p_c8b1abc3\",null,3]]"
+      "detail": "[[\"p_5932bd68\",null,3]]"
     },
     {
       "name": "v0.2.3-v023: project page navigated (separate stage)",
@@ -12802,12 +12857,12 @@
     {
       "name": "v0.2.3-v023: progress: no duplicate .pd-tabs panel; single top progress with stage-step-import/separate/voice/mixer + .step-line x3 + .step-summary counts",
       "ok": true,
-      "detail": "{\"pdTabs\":false,\"els\":[true,true,true,true],\"lines\":3,\"sums\":[\"已完成\",\"3 条音轨\",\"1 条转换轨\",\"已导出\"],\"cur\":[null,\"step\",null,null],\"disabled\":[true,false,false,false],\"done\":[true,true,true,true],\"geom\":[{\"left\":253,\"top\":186,\"w\":126,\"h\":38},{\"left\":379,\"top\":186,\"w\":135,\"h\":38},{\"left\":514,\"top\":186,\"w\":149,\"h\":38},{\"left\":663,\"top\":186,\"w\":74,\"h\":38}],\"progH\":50,\"progSW\":1146,\"progCW\":1146,\"stageCount\":1}"
+      "detail": "{\"pdTabs\":false,\"els\":[true,true,true,true],\"lines\":3,\"sums\":[\"已完成\",\"3 条音轨\",\"1 条转换轨\",\"待导出\"],\"cur\":[null,\"step\",null,null],\"disabled\":[true,false,false,false],\"done\":[true,true,true,false],\"geom\":[{\"left\":253,\"top\":186,\"w\":126,\"h\":38},{\"left\":379,\"top\":186,\"w\":135,\"h\":38},{\"left\":514,\"top\":186,\"w\":149,\"h\":38},{\"left\":663,\"top\":186,\"w\":74,\"h\":38}],\"progH\":50,\"progSW\":1146,\"progCW\":1146,\"stageCount\":1}"
     },
     {
       "name": "v0.2.3-v023: progress: state — import done+disabled; current=separate aria-current=step; voice/mixer clickable; only one aria-current",
       "ok": true,
-      "detail": "{\"cur\":[null,\"step\",null,null],\"disabled\":[true,false,false,false],\"done\":[true,true,true,true]}"
+      "detail": "{\"cur\":[null,\"step\",null,null],\"disabled\":[true,false,false,false],\"done\":[true,true,true,false]}"
     },
     {
       "name": "v0.2.3-v023: progress: single row, no wrap/overflow @1440 (all step nodes same row; container scrollWidth<=clientWidth+2)",
@@ -12937,7 +12992,7 @@
     {
       "name": "quality: 13-window-desktop.png sharp (Laplacian var 582.9 >= 8.0)",
       "ok": true,
-      "detail": "var=582.90 edge=3.37"
+      "detail": "var=582.89 edge=3.37"
     },
     {
       "name": "v0.2.3-v023: EQ panel buttons: 清晰去闷 (mixer-eq-preset) · 重置 EQ (mixer-eq-reset, disabled at default) · 完成 (mixer-eq-close); FX panel has no EQ block",
@@ -12962,7 +13017,7 @@
     {
       "name": "v0.2.3-v023: EQ panel: only one at a time; clicking another track EQ button switches panel to that track (data-track-id / title)",
       "ok": true,
-      "detail": "{\"count\":1,\"tid\":\"s_5b71bc15\",\"otherTid\":\"s_5b71bc15\",\"otherName\":\"伴奏\"}"
+      "detail": "{\"count\":1,\"tid\":\"s_b33a5f01\",\"otherTid\":\"s_b33a5f01\",\"otherName\":\"伴奏\"}"
     },
     {
       "name": "v0.2.3-v023: mixer row heights: FX panel open row=193px (only pan/brightness/wet, no EQ block); EQ dialog is an overlay -> track row stays 88px (default 88px); no page hscroll",
@@ -13012,7 +13067,7 @@
     {
       "name": "v0.2.3-v023: mixer live: pan -0.3 → 左 30%; master -3 → -3.0 dB; playing; EQ button has-eq + eq-dot & aria/title carry `EQ 10段 125Hz -1.0/…/16kHz +2.0 dB`; FX button has-fx + fx-dot & aria/title include 透亮 +1.5 / 干湿 12% / EQ 10段",
       "ok": true,
-      "detail": "{\"playing\":\"true\",\"time\":\"0:03.8\",\"pn\":\"-0.3\",\"pnV\":\"左 30%\",\"mvol\":\"-3\",\"mvolV\":\"-3.0 dB\",\"eqHas\":true,\"eqDot\":true,\"fxHas\":true,\"fxDot\":true,\"eqAria\":\"均衡器 test01（EQ 10段 125Hz -1.0/250Hz -2.0/500Hz -1.5/1kHz -0.5/2kHz +1.0/4kHz +3.0/8kHz +2.5/16kHz +2.0 dB）\",\"eqTitle\":\"均衡器 test01：EQ 10段 125Hz -1.0/250Hz -2.0/500Hz -1.5/1kHz -0.5/2kHz +1.0/4kHz +3.0/8kHz +2.5/16kHz +2.0 dB（点击打开 10 段图示 EQ 面板）\",\"fxAria\":\"特效 test01（声像 左 30%，透亮 +1.5 dB，干湿 12%，EQ 10段 125Hz -1.0/250Hz -2.0/500Hz -1.5/1kHz -0.5/2kHz +1.0/4kHz +3.0/8kHz +2.5/16kHz +2.0 dB）\",\"fxTitle\":\"特效 · 声像 左 30% · 透亮 +1.5 dB · 干湿 12% · EQ 10段 125Hz "
+      "detail": "{\"playing\":\"true\",\"time\":\"0:03.7\",\"pn\":\"-0.3\",\"pnV\":\"左 30%\",\"mvol\":\"-3\",\"mvolV\":\"-3.0 dB\",\"eqHas\":true,\"eqDot\":true,\"fxHas\":true,\"fxDot\":true,\"eqAria\":\"均衡器 test01（EQ 10段 125Hz -1.0/250Hz -2.0/500Hz -1.5/1kHz -0.5/2kHz +1.0/4kHz +3.0/8kHz +2.5/16kHz +2.0 dB）\",\"eqTitle\":\"均衡器 test01：EQ 10段 125Hz -1.0/250Hz -2.0/500Hz -1.5/1kHz -0.5/2kHz +1.0/4kHz +3.0/8kHz +2.5/16kHz +2.0 dB（点击打开 10 段图示 EQ 面板）\",\"fxAria\":\"特效 test01（声像 左 30%，透亮 +1.5 dB，干湿 12%，EQ 10段 125Hz -1.0/250Hz -2.0/500Hz -1.5/1kHz -0.5/2kHz +1.0/4kHz +3.0/8kHz +2.5/16kHz +2.0 dB）\",\"fxTitle\":\"特效 · 声像 左 30% · 透亮 +1.5 dB · 干湿 12% · EQ 10段 125Hz "
     },
     {
       "name": "v0.2.3-v023: project export job done (10-band EQ preset + half-year master -3)",
@@ -13022,17 +13077,17 @@
     {
       "name": "v0.2.3-v023: export payload: master_gain_db=-3; converted track eq_bands_db=[0,0,-1,-2,-1.5,-0.5,1,3,2.5,2], brightness_db=1.5, wet=0.12, pan=-0.3, gain_db=0; other tracks eq_bands_db 10 zeros; legacy eq_low/mid/high fields absent",
       "ok": true,
-      "detail": "{\"mode\":\"project\",\"tracks\":[{\"id\":\"s_5b71bc15\",\"eq\":[0,0,0,0,0,0,0,0,0,0],\"b\":0,\"w\":0,\"pan\":0,\"g\":0},{\"id\":\"s_a4bffdaa\",\"eq\":[0,0,0,0,0,0,0,0,0,0],\"b\":0,\"w\":0,\"pan\":0,\"g\":0},{\"id\":\"s_58c62478\",\"eq\":[0,0,-1,-2,-1.5,-0.5,1,3,2.5,2],\"b\":1.5,\"w\":0.12,\"pan\":-0.3,\"g\":0}],\"master\":-3}"
+      "detail": "{\"mode\":\"project\",\"tracks\":[{\"id\":\"s_b33a5f01\",\"eq\":[0,0,0,0,0,0,0,0,0,0],\"b\":0,\"w\":0,\"pan\":0,\"g\":0},{\"id\":\"s_7c5ef6be\",\"eq\":[0,0,0,0,0,0,0,0,0,0],\"b\":0,\"w\":0,\"pan\":0,\"g\":0},{\"id\":\"s_38d192ea\",\"eq\":[0,0,-1,-2,-1.5,-0.5,1,3,2.5,2],\"b\":1.5,\"w\":0.12,\"pan\":-0.3,\"g\":0}],\"master\":-3}"
     },
     {
       "name": "v0.2.3-v023: export log: EQ 10段 lists only the 8 non-zero preset bands in order + 透亮度 +1.5 dB，干湿度 12% + 主增益 -3.0 dB (+ default track +0.0 / 0%)",
       "ok": true,
-      "detail": "{\"segs\":[[\"125Hz\",\"-1.0\"],[\"250Hz\",\"-2.0\"],[\"500Hz\",\"-1.5\"],[\"1kHz\",\"-0.5\"],[\"2kHz\",\"+1.0\"],[\"4kHz\",\"+3.0\"],[\"8kHz\",\"+2.5\"],[\"16kHz\",\"+2.0\"]],\"tail\":\" -2.0/500Hz -1.5/1kHz -0.5/2kHz +1.0/4kHz +3.0/8kHz +2.5/16kHz +2.0 dB\\n[混音] DSP：EQ 10 段 32Hz–16kHz（RBJ peaking Q=1.41，0 dB 段跳过）→ 高架 3200 Hz（S=1）→ 增益 → 等功率声像 → 干湿混合（EQ+高架合并为单次级联 FIR/OLA；IR 1.2s/20ms 预延迟/单位能量；wet=0 不卷积；全 0 轨走原始路径）\\n[混音] DSP 音轨「test01」用时 0.12s\\n[混音] 混音峰值 0.584（-4.67 dBFS）\\n[混音] 导出完成：/private/tmp/music-cover-qa/ui_electron/v022_flow/data/projects/p_c8b1abc3/exports/mix_20261229_092719.wav（时长 15.00s，用时 0.3s）\"}"
+      "detail": "{\"segs\":[[\"125Hz\",\"-1.0\"],[\"250Hz\",\"-2.0\"],[\"500Hz\",\"-1.5\"],[\"1kHz\",\"-0.5\"],[\"2kHz\",\"+1.0\"],[\"4kHz\",\"+3.0\"],[\"8kHz\",\"+2.5\"],[\"16kHz\",\"+2.0\"]],\"tail\":\" -2.0/500Hz -1.5/1kHz -0.5/2kHz +1.0/4kHz +3.0/8kHz +2.5/16kHz +2.0 dB\\n[混音] DSP：EQ 10 段 32Hz–16kHz（RBJ peaking Q=1.41，0 dB 段跳过）→ 高架 3200 Hz（S=1）→ 增益 → 等功率声像 → 干湿混合（EQ+高架合并为单次级联 FIR/OLA；IR 1.2s/20ms 预延迟/单位能量；wet=0 不卷积；全 0 轨走原始路径）\\n[混音] DSP 音轨「test01」用时 0.12s\\n[混音] 混音峰值 0.575（-4.81 dBFS）\\n[混音] 导出完成：/private/tmp/music-cover-qa/ui_electron/v022_flow/data/projects/p_5932bd68/exports/mix_20261229_094906.wav（时长 15.00s，用时 0.2s）\"}"
     },
     {
       "name": "v0.2.3-v023: export result {rel,path,duration} ~15s",
       "ok": true,
-      "detail": "{\"rel\":\"exports/mix_20261229_092719.wav\",\"path\":\"/private/tmp/music-cover-qa/ui_electron/v022_flow/data/projects/p_c8b1abc3/exports/mix_20261229_092719.wav\",\"duration\":15}"
+      "detail": "{\"rel\":\"exports/mix_20261229_094906.wav\",\"path\":\"/private/tmp/music-cover-qa/ui_electron/v022_flow/data/projects/p_5932bd68/exports/mix_20261229_094906.wav\",\"duration\":15}"
     },
     {
       "name": "v0.2.3-v023: project-voice navigated",
@@ -13217,17 +13272,262 @@
     {
       "name": "quality: 30-voice-bottom-slim.png sharp (Laplacian var 796.3 >= 12.0)",
       "ok": true,
-      "detail": "var=796.33 edge=4.66"
+      "detail": "var=796.31 edge=4.66"
     },
     {
       "name": "quality: 28-mixer-master-eq.png sharp (Laplacian var 306.4 >= 12.0)",
       "ok": true,
-      "detail": "var=306.35 edge=2.43"
+      "detail": "var=306.36 edge=2.43"
     },
     {
       "name": "quality: 30-voice-bottom-slim.png sharp (Laplacian var 796.4 >= 12.0)",
       "ok": true,
       "detail": "var=796.35 edge=4.66"
+    },
+    {
+      "name": "quality: 05-project-voice.png sharp (Laplacian var 697.4 >= 12.0)",
+      "ok": true,
+      "detail": "var=697.35 edge=4.00"
+    },
+    {
+      "name": "quality: 16-tool-voice-result.png sharp (Laplacian var 664.4 >= 12.0)",
+      "ok": true,
+      "detail": "var=664.43 edge=3.91"
+    },
+    {
+      "name": "quality: 01-home.png sharp (Laplacian var 467.1 >= 12.0)",
+      "ok": true,
+      "detail": "var=467.09 edge=2.64"
+    },
+    {
+      "name": "quality: 02-projects.png sharp (Laplacian var 270.1 >= 12.0)",
+      "ok": true,
+      "detail": "var=270.07 edge=1.47"
+    },
+    {
+      "name": "quality: 04-project-separate.png sharp (Laplacian var 490.8 >= 12.0)",
+      "ok": true,
+      "detail": "var=490.78 edge=2.80"
+    },
+    {
+      "name": "quality: 05-project-voice.png sharp (Laplacian var 679.5 >= 12.0)",
+      "ok": true,
+      "detail": "var=679.50 edge=4.06"
+    },
+    {
+      "name": "quality: 06-project-mixer.png sharp (Laplacian var 915.1 >= 12.0)",
+      "ok": true,
+      "detail": "var=915.12 edge=4.90"
+    },
+    {
+      "name": "quality: 08-tool-voice.png sharp (Laplacian var 672.6 >= 12.0)",
+      "ok": true,
+      "detail": "var=672.59 edge=3.99"
+    },
+    {
+      "name": "quality: 11-settings.png sharp (Laplacian var 723.0 >= 12.0)",
+      "ok": true,
+      "detail": "var=723.01 edge=4.19"
+    },
+    {
+      "name": "quality: 14-1280x800.png sharp (Laplacian var 773.4 >= 12.0)",
+      "ok": true,
+      "detail": "var=773.41 edge=4.72"
+    },
+    {
+      "name": "quality: 26-1280x800-voice.png sharp (Laplacian var 692.3 >= 12.0)",
+      "ok": true,
+      "detail": "var=692.30 edge=4.07"
+    },
+    {
+      "name": "quality: 22-mixer-tone-brightness-wet.png sharp (Laplacian var 730.9 >= 12.0)",
+      "ok": true,
+      "detail": "var=730.95 edge=4.45"
+    },
+    {
+      "name": "quality: 23-waveform-drag.png sharp (Laplacian var 499.2 >= 12.0)",
+      "ok": true,
+      "detail": "var=499.19 edge=2.85"
+    },
+    {
+      "name": "quality: 24-subtabs-actionbar.png sharp (Laplacian var 850.4 >= 12.0)",
+      "ok": true,
+      "detail": "var=850.43 edge=4.98"
+    },
+    {
+      "name": "quality: 25-voice-subtabs.png sharp (Laplacian var 371.7 >= 12.0)",
+      "ok": true,
+      "detail": "var=371.72 edge=2.01"
+    },
+    {
+      "name": "quality: 06-project-mixer.png sharp (Laplacian var 915.3 >= 12.0)",
+      "ok": true,
+      "detail": "var=915.25 edge=4.90"
+    },
+    {
+      "name": "quality: 27-project-progress-merged.png sharp (Laplacian var 680.0 >= 12.0)",
+      "ok": true,
+      "detail": "var=679.96 edge=4.07"
+    },
+    {
+      "name": "v0.2.3c-v023c: precondition — contentvec config.json backed up (sha256 2ddde063b795…)",
+      "ok": true,
+      "detail": "bytes=1388"
+    },
+    {
+      "name": "v0.2.3c-v023c: controlled removal — contentvec config.json deleted before launch (other RVC files intact)",
+      "ok": true,
+      "detail": "/Users/music/tool/rvc/Applio/rvc/models/embedders/contentvec/config.json"
+    },
+    {
+      "name": "v0.2.3c run (rc=0, JS result)",
+      "ok": true,
+      "detail": ".json） ← hf-mirror 国内镜像：https://hf-mirror.com/IAHispano/Applio/resolve/main/Resources/embedders/contentvec/config.json（最多 1 次）\",\"下载完成 RVC · ContentVec 配置（config.json）：0.0 MB（来源：hf-mirror 国内镜像）\",\"完成: RVC · ContentVec 配置（config.json）（来源：hf-mirror 国内镜像）\"]},\"sawBusy\":false,\"busySnap\":null},\"after\":{\"rvcDeps\":0,\"warningGone\":true,\"text\":\"返回首页 SETTINGS · 系统 设置 运行环境安装/修复、引擎与依赖状态、数据与工作区清理、高级路径设置，以及版本与合规说明。 刷新检测 打开工作区 RUNTIME · 运行环境 本地运行环境已就绪 Python 与引擎环境已检测到；若模型仍缺失，点下方「缺失依赖」的「一键下载」补齐（安装脚本也会自动下载缺失模型）。 Python 已就绪 Python\"}}}\nTEST_SCREENSHOT: /private/tmp/music-cover-qa/ui_electron/v023c/shots/window.png\n"
+    },
+    {
+      "name": "v0.2.3c-v023c: app ready",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "v0.2.3c-v023c: real controlled missing dep detected in state.deps: exactly rvc.contentvec.config (1 RVC dep, ~1 MB)",
+      "ok": true,
+      "detail": "[[\"rvc.contentvec.config\",1]]"
+    },
+    {
+      "name": "v0.2.3c-v023c: home navigated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "v0.2.3c-v023c: home SystemBanner (real missing contentvec config): RVC 预训练资源 + contentvec + 设置页可一键下载 + 1 项依赖待下载（约 1 MB）",
+      "ok": true,
+      "detail": "RVC 预训练资源（缺少 contentvec（设置页可一键下载））；1 项依赖待下载（约 1 MB）"
+    },
+    {
+      "name": "v0.2.3c-v023c: home @1440: banner fits main column (no overflow / no page h-scroll; 2-line clamp)",
+      "ok": true,
+      "detail": "{\"rect\":{\"l\":236,\"t\":64,\"r\":1416,\"b\":123,\"w\":1180,\"h\":59},\"sw\":1178,\"cw\":1178,\"sh\":57,\"ch\":57,\"text\":\"运行环境尚未完全就绪 RVC 预训练资源（缺少 contentvec（设置页可一键下载））；1 项依赖待下载（约 1 MB） 1 项依赖待下载 前往设置\"}"
+    },
+    {
+      "name": "v0.2.3c-v023c: settings navigated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "v0.2.3c-v023c: settings-warning callout shown: 检测到 1 项需要处理 + primary「一键下载缺失依赖（约 1 MB）」inside settings-warning-actions",
+      "ok": true,
+      "detail": "{\"title\":\"检测到 1 项需要处理 · RVC 预训练资源\",\"btn\":\"一键下载缺失依赖（约 1 MB）\"}"
+    },
+    {
+      "name": "v0.2.3c-v023c: warning callout note explains RVC 预训练约 780 MB + re-running install auto-downloads missing models",
+      "ok": true,
+      "detail": "k / f0D40k）缺失，点此即可补齐（RVC 预训练约 780 MB；上方按钮按全部缺失项合计约 1 MB）。 也可重新运行上方「安装 / 修复运行"
+    },
+    {
+      "name": "v0.2.3c-v023c: setupManualCommand (code[data-testid=setup-manual-command]) includes --with-models (macOS)",
+      "ok": true,
+      "detail": "bash \"/Users/music/tool/music-cover/scripts/setup_macos.sh\" --engines-dir \"/private/tmp/music-cover-qa/ui_electron/v022_flow/engines\" --with-models"
+    },
+    {
+      "name": "v0.2.3c-v023c: settings page hint mentions 自动下载缺失模型 / 约 1.5 GB (RVC 预训练约 780 MB)",
+      "ok": true,
+      "detail": "境 重新检测 重试连接后端 含自动下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB）；模型下载失败不影响运行环境，可稍后一"
+    },
+    {
+      "name": "v0.2.3c-v023c: RuntimeSetupCard setup button present (runtime-setup-run) with label 安装 / 修复运行环境",
+      "ok": true,
+      "detail": "安装 / 修复运行环境"
+    },
+    {
+      "name": "v0.2.3c-v023c: lower 缺失依赖 section keeps 一键下载全部缺失依赖 (enabled, consistent with warning button) + lists contentvec config row",
+      "ok": true,
+      "detail": "{\"lowerBtn\":\"一键下载全部缺失依赖\",\"hasContentvec\":true,\"hasConfig\":true}"
+    },
+    {
+      "name": "v0.2.3c-v023c: settings @1440: warning callout & button inside main column/viewport, no overflow/h-scroll, no clipping",
+      "ok": true,
+      "detail": "{\"warn\":{\"rect\":{\"l\":236,\"t\":706,\"r\":1416,\"b\":830,\"w\":1180,\"h\":125},\"sw\":1178,\"cw\":1178,\"sh\":123,\"ch\":123,\"text\":\"检测到 1 项需要处理 · RVC 预训练资源：缺少 contentvec（设置页可一键下载） 一键下载缺失依赖（约 1 MB） 若提示 RVC 预训练资源（contentvec / rmvpe / fcpe / f0G40k / f0D40k）缺失，点此即可补齐（RVC 预训练约 780 MB；上方按钮按全部缺失项合计约 1 MB）。 也可重新运行上方「安装 / 修复运行环境」（现在会自动下载缺失模型）。 部分功能可能不可用；可点上方按钮下载缺失模型（或到下方「缺失依赖」），也可重新运行「安装 / 修复运行环境」后刷新检测。\"},\"btn\":{\"rect\":{\"l\":274,\"t\":765,\"r\":482,\"b\":797,\"w\":208,\"h\":32},\"sw\":206,\"cw\":206,\"sh\":30,\"ch\":30,\"text\":\"一键下载缺失依赖（约 1 MB）\"}}"
+    },
+    {
+      "name": "v0.2.3c-v023c: 1280x800: warning callout + 一键下载缺失依赖 button fit (inside viewport/callout, visible, no h-scroll); lower button visible",
+      "ok": true,
+      "detail": "{\"warn\":{\"rect\":{\"l\":236,\"t\":747,\"r\":1256,\"b\":872,\"w\":1020,\"h\":125},\"sw\":1018,\"cw\":1018,\"sh\":123,\"ch\":123,\"text\":\"检测到 1 项需要处理 · RVC 预训练资源：缺少 contentvec（设置页可一键下载） 一键下载缺失依赖（约 1 MB） 若提示 RVC 预训练资源（contentvec / rmvpe / fcpe / f0G40k / f0D40k）缺失，点此即可补齐（RVC 预训练约 780 MB；上方按钮按全部缺失项合计约 1 MB）。 也可重新运行上方「安装 / 修复运行环境」（现在会自动下载缺失模型）。 部分功能可能不可用；可点上方按钮下载缺失模型（或到下方「缺失依赖」），也可重新运行「安装 / 修复运行环境」后刷新检测。\"},\"btn\":{\"rect\":{\"l\":274,\"t\":806,\"r\":482,\"b\":838,\"w\":208,\"h\":32},\"sw\":206,\"cw\":206,\"sh\":30,\"ch\":30,\"text\":\"一键下载缺失依赖（约 1 MB）\"},\"hscrollOk\":true}"
+    },
+    {
+      "name": "v0.2.3c-v023c: click 一键下载缺失依赖 (settings-warning-download) triggers a real download_deps job and completes",
+      "ok": true,
+      "detail": "{\"id\":\"j_f9083c7b\",\"status\":\"done\",\"err\":null,\"tail\":[\"尝试 RVC · ContentVec 配置（config.json） ← hf-mirror 国内镜像：https://hf-mirror.com/IAHispano/Applio/resolve/main/Resources/embedders/contentvec/config.json（最多 1 次）\",\"下载完成 RVC · ContentVec 配置（config.json）：0.0 MB（来源：hf-mirror 国内镜像）\",\"完成: RVC · ContentVec 配置（config.json）（来源：hf-mirror 国内镜像）\"]}"
+    },
+    {
+      "name": "v0.2.3c-v023c: download in-progress: real 1.4 KB file finished before the 100 ms poll; in-flight disabled/spinner/aria-busy verified by frontend mock E2E (73 asserts) + QA static check (disabled=!canDownload; 正在下载…; aria-busy)",
+      "ok": true,
+      "detail": "{\"note\":\"too fast to observe on real 1.4 KB contentvec config\",\"jobDone\":true}"
+    },
+    {
+      "name": "v0.2.3c-v023c: after download: warning callout + button gone; state.deps has no rvc deps; 缺失依赖区 shows 全部就绪/无缺失依赖 (button disabled)",
+      "ok": true,
+      "detail": "{\"rvcDeps\":0,\"lowerBtn\":\"无缺失依赖\",\"lowerDisabled\":true}"
+    },
+    {
+      "name": "v0.2.3c-v023c: after download: home SystemBanner no longer reports missing RVC pretrained resources",
+      "ok": true,
+      "detail": "{\"banner\":false,\"text\":\"\"}"
+    },
+    {
+      "name": "v0.2.3c-v023c: after download: reopening settings shows no warning/button (clean state, same source)",
+      "ok": true,
+      "detail": "{\"hscroll\":true}"
+    },
+    {
+      "name": "v0.2.3c-v023c: no renderer JS errors during issue #1 run",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "v0.2.3c-v023c: no renderer JS errors",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "screenshot: 31-settings-warning-download.png",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "screenshot: 32-home-banner-rvc-missing.png",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "v0.2.3c-v023c: contentvec config.json restored after real download (sha256 matches backup 2ddde063b795…)",
+      "ok": true,
+      "detail": "restored_from=downloaded file sha=2ddde063b795d38d"
+    },
+    {
+      "name": "quality: 31-settings-warning-download.png native resolution 1440x920 or 2x (got 2880x1840)",
+      "ok": true,
+      "detail": "2880x1840"
+    },
+    {
+      "name": "quality: 31-settings-warning-download.png sharp (Laplacian var 732.6 >= 12.0)",
+      "ok": true,
+      "detail": "var=732.56 edge=4.37"
+    },
+    {
+      "name": "quality: 32-home-banner-rvc-missing.png native resolution 1440x920 or 2x (got 2880x1840)",
+      "ok": true,
+      "detail": "2880x1840"
+    },
+    {
+      "name": "quality: 32-home-banner-rvc-missing.png sharp (Laplacian var 537.8 >= 12.0)",
+      "ok": true,
+      "detail": "var=537.81 edge=2.99"
+    },
+    {
+      "name": "quality: 32-home-banner-rvc-missing.png sharp (Laplacian var 538.0 >= 12.0)",
+      "ok": true,
+      "detail": "var=538.03 edge=3.00"
     }
   ],
   "shots": [
@@ -13260,7 +13560,9 @@
     "/Users/music/tool/music-cover/docs/screenshots/27-project-progress-merged.png",
     "/Users/music/tool/music-cover/docs/screenshots/28-mixer-master-eq.png",
     "/Users/music/tool/music-cover/docs/screenshots/29-tool-voice-demuffle.png",
-    "/Users/music/tool/music-cover/docs/screenshots/30-voice-bottom-slim.png"
+    "/Users/music/tool/music-cover/docs/screenshots/30-voice-bottom-slim.png",
+    "/Users/music/tool/music-cover/docs/screenshots/31-settings-warning-download.png",
+    "/Users/music/tool/music-cover/docs/screenshots/32-home-banner-rvc-missing.png"
   ],
   "errors": [],
   "notes": [
@@ -13270,7 +13572,9 @@
     "desktop: full screen 3840x2160 (scale 2.0); Electron window at (240.0,30.0) 1440.0x920.0 -> cropped 13-window-desktop.png (3168, 2044)",
     "desktop: lsappinfo/ps name (dev binary is Electron.app): lsappinfo='' ps_comm=''",
     "desktop: full screen 3840x2160 (scale 2.0); Electron window at (240.0,30.0) 1440.0x920.0 -> cropped 13-window-desktop.png (3168, 2044)",
-    "DMG app codesign info: ['Executable=/private/tmp/music-cover-qa/ui_electron/dmg_mount/MusicCover Studio.app/Contents/MacOS/MusicCover Studio', 'Identifier=Electron', 'Format=app bundle with Mach-O thin (arm64)']"
+    "DMG app codesign info: ['Executable=/private/tmp/music-cover-qa/ui_electron/dmg_mount/MusicCover Studio.app/Contents/MacOS/MusicCover Studio', 'Identifier=Electron', 'Format=app bundle with Mach-O thin (arm64)']",
+    "desktop: lsappinfo/ps name (dev binary is Electron.app): lsappinfo='' ps_comm=''",
+    "desktop: full screen 3840x2160 (scale 2.0); Electron window at (240.0,30.0) 1440.0x920.0 -> cropped 13-window-desktop.png (3168, 2044)"
   ],
   "shot_quality": {
     "03-new-project.png": {
@@ -13296,8 +13600,8 @@
         920
       ],
       "dpr": null,
-      "laplacian_var": 494.79,
-      "edge_mean": 2.81
+      "laplacian_var": 490.78,
+      "edge_mean": 2.8
     },
     "05-project-voice.png": {
       "size": [
@@ -13309,8 +13613,8 @@
         920
       ],
       "dpr": null,
-      "laplacian_var": 682.12,
-      "edge_mean": 4.05
+      "laplacian_var": 679.5,
+      "edge_mean": 4.06
     },
     "06-project-mixer.png": {
       "size": [
@@ -13322,7 +13626,7 @@
         920
       ],
       "dpr": null,
-      "laplacian_var": 914.91,
+      "laplacian_var": 915.25,
       "edge_mean": 4.9
     },
     "07-tool-separate.png": {
@@ -13348,8 +13652,8 @@
         920
       ],
       "dpr": null,
-      "laplacian_var": 671.44,
-      "edge_mean": 3.97
+      "laplacian_var": 672.59,
+      "edge_mean": 3.99
     },
     "09-tool-train.png": {
       "size": [
@@ -13387,8 +13691,8 @@
         920
       ],
       "dpr": null,
-      "laplacian_var": 650.4,
-      "edge_mean": 3.7
+      "laplacian_var": 723.01,
+      "edge_mean": 4.19
     },
     "15-task-center.png": {
       "checks": [
@@ -13414,8 +13718,8 @@
         920
       ],
       "dpr": null,
-      "laplacian_var": 664.67,
-      "edge_mean": 3.92
+      "laplacian_var": 664.43,
+      "edge_mean": 3.91
     },
     "18-import-model-result.png": {
       "checks": [
@@ -13465,7 +13769,7 @@
         920
       ],
       "dpr": 2,
-      "laplacian_var": 582.9,
+      "laplacian_var": 582.89,
       "edge_mean": 3.37
     },
     "01-home.png": {
@@ -13478,8 +13782,8 @@
         920
       ],
       "dpr": null,
-      "laplacian_var": 469.43,
-      "edge_mean": 2.65
+      "laplacian_var": 467.09,
+      "edge_mean": 2.64
     },
     "02-projects.png": {
       "size": [
@@ -13491,7 +13795,7 @@
         920
       ],
       "dpr": null,
-      "laplacian_var": 272.57,
+      "laplacian_var": 270.07,
       "edge_mean": 1.47
     },
     "17-import-model-dialog.png": {
@@ -13523,7 +13827,7 @@
         800
       ],
       "dpr": null,
-      "laplacian_var": 772.47,
+      "laplacian_var": 773.41,
       "edge_mean": 4.72
     },
     "26-1280x800-voice.png": {
@@ -13536,8 +13840,8 @@
         800
       ],
       "dpr": null,
-      "laplacian_var": 697.16,
-      "edge_mean": 4.09
+      "laplacian_var": 692.3,
+      "edge_mean": 4.07
     },
     "22-mixer-tone-brightness-wet.png": {
       "size": [
@@ -13549,7 +13853,7 @@
         920
       ],
       "dpr": null,
-      "laplacian_var": 731.08,
+      "laplacian_var": 730.95,
       "edge_mean": 4.45
     },
     "23-waveform-drag.png": {
@@ -13562,8 +13866,8 @@
         920
       ],
       "dpr": null,
-      "laplacian_var": 503.2,
-      "edge_mean": 2.87
+      "laplacian_var": 499.19,
+      "edge_mean": 2.85
     },
     "24-subtabs-actionbar.png": {
       "size": [
@@ -13575,8 +13879,8 @@
         920
       ],
       "dpr": null,
-      "laplacian_var": 853.62,
-      "edge_mean": 4.97
+      "laplacian_var": 850.43,
+      "edge_mean": 4.98
     },
     "25-voice-subtabs.png": {
       "size": [
@@ -13588,8 +13892,8 @@
         920
       ],
       "dpr": null,
-      "laplacian_var": 376.63,
-      "edge_mean": 2.02
+      "laplacian_var": 371.72,
+      "edge_mean": 2.01
     },
     "27-project-progress-merged.png": {
       "size": [
@@ -13601,8 +13905,8 @@
         920
       ],
       "dpr": null,
-      "laplacian_var": 682.62,
-      "edge_mean": 4.06
+      "laplacian_var": 679.96,
+      "edge_mean": 4.07
     },
     "28-mixer-master-eq.png": {
       "size": [
@@ -13614,7 +13918,7 @@
         920
       ],
       "dpr": null,
-      "laplacian_var": 306.35,
+      "laplacian_var": 306.36,
       "edge_mean": 2.43
     },
     "30-voice-bottom-slim.png": {
@@ -13627,22 +13931,48 @@
         920
       ],
       "dpr": null,
-      "laplacian_var": 796.35,
+      "laplacian_var": 796.31,
       "edge_mean": 4.66
+    },
+    "31-settings-warning-download.png": {
+      "size": [
+        2880,
+        1840
+      ],
+      "logical": [
+        1440,
+        920
+      ],
+      "dpr": null,
+      "laplacian_var": 732.56,
+      "edge_mean": 4.37
+    },
+    "32-home-banner-rvc-missing.png": {
+      "size": [
+        2880,
+        1840
+      ],
+      "logical": [
+        1440,
+        920
+      ],
+      "dpr": null,
+      "laplacian_var": 538.03,
+      "edge_mean": 3.0
     }
   },
   "dist": {
     "version": "0.2.3",
-    "candidate": "v0.2.3b (10-band EQ button+panel)",
-    "js": "index-CwewHTdc.js",
-    "js_sha256": "4681f716e692c9dc5f4456f4830731eea7f6e84523e047755aa817d16ad63042",
-    "js_bytes": 449153,
-    "css": "style-CMcwKONn.css",
-    "css_sha256": "89a5f015406ae4f340dbcaa80a42de52b379737ca38ea3daec0f0c977617104b",
-    "css_bytes": 148467,
-    "html_sha256": "970b03a9f37c2c4333780564dd373198651a5c0cfe7d2dcb974d3496fbd1fa31",
-    "frozen_at": "09:17",
-    "note": "v0.2.3b LOCAL CANDIDATE (unpublished)"
+    "candidate": "v0.2.3c (issue #1 fix: install-with-models + download retry/resume + ModelScope mirrors + one-click download)",
+    "js": "index-yOEpaKbd.js",
+    "js_sha256": "55995a244ddd82665f1eb4d7582524064771a8db338bd5c0760ead44caa38dd7",
+    "js_bytes": 452518,
+    "css": "style-BqPuBp_R.css",
+    "css_sha256": "582ede4108e661499e1471cfd285fe7e371e95d7618eab057e7e93ef84bb1438",
+    "css_bytes": 148972,
+    "html_sha256": "bff8579072640f3bc0657a2244f39872e54e7fcb3ea6d46b230c5b3f6db92aa3",
+    "frozen_at": "09:44",
+    "note": "v0.2.3c LOCAL CANDIDATE (unpublished)"
   },
   "electron": "/Users/music/tool/music-cover/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron",
   "final_screenshots": [
@@ -13675,17 +14005,20 @@
     "27-project-progress-merged.png",
     "28-mixer-master-eq.png",
     "29-tool-voice-demuffle.png",
-    "30-voice-bottom-slim.png"
+    "30-voice-bottom-slim.png",
+    "31-settings-warning-download.png",
+    "32-home-banner-rvc-missing.png"
   ],
   "final_summary": {
-    "checks_total": 1006,
-    "checks_passed": 1006,
+    "checks_total": 1055,
+    "checks_passed": 1055,
     "checks_failed": 0,
     "layers": {
       "v0.2 baseline": 434,
       "v0.2.1 increment": 83,
       "v0.2.1 cumulative baseline": 517,
-      "v0.2.3b increment (local candidate)": 489
+      "v0.2.3b increment (EQ 10-band)": 489,
+      "issue #1 increment (v0.2.3c)": 49
     },
     "renderer_js_errors": 0,
     "screenshots": [
@@ -13718,35 +14051,37 @@
       "27-project-progress-merged.png",
       "28-mixer-master-eq.png",
       "29-tool-voice-demuffle.png",
-      "30-voice-bottom-slim.png"
+      "30-voice-bottom-slim.png",
+      "31-settings-warning-download.png",
+      "32-home-banner-rvc-missing.png"
     ],
-    "screenshot_count": 30,
+    "screenshot_count": 32,
     "dist": {
       "version": "0.2.3",
-      "candidate": "v0.2.3b (10-band EQ button+panel)",
-      "js": "index-CwewHTdc.js",
-      "js_sha256": "4681f716e692c9dc5f4456f4830731eea7f6e84523e047755aa817d16ad63042",
-      "js_bytes": 449153,
-      "css": "style-CMcwKONn.css",
-      "css_sha256": "89a5f015406ae4f340dbcaa80a42de52b379737ca38ea3daec0f0c977617104b",
-      "css_bytes": 148467,
-      "html_sha256": "970b03a9f37c2c4333780564dd373198651a5c0cfe7d2dcb974d3496fbd1fa31",
-      "frozen_at": "09:17",
-      "note": "v0.2.3b LOCAL CANDIDATE (unpublished)"
+      "candidate": "v0.2.3c (issue #1 fix: install-with-models + download retry/resume + ModelScope mirrors + one-click download)",
+      "js": "index-yOEpaKbd.js",
+      "js_sha256": "55995a244ddd82665f1eb4d7582524064771a8db338bd5c0760ead44caa38dd7",
+      "js_bytes": 452518,
+      "css": "style-BqPuBp_R.css",
+      "css_sha256": "582ede4108e661499e1471cfd285fe7e371e95d7618eab057e7e93ef84bb1438",
+      "css_bytes": 148972,
+      "html_sha256": "bff8579072640f3bc0657a2244f39872e54e7fcb3ea6d46b230c5b3f6db92aa3",
+      "frozen_at": "09:44",
+      "note": "v0.2.3c LOCAL CANDIDATE (unpublished)"
     },
-    "release_v0_2_3b_local_candidate": {
-      "version": "0.2.3 (v0.2.3b)",
+    "release_v0_2_3c_local_candidate": {
+      "version": "0.2.3 (v0.2.3c, issue #1)",
       "published": false,
       "note": "LOCAL candidate only; no push/tag/CI/Release/gh; GitHub main/tag/Release remain v0.2.2",
-      "app": "release/mac-arm64/MusicCover Studio.app (in-app dist = index-CwewHTdc.js / style-CMcwKONn.css)",
+      "app": "release/mac-arm64/MusicCover Studio.app (in-app dist = index-yOEpaKbd.js / style-BqPuBp_R.css)",
       "dmg": "MusicCover Studio-0.2.3-arm64.dmg",
-      "dmg_bytes": 131831214,
-      "dmg_sha256": "82d34ce30b6e7bcf3a709aecc99c1de1b3f0f6b6b9005b73aac86ad1168161f7",
+      "dmg_bytes": 131848584,
+      "dmg_sha256": "72a86953ce03ab2de475585516ea7e0ec34bcf7508f90e95a944a7395371a44d",
       "zip": "MusicCover Studio-0.2.3-arm64.zip",
-      "zip_bytes": 117791146,
-      "zip_sha256": "eb51ed5c0ff2f277bb521830076b67c16f7a6283cd0e948432bc685df931c224",
+      "zip_bytes": 117801744,
+      "zip_sha256": "3f7ceebd1067b3d4547b0355df5a8adbd98c474838d90603c0e2dcbbca81b426",
       "info_plist": "0.2.3 / CFBundleName·DisplayName·Executable = MusicCover Studio",
-      "smoke_source": "infra local smoke (DMG mount/copy, --app-version 0.2.3, --print-runtime --no-python, no-python firstrun 13/13, real bridge routes @1280x800, bottom bar 68/42/36 single-line <=3, bundle contains new EQ button/panel + eq_bands_db); QA packaged/test_packaging on this package"
+      "smoke_source": "infra local smoke (DMG mount/copy, --app-version 0.2.3, --print-runtime --no-python, no-python firstrun 13/13, 7 routes @1280x800, 首启/设置 约1.5GB 文案 + --with-models manual command, bundle contains settings-warning-download); QA packaged/test_packaging on this package"
     },
     "release_v0_2_2_published": {
       "version": "0.2.2",
@@ -13759,31 +14094,33 @@
       "published_at": "2026-12-28T15:13:57Z",
       "assets": 6,
       "arm64_dmg_sha256": "0c01ff510ae9dd479d9cb549e989571b51932952a7206bb0ca52842166cbe258",
-      "note": "GitHub/Release remain v0.2.2 (unchanged during v0.2.3/v0.2.3b local candidate work)"
+      "note": "GitHub/Release remain v0.2.2 (unchanged during local candidate work)"
     },
-    "v0_2_3b_results": [
-      "LOCAL CANDIDATE v0.2.3b (unpublished; no push/tag/CI/Release/gh; GitHub remains v0.2.2)",
-      "user feedback: EQ changed to compact 「EQ」 button + floating 10-band graphic equalizer panel (old 3-band inline EQ in FX panel REMOVED; mixer-eq-low/mid/high and eq_low_db/eq_mid_db/eq_high_db are obsolete/ignored)",
-      "10 bands: 32/64/125/250/500/1k/2k/4k/8k/16k Hz; each RBJ peaking Q=1.41; ±12 dB step 0.5; default 0; panel not rendered by default; Teleport overlay dialog role=dialog aria-modal, single instance; closes on 完成/Esc/overlay/re-click/switch track/FX/tab/channel-reset",
-      "preset 清晰去闷 = bands [0,0,-1,-2,-1.5,-0.5,1,3,2.5,2] + brightness +1.5 dB + wet 12% (pan/volume unchanged); 重置 EQ only 10 bands; channel-reset clears volume/pan/brightness/wet/10-band EQ and closes panel; live while playing (no restart)",
-      "FX panel now only pan / brightness (3200 shelf ±12) / wet (0-100%); no EQ block",
-      "backend: eq_bands_db (length 10; omitted/null->zeros; clamp ±12; numeric strings accepted; bool/non-number/NaN/Inf/length!=10/non-array -> readable Chinese error, no residue; legacy 3 fields ignored); DSP band0..9 -> brightness -> gain -> pan -> dry/wet -> master; log keeps 透亮度…干湿度… and appends EQ 10段 <non-zero bands only, ascending> dB; tracks==files same SHA; 3-min stereo full chain ~1s",
-      "export payload: tracks[].eq_bands_db (10 values; all-zero included) + master_gain_db; legacy eq_low_db/mid_db/high_db absent; log EQ 10段 lists only non-zero bands; 主增益 + 透亮度/干湿度 preserved",
-      "screenshots: 30 (01-30, no new names): 28 = EQ 10-band panel open (preset, playing, Master top behind overlay); 14 = 1280x800 EQ panel open (complete, no h-scroll); 06/10/22 re-shot (default EQ button / FX panel only); 27/29/30 refreshed; 15/18/19/20 kept",
-      "tests: test_v023_eq 7/7 (10-band independent RBJ reference); test_mixer pipeline updated; flow/layout/interact/v023/desktop/packaged on new dist; test_packaging 13/13 on new local package; regressions v022_dsp/v02_*/v02_visual/v021_assets"
+    "v0_2_3c_results": [
+      "LOCAL CANDIDATE v0.2.3c (issue #1 fix; unpublished; no push/tag/CI/Release/gh; GitHub remains v0.2.2)",
+      "root causes: run_setup did not download ~1.5 GB models; HF Xet/hf-mirror 302 stalls in mainland China; warning box had no direct download button (only lower deps section); optional swift.onnx mixed into required downloads",
+      "install includes models: electron main.js runSetup appends --with-models (macOS) / -WithModels (Windows) + setupManualCommand; setup scripts non-fatal on model failure (warn + continue; MODELS_STATE 未全部完成/下载完成; exit 0); --help documents 约 1.5 GB",
+      "download robustness: _download_to retries (default 4 attempts, 0.5/1/2s backoff) + Range resume via .part/.part.json (same URL only; 206 append; 200 overwrite; cross-URL discard; Content-Length/final-size validation; 416 restart; .part kept on failure); download_missing tries all URLs (hf-mirror 1 attempt, ModelScope/HF 2 attempts), optional swift skipped, failed required continues others + Chinese aggregate error; download_deps_task invalidates cache",
+      "ModelScope mirrors (verified): rmvpe 6d62215f… / f0G40k 3b2c4403… / f0D40k 6b6ab091… byte-identical to official; contentvec config 2ddde063… same SHA; contentvec MS 189,206,647B ffb0dc37… not byte-identical but HubertModel fixed-input output maxdiff=0.0; fcpe MS b9aeaeb6… torchfcpe-compatible fallback (loads + 220Hz inference median f0=219.97Hz, 201/201 voiced)",
+      "rvc.deps(): 6 required (contentvec bin+config, rmvpe, fcpe, f0G40k, f0D40k) with urls [hf-mirror, ModelScope, huggingface] + sources + mirror_note; swift optional never listed; RVC_PRETRAINED keeps swift for engine status",
+      "UI: settings-warning callout with settings-warning-download 「一键下载缺失依赖（约 X MB）」 (disabled/spinner/aria-busy while in flight; auto refresh after done); lower 缺失依赖 section kept & consistent; SystemBanner detail adds 「设置页可一键下载」; RuntimeSetupCard/firstrun copy 约 1.5 GB / RVC 780 MB; setupManualCommand --with-models; runSetup with remaining deps -> warning toast 「运行环境已就绪，仍有 N 项模型未下载」 (verified via retained mock build)",
+      "real E2E: backed up & removed real contentvec config.json (1388B, 2ddde063…) -> real Electron showed SystemBanner (shot 32) + settings warning/button (shot 31) -> click -> real download_deps job -> warning/button gone, deps empty, lower button disabled, home banner gone, clean reopen -> config restored with identical SHA",
+      "screenshots: 32 (01-32): new 31-settings-warning-download (real missing contentvec config) + 32-home-banner-rvc-missing; re-shot 01-home/11-settings/12-setup-firstrun (+ all 01-30 except kept 15/18/19/20/29)",
+      "tests: test_downloads_v023 14/14 (rvc), test_downloads_indep_qa 5/5 (QA independent), test_scripts 9/9, test_state 5/5 (after aligning test_05 expectation with imported-model pth names; pre-existing dev-layout data drift, list_models unchanged), test_packaging 13/13, flow 1008/1008, layout 1017/1017, interact/v023/desktop, v023c, packaged PASS; test_v023_eq/test_mixer/v022_dsp/test_rvc test_08"
     ],
+    "v0_2_3b_results": null,
     "ci": {
       "v0_2_2": {
         "run": 52319847533,
         "status": "success",
         "release": "https://github.com/Naiteiy/music-cover/releases/tag/v0.2.2"
       },
-      "v0_2_3b": {
+      "v0_2_3c": {
         "status": "not published (local candidate)",
-        "note": "no tag/CI/Release; GitHub remains v0.2.2"
+        "note": "no tag/CI/Release; GitHub remains v0.2.2; GitHub issue #1 reply handled by lead (offline)"
       }
     },
-    "updated_at": "2026-12-29 09:29:43"
+    "updated_at": "2026-12-29 09:52:18"
   },
-  "v0.2.3b_new_checks": 489
+  "v0.2.3c_new_checks": 49
 }

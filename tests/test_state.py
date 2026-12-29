@@ -182,8 +182,16 @@ class StateTest(H.QATestCase):
         detected_rvc_models = Path(st["settings"]["rvc_models_dir"])
         self.assertEqual(detected_rvc_models.resolve(), H.RVC_MODELS_SRC.resolve(),
                          f"rvc_models_dir auto-detect unexpected: {detected_rvc_models}")
-        expected_models = sorted(d.name for d in H.RVC_MODELS_SRC.iterdir()
-                                 if d.is_dir() and any(d.glob("*_*e_*s.pth")))
+        # v0.2.3 issue #1: the dev-layout models dir may also contain imported user models whose
+        # checkpoints use arbitrary names (e.g. ``naiteiy_best.pth``; scan_checkpoints accepts any
+        # non-G_/D_ .pth), so mirror the real listing rule instead of only v0.1 ``*_e_*s.pth`` names.
+        expected_models = sorted(
+            d.name for d in H.RVC_MODELS_SRC.iterdir()
+            if d.is_dir() and any(
+                q.is_file() and q.suffix.lower() == ".pth" and q.name[:2].upper() not in ("G_", "D_")
+                for q in d.iterdir()
+            )
+        )
         self.assertEqual(sorted(m["id"] for m in st["models"]), expected_models,
                          "models should match auto-detected rvc_models_dir")
         # all UVR/RVC deps present on this machine -> only possibly diarization models missing

@@ -373,7 +373,7 @@ export function engineIssues(state: AppState | null | undefined): EngineIssue[] 
   } else {
     const pre = rvc.pretraineds || {}
     const listed = Object.keys(pre).filter((k) => pre[k] === false && k !== 'swift')
-    if (listed.length) out.push({ key: 'rvc-pretraineds', label: 'RVC 预训练资源', detail: `缺少 ${listed.join(' / ')}` })
+    if (listed.length) out.push({ key: 'rvc-pretraineds', label: 'RVC 预训练资源', detail: `缺少 ${listed.join(' / ')}（设置页可一键下载）` })
   }
   if (!diar || !diar.ok) {
     out.push({ key: 'diarization', label: '多人声分轨', detail: diar?.message || '未安装 sherpa-onnx' })

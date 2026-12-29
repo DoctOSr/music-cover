@@ -93,49 +93,72 @@ def is_valid_checkpoint_file(path: str | Path) -> bool:
         return False
 
 #: RVC pretrained resources (relative to ``<rvc_dir>/rvc/models``), mirroring
-#: ``downloads.RVC_PRETRAINED``.  ``hf-mirror`` is tried first, then HuggingFace.
+#: ``downloads.RVC_PRETRAINED``.  URL order per resource (v0.2.3 issue #1):
+#: hf-mirror → domestic ModelScope mirror(s) → HuggingFace official.  ``swift`` is
+#: **optional** (the app never uses it): kept for engine status under
+#: ``downloads.RVC_PRETRAINED`` but skipped by :func:`deps` so it never blocks or
+#: fails a required download.
+_MODELSCOPE_BASE = "https://www.modelscope.cn/models/"
+_MS_USVC_BASE = _MODELSCOPE_BASE + "baicai1145/usvc-pretrained/resolve/master/contentvec/"
+_MS_RVC_BASE = _MODELSCOPE_BASE + "rookie6667/RVC-BaseModels/resolve/master/"
+_MS_FCPE = _MODELSCOPE_BASE + "licyks/rvc-model/resolve/master/fcpe/fcpe_c_v001.pt"
 RVC_PRETRAINED_FILES: list[dict] = [
     {
         "id": "rvc.contentvec.bin",
         "label": "RVC · ContentVec 特征模型（pytorch_model.bin）",
         "rel": "embedders/contentvec/pytorch_model.bin",
         "size_mb": 361,
+        "mirror_urls": [_MS_USVC_BASE + "pytorch_model.bin"],
+        "mirror_note": "国内 ModelScope 镜像（实际约 189 MB；与官方文件在 HubertModel 上输出逐值一致，config 同 SHA）",
     },
     {
         "id": "rvc.contentvec.config",
         "label": "RVC · ContentVec 配置（config.json）",
         "rel": "embedders/contentvec/config.json",
         "size_mb": 1,
+        "mirror_urls": [_MS_USVC_BASE + "config.json"],
+        "mirror_note": "国内 ModelScope 镜像（与官方 config 同 SHA：2ddde063…）",
     },
     {
         "id": "rvc.rmvpe",
         "label": "RVC · RMVPE 音高提取模型",
         "rel": "predictors/rmvpe.pt",
         "size_mb": 173,
+        "mirror_urls": [_MS_RVC_BASE + "rmvpe/rmvpe.pt"],
+        "mirror_note": "国内 ModelScope 镜像（SHA 6d62215f… 与官方逐位一致）",
     },
     {
         "id": "rvc.fcpe",
         "label": "RVC · FCPE 音高提取模型",
         "rel": "predictors/fcpe.pt",
         "size_mb": 41,
+        "mirror_urls": [_MS_FCPE],
+        "mirror_note": "国内 ModelScope 镜像（torchfcpe 兼容，可加载并推理；与 Applio 同名文件非逐位一致，仅作最后回退）",
     },
     {
         "id": "rvc.swift",
         "label": "RVC · Swift 音高提取模型",
         "rel": "predictors/swift.onnx",
         "size_mb": 1,
+        "optional": True,
+        "mirror_urls": [],
+        "mirror_note": "可选资源（应用未使用；不参与必需下载/失败清单）",
     },
     {
         "id": "rvc.f0G40k",
         "label": "RVC · 40k 预训练生成器（f0G40k）",
         "rel": "pretraineds/hifi-gan/f0G40k.pth",
         "size_mb": 70,
+        "mirror_urls": [_MS_RVC_BASE + "pretrained_v2/f0G40k.pth"],
+        "mirror_note": "国内 ModelScope 镜像（SHA 3b2c4403… 与官方逐位一致）",
     },
     {
         "id": "rvc.f0D40k",
         "label": "RVC · 40k 预训练判别器（f0D40k）",
         "rel": "pretraineds/hifi-gan/f0D40k.pth",
         "size_mb": 136,
+        "mirror_urls": [_MS_RVC_BASE + "pretrained_v2/f0D40k.pth"],
+        "mirror_note": "国内 ModelScope 镜像（SHA 6b6ab091… 与官方逐位一致）",
     },
 ]
 _HF_RES_BASE = "https://huggingface.co/IAHispano/Applio/resolve/main/Resources/"
@@ -607,7 +630,14 @@ def delete_model(model_id: str) -> bool:
 
 # --------------------------------------------------------------------------- deps
 def deps() -> list[dict]:
-    """Missing RVC pretrained resources (hf-mirror → HuggingFace URLs)."""
+    """Missing **required** RVC pretrained resources (issue #1 v0.2.3).
+
+    Each dep's ``urls`` are ordered ``[hf-mirror, *ModelScope mirrors, HuggingFace]``
+    with parallel ``sources`` (``"hf-mirror"`` / ``"modelscope"`` / ``"huggingface"``)
+    and optional ``mirror_note``; existing non-empty files are skipped.  Optional
+    resources (``swift.onnx``) are never listed — they stay visible in engine status
+    via ``downloads.RVC_PRETRAINED`` but do not block required downloads.
+    """
     s = rvc_settings()
     rvc_dir = s["rvc_dir"]
     if not str(rvc_dir) or not rvc_dir.is_dir():
@@ -617,23 +647,30 @@ def deps() -> list[dict]:
         return []
     out: list[dict] = []
     for item in RVC_PRETRAINED_FILES:
+        if item.get("optional"):
+            # swift.onnx & friends: optional, never required / never in download lists
+            continue
         rel = item["rel"]
         dest = models_base / rel
         if _is_nonempty_file(dest):
             continue
-        urls = [_HF_MIRROR_RES_BASE + rel, _HF_RES_BASE + rel]
-        out.append(
-            {
-                "id": item["id"],
-                "label": item["label"],
-                "module": "rvc",
-                "filename": rel,
-                "dest": str(dest.resolve()),
-                "urls": urls,
-                "kind": "file",
-                "size_mb": item["size_mb"],
-            }
-        )
+        mirror_urls = [str(u) for u in (item.get("mirror_urls") or []) if str(u).strip()]
+        urls = [_HF_MIRROR_RES_BASE + rel, *mirror_urls, _HF_RES_BASE + rel]
+        sources = ["hf-mirror", *(["modelscope"] * len(mirror_urls)), "huggingface"]
+        dep = {
+            "id": item["id"],
+            "label": item["label"],
+            "module": "rvc",
+            "filename": rel,
+            "dest": str(dest.resolve()),
+            "urls": urls,
+            "sources": sources,
+            "kind": "file",
+            "size_mb": item["size_mb"],
+        }
+        if item.get("mirror_note"):
+            dep["mirror_note"] = item["mirror_note"]
+        out.append(dep)
     return out
 
 

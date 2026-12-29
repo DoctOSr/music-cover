@@ -533,5 +533,103 @@
       "channel-reset closes panel -> reopen to read bands",
       "15s track ended before final live check -> stop+replay; all script-side; v023 73/73; product independently verified by devmgr/frontend/infra"
     ]
+  },
+  "v0_2_3c": {
+    "window": "2026-12-29 09:40–09:52",
+    "version": "0.2.3c (v0.2.3 local candidate revision: issue #1 fix)",
+    "status": "LOCAL CANDIDATE (unpublished; no push/tag/CI/Release; GitHub remains v0.2.2)",
+    "dist": {
+      "js": "index-yOEpaKbd.js",
+      "js_sha256": "55995a244ddd82665f1eb4d7582524064771a8db338bd5c0760ead44caa38dd7",
+      "css": "style-BqPuBp_R.css",
+      "css_sha256": "582ede4108e661499e1471cfd285fe7e371e95d7618eab057e7e93ef84bb1438",
+      "html_sha256": "bff8579072640f3bc0657a2244f39872e54e7fcb3ea6d46b230c5b3f6db92aa3",
+      "frozen_at": "09:44"
+    },
+    "release_local_candidate": {
+      "dmg": "MusicCover Studio-0.2.3-arm64.dmg",
+      "dmg_bytes": 131848584,
+      "dmg_sha256": "72a86953ce03ab2de475585516ea7e0ec34bcf7508f90e95a944a7395371a44d",
+      "zip": "MusicCover Studio-0.2.3-arm64.zip",
+      "zip_bytes": 117801744,
+      "zip_sha256": "3f7ceebd1067b3d4547b0355df5a8adbd98c474838d90603c0e2dcbbca81b426",
+      "info_plist": "0.2.3",
+      "published": false
+    },
+    "tests": {
+      "test_downloads_v023": "PASS 14 tests 4.180s",
+      "test_downloads_indep_qa": "PASS 5 tests 1.918s",
+      "test_scripts": "PASS 9/9 1.4s",
+      "test_state": "PASS 5/5 0.7s (isolated root; test_05 expectation aligned with imported user-model pth names)",
+      "test_packaging": "SEE LOG 13 in 11.845s",
+      "test_v023_eq": "PASS 7 tests 25.097s",
+      "test_mixer": "PASS 20 tests 62.076s",
+      "v022_dsp": "PASS 8 tests 19.441s",
+      "test_rvc_test_08": "PASS"
+    },
+    "electron": {
+      "flow": "run 1008/1008 PASS 87.23s",
+      "layout": "run 1017/1017 PASS 90.15s",
+      "interact": "run 1022/1022 PASS 52.71s",
+      "v023": "run 73/73 PASS 96.09s",
+      "desktop": "PASS",
+      "v023c": "run ?/? PASS (issue #1 real missing contentvec config E2E)",
+      "packaged": "PASS firstrun_nopy 4.54s + real_env 10.33s",
+      "merged_report": "1055/1055 checks, 32 screenshots"
+    },
+    "issue1": {
+      "real_missing_file": "contentvec config.json (1,388B, sha256 2ddde063…); backed up -> removed -> real UI one-click download -> restored sha identical",
+      "mirror": {
+        "rmvpe": "6d62215f… identical",
+        "f0G40k": "3b2c4403… identical",
+        "f0D40k": "6b6ab091… identical",
+        "contentvec_config": "2ddde063… identical",
+        "contentvec_ms": "189,206,647B ffb0dc37… HubertModel maxdiff=0.0",
+        "fcpe_ms": "b9aeaeb6… torchfcpe load + 220Hz f0=219.97Hz 201/201 voiced"
+      },
+      "mock_warning_toasts": "35/35 (QA CDP script on retained dist-mock: 2/242, 5/782, firstrun 3/212, success)",
+      "run_setup": "not executed end-to-end by QA (full installer); args/non-fatal/help covered by test_scripts + main.js checks; warning toast via mock injection"
+    },
+    "screenshots_new": [
+      "31-settings-warning-download.png",
+      "32-home-banner-rvc-missing.png"
+    ],
+    "screenshots_updated": [
+      "01-home.png",
+      "02-projects.png",
+      "03-new-project.png",
+      "04-project-separate.png",
+      "05-project-voice.png",
+      "06-project-mixer.png",
+      "07-tool-separate.png",
+      "08-tool-voice.png",
+      "09-tool-train.png",
+      "10-tool-mixer.png",
+      "11-settings.png",
+      "12-setup-firstrun.png",
+      "13-window-desktop.png",
+      "14-1280x800.png",
+      "16-tool-voice-result.png",
+      "17-import-model-dialog.png",
+      "21-menubar-dev-electron.png",
+      "22-mixer-tone-brightness-wet.png",
+      "23-waveform-drag.png",
+      "24-subtabs-actionbar.png",
+      "25-voice-subtabs.png",
+      "26-1280x800-voice.png",
+      "27-project-progress-merged.png",
+      "28-mixer-master-eq.png",
+      "30-voice-bottom-slim.png",
+      "31-settings-warning-download.png",
+      "32-home-banner-rvc-missing.png"
+    ],
+    "screenshots_kept": [
+      "15-task-center.png",
+      "18-import-model-result.png",
+      "19-new-icon.png",
+      "20-menubar-appname.png",
+      "29-tool-voice-demuffle.png"
+    ],
+    "note": "v0.2.3c LOCAL candidate (unpublished; issue #1 fix): install-with-models, download retry/resume/validation, ModelScope mirror fallback, swift optional, settings warning one-click download, runSetup warning toast; 32 screenshots (01-32); NOT published (GitHub remains v0.2.2)."
   }
 }

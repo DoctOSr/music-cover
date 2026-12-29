@@ -70,7 +70,8 @@ MusicCover Studio · Windows 一键安装（PowerShell 5.1+）
 
 选项：
   -EnginesDir <dir>        引擎安装目录（默认 <repo>\engines；Electron 打包版传 <userData>\engines）
-  -WithModels              安装完成后立即下载缺失模型（默认不下载，改为应用「设置」页一键下载）
+  -WithModels              安装完成后立即下载缺失模型（约 1.5 GB；Electron 安装/修复默认启用；
+                           下载失败不会中止安装，可在应用「设置 → 缺失依赖」一键重试）
   -Update                  强制同步已有 venv 的依赖（默认健康则跳过）
   -UpdateApplio            对已有 <engines>\Applio 执行 git pull --ff-only 并同步依赖
   -SkipApp                 跳过 app-venv（主程序/后端环境）
@@ -89,7 +90,9 @@ MusicCover Studio · Windows 一键安装（PowerShell 5.1+）
   - 脚本不会询问/暂停（Electron run_setup 以 stdin=ignore 非交互调用）；日志由 Electron 写入 userData\logs\setup.log。
   - 本脚本不会自动安装 ffmpeg；检测不到时会提示 winget install Gyan.FFmpeg（或写入已有路径）。
   - 本脚本不会自动安装 git；请先安装 Git for Windows（https://git-scm.com/download/win）。
-  - 模型文件（UVR / RVC 预训练 / 多人声）默认不在安装时下载，见 -WithModels 或应用内设置页。
+  - 模型文件（UVR / RVC 预训练 / 多人声，约 1.5 GB；RVC 预训练约 780 MB）：Electron 安装/修复（-WithModels）
+    会默认下载；下载失败不会导致安装失败（退出码 0），可稍后在应用「设置 → 缺失依赖」一键重试，或设代理后重跑 -WithModels。
+    单独命令行运行默认不下载；也可用 -WithModels 或稍后在应用内设置页下载。
   - 脚本可重复运行：已完成的步骤自动跳过，不会删除已有引擎和模型。
 '@
     Write-Host $usage
@@ -532,16 +535,22 @@ if (-not $helperPy) {
 Step "7/7 模型文件"
 $ModelsState = ""
 if ($WithModels) {
+    # issue #1（v0.2.3）：模型下载是「尽力而为」——失败只 Warning 并继续，运行环境安装仍成功（退出码 0），
+    # 缺失模型可在应用「设置 → 缺失依赖」一键重试（无需重装运行环境）。
     if (-not $SettingsPyForModels) {
-        throw "无法下载模型：找不到可用的 Python 解释器。请先完成主程序环境安装。"
+        Warning "无法下载模型：找不到可用的 Python 解释器；运行环境安装继续。可稍后在应用「设置 → 缺失依赖」一键重试。"
+        $ModelsState = "未全部完成（可在应用「设置 → 缺失依赖」一键重试）"
+    } else {
+        Info "运行 scripts\download_models.py 下载缺失模型（UVR / RVC 预训练 / 多人声，合计约 1.5 GB）..."
+        Info "如网络慢或失败：设置代理后重试，或稍后在应用「设置 → 缺失依赖」一键重试（下载失败不会中止安装）。"
+        & $SettingsPyForModels (Join-Path $Root "scripts\download_models.py")
+        if ($LASTEXITCODE -ne 0) {
+            Warning "模型下载未全部成功（运行环境已就绪，安装继续）。可稍后在应用「设置 → 缺失依赖」一键重试，或设置代理后运行：& '$SettingsPyForModels' scripts\download_models.py"
+            $ModelsState = "未全部完成（可在应用「设置 → 缺失依赖」一键重试）"
+        } else {
+            $ModelsState = "下载完成（缺失项已安装）"
+        }
     }
-    Info "运行 scripts\download_models.py 下载缺失模型（UVR / RVC 预训练 / 多人声，合计约 1.5 GB）..."
-    Info "如网络慢或失败：设置代理后重试，或稍后在应用「设置」页一键下载。"
-    & $SettingsPyForModels (Join-Path $Root "scripts\download_models.py")
-    if ($LASTEXITCODE -ne 0) {
-        throw "模型下载未全部成功。可稍后在应用「设置」页重试，或设置代理后运行：& '$SettingsPyForModels' scripts\download_models.py"
-    }
-    $ModelsState = "下载完成（缺失项已安装）"
 } else {
     Info "安装脚本默认不下载模型（UVR / RVC 预训练 / 多人声模型合计约 1.5 GB）。"
     Info "主路径：启动应用 → 「设置」页 → 「一键下载缺失依赖」。"
@@ -570,7 +579,7 @@ Write-Host ""
 Write-Host "下一步："
 Write-Host "  1) 启动应用：双击 scripts\start_windows.bat（Electron 外壳；需先 npm install 并 npm run build:web）"
 Write-Host "     （或在仓库根执行：scripts\start_windows.bat）"
-Write-Host "  2) 首次进入后到「设置」页点击「一键下载缺失依赖」；模型就绪后即可导入歌曲开始使用。"
+Write-Host "  2) 若提示缺少模型/依赖：到「设置」页点击「一键下载缺失依赖」重试（下载失败不影响运行环境）；模型就绪后即可导入歌曲开始使用。"
 Write-Host "  3) 详细说明与常见问题：docs\INSTALL.md"
 if ($SkipUvr -or $SkipApplio) {
     Write-Host ""

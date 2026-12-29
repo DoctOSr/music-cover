@@ -739,16 +739,19 @@ async function runSetup() {
   } catch (_err) {
     /* ignore */
   }
-  // 仅 QA 模式允许追加安装参数（普通运行时忽略，避免意外改变安装行为）
+  // issue #1（v0.2.3，本地候选）：安装/修复运行环境默认同时下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB）。
+  //   macOS 追加 --with-models，Windows 追加 -WithModels；模型下载失败不会让整个安装失败（脚本 warn 后继续、退出码 0），
+  //   仍缺的模型可在「设置 → 缺失依赖」一键重试（或设置代理后重试）。
+  // 仅 QA 模式允许追加安装参数（普通运行时忽略，避免意外改变安装行为）；QA extra 仍追加在固定参数之后。
   const extra = splitSetupArgs(QA_MODE ? opts.setupArgs || process.env.MUSIC_COVER_SETUP_ARGS || '' : '')
   let cmd
   let args
   if (process.platform === 'win32') {
     cmd = 'powershell.exe'
-    args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', SETUP_SCRIPT, '-EnginesDir', ENGINES_DIR, '-Yes']
+    args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', SETUP_SCRIPT, '-EnginesDir', ENGINES_DIR, '-Yes', '-WithModels']
   } else {
     cmd = 'bash'
-    args = [SETUP_SCRIPT, '--engines-dir', ENGINES_DIR, '--yes']
+    args = [SETUP_SCRIPT, '--engines-dir', ENGINES_DIR, '--yes', '--with-models']
   }
   args = args.concat(extra)
   setupState = 'running'

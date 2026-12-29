@@ -22,6 +22,7 @@ Modes (run one at a time; heavy modes must not overlap with training/UVR):
 All runs use isolated dirs under /tmp/music-cover-qa/ui_electron/<case>/ so the real workspace is untouched.
 """
 from __future__ import annotations
+import hashlib
 
 import argparse
 import base64
@@ -1204,6 +1205,68 @@ def mode_v023() -> None:
         _check_shot_quality(n, (1440, 920), dpr=None)
 
 
+def mode_v023c() -> None:
+    """Issue #1 (v0.2.3; LOCAL candidate, unpublished) end-to-end on the REAL backend with ONE controlled missing small
+    file: contentvec config.json (backed up here, removed before launch, restored by real download_deps; SHA verified).
+    Real Electron visible window: home SystemBanner (shot 32), settings-warning callout + 「一键下载缺失依赖（约 1 MB）」
+    button (shot 31), setup-manual-command `--with-models`, hint 约 1.5 GB / RVC 780 MB, 1440+1280 fit, click ->
+    real download_deps -> warning gone / deps empty / home banner gone / clean reopen."""
+    cfg = Path("/Users/music/tool/rvc/Applio/rvc/models/embedders/contentvec/config.json")
+    backup_dir = Path("/tmp/music-cover-qa/issue1-backup")
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    backup = backup_dir / "config.json"
+    if not cfg.is_file():
+        check("v0.2.3c-v023c: precondition — contentvec config.json exists before controlled removal", False, f"missing: {cfg}")
+        return
+    orig_bytes = cfg.read_bytes()
+    backup.write_bytes(orig_bytes)
+    orig_sha = hashlib.sha256(orig_bytes).hexdigest()
+    check("v0.2.3c-v023c: precondition — contentvec config.json backed up (sha256 " + orig_sha[:12] + "…)", backup.is_file() and backup.stat().st_size == len(orig_bytes), f"bytes={len(orig_bytes)}")
+    case = _v022_retained_case("v023c")
+    REPORT["modes"]["v023c_case"] = {"data": str(case["data"]), "userdata": str(case["userdata"]), "backup": str(backup), "orig_sha256": orig_sha}
+    r = None
+    restored_sha = ""
+    try:
+        cfg.unlink()
+        check("v0.2.3c-v023c: controlled removal — contentvec config.json deleted before launch (other RVC files intact)", not cfg.exists(), str(cfg))
+        js = _js("electron_v023c.js", {}, case["base"])
+        r = run_electron(js, flags=_base_flags(case, headless=False, extra=["--test-wait", "3", "--test-timeout", "480"]), timeout=540, label="v023c")
+    finally:
+        # restore from backup if the real download did not restore an identical file
+        if not cfg.is_file() or hashlib.sha256(cfg.read_bytes()).hexdigest() != orig_sha:
+            cfg.parent.mkdir(parents=True, exist_ok=True)
+            cfg.write_bytes(orig_bytes)
+            restored_sha = hashlib.sha256(cfg.read_bytes()).hexdigest()
+            restored_from = "backup (real download did not produce identical file)"
+        else:
+            restored_sha = hashlib.sha256(cfg.read_bytes()).hexdigest()
+            restored_from = "downloaded file"
+    res = r.get("result") if r and isinstance(r.get("result"), dict) else None
+    if not isinstance(res, dict):
+        if r:
+            print(f"[ui] v023c debug: stdout_tail={r.get('stdout_tail')!r}", flush=True)
+            print(f"[ui] v023c debug: stderr_tail={r.get('stderr_tail')!r}", flush=True)
+        check("v0.2.3c run (rc=0, JS result)", False, (r or {}).get("js_error") or "no result")
+        check("v0.2.3c-v023c: contentvec config.json restored after run (sha256 matches backup)", restored_sha == orig_sha, f"restored_from={restored_from} sha={restored_sha[:16]}")
+        return
+    check("v0.2.3c run (rc=0, JS result)", r["rc"] == 0 and r["js_error"] is None, r["js_error"] or r["stdout_tail"][-600:])
+    if res.get("fatal"):
+        print(f"[ui] v023c fatal: step={res.get('step')!r} fatal={str(res.get('fatal'))[:1600]}", flush=True)
+        check("v0.2.3c: no fatal JS exception", False, f"step={res.get('step')!r} :: {str(res.get('fatal'))[:600]}")
+    arts = res.get("artifacts") or {}
+    REPORT["modes"]["v023c"] = arts
+    for cname, okv, detail in res.get("checks", []):
+        check(f"v0.2.3c-v023c: {cname}", okv, detail)
+    errs = res.get("errors", [])
+    REPORT["errors"] += [str(e) for e in errs]
+    check("v0.2.3c-v023c: no renderer JS errors", not errs, json.dumps(errs[:8], ensure_ascii=False))
+    produced = r.get("shots", []) + list(res.get("shots", []))
+    _shot_ok(produced, res.get("shots_expected", []), case["shots"])
+    check("v0.2.3c-v023c: contentvec config.json restored after real download (sha256 matches backup " + orig_sha[:12] + "…)", restored_sha == orig_sha, f"restored_from={restored_from} sha={restored_sha[:16]}")
+    for n in ("31-settings-warning-download.png", "32-home-banner-rvc-missing.png"):
+        _check_shot_quality(n, (1440, 920), dpr=None)
+
+
 def mode_desktop() -> None:
     """Visible Electron window + desktop screencapture; crops the capture to the Electron window.
 
@@ -1543,7 +1606,7 @@ def _packaged_paths() -> dict:
 # =========================================================================== main
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", default="all", choices=["discover", "static", "probe", "display", "flow", "v021_flow", "firstrun", "desktop", "lock", "packaged", "voice_verify", "flow_recheck", "shots_final", "mixer_shot", "v022_flow", "v022_layout", "v022_interact", "all", "light", "v023"])
+    ap.add_argument("--mode", default="all", choices=["discover", "static", "probe", "display", "flow", "v021_flow", "firstrun", "desktop", "lock", "packaged", "voice_verify", "flow_recheck", "shots_final", "mixer_shot", "v022_flow", "v022_layout", "v022_interact", "all", "light", "v023", "v023c"])
     ap.add_argument("--merge", action="store_true", help="merge into existing ui_electron_report.json instead of replacing it (use after --mode flow)")
     ap.add_argument("--app", default=None, help="path to packaged app binary (default: auto-discover)")
     args = ap.parse_args(argv)
@@ -1609,6 +1672,8 @@ def main(argv=None) -> int:
                 mode_v022_interact()
             elif m == "v023":
                 mode_v023()
+            elif m == "v023c":
+                mode_v023c()
         except Exception as exc:  # noqa: BLE001
             REPORT["errors"].append(f"{m}: {type(exc).__name__}: {exc}")
             print(f"[ui] mode {m} exception: {exc}\n{traceback.format_exc()[-1200:]}", flush=True)

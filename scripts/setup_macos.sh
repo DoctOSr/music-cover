@@ -3,7 +3,7 @@
 #
 # 用法:
 #   bash scripts/setup_macos.sh                # 完整安装（幂等，可重复运行）
-#   bash scripts/setup_macos.sh --with-models  # 安装依赖并下载缺失模型
+#   bash scripts/setup_macos.sh --with-models  # 安装依赖并下载缺失模型（Electron 安装/修复默认启用；约 1.5 GB）
 #   bash scripts/setup_macos.sh --help         # 查看全部选项
 #
 # v0.2：Electron 桌面外壳 + Python stdio JSON-RPC 后端（backend/rpc_server.py）。
@@ -65,7 +65,8 @@ MusicCover Studio · macOS 一键安装
 
 选项:
   --engines-dir <dir> 引擎安装目录（默认 <repo>/engines；Electron 打包版传 <userData>/engines）
-  --with-models      安装完成后立即下载缺失模型（默认不下载，改为应用「设置」页一键下载）
+  --with-models      安装完成后立即下载缺失模型（约 1.5 GB；Electron 安装/修复默认启用；
+                     下载失败不会中止安装，可在应用「设置 → 缺失依赖」一键重试）
   --update           强制同步已有 venv 的依赖（默认健康则跳过）
   --update-applio    对已有 <engines>/Applio 执行 git pull --ff-only 并同步依赖
   --skip-app         跳过 app-venv（主程序/后端环境）
@@ -99,7 +100,9 @@ Electron 打包版：MUSIC_COVER_ENGINES_DIR=<userData>/engines、MUSIC_COVER_DA
 注意:
   - 本脚本不会自动安装 ffmpeg；检测不到时会提示 brew install ffmpeg（或写入已有路径）。
   - 本脚本不会自动安装 Homebrew、git；git 随 Xcode Command Line Tools 提供（xcode-select --install）。
-  - 模型文件（UVR / RVC 预训练 / 多人声）默认不在安装时下载，见 --with-models 或应用内设置页。
+  - 模型文件（UVR / RVC 预训练 / 多人声，约 1.5 GB；RVC 预训练约 780 MB）：Electron 安装/修复（--with-models）
+    会默认下载；下载失败不会导致安装失败（退出码 0），可稍后在应用「设置 → 缺失依赖」一键重试，或设代理后重跑 --with-models。
+    单独命令行运行默认不下载；也可用 --with-models 或稍后在应用内设置页下载。
 USAGE
 }
 
@@ -472,15 +475,20 @@ fi
 step "7/7 模型文件"
 MODELS_STATE=""
 if [ "$WITH_MODELS" = "1" ]; then
+    # issue #1（v0.2.3）：模型下载是「尽力而为」——失败只警告并继续，运行环境安装仍成功（退出码 0），
+    # 缺失模型可在应用「设置 → 缺失依赖」一键重试（无需重装运行环境）。
     if [ -z "$HELPER_PY" ]; then
-        die "无法下载模型：找不到可用的 Python 解释器。请先完成主程序环境安装。"
-    fi
-    info "运行 scripts/download_models.py 下载缺失模型（UVR / RVC 预训练 / 多人声，合计约 1.5 GB）..."
-    info "如网络慢或失败：设置代理后重试，或稍后在应用「设置」页一键下载。"
-    if "$HELPER_PY" "$ROOT/scripts/download_models.py"; then
-        MODELS_STATE="下载完成（缺失项已安装）"
+        warn "无法下载模型：找不到可用的 Python 解释器；运行环境安装继续。可稍后在应用「设置 → 缺失依赖」一键重试。"
+        MODELS_STATE="未全部完成（可在应用「设置 → 缺失依赖」一键重试）"
     else
-        die "模型下载未全部成功。可稍后在应用「设置」页重试，或设置代理后运行：\"$HELPER_PY\" scripts/download_models.py"
+        info "运行 scripts/download_models.py 下载缺失模型（UVR / RVC 预训练 / 多人声，合计约 1.5 GB）..."
+        info "如网络慢或失败：设置代理后重试，或稍后在应用「设置 → 缺失依赖」一键重试（下载失败不会中止安装）。"
+        if "$HELPER_PY" "$ROOT/scripts/download_models.py"; then
+            MODELS_STATE="下载完成（缺失项已安装）"
+        else
+            warn "模型下载未全部成功（运行环境已就绪，安装继续）。可稍后在应用「设置 → 缺失依赖」一键重试，或设置代理后运行：\"$HELPER_PY\" scripts/download_models.py"
+            MODELS_STATE="未全部完成（可在应用「设置 → 缺失依赖」一键重试）"
+        fi
     fi
 else
     info "安装脚本默认不下载模型（UVR / RVC 预训练 / 多人声模型合计约 1.5 GB）。"
@@ -503,7 +511,7 @@ printf '  模型       : %s\n' "$MODELS_STATE"
 printf '\n下一步:\n'
 printf '  1) 启动应用：双击 scripts/start_macos.command（Electron 外壳；需先 npm install 并 npm run build:web）\n'
 printf '     （终端也可：bash scripts/start_macos.command；首次可能需 chmod +x scripts/start_macos.command scripts/setup_macos.sh）\n'
-printf '  2) 首次进入后到「设置」页点击「一键下载缺失依赖」；模型就绪后即可导入歌曲开始使用。\n'
+printf '  2) 若提示缺少模型/依赖：到「设置」页点击「一键下载缺失依赖」重试（下载失败不影响运行环境）；模型就绪后即可导入歌曲开始使用。\n'
 printf '  3) 详细说明与常见问题：docs/INSTALL.md\n'
 if [ "$SKIP_UVR" = "1" ] || [ "$SKIP_APPLIO" = "1" ]; then
     printf '\n%s提示：本次跳过了部分引擎。若对应环境实际未安装，分离 / RVC 功能将不可用；\n' "$C_YELLOW"

@@ -321,3 +321,44 @@ window.musicCover = {
 
 ### 9.5 发布纪律
 - **未经用户明确要求，不执行**：`git push`、`git tag`、GitHub Release、`gh release`/`gh repo edit` 等任何远端/发布操作。本轮只在本地实现、构建、测试、安装验证；GitHub main/Release 保持 v0.2.2（`dbc3c0d`）不变。版本号本地标为 `0.2.3`（未发布候选）。
+
+---
+
+## 10. Issue #1 修复（v0.2.3；本地候选，**未发布**）——RVC 预训练资源缺失 / 安装脚本
+
+> 现象（GitHub issue #1，v0.2.1 macOS）：点「安装/修复运行环境」后引擎 3/3 就绪，但一直提示「RVC 预训练资源：缺少 contentvec / rmvpe / fcpe / f0G40k / f0D40k」。根因：① Electron 的 `run_setup` 只调用安装脚本装 Python/UVR/Applio/FFmpeg，**不下载**约 1.5 GB 模型资源；② RVC 预训练大文件走 HuggingFace Xet（`hf-mirror` 302 → `cas-bridge.xethub.hf.co`），国内网络易失败；③ 失败后仅底部「缺失依赖」区可重试，提示框无直接入口；④ 可选 `swift.onnx` 混在必需下载中，失败会拖垮整批（本应用实际未使用 swift）。
+
+### 10.1 安装即含模型（Electron + 脚本）
+- `electron/main.js` 的 `run_setup`：macOS 追加 `--with-models`，Windows 追加 `-WithModels`（QA 模式仍可追加 `--setup-args`；普通运行固定包含）。手动命令（`setupManualCommand`）同步带 `--with-models` / `-WithModels`。
+- `scripts/setup_macos.sh` / `scripts/setup_windows.ps1`：`--with-models` 下**模型下载失败不再让整个安装失败**：打印清晰警告/重试指引并继续，`MODELS_STATE="未全部完成（可在应用「设置 → 缺失依赖」一键重试）"`；运行环境安装仍成功（退出码 0）。下载成功则 `MODELS_STATE="下载完成（缺失项已安装）"`。
+- 文案：设置页/首启说明写明「安装/修复运行环境」会安装 Python/UVR/Applio/FFmpeg **并自动下载缺失模型（约 1.5 GB，RVC 预训练约 780 MB）**；安装完成 toast 若仍有缺失依赖→警告提示「仍有 N 项模型未下载，请点一键下载重试」，否则成功提示；`RuntimeSetupCard` 就绪文案更新。
+
+### 10.2 提示框直接可下载（前端）
+- 设置页「检测到 N 项需要处理」提示框内新增主按钮「**一键下载缺失依赖（约 X MB）**」（直接调用现有 `download_deps`，下载中显示 spinner/禁用；与下方「缺失依赖」同源）；`SystemBanner` 的 RVC 预训练资源详情补「可在设置页一键下载」提示；`engineIssues` 文案保持简短。
+- 设置页「缺失依赖」区保留；两处按钮状态一致；下载完成后自动刷新并更新提示框/徽标。
+
+### 10.3 下载鲁棒性 + 国内镜像（后端）
+- `backend/downloads.py`：
+  - `_download_to` 支持**重试（默认 3 次，指数退避）与断点续传**（`.part` + `Range`；服务端忽略 Range 时重下；Content-Length 校验；失败保留 `.part` 供下次续传）；HTTP 错误/超时/大小不符均重试；日志记录重试与进度。
+  - `download_missing`：每个依赖尝试所有 URL；**可选资源（`rvc.swift`）不参与必需下载**（`deps()` 跳过 `optional`；`RVC_PRETRAINED` 状态保留但不在缺失下载清单/失败清单中）；任一必需项失败时仍继续其余项，最后汇总失败项与重试提示；成功后清缓存并重新检测。
+  - 下载顺序：hf-mirror → 国内镜像（若配置）→ huggingface；每个 URL 内部重试；`.part` 跨次复用。
+- `backend/rvc.py`：
+  - RVC 预训练资源**国内 ModelScope 镜像回退**（已验证）：
+    - contentvec `pytorch_model.bin`：`baicai1145/usvc-pretrained/resolve/master/contentvec/pytorch_model.bin`（189MB；与官方 378MB 文件在 `HubertModel` 上输出逐值一致、config 同 hash，日志注明用国内镜像）；
+    - contentvec `config.json`：同仓库（同 SHA）；
+    - rmvpe：`rookie6667/RVC-BaseModels/resolve/master/rmvpe/rmvpe.pt`（SHA `6d62215f…` 与官方逐位一致）；
+    - f0G40k：`rookie6667/RVC-BaseModels/resolve/master/pretrained_v2/f0G40k.pth`（SHA `3b2c4403…` 逐位一致）；
+    - f0D40k：`rookie6667/RVC-BaseModels/resolve/master/pretrained_v2/f0D40k.pth`（SHA `6b6ab091…` 逐位一致）；
+    - fcpe：`licyks/rvc-model/resolve/master/fcpe/fcpe_c_v001.pt`（torchfcpe 兼容模型，可被 `spawn_infer_model_from_pt` 加载并推理；非 Applio 同名文件逐位一致，仅作最后回退，日志注明）；
+    - `swift.onnx` 标记 optional（不参与必需下载）。
+  - URL 顺序：hf-mirror → HF → ModelScope（或 hf-mirror → ModelScope → HF；确保国内可回退且官方源优先；最终以实现与测试为准，需在日志注明来源）。若首选失败则无需等太久：每 URL 最多 2 次尝试 + 合理超时。
+  - `deps()` 返回 `urls` 含全部回退镜像；`size_mb` 保持估算（说明可能因镜像而略异）。
+- 不引入新第三方依赖（仅 stdlib + numpy 已有）。
+
+### 10.4 测试与验收
+- 后端单测：本地 HTTP 测试 `_download_to` 重试/续传/校验/`.part` 清理；`deps()` 含镜像顺序、swift 不进入下载；模拟 hf-mirror 失败→镜像成功（用本地 HTTP 替身或 URL 注入）；contentvec/rmvpe/f0 镜像 hash 断言（已有实测记录）；不破坏既有 `download_models.py --list`/`test_scripts`/`test_state`。
+- 静态/脚本：`test_packaging`/`test_scripts` 断言 electron main 含 `--with-models`/`-WithModels`、setup 脚本模型失败非致命、`--help` 说明；`test_state` 保持；setup 脚本 shellcheck 语法。
+- Electron/UI：设置页提示框「一键下载缺失依赖」按钮存在、点击触发下载（mock/真实）、下载中禁用；`runSetup` 完成且仍有 deps → warning toast；设置页说明/首启文案；`setupManualCommand` 含 `--with-models`；无缺失时按钮不显示/禁用；布局 1440/1280 不溢出。
+- 真实链路：至少验证（1）`scripts/download_models.py --list` 当前 0 缺失；（2）受控缺 1 项小文件（如 contentvec config）→ 设置页/CLI 下载恢复；（3）镜像 URL 可达/哈希（rmvpe/f0/contentvec 已实测记录）。（4）本地重建包/首启/打包测试。
+- 文档：README/QUICKSTART/INSTALL/RELEASE_NOTES_v0.2.3/FAQ 说明「安装运行环境含模型」「若失败如何重试/国内镜像」「issue #1 修复」；REVIEW 记录。
+- **发布纪律**：本轮仍不 push/tag/Release；GitHub 仅回复 issue（说明原因/临时解法/修复在下一版）；是否发布待用户明确指示。

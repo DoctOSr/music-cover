@@ -121,11 +121,12 @@ onMounted(() => {
         <h2 class="rt-title">{{ pythonOk ? '本地运行环境已就绪' : '安装 / 修复本地运行环境' }}</h2>
         <p class="rt-desc">
           <template v-if="pythonOk">
-            Python 与引擎环境已检测到；若引擎或模型仍缺失，请在下方「引擎状态 / 缺失依赖」中补齐。
+            Python 与引擎环境已检测到；若模型仍缺失，点下方「缺失依赖」的「一键下载」补齐（安装脚本也会自动下载缺失模型）。
           </template>
           <template v-else>
             MusicCover Studio 的分离、音色转换、训练与导出依赖本机 Python、UVR、Applio 与 FFmpeg。
-            点击「安装 / 修复运行环境」会调用安装脚本（需要网络），完成后自动重新检测；也可以按下方命令在终端手动执行。
+            点击「安装 / 修复运行环境」会调用安装脚本（需要网络），自动安装上述运行环境<b>并下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB）</b>，首次较久，完成后自动重新检测。
+            模型下载失败不影响运行环境，可在设置页「缺失依赖」重试；也可以按下方命令在终端手动执行。
           </template>
         </p>
       </div>
@@ -144,11 +145,11 @@ onMounted(() => {
     <div v-if="needsSetup && variant === 'onboarding'" class="rt-steps">
       <div class="rt-step">
         <span class="rts-num">1</span>
-        <div><b>安装运行环境</b><span>Python + UVR 人声分离 + Applio (RVC) + FFmpeg，由安装脚本自动完成。</span></div>
+        <div><b>安装运行环境并下载模型</b><span>Python + UVR 人声分离 + Applio (RVC) + FFmpeg + 自动下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB），由安装脚本自动完成；模型下载失败不影响运行环境完成。</span></div>
       </div>
       <div class="rt-step">
         <span class="rts-num">2</span>
-        <div><b>下载模型资源</b><span>安装完成后，在「设置 → 缺失依赖」一键下载 UVR / RVC / 多人声模型。</span></div>
+        <div><b>补齐模型资源（如仍有缺失）</b><span>安装脚本会自动下载；若仍有缺失或网络中断，可在「设置 → 缺失依赖」或提示框内「一键下载」补齐（支持重试与断点续传）。</span></div>
       </div>
       <div class="rt-step">
         <span class="rts-num">3</span>
@@ -180,7 +181,7 @@ onMounted(() => {
     </div>
 
     <div class="rt-actions">
-      <button type="button" class="btn btn-primary" :disabled="setup.active || runtimeLoading || checking" @click="onRun">
+      <button type="button" class="btn btn-primary" :disabled="setup.active || runtimeLoading || checking" title="安装 Python / UVR / Applio / FFmpeg 并自动下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB）" data-testid="runtime-setup-run" @click="onRun">
         <span v-if="setup.active" class="spinner" />
         <AppIcon v-else name="zap" :size="15" />
         {{ setup.active ? '正在安装 / 修复…' : '安装 / 修复运行环境' }}
@@ -193,7 +194,7 @@ onMounted(() => {
       <button type="button" class="btn btn-ghost" :disabled="!pythonOk || checking" @click="() => { reloadBackend({ silent: false }) }">
         <AppIcon name="plug" :size="14" /> 重试连接后端
       </button>
-      <span class="rt-note"><AppIcon name="info" :size="12" /> 安装脚本会写入日志，可在下方查看实时输出</span>
+      <span class="rt-note"><AppIcon name="info" :size="12" /> 含自动下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB）；模型下载失败不影响运行环境，可稍后一键重试；脚本日志见下方</span>
     </div>
 
     <div v-if="setup.active || setup.state !== 'idle' || tail" class="rt-setup">
@@ -222,8 +223,9 @@ onMounted(() => {
           <AppIcon :name="copied ? 'check' : 'copy'" :size="13" /> {{ copied ? '已复制' : '复制命令' }}
         </button>
       </div>
-      <code class="manual-cmd">{{ setupManualCommand }}</code>
+      <code class="manual-cmd" data-testid="setup-manual-command">{{ setupManualCommand }}</code>
       <div class="field-hint">
+        命令已含 <code class="inline-code">--with-models</code>（Windows 为 <code class="inline-code">-WithModels</code>），会自动下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB）；模型下载失败不影响运行环境，可稍后在设置页一键重试。
         自动安装不可用或网络受限时，在仓库根目录（或打包应用的资源目录）执行上述命令；Windows 使用 PowerShell 脚本。
         详细说明见 <code class="inline-code">docs/INSTALL.md</code> 与 <code class="inline-code">docs/ELECTRON.md</code>。
       </div>

@@ -10,6 +10,8 @@
  *   demo     (default) — 3 real projects + 1 ephemeral tool project, 2 models (some checkpoints without previews)
  *   firstrun           — Electron without Python: runtime_info.python_found=false → run_setup simulates install
  *   deps               — engines missing optional models (denoise / swift) → download_deps fixes them
+ *   ?rvcpre=missing    — issue #1 simulation: RVC pretraineds (contentvec/rmvpe/fcpe/f0G40k/f0D40k) missing
+ *                        + matching deps (~782 MB) → warning callout one-click download / run_setup warning
  *   nomodel            — no RVC models yet
  *   empty              — no projects / models
  * Query: `?platform=win32|linux` overrides platform (for window-chrome tests).
@@ -504,6 +506,14 @@ const DEPS_FIRSTRUN: DepItem[] = [
   { id: 'uvr.denoise', label: '降噪模型（UVR-DeNoise）', module: 'uvr', size_mb: 62, filename: 'UVR-DeNoise.pth' },
   { id: 'diarization.models', label: '多人声离线模型（sherpa-onnx）', module: 'diarization', size_mb: 94, filename: 'diarization-models.tar' },
 ]
+/** issue #1 mock: RVC pretrained resources missing (5 required items, ~782 MB ≈ 780 MB). */
+const DEPS_RVCPRE: DepItem[] = [
+  { id: 'rvc.contentvec', label: 'ContentVec 编码器', module: 'rvc', size_mb: 378, filename: 'pytorch_model.bin' },
+  { id: 'rvc.rmvpe', label: 'rmvpe 音高提取', module: 'rvc', size_mb: 180, filename: 'rmvpe.pt' },
+  { id: 'rvc.fcpe', label: 'fcpe 音高提取（备用）', module: 'rvc', size_mb: 80, filename: 'fcpe_c_v001.pt' },
+  { id: 'rvc.f0G40k', label: 'f0G40k 训练预训练', module: 'rvc', size_mb: 72, filename: 'f0G40k.pth' },
+  { id: 'rvc.f0D40k', label: 'f0D40k 训练预训练', module: 'rvc', size_mb: 72, filename: 'f0D40k.pth' },
+]
 
 interface Seed {
   scenario: string
@@ -623,11 +633,24 @@ export function installMockBridge(options: MockOptions = {}): void {
   })()
   // v0.2.3 mock hook: `?demuffle=fail` simulates 清晰人声（去闷/提亮） failure fallback (default ok).
   const muffleMode: 'ok' | 'fail' = (params.get('demuffle') || 'ok').toLowerCase() === 'fail' ? 'fail' : 'ok'
+  // v0.2.3 issue #1 mock hook: `?rvcpre=missing` makes RVC pretrained resources missing (with ~782 MB deps).
+  const rvcPreMissing = params.get('rvcpre') === 'missing'
   const legacyMode = params.get('legacy') === '1'
 
   let runtimeFound = seed.runtimeFound
   let engines: AppState['engines'] = seed.engines
   let deps: DepItem[] = seed.deps
+  if (rvcPreMissing) {
+    engines = {
+      ...engines,
+      rvc: {
+        ...(engines.rvc || { ok: true }),
+        ok: true,
+        pretraineds: { contentvec: false, rmvpe: false, fcpe: false, f0G40k: false, f0D40k: false, swift: false },
+      },
+    }
+    deps = clone(DEPS_RVCPRE)
+  }
   let projects: Project[] = seed.projects
   if (legacyMode) {
     for (const p of projects) {

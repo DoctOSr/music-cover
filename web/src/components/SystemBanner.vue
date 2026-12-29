@@ -71,11 +71,11 @@ async function onRetry(): Promise<void> {
 </script>
 
 <template>
-  <div v-if="show" class="sys-banner" :class="kind" role="status">
+  <div v-if="show" class="sys-banner" :class="kind" role="status" data-testid="system-banner">
     <div class="sb-icon"><AppIcon :name="needsSetup || !hasBackend ? 'zap' : 'alert'" :size="17" /></div>
     <div class="sb-body">
       <div class="sb-title">{{ title }}</div>
-      <div class="sb-text">{{ text }}</div>
+      <div class="sb-text" data-testid="system-banner-text" :title="text">{{ text }}</div>
     </div>
     <span v-if="hasBackend && depsCount" class="sb-deps">{{ depsCount }} 项依赖待下载</span>
     <div class="sb-actions">

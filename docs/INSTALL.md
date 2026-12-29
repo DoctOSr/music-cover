@@ -1,7 +1,7 @@
-# MusicCover Studio · 安装指南（v0.2.2 已发布 · v0.2.3 本地候选）
+# MusicCover Studio · 安装指南（v0.2.2 已发布 · v0.2.3b + Issue #1 本地候选）
 
 > 面向第一次使用的普通用户与想从源码运行/打包的进阶用户。**普通用户只需看「3.1 / 4.1 安装包」+「5. 首次启动」**；开发/打包/自动化/排错见后续章节。
-> **版本状态（重要）**：**已发布版本 = v0.2.2**（GitHub Release v0.2.2，2026-12-28T15:13:57Z；tag `v0.2.2`→`be582dd`；CI run 52319847533；GitHub main=`dbc3c0d`）——**下载/校验仍以 v0.2.2 为准**。**v0.2.3 为本地候选（未发布）**：按 CONTRACT_V2 §9.5 发布纪律，仅本地实现/构建/验证，**未 push/tag/CI/Release**，**无 GitHub 下载**；本地构建记录见 §7.5、§12 与 `docs/RELEASE_NOTES_v0.2.3.md`（顶部「未发布 · 本地候选」）。v0.2.3（v0.2.3b 最终口径）增量：项目页进度合并 / 混音台 Master 上移 / 每轨 **10 段图示均衡器（「EQ」按钮 → 弹出面板）** / `de_muffle` 清晰人声 / 底栏精简；旧 3 段 EQ 与旧 0.2.3 中间包已作废。
+> **版本状态（重要）**：**已发布版本 = v0.2.2**（GitHub Release v0.2.2，2026-12-28T15:13:57Z；tag `v0.2.2`→`be582dd`；CI run 52319847533；GitHub main=`dbc3c0d`）——**下载/校验仍以 v0.2.2 为准**。**v0.2.3 为本地候选（未发布）**：按 CONTRACT_V2 §9.5 发布纪律，仅本地实现/构建/验证，**未 push/tag/CI/Release**，**无 GitHub 下载**；本地构建记录见 §7.5、§12 与 `docs/RELEASE_NOTES_v0.2.3.md`（顶部「未发布 · 本地候选」）。v0.2.3（v0.2.3b + Issue #1）增量：项目页进度合并 / 混音台 Master 上移 / 每轨 **10 段图示均衡器（「EQ」按钮 → 弹出面板）** / `de_muffle` 清晰人声 / 底栏精简；**Issue #1 修复**：「安装/修复运行环境」现在**同时自动下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB）**，下载失败**不中止安装**（运行环境仍成功、退出码 0），可在「设置 → 缺失依赖」一键重试；RVC 预训练 `hf-mirror → ModelScope 国内镜像 → HuggingFace` 回退 + 重试/断点续传；设置页提示框新增「一键下载缺失依赖」；可选 `swift.onnx` 不再拖累必需下载。旧 3 段 EQ、旧 0.2.3b 中间包与旧值已作废。
 > 版本：**v0.2.2 已发布**（Electron 桌面外壳 + Python stdio JSON-RPC 后端；不再是 v0.1 的旧窗口/六页签版）。v0.1 的安装方式已不适用。
 > **v0.2.2 增量**：① 所有预览波形支持鼠标拖动进度指针（含混音通道/transport）；② 混音台改为**横向轨道行**（左控制列约 232–243px（1280=232/1440=243）：响度 -60…+6 dB 步 0.5 + 「特效」按钮默认折叠，内含 声像/透亮度（-12..+12 dB，3200 Hz high-shelf）/干湿度（0–100%，确定性卷积混响）；右侧横向波形约 746px@1280 / 895px@1440；Master 横向行；同一时刻仅展开一轨；行高约 88px），**预览与导出同配方/同律**（声像/电平亦对齐后端；混响尾部按总时长截断）；③ 卡片布局重做（子页签 + 底部固定操作栏 68px 单行 + 等高卡片）。详见 [RELEASE_NOTES_v0.2.2.md](RELEASE_NOTES_v0.2.2.md)。
 > 配套：`README.md`（总览）、`docs/QUICKSTART.md`（新手教程）、`docs/ELECTRON.md`（架构/RPC/CLI 自动化/打包/安全基线，技术细节以它为准）、`docs/PRODUCT.md`、`docs/ACCEPTANCE.md`。
@@ -21,10 +21,10 @@ MusicCover Studio v0.2 由三部分组成：
 
 **两种使用方式**：
 
-- **A. 安装包（推荐普通用户）**：拿到 `MusicCover Studio-0.2.2-arm64.dmg`（macOS；GitHub Release 上显示为 `MusicCover.Studio-0.2.2-arm64.dmg`）或 `MusicCover Studio-0.2.2-x64-setup.exe`（Windows，未实机验证的构建）→ 安装 → 首次启动按引导安装运行环境 + 下载模型。**不需要 Node/Python/命令行**。**v0.2.3 仅为本地候选、未发布，无 GitHub 下载**（本地构建见 §7.5；请勿把 v0.2.3 本地包当作正式发布包分发）。
+- **A. 安装包（推荐普通用户）**：拿到 `MusicCover Studio-0.2.2-arm64.dmg`（macOS；GitHub Release 上显示为 `MusicCover.Studio-0.2.2-arm64.dmg`）或 `MusicCover Studio-0.2.2-x64-setup.exe`（Windows，未实机验证的构建）→ 安装 → 首次启动按引导安装运行环境 + 下载模型（**v0.2.3 起**「安装/修复运行环境」会同时自动下载缺失模型，约 1.5 GB；失败不中止安装、可稍后一键重试；见 §5.2/§8 Q25）。**不需要 Node/Python/命令行**。**v0.2.3 仅为本地候选、未发布，无 GitHub 下载**（本地构建见 §7.5；请勿把 v0.2.3 本地包当作正式发布包分发）。
 - **B. 源码运行/自行打包（进阶）**：需要 **Node.js ≥ 22.12**（Electron 45 要求）、**bun 1.4.2**（仅 web 安装/构建）、git；`npm install` → `npm run install:web` → `npm run build:web` → `npm run electron:dev`；打包 `npm run dist:mac` / `dist:win`。
 
-> 安装包**不包含**运行环境与模型（不打包 `engines/`、`workspace/`、`models/`）。首次使用需联网安装运行环境（约 10–40 分钟）并下载模型（约 1.5 GB）；之后可离线使用。
+> 安装包**不包含**运行环境与模型（不打包 `engines/`、`workspace/`、`models/`）。首次使用需联网安装运行环境（约 10–40 分钟）并下载模型（约 1.5 GB）；之后可离线使用。**v0.2.3 起（Issue #1 修复）**：点「安装/修复运行环境」会**同时自动下载缺失模型**（约 1.5 GB；RVC 预训练约 780 MB；首次总体视网络 5–20 分钟或更久）；**模型下载失败不中止安装**（运行环境仍成功、退出码 0），可在应用「设置 → 缺失依赖」一键重试。
 > 当前构建**未签名/未公证**：macOS 首次需右键「打开」或 `xattr` 放行；Windows 可能触发 SmartScreen。正式对外分发建议配置签名（见 §8.4）。
 
 ---
@@ -38,7 +38,7 @@ MusicCover Studio v0.2 由三部分组成：
 | 系统 | **macOS 12+**（Apple Silicon 实机验证；Intel 未验证）；**Windows 10/11 x64**（安装包/脚本/CI 已提供，**未实机验证**）；Linux 无安装包、未验证 |
 | 内存 | 建议 16 GB（8 GB 可分离/转换；训练易内存不足；一次只跑一个重任务） |
 | 磁盘 | 建议 ≥ 10 GB：应用约 265 MB（解包后；dmg 约 126MB、zip 约 112MB）+ 运行环境/模型数 GB + 每首歌数百 MB + 模型/训练集/工具输出 |
-| 网络 | 首次安装运行环境（约 10–40 分钟）与下载模型（约 1.5 GB）需联网；之后可离线 |
+| 网络 | 首次安装运行环境（约 10–40 分钟）与下载模型（约 1.5 GB）需联网；之后可离线。**v0.2.3 起**安装运行环境会同时自动下载模型（失败不中止安装、可重试；RVC 预训练走 `hf-mirror → ModelScope → HuggingFace` 回退） |
 | 其他 | 无需 Node/Python/git；**FFmpeg 不在自动安装范围**（可选：MP3 导出/部分音频处理需要；没有 FFmpeg 时可先导出 WAV，或按 §9/§12 安装） |
 
 ### 2.2 源码运行 / 自行打包用户
@@ -94,13 +94,13 @@ npm run electron:dev        # 启动 Electron（实际入口 scripts/launch_elec
 ```bash
 cd /path/to/music-cover
 bash scripts/setup_macos.sh                 # 完整安装（幂等；装到 ./engines；可加 --engines-dir <dir>）
-bash scripts/setup_macos.sh --with-models   # 装依赖后顺带下载缺失模型（默认不下载，交给应用设置页）
+bash scripts/setup_macos.sh --with-models   # 装依赖后顺带下载缺失模型（单独命令行默认不下载；应用内「安装/修复运行环境」自 v0.2.3 起默认带 --with-models）
 bash scripts/setup_macos.sh --help          # 全部选项
 ```
 
 - 安装内容（默认 `./engines`）：`app-venv`（后端依赖：ncmdump/sherpa-onnx/numpy/soundfile/requests/psutil）、`uvr-venv`（audio-separator + torch）、`Applio` + `.venv`（RVC 引擎）；不污染系统 Python；写 `workspace/settings.json`（保留有效旧值）。
 - 常用选项：`--engines-dir <dir>`、`--yes/-y`（非交互；Electron 调用）、`--with-models`、`--update-applio`、`--skip-uvr`、`--skip-applio`、`--no-uv-install`；环境变量：`MUSIC_COVER_PYTHON_VERSION`（默认 3.12，或填已有 3.12 解释器）、`HTTPS_PROXY/https_proxy`、`PIP_INDEX_URL`/`UV_DEFAULT_INDEX`、`UV_OFFLINE=1`、`UV_BIN`、`APPLIO_REPO`。
-- 若只缺某项：`run_setup`/本脚本为幂等，可重复运行；失败后看输出/日志重试。
+- 若只缺某项：`run_setup`/本脚本为幂等，可重复运行；失败后看输出/日志重试。**v0.2.3 起** Electron 应用内「安装/修复运行环境」默认带 `--with-models`（Windows `-WithModels`），模型下载失败不中止安装（退出码 0；`MODELS_STATE="未全部完成（可在应用「设置 → 缺失依赖」一键重试）"`），可稍后一键重试；单独命令行不加参数时默认不下载。
 
 ### 3.4 自行打包（macOS）
 
@@ -168,6 +168,7 @@ npm run dist:win:dir   # 未打包目录 release/win-unpacked/
 ## 5. 首次启动与运行环境安装
 
 首次启动（尤其安装包/新电脑）需要**两步**：① 安装运行环境（Python/UVR/Applio）；② 下载模型。两步都完成，顶栏引擎状态才显示「全部就绪」。
+> **v0.2.3 起（Issue #1 修复）**：点「安装 / 修复运行环境」会**同时完成两步**——自动安装 Python/UVR/Applio/FFmpeg **并下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB；首次视网络 5–20 分钟或更久）**；**模型下载失败不中止安装**（运行环境仍成功、退出码 0，`MODELS_STATE="未全部完成（可在应用「设置 → 缺失依赖」一键重试）"`），可在设置页一键重试；旧版/手动命令行场景仍可分步（见 §5.3）。
 
 ### 5.1 没有运行环境时会发生什么
 
@@ -177,14 +178,14 @@ npm run dist:win:dir   # 未打包目录 release/win-unpacked/
 ### 5.2 应用内安装运行环境（`run_setup`）
 
 1. 打开「设置 → 运行环境」→ 点「安装/修复运行环境」。
-2. 后台执行：`scripts/setup_macos.sh --engines-dir <engines_dir> --yes`（Windows 为 `setup_windows.ps1 -EnginesDir <dir> -Yes`），非交互、无 TTY 挂起。
-3. 界面显示状态（`idle → running → done|error`）与日志尾部；**首次约 10–40 分钟**（看网络；下载 Python/依赖/Applio）。日志文件：`<userData>/logs/setup.log`（每次安装截断重写；去 ANSI）。
-4. 安装内容（到 `<engines_dir>`）：`app-venv`（后端依赖，**不再包含旧版 Python 窗口依赖**）、`uvr-venv`（audio-separator+torch）、`Applio`+`.venv`；写 `<data_dir>/settings.json`。
+2. 后台执行：`scripts/setup_macos.sh --engines-dir <engines_dir> --yes --with-models`（Windows 为 `setup_windows.ps1 -EnginesDir <dir> -Yes -WithModels`），非交互、无 TTY 挂起。
+3. 界面显示状态（`idle → running → done|error`）与日志尾部；**首次约 10–40 分钟**（看网络；下载 Python/依赖/Applio；**v0.2.3 起含模型约 1.5 GB，首次总体视网络 5–20 分钟或更久**）。日志文件：`<userData>/logs/setup.log`（每次安装截断重写；去 ANSI）。
+4. 安装内容（到 `<engines_dir>`）：`app-venv`（后端依赖，**不再包含旧版 Python 窗口依赖**）、`uvr-venv`（audio-separator+torch）、`Applio`+`.venv`；写 `<data_dir>/settings.json`；**并自动下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB）**。
 5. 完成后：主进程自动重新探测 Python，下一次请求惰性拉起新后端（**无需手动重启**；若界面未刷新，点刷新/重检或重启应用）。
 6. **不要关闭应用/关窗**：关闭窗口会终止安装子进程（宽限 2s 后强制结束），安装需重来；可切页浏览，任务继续。
 7. 失败：看设置页状态/日志尾部（`setup.log`）与原因（网络/代理/磁盘/权限/克隆失败），可重试或按 §3.3/§4.2 手动；常见问题见 §12。
 
-> 说明：**模型不在 `run_setup` 里下载**（脚本 `--with-models` 仅手动/CLI 可用）；应用内模型下载走「设置 → 缺失依赖 → 一键下载」。
+> 说明（v0.2.3 / Issue #1）：**模型随 `run_setup` 默认下载**（Electron 自动传 `--with-models` / `-WithModels`）；**下载失败不中止安装**（`warn`/`Warning` 后继续，退出码 0；`MODELS_STATE`/`$ModelsState` = `未全部完成（可在应用「设置 → 缺失依赖」一键重试）`；成功 `下载完成（缺失项已安装）`）；仍缺的模型可在「设置 → 缺失依赖」或提示框「一键下载缺失依赖（约 X MB）」重试（支持重试/断点续传/国内镜像回退）。未带 `--with-models` 的旧手动命令行为不变（提示待下载）。
 > 重入保护：运行中再次调用返回「运行环境安装已在进行中，请稍候」。
 
 ### 5.3 下载模型（设置页一键下载）
@@ -194,6 +195,20 @@ npm run dist:win:dir   # 未打包目录 release/win-unpacked/
 3. 完整约 **1.5 GB**（UVR 模型 ≈580MB + RVC 预训练 ≈780MB + 多人声离线模型 ≈35MB；以页面显示/实际为准）；可只下载所需项（如只分离：UVR；只换声：RVC 预训练）。
 4. 下载失败：看失败项/原因（网络/镜像/磁盘/解压），重试；也可按 §6.4 手动放置/命令行下载。
 5. 下载完成后可离线使用。
+6. **Issue #1 修复（v0.2.3）**：① 安装/修复运行环境默认含模型（`run_setup` 自动带 `--with-models`/`-WithModels`；见 §5.2）；② 设置页「检测到 N 项需要处理」提示框内新增主按钮「**一键下载缺失依赖（约 X MB）**」（与下方「缺失依赖」同源、下载中禁用、完成后刷新）；③ 下载器 `_download_to` 重试（首试 + 3 次重试，退避 0.5/1/2 s，60 s 超时）+ `.part`/Range 断点续传 + Content-Length/最终大小校验 + 失败保留 `.part`；`download_missing` 按 `urls` 顺序尝试全部来源（`hf-mirror` 1 次、ModelScope/HuggingFace 各最多 2 次），失败继续其余项并汇总；**可选 `rvc.swift` 不参与必需下载**；④ RVC 预训练国内镜像回退：URL 顺序 **`hf-mirror` → ModelScope → HuggingFace**，日志注明来源；`docs/RELEASE_NOTES_v0.2.3.md` §6 有完整说明。
+7. **RVC 预训练镜像/哈希（v0.2.3，供校验/排错）**：
+
+| 资源（目标 `<engines>/Applio/rvc/models/...`） | ModelScope 回退来源 | 大小/哈希说明 |
+|---|---|---|
+| contentvec `pytorch_model.bin` | `baicai1145/usvc-pretrained` `contentvec/pytorch_model.bin` | **189 MB**（官方 378 MB；在 `HubertModel` 上输出逐值一致） |
+| contentvec `config.json` | 同仓库 `contentvec/config.json` | 与官方同 SHA `2ddde063…` |
+| `rmvpe.pt` | `rookie6667/RVC-BaseModels` `rmvpe/rmvpe.pt` | SHA `6d62215f…` 与官方逐位一致 |
+| `f0G40k.pth` | `rookie6667/RVC-BaseModels` `pretrained_v2/f0G40k.pth` | SHA `3b2c4403…` 与官方逐位一致 |
+| `f0D40k.pth` | `rookie6667/RVC-BaseModels` `pretrained_v2/f0D40k.pth` | SHA `6b6ab091…` 与官方逐位一致 |
+| `fcpe_c_v001.pt` | `licyks/rvc-model` `fcpe/fcpe_c_v001.pt` | torchfcpe 兼容模型、仅最后回退（非 Applio 同名逐位一致，日志注明） |
+| `swift.onnx` | 无（optional） | **不参与必需下载/失败清单**，不影响 RVC 就绪；应用未使用 |
+
+> 镜像可用性/速度随地区/时间变化；**不承诺所有网络环境一次成功**；失败不致命，可重试（重试/续传/回退）。v0.2.3 本地候选截图 **32 张（01–32）**：新增 `31-settings-warning-download.png`（设置页提示框「一键下载缺失依赖」）、`32-home-banner-rvc-missing.png`（首页 RVC 预训练缺失 Banner）；旧 30 张中多张重拍、15/18/19/20/29 沿用；详见 QA §0.3c.4。
 
 **命令行查看/下载（可选）**：
 
@@ -202,7 +217,8 @@ npm run dist:win:dir   # 未打包目录 release/win-unpacked/
 <engines>/app-venv/bin/python scripts/download_models.py --list
 <engines>/app-venv/bin/python scripts/download_models.py
 # Windows：<engines>\app-venv\Scripts\python.exe scripts\download_models.py --list
-# 或：bash scripts/setup_macos.sh --with-models（安装时顺带下载）
+# 或：bash scripts/setup_macos.sh --with-models（安装时顺带下载；Electron 安装/修复已在 v0.2.3 起默认启用）
+# 失败不致命：退出码 0；汇总「模型」状态 = 未全部完成（可在应用「设置 → 缺失依赖」一键重试）
 ```
 
 ### 5.4 就绪检查
@@ -331,7 +347,7 @@ npm run dist:win:dir    # release/win-unpacked/
 ### 7.4 分发注意
 
 - **未签名/未公证**：macOS 首次右键「打开」或 `xattr -dr com.apple.quarantine`；Windows SmartScreen「仍要运行」；正式发布建议 Apple Developer ID + notarize、Windows 代码签名。
-- **首次使用需联网**安装运行环境+下载模型（安装包不含）；`userData` 在升级/重装时保留。
+- **首次使用需联网**安装运行环境+下载模型（安装包不含）；`userData` 在升级/重装时保留；**v0.2.3 起**安装运行环境会同时自动下载缺失模型（约 1.5 GB；失败不中止安装，可稍后「设置 → 缺失依赖」一键重试）。
 - 不要跨平台拷贝 `engines/`；`workspace/`（项目/模型/设置）可备份迁移。
 - 无自动更新：升级需重新安装新版本（保留 userData 即可沿用数据/设置；引擎通常可继续用，必要时重装/修复）。
 
@@ -345,13 +361,13 @@ npm run dist:mac        # build:web 复现冻结 dist → electron-builder zip(a
 npm run dist:mac:dir    # 只出未打包 .app（快速验证）
 ```
 
-- 本地产物（`release/`，已 gitignore；旧 v0.2.2 本地包与旧 v0.2.3 3 段中间包已清出作废）：
-  - `release/MusicCover Studio-0.2.3-arm64.dmg`：**131,831,214 B / 126 MiB**；sha256 `82d34ce30b6e7bcf3a709aecc99c1de1b3f0f6b6b9005b73aac86ad1168161f7`
-  - `release/MusicCover Studio-0.2.3-arm64.zip`：**117,791,146 B / 112 MiB**；sha256 `eb51ed5c0ff2f277bb521830076b67c16f7a6283cd0e948432bc685df931c224`
-  - `release/mac-arm64/MusicCover Studio.app`：app 内 dist=`index-CwewHTdc.js`+`style-CMcwKONn.css`（与仓库冻结 dist 同 hash；index `970b03a9f37c2c4333780564dd373198651a5c0cfe7d2dcb974d3496fbd1fa31`）；`icon.icns`=`build/icon.icns`（`876f3488…`）；Info.plist 0.2.3 / MusicCover Studio；`--app-version`=`MusicCover Studio 0.2.3`；构建时间 `2026-12-29 09:17–09:18`（本地 `npm run dist:mac`）。
-- 本地冒烟（DMG 只读挂载→拷出 app→`--app-version`=`MusicCover Studio 0.2.3`；`--print-runtime --no-python`（空 engines→`python_found:false`、app_dir 在 .app 内）；zip 解压→`MusicCover Studio 0.2.3`；无 Python 首启 `tests/electron_firstrun.js` **13/13**、无 JS 错误；真实桥接 UI@1280×800：7 路由无 JS 错误/无横向溢出；`get_state().version=0.2.3`；`info()`：appName=`MusicCover Studio`、appVersion=0.2.3、packaged=true、menuFirstLabel=`MusicCover Studio`、zoomFactor=1、inner=1280×800；**底栏几何**：`--actionbar-h=68px`、barH=68、主按钮 42、次按钮 36、摘要 24px 单行 ≤3 项（新建：原唱/项目/自动分离；分离：选项/已有 0 条分轨/待导入；Voice：源/音色/去电音+清晰人声；训练：素材/模型/60 轮）、page-wrap pb=108px、barBottom=800；**EQ 按钮+10 段面板实测（真实项目「庐州月」5 轨 mix 阶段，打包 app）**：`stage-step-import/separate/voice/mixer` 四节点（导入 已完成 / 分离 5 条音轨 / 音色 可选 3 条转换轨 / 4 混音 待导出）；点 `stage-step-mixer` → `trackRows=5`、`master-row` 在轨道行顶部、`mixer-eq-toggle`=5（默认 `aria-expanded=false`、面板默认不渲染）；点首轨 → `mixer-eq-panel` 打开 rect `200,205→1080,595`（880×389）；`mixer-eq-band-0..9` 共 10 个（min -12/max 12/step 0.5/默认 0）；点预设 → `[0.0, 0.0, -1.0, -2.0, -1.5, -0.5, +1.0, +3.0, +2.5, +2.0] dB`；点重置 → 全 `0.0 dB`；点完成 → 面板关闭；混音底栏=`0:00.0 / 4:15.5 · 发声 2/5 · 主音量 0.0 dB · 格式 WAV`；无横向溢出；退出无残留 rpc；app 内 dist 与仓库同 hash、`icon.icns`=`build/icon.icns`（`876f3488…`）、Info.plist 0.2.3；bundle 含 `mixer-eq-toggle`/`mixer-eq-panel`/`mixer-eq-band-`/`mixer-eq-preset`/`mixer-eq-reset`/`mixer-eq-close`/`eq_bands_db`/`EQ 10段`/`protect 0.33`/`de_muffle`，旧 `mixer-eq-low`/`eq_low_db`=0）：DMG 只读挂载→拷出 app→`--app-version`=0.2.3、`--print-runtime --no-python`（空 engines→`python_found:false`）；zip 解压→0.2.3；无 Python 首启 `tests/electron_firstrun.js` 13/13；真实桥接 UI@1280×800 7 路由无 JS 错误/无横向溢出；v0.2.3b 标记（`stage-step-*`/`master-row` 顶部/`mixer-eq-toggle`/`mixer-eq-panel`/`mixer-eq-band-`/`eq_bands_db`/`de_muffle`/底栏 68px 单行/摘要 ≤3 项）；详见 `docs/ELECTRON.md` §12 与 `docs/RELEASE_NOTES_v0.2.3.md`。
-- v0.2.3 新特性（进度合并 / Master 上移 / **10 段图示均衡器（「EQ」按钮 → 面板）** +「清晰去闷」/ `de_muffle` +「清晰（去闷）」预设 / 底栏精简）与边界见 `docs/RELEASE_NOTES_v0.2.3.md`、`docs/DE_FAKE.md`、`docs/MIXER_DSP.md`（§10 已同步 10 段配方）；**旧 3 段 EQ 与旧 0.2.3 包（dmg `81d09266…`/zip `879e34f0…`、dist `C9rf-quE`/`BJVYUMVb`）作废**；**v0.2.3 无 CI/Release 记录**。
-- 本地验证记录（`docs/QA_REPORT.md`/`docs/REVIEW.md` v0.2.3 章节）随本地候选；**未发布**，不要作为正式发布包分发。
+- 本地产物（`release/`，已 gitignore；旧 v0.2.2 本地包、旧 3 段包、旧 0.2.3b 10 段包均已清出作废）：
+  - `release/MusicCover Studio-0.2.3-arm64.dmg`：**131,848,584 B / 126 MiB**；sha256 `72a86953ce03ab2de475585516ea7e0ec34bcf7508f90e95a944a7395371a44d`
+  - `release/MusicCover Studio-0.2.3-arm64.zip`：**117,801,744 B / 112 MiB**；sha256 `3f7ceebd1067b3d4547b0355df5a8adbd98c474838d90603c0e2dcbbca81b426`
+  - `release/mac-arm64/MusicCover Studio.app`：app 内 dist=`index-yOEpaKbd.js`+`style-BqPuBp_R.css`（与仓库冻结 dist 同 hash；index `bff8579072640f3bc0657a2244f39872e54e7fcb3ea6d46b230c5b3f6db92aa3`）；`icon.icns`=`build/icon.icns`（`876f3488…`）；Info.plist 0.2.3 / MusicCover Studio；`--app-version`=`MusicCover Studio 0.2.3`；构建时间 `2026-12-29 09:43–09:44`（本地 `npm run dist:mac`）。
+- 本地冒烟（**通过**）：DMG 只读挂载→拷出 app→`--app-version`=`MusicCover Studio 0.2.3`；`--print-runtime --no-python`（空 engines→`python_found:false`、app_dir 在 .app 内）；zip 解压→0.2.3；无 Python 首启 `tests/electron_firstrun.js` **13/13**；真实桥接 UI@1280×800 7 路由无 JS 错误/无横向溢出；包内 `electron/main.js`/`scripts/*`/`backend/downloads.py`/`rvc.py` 与仓库同 hash；设置页 `setup-manual-command` 含 `--with-models`、设置页/首页含 `约 1.5 GB` 与「安装运行环境并下载模型」文案、`runtime-setup-run` 存在、无横向溢出；详见 `docs/ELECTRON.md` §12 与 `docs/RELEASE_NOTES_v0.2.3.md`。
+- v0.2.3 新特性（进度合并 / Master 上移 / **10 段图示均衡器（「EQ」按钮 → 面板）** +「清晰去闷」/ `de_muffle` +「清晰（去闷）」预设 / 底栏精简 / **Issue #1 安装含模型 + 下载鲁棒性/国内镜像**）与边界见 `docs/RELEASE_NOTES_v0.2.3.md`（§6 为 Issue #1）、`docs/DE_FAKE.md`、`docs/MIXER_DSP.md`（§10 已同步 10 段配方）；**旧 3 段 EQ、旧 0.2.3b 10 段包（dmg 131,831,214 B/`82d34ce3…`、zip 117,791,146 B/`eb51ed5c…`、dist `CwewHTdc`/`CMcwKONn`）与旧 v0.2.2 本地包作废**；**v0.2.3 无 CI/Release 记录**。
+- 本地验证记录（`docs/QA_REPORT.md`/`docs/REVIEW.md` v0.2.3/Issue #1 章节）随本地候选；**未发布**，不要作为正式发布包分发。
 
 ---
 
@@ -422,8 +438,8 @@ npm run electron:dev -- --data-dir /tmp/x/data --engines-dir /tmp/x/engines \
    - 若电脑上**还没有运行环境**：窗口仍正常打开；首页出现「运行环境尚未安装」引导，左侧「设置 → 运行环境」显示缺什么，顶栏显示未就绪；分离/转换/训练按钮会提示先安装；仍可浏览界面。
    - 按「安装/修复运行环境」→ 后台安装（约 **10–40 分钟**，看网络）；界面显示状态/日志尾部；日志 `userData/logs/setup.log`；**保持应用开启、不要关闭窗口**（关闭窗口=退出应用，会中断安装）。
    - 安装完成后应用会自动重新探测并连接后端；若仍显示未就绪，点「刷新/重新检测」或重启应用。手动/失败处理见 §5.2、§12。
-2. **运行环境就绪但还没有模型**：顶栏/首页显示「缺依赖」→「设置 → 缺失依赖（N 项）」→「一键下载全部（N 项）」（约 1.5 GB；可只下所需项）；完成后自动重检，状态变绿「全部就绪」。
-3. **两步都完成**：设置页可见版本（0.2.2）、Electron/Node 版本、数据/引擎/应用目录、清理入口、关于与合规；首页「新建项目」可用。
+2. **运行环境就绪但还没有模型**（**v0.2.3 起安装时已尝试自动下载**）：顶栏/首页显示「缺依赖」→「设置 → 缺失依赖（N 项）」→「一键下载全部（N 项）」（约 1.5 GB；可只下所需项）；或在「检测到 N 项需要处理」提示框内直接点「一键下载缺失依赖（约 X MB）」；完成后自动重检，状态变绿「全部就绪」。
+3. **两步都完成**（v0.2.3 起安装运行环境会同时下载模型）：设置页可见版本（v0.2.3 本地候选 / 已发布 0.2.2）、Electron/Node 版本、数据/引擎/应用目录、清理入口、关于与合规；首页「新建项目」可用。
 4. **安装/下载期间**：可切页浏览，任务继续；**不要关闭窗口/退出应用**；失败时看日志尾部原因（网络/磁盘/权限），可重试或按 §3.3/§4.2 手动。
 5. 首次启动/环境探测可能需要几秒；若持续白屏，查看 `userData/logs/python.log`、`electron.log`、`setup.log` 并重启。
 
@@ -512,7 +528,7 @@ Windows 安装器可选目录；macOS 拖到「应用程序」。数据（userDa
 UVR 分离模型、RVC 预训练、多人声离线模型等（完整约 1.5 GB）；设置 →「缺失依赖（N 项）」→「一键下载全部（N 项）」；完成后自动重检。可只下所需项。
 
 **Q9：装完运行环境还要装模型吗？**
-要。两步：运行环境（Python/引擎）与模型（资源）；都完成后状态才「全部就绪」。安装模型失败/断网时看失败项重试或按 §6.4 手动放。
+要。两步：运行环境（Python/引擎）与模型（资源）；都完成后状态才「全部就绪」。**v0.2.3 起「安装/修复运行环境」会自动同时下载缺失模型（约 1.5 GB）**；模型下载失败**不中止安装**（运行环境仍成功、退出码 0；状态 `未全部完成（可在应用「设置 → 缺失依赖」一键重试）`），可在「设置 → 缺失依赖」或提示框「一键下载缺失依赖（约 X MB）」重试（支持重试/断点续传/国内镜像回退；见 §5.2/§5.3、[RELEASE_NOTES_v0.2.3.md](RELEASE_NOTES_v0.2.3.md) §6）。旧版/手动命令行：安装后另点「一键下载全部」，失败看失败项重试或按 §6.4 手动放。
 
 **Q10：下载/安装中断了？**
 切页不影响；关闭应用会中断（运行任务时别关）；重开后重试；模型下载失败项可单独重试；已完成的运行环境/模型不受影响。
@@ -567,6 +583,12 @@ Electron 关闭窗口即退出应用（macOS 也如此），会终止 Python/UVR
 **Q24：v0.2.3 新特性在哪看？**
 见 [RELEASE_NOTES_v0.2.3.md](RELEASE_NOTES_v0.2.3.md)（草稿，未发布）与 [docs/QUICKSTART.md](QUICKSTART.md)、[docs/PRODUCT.md](PRODUCT.md)、[docs/ACCEPTANCE.md](ACCEPTANCE.md) 的 v0.2.3 章节：项目页进度合并（顶部单条可点击阶段进度）、混音台 Master/主音量上移、每轨 **10 段图示均衡器**（「EQ」按钮 → 点击打开面板；10 段 32Hz–16kHz ±12 dB、RBJ peaking Q=1.41；「清晰去闷」预设 + 重置/完成）、转换「清晰人声（去闷/提亮，实验性）」`de_muffle` 与「清晰（去闷）」预设（两预设 `protect` 均为 **0.33**：RVC 官方语义 0.5=关闭保护、数值越低保护越强）、底栏摘要精简；"假"感成因与排查见 [docs/DE_FAKE.md](DE_FAKE.md)。均为确定性 DSP/参数选项，**不是 AI 音质修复或修音**，不承诺“一键变真人”。
 
+**Q25：issue #1（安装后一直提示缺少 RVC 预训练资源）修了吗？**
+已修（v0.2.3 本地候选，未发布）。根因是旧版 `run_setup` 只装引擎不下载约 1.5 GB 模型、RVC 预训练走 HF Xet 国内易失败、提示框无直接入口、可选 `swift.onnx` 拖累必需下载。v0.2.3 起：「安装/修复运行环境」**默认同时下载缺失模型**（mac `--with-models` / win `-WithModels`；约 1.5 GB，RVC 预训练约 780 MB）；**模型下载失败不中止安装**（运行环境仍成功、退出码 0；状态 `未全部完成（可在应用「设置 → 缺失依赖」一键重试）`）；设置页提示框新增「一键下载缺失依赖（约 X MB）」；下载支持重试/断点续传/国内镜像回退。**v0.2.2 用户临时解法**：设置 → 缺失依赖 → 一键下载（或设代理后 `scripts/download_models.py`）。详见 [RELEASE_NOTES_v0.2.3.md](RELEASE_NOTES_v0.2.3.md) §6。
+
+**Q26：安装/修复运行环境时模型下载失败怎么办？国内网络能行吗？**
+不需要重装：运行环境本身已安装成功（退出码 0），日志/汇总里的「模型」状态会写「未全部完成（可在应用「设置 → 缺失依赖」一键重试）」；到「设置」页点「一键下载缺失依赖（约 X MB）」重试即可（支持重试/断点续传；RVC 预训练会按 `hf-mirror → ModelScope 国内镜像 → HuggingFace` 回退）。也可设代理（`HTTPS_PROXY`）后重跑安装或 `scripts/download_models.py`。**不承诺所有网络环境一次成功**；镜像可用性/速度随地区/时间变化。`swift.onnx` 为可选资源，不影响必需下载与 RVC 就绪。
+
 **Q20：数据会上传吗？**
 不会。全部本机处理；仅安装运行环境/下载模型/打开文档链接时联网；无遥测。
 
@@ -576,7 +598,7 @@ Electron 关闭窗口即退出应用（macOS 也如此），会终止 Python/UVR
 
 ### 12.1 已验证（macOS Apple Silicon 实机，2026-12-27 ~ 2026-12-28）
 
-- **v0.2.3b 本地候选（2026-12-29；未发布；10 段 EQ；本地 commit 基线 `97dc20b` + 工作区）**：DMG 只读挂载→拷出 app→`--app-version`=`MusicCover Studio 0.2.3`；`--print-runtime --no-python`（空 engines→`python_found:false`、app_dir 在 .app 内）；zip 解压→`MusicCover Studio 0.2.3`；无 Python 首启 `tests/electron_firstrun.js` **13/13**、无 JS 错误；真实桥接 UI@1280×800：7 路由无 JS 错误/无横向溢出；`get_state().version=0.2.3`；`info()`：appName=`MusicCover Studio`、appVersion=0.2.3、packaged=true、menuFirstLabel=`MusicCover Studio`、zoomFactor=1、inner=1280×800；**底栏几何**：`--actionbar-h=68px`、barH=68、主按钮 42、次按钮 36、摘要 24px 单行 ≤3 项（新建：原唱/项目/自动分离；分离：选项/已有 0 条分轨/待导入；Voice：源/音色/去电音+清晰人声；训练：素材/模型/60 轮）、page-wrap pb=108px、barBottom=800；**EQ 按钮+10 段面板实测（真实项目「庐州月」5 轨 mix 阶段，打包 app）**：`stage-step-import/separate/voice/mixer` 四节点（导入 已完成 / 分离 5 条音轨 / 音色 可选 3 条转换轨 / 4 混音 待导出）；点 `stage-step-mixer` → `trackRows=5`、`master-row` 在轨道行顶部、`mixer-eq-toggle`=5（默认 `aria-expanded=false`、面板默认不渲染）；点首轨 → `mixer-eq-panel` 打开 rect `200,205→1080,595`（880×389）；`mixer-eq-band-0..9` 共 10 个（min -12/max 12/step 0.5/默认 0）；点预设 → `[0.0, 0.0, -1.0, -2.0, -1.5, -0.5, +1.0, +3.0, +2.5, +2.0] dB`；点重置 → 全 `0.0 dB`；点完成 → 面板关闭；混音底栏=`0:00.0 / 4:15.5 · 发声 2/5 · 主音量 0.0 dB · 格式 WAV`；无横向溢出；退出无残留 rpc；app 内 dist 与仓库同 hash、`icon.icns`=`build/icon.icns`（`876f3488…`）、Info.plist 0.2.3；bundle 含 `mixer-eq-toggle`/`mixer-eq-panel`/`mixer-eq-band-`/`mixer-eq-preset`/`mixer-eq-reset`/`mixer-eq-close`/`eq_bands_db`/`EQ 10段`/`protect 0.33`/`de_muffle`，旧 `mixer-eq-low`/`eq_low_db`=0；构建：本地 `npm run dist:mac`（`2026-12-29 09:17–09:18`，dist=`index-CwewHTdc.js`/`style-CMcwKONn.css`，app 内同 hash）；本地包 dmg `131,831,214 B / 126 MiB` / sha256 `82d34ce30b6e7bcf3a709aecc99c1de1b3f0f6b6b9005b73aac86ad1168161f7`、zip `117,791,146 B / 112 MiB` / sha256 `eb51ed5c0ff2f277bb521830076b67c16f7a6283cd0e948432bc685df931c224`；**无 CI/tag/Release/下载**；GitHub 仍 v0.2.2；**旧 3 段 EQ 与旧 0.2.3 中间包（dmg `81d09266…`/zip `879e34f0…`、`C9rf-quE`/`BJVYUMVb`）作废**；新特性/边界见 `docs/RELEASE_NOTES_v0.2.3.md`、`docs/DE_FAKE.md`；QA/REVIEW 结果：QA v0.2.3b 终稿（`docs/QA_REPORT.md` §0.3b，09:29）：`ui_electron_report.json` **1006 checks / 1006 passed / 0 failed / 30 图**；**`packaged` PASS**（firstrun_nopy 4.43s + real_env 10.36s；`12-setup-firstrun.png` 09:28 重拍）+ **`test_packaging` 13/13 PASS**（20.17s；09:18 新包 dmg `82d34ce3…`/zip `eb51ed5c…`、app 内 dist `CwewHTdc`/`CMcwKONn`、0.2.3）；Electron：`flow` 569/569（43/43；88.76s）、`layout` 822/822（229/229；90.12s）、`interact` 916/916（76/76；52.54s）、`v023` 73/73（95.58s）、`desktop` PASS；后端：`test_v023_eq` 7/7（29.9s）、`test_mixer` 20/20、`v022_dsp` 8/8、`v02_rpc` 6/6、`v02_backend` 7/7、`v02_import_model` 4/4、`v02_visual` 7/7、`v021_assets` 5/5；`test_v023_demuffle` 沿用 v0.2.3 结论（主机内存压力 OOM 137 非产品 + 交叉证据）；旧 3 段作废（`mixer-eq-low`/`eq_low_db` 0 次）；截图 30 张（更新 25：含 28=EQ 面板打开 09:27、14=1280 EQ 面板打开 09:29、06/10 默认 EQ 按钮、22 FX 仅 3 项、27/30 重拍、12 09:28；沿用 5）。
+- **v0.2.3b + Issue #1 本地候选（2026-12-29；未发布；本地 commit 基线 `b79755e` + 工作区）**：DMG 只读挂载→拷出 app→`--app-version`=`MusicCover Studio 0.2.3`；`--print-runtime --no-python`；zip 解压→0.2.3；无 Python 首启 `tests/electron_firstrun.js` **13/13**、无 JS 错误；7 路由@1280×800 无 JS 错误/无横向溢出；包内 `electron/main.js`/`scripts/*`/`backend/downloads.py`/`rvc.py` 与仓库同 hash；设置页 `setup-manual-command` 含 `--with-models`、设置页/首页含 `约 1.5 GB` 与安装含模型文案；构建：本地 `npm run dist:mac`（`2026-12-29 09:43–09:44`，dist=`index-yOEpaKbd.js`/`style-BqPuBp_R.css`，app 内同 hash）；本地包 dmg **131,848,584 B** / sha256 `72a86953ce03ab2de475585516ea7e0ec34bcf7508f90e95a944a7395371a44d`、zip **117,801,744 B** / sha256 `3f7ceebd1067b3d4547b0355df5a8adbd98c474838d90603c0e2dcbbca81b426`；**无 CI/tag/Release/下载**；GitHub 仍 v0.2.2；**旧 3 段 EQ、旧 0.2.3b 10 段包（dmg `82d34ce3…`/zip `eb51ed5c…`、`CwewHTdc`/`CMcwKONn`）与旧 v0.2.2 本地包作废**；Issue #1 修复见 `docs/RELEASE_NOTES_v0.2.3.md` §6；QA/REVIEW 结果：QA v0.2.3 / Issue #1 终稿（`docs/QA_REPORT.md` §0.3c，09:52，237,164 B）：`ui_electron_report.json` **1055 checks / 1055 passed / 0 failed / 0 JS error / 32 图 / shot_quality**；`flow` 1008/1008、`layout` 1017/1017、`interact` 1022/1022、`v023` 1023/1023、`v023c` **24/24**（真实缺 contentvec `config.json`→首页 Banner/设置提示框/`--with-models` 手动命令→点击一键下载→`download_deps` done（hf-mirror）→恢复 SHA `2ddde063…` 与备份一致；1440/1280 无溢出；新图 31/32）、`desktop` PASS；**`packaged` PASS**（firstrun_nopy 4.54s + real_env 10.33s；`12-setup-firstrun.png` 09:52 新包重拍）+ **`test_packaging` 13/13 PASS**（11.85s，新包；devmgr 独立复跑 13/13 20.025s）；后端 `test_downloads_v023` 14/14、QA 独立 `test_downloads_indep_qa` 5/5、`test_scripts` **9/9**（含 `test_09_issue1_install_includes_models`）、`test_state` 5/5、`test_v023_eq` 7/7、`test_mixer` 20/20、`v022_dsp` 8/8、`test_rvc test_08` PASS 5.01s；QA mock 35/35、frontend mock 73、真实 Electron 21；**devmgr 独立复核**：下载鲁棒性 **12/12**（重试/206 续传/忽略 Range 覆盖/Content-Length/`.part`+meta 跨 run/跨 URL 丢弃/416/404/预算/optional/失败继续汇总）、RVC 镜像/可选/恢复 **7/7**；rmvpe/f0G40k/f0D40k 与官方逐位一致、contentvec 镜像 == `official.half()` 且 `HubertModel` 输出 maxdiff=0.0、fcpe 官方+镜像均 torchfcpe 加载推理、config 同 SHA `2ddde063…`、ModelScope 直连 config 0.46s、hf-mirror 真实恢复 1.4s；`setup_macos.sh` 沙箱失败非致命 **EXIT=0** + `未全部完成（…一键重试）`；隔离 rvc_dir 缺 config 真实 Electron **15/15**（警告框/按钮/下载中禁用+spinner+aria-busy/恢复 SHA/1280+1440 无溢出）；v0.2.3b 回归新 dist 1440/1280 各 33/33；详见 `docs/ISSUE1_FIX.md` 与 QA §0.3c。**截图 32 张（01–32）**：新增 `31-settings-warning-download.png`（466,424 B/09:51，设置页提示框「一键下载缺失依赖（约 1 MB）」）、`32-home-banner-rvc-missing.png`（329,628 B/09:51，首页 RVC 预训练缺失 Banner）；旧 30 张中 01/11/12/06/10/14/22–25/27/28/30 等重拍、15/18/19/20/29 沿用（详见 QA §0.3c.4）。`test_v023_demuffle` 沿用 v0.2.3 结论（主机内存压力 OOM 137 非产品 + 交叉证据）；RVC 推理跨 run 非确定性为既有特性。。
 - **v0.2.2（2026-12-28，已发布；main `edee1b8`，tag `v0.2.2`→`be582dd`，tag CI run 52319847533 全绿，Release 6 附件）**：`dist:mac` 重建 `release/MusicCover Studio-0.2.2-arm64.{dmg,zip}`（dmg 131,773,121 B / 126 MiB / sha256 `fc1dcea2d874d3be…`；zip 117,764,697 B / 112 MiB / sha256 `6909d83e76ec06a0…`；完整值见 §3.1 与 `RELEASE_NOTES_v0.2.2.md`）；app 内 dist=`index-Bx6pT2zf.js`+`style-Csk8zdlT.css` 与冻结前端一致、`icon.icns` 与 `build/icon.icns` 同 hash、Info.plist 0.2.2、`--app-version`=`MusicCover Studio 0.2.2`；DMG 只读挂载/拷出启动、zip 解压启动、无 Python 首启 13/13、1280×800 新布局（新建项目/分离台/音色转换/人声训练出现 `actionbar`+`action-primary` 与子页签；7 路由无 JS 错误/无横向溢出；底栏实测 68px/主按钮 42px/次按钮 36px/单行摘要/108px 留白；横向轨道行/特效折叠由 QA/devmgr/frontend 真实 Electron 验证）、`get_state().version=0.2.2`、菜单栏/About=`MusicCover Studio`；**CI 6 个 Release 附件大小/SHA-256 与 CI arm64 dmg 本机冒烟**（`0c01ff51…`，131,744,555 B；挂载/拷出/`--app-version`=0.2.2/dist=`Bx6pT2zf`/`Csk8zdlT`/icon=`build/icon.icns`/`--print-runtime --no-python`/无 Python 首启 13/13/退出无 rpc_server 残留）见 `docs/RELEASE_NOTES_v0.2.2.md`；新特性/布局/混音 DSP 的独立验收见 `docs/QA_REPORT.md` v0.2.2 与 `docs/REVIEW.md` v0.2.2。
 - Electron dev 启动、窗口/自绘顶栏/单实例/退出清理、CLI（`--app-version`/`--print-runtime`/`--no-python`/`--test-js`/`--headless`/`--screenshot`/`--qa`/`--data-dir` 等）见 `docs/ELECTRON.md` §12。
 - 历史（v0.2.1）：`dist:mac:dir` / `dist:mac`（v0.2.1 最终）：`.app`（265MB）、`zip`（112 MiB / 117,732,109 B）、`dmg`（126 MiB / 131,730,666 B，hdiutil；只读挂载验证 app + Applications 软链、挂载卷内 `--app-version`=0.2.1）；新极简图标（build/icon.* 与 app icon.icns 同 hash）；应用名/菜单栏/About/Info.plist（Name/DisplayName/Executable=MusicCover Studio、版本 0.2.1）；`--app-version`=`MusicCover Studio 0.2.1`；打包 app `__musicCoverQA.info()`：`appName=MusicCover Studio`、`appVersion=0.2.1`、`menuFirstLabel=MusicCover Studio`、`menuLabels=['MusicCover Studio','编辑','窗口','帮助']`；**dev**：About 面板应用名=MusicCover Studio、自定义菜单子项含「关于 MusicCover Studio…」，但系统菜单栏标题/Dock/切换器/进程名仍为 Electron（bundle 名限制；dev 实测为 `Electron 编辑 窗口 帮助`）；**打包 app**：系统菜单栏=`MusicCover Studio 编辑 窗口 帮助`（QA 已更新 `docs/screenshots/20-menubar-appname.png`（22:57）为打包 app 菜单栏截屏），`lsappinfo`=MusicCover Studio、bundleID `com.naiteiy.musiccover`，验收以打包 app 为准。
@@ -590,7 +612,7 @@ Electron 关闭窗口即退出应用（macOS 也如此），会终止 Python/UVR
 - **GitHub Actions**：macOS/Windows 构建与 release job 已在 Actions 实跑成功（v0.2.1、v0.2.2 tag run 52319847533 全绿）；`v0.2.2` Release 已发布、6 附件齐全（arm64/x64 dmg+zip、win setup+zip；校验见 `RELEASE_NOTES_v0.2.2.md`）。Windows 产物由 CI 构建但未实机运行验证。
 - **Linux**：源码理论可运行（frame:false + 自绘按钮），无安装包、未验证。
 - **Intel Mac**：`dist:mac:x64` 未验证。
-- **v0.2.3b 本地候选（未发布）**：无 GitHub Release/CI/下载；仅本地 macOS arm64 构建与本地验证；QA v0.2.3b 终稿（`docs/QA_REPORT.md` §0.3b，09:29）：`ui_electron_report.json` **1006 checks / 1006 passed / 0 failed / 30 图**；**`packaged` PASS**（firstrun_nopy 4.43s + real_env 10.36s；`12-setup-firstrun.png` 09:28 重拍）+ **`test_packaging` 13/13 PASS**（20.17s；09:18 新包 dmg `82d34ce3…`/zip `eb51ed5c…`、app 内 dist `CwewHTdc`/`CMcwKONn`、0.2.3）；Electron：`flow` 569/569（43/43；88.76s）、`layout` 822/822（229/229；90.12s）、`interact` 916/916（76/76；52.54s）、`v023` 73/73（95.58s）、`desktop` PASS；后端：`test_v023_eq` 7/7（29.9s）、`test_mixer` 20/20、`v022_dsp` 8/8、`v02_rpc` 6/6、`v02_backend` 7/7、`v02_import_model` 4/4、`v02_visual` 7/7、`v021_assets` 5/5；`test_v023_demuffle` 沿用 v0.2.3 结论（主机内存压力 OOM 137 非产品 + 交叉证据）；旧 3 段作废（`mixer-eq-low`/`eq_low_db` 0 次）；截图 30 张（更新 25：含 28=EQ 面板打开 09:27、14=1280 EQ 面板打开 09:29、06/10 默认 EQ 按钮、22 FX 仅 3 项、27/30 重拍、12 09:28；沿用 5）；RVC 推理跨 run 非确定性为既有特性；**Windows/Linux/Intel 实机未验证**、未签名/公证、无自动更新。**10 段 EQ /「清晰去闷」/ `de_muffle` 清晰人声** 为确定性 DSP（RBJ EQ 链），**不是 AI 音质修复/修音/降噪/去电音**；不修复劣质素材/模型机械感；**未做大规模盲测**，建议 A/B 与导出复核（起步：EQ ±1–3 dB、透亮度 ±2–4 dB、干湿度 15–40%；「清晰去闷」预设可作起点）。进度合并后仅顶部一条阶段进度；底栏摘要 ≤3 关键项（68px 单行不变）；`docs/DE_FAKE.md` 明确“一键变真人”不可得，模型与数据第一因素。
+- **v0.2.3b + Issue #1 本地候选（未发布）**：无 GitHub Release/CI/下载；仅本地 macOS arm64 构建与本地验证；QA v0.2.3 / Issue #1 终稿（`docs/QA_REPORT.md` §0.3c，09:52，237,164 B）：`ui_electron_report.json` **1055 checks / 1055 passed / 0 failed / 0 JS error / 32 图 / shot_quality**；`flow` 1008/1008、`layout` 1017/1017、`interact` 1022/1022、`v023` 1023/1023、`v023c` **24/24**（真实缺 contentvec `config.json`→首页 Banner/设置提示框/`--with-models` 手动命令→点击一键下载→`download_deps` done（hf-mirror）→恢复 SHA `2ddde063…` 与备份一致；1440/1280 无溢出；新图 31/32）、`desktop` PASS；**`packaged` PASS**（firstrun_nopy 4.54s + real_env 10.33s；`12-setup-firstrun.png` 09:52 新包重拍）+ **`test_packaging` 13/13 PASS**（11.85s，新包；devmgr 独立复跑 13/13 20.025s）；后端 `test_downloads_v023` 14/14、QA 独立 `test_downloads_indep_qa` 5/5、`test_scripts` **9/9**（含 `test_09_issue1_install_includes_models`）、`test_state` 5/5、`test_v023_eq` 7/7、`test_mixer` 20/20、`v022_dsp` 8/8、`test_rvc test_08` PASS 5.01s；QA mock 35/35、frontend mock 73、真实 Electron 21；**devmgr 独立复核**：下载鲁棒性 **12/12**（重试/206 续传/忽略 Range 覆盖/Content-Length/`.part`+meta 跨 run/跨 URL 丢弃/416/404/预算/optional/失败继续汇总）、RVC 镜像/可选/恢复 **7/7**；rmvpe/f0G40k/f0D40k 与官方逐位一致、contentvec 镜像 == `official.half()` 且 `HubertModel` 输出 maxdiff=0.0、fcpe 官方+镜像均 torchfcpe 加载推理、config 同 SHA `2ddde063…`、ModelScope 直连 config 0.46s、hf-mirror 真实恢复 1.4s；`setup_macos.sh` 沙箱失败非致命 **EXIT=0** + `未全部完成（…一键重试）`；隔离 rvc_dir 缺 config 真实 Electron **15/15**（警告框/按钮/下载中禁用+spinner+aria-busy/恢复 SHA/1280+1440 无溢出）；v0.2.3b 回归新 dist 1440/1280 各 33/33；详见 `docs/ISSUE1_FIX.md` 与 QA §0.3c。**截图 32 张（01–32）**：新增 `31-settings-warning-download.png`（466,424 B/09:51，设置页提示框「一键下载缺失依赖（约 1 MB）」）、`32-home-banner-rvc-missing.png`（329,628 B/09:51，首页 RVC 预训练缺失 Banner）；旧 30 张中 01/11/12/06/10/14/22–25/27/28/30 等重拍、15/18/19/20/29 沿用（详见 QA §0.3c.4）。`test_v023_demuffle` 沿用 v0.2.3 结论（主机内存压力 OOM 137 非产品 + 交叉证据）；RVC 推理跨 run 非确定性为既有特性。；**Issue #1 / 模型下载**：安装含模型后首次耗时明显变长（约 1.5 GB；视网络 5–20 分钟或更久）；**不承诺所有网络环境一次成功**——失败不致命（运行环境仍成功、退出码 0），可在「设置 → 缺失依赖」重试（重试/断点续传/国内镜像回退）；镜像可用性/速度随地区/时间变化；fcpe 回退模型非 Applio 同名逐位一致（仅兼容回退）；`swift.onnx` 可选；目标目录 `<engines>/Applio/rvc/models/...`；RVC 推理跨 run 非确定性为既有特性；**Windows/Linux/Intel 实机未验证**、未签名/公证、无自动更新。10 段 EQ /「清晰去闷」/ `de_muffle` 为确定性 DSP（RBJ EQ 链），**不是 AI 音质修复/修音/降噪/去电音**；不修复劣质素材/模型机械感；**未做大规模盲测**，建议 A/B 与导出复核。进度合并后仅顶部一条阶段进度；底栏摘要 ≤3 关键项（68px 单行不变）；`docs/DE_FAKE.md` 明确“一键变真人”不可得，模型与数据第一因素。
 - **v0.2.2 新特性边界**：透亮度/干湿度是确定性 DSP（高架 EQ + 卷积混响），**不是 AI 音质修复**，效果因素材/模型/设备而异、未做大规模盲测；波形拖动在极小窗口/超长音频下定位精度受波形像素密度限制（可配合时间显示/键盘）；旧 payload（不带 `brightness_db`/`wet` 或为 0）与旧输出逐位一致。
 - **未签名/未公证**：Gatekeeper/SmartScreen 需手动放行；无自动更新。
 - **真实对唱/多人素材质量**、**长训练/超长音频**、**多实例 MPS 并发**、**写入瞬间强杀**等：见 `docs/PRODUCT.md` §8 与 `docs/QA_REPORT.md` §10（未验证项与风险）。
@@ -616,15 +638,16 @@ Electron 关闭窗口即退出应用（macOS 也如此），会终止 Python/UVR
 | `docs/ACCEPTANCE.md` | v0.2 可勾选验收（含 Electron/首启/导入模型/Logic 风格/字体/通道栏/回归） |
 | `docs/QA_REPORT.md` | QA 独立测试结果/性能/风险（v0.2 主体 + v0.1 历史） |
 | `docs/REVIEW.md` | 开发经理评审（v0.2 结论与遗留，含 v0.2.2 审核） |
-| `docs/RELEASE_NOTES_v0.2.3.md` | **v0.2.3（v0.2.3b）本地候选草稿（未发布）**：进度合并 / Master 上移 / **10 段图示 EQ（EQ 按钮 + 面板）** + 清晰去闷 / `de_muffle` + 预设 / 底栏精简、本地候选构建与 hashes、边界与已知限制、发布纪律说明 |
+| `docs/RELEASE_NOTES_v0.2.3.md` | **v0.2.3（v0.2.3b + Issue #1）本地候选草稿（未发布）**：进度合并 / Master 上移 / **10 段图示 EQ（EQ 按钮 + 面板）** + 清晰去闷 / `de_muffle` + 预设 / 底栏精简 / **Issue #1 安装含模型 + 下载鲁棒性/国内镜像**、本地候选构建与 hashes、边界与已知限制、发布纪律说明 |
 | `docs/DE_FAKE.md` | AI 翻唱“假/电音/闷/机械”成因、缓解路径与本应用选项映射（v0.2.3；不夸大） |
+| `docs/ISSUE1_FIX.md` | Issue #1 修复记录：根因、安装含模型/失败非致命、下载重试/续传、国内镜像映射与独立验证证据（v0.2.3） |
 | `docs/MIXER_DSP.md` | 混音 DSP 配方与验证（透亮度/干湿度 + v0.2.3b 10 段 EQ §10 增补） |
 | `docs/RELEASE_NOTES_v0.2.2.md` | **v0.2.2 发布说明（当前已发布版本）**：新特性（波形拖动/透亮度与干湿度/布局重做）、下载、CI 产物大小/SHA-256、本机与 CI 冒烟、升级/兼容、已知限制 |
 | `docs/RELEASE_NOTES_v0.2.1.md` | v0.2.1 发布说明（历史） |
 
 | 版本 | 日期 | 变更 |
 |---|---|---|
-| v0.2.3（v0.2.3b 最终口径；未发布 · 本地候选） | 2026-12-28/29 | 项目页进度合并（顶部单条可点击阶段进度；删 `.pd-tabs`）；混音台 Master/主音量上移；每轨 **10 段图示均衡器（「EQ」按钮 → 弹出面板；32Hz–16kHz、±12 dB/0.5、RBJ peaking Q=1.41、`eq_bands_db` 导出 +「清晰去闷」预设）**；`de_muffle` 清晰人声（去闷/提亮，实验性）+「清晰（去闷）」预设（`protect 0.33`）+ `docs/DE_FAKE.md`；底栏摘要精简 ≤3 项（68px 单行/42/36 不变）；版本 0.2.3；**仅本地构建/验证，未 push/tag/CI/Release**（GitHub 仍 v0.2.2）；本地包 `MusicCover Studio-0.2.3-arm64.{dmg,zip}`（hashes 见 §7.5 与 `RELEASE_NOTES_v0.2.3.md`）；旧 3 段 EQ/旧 0.2.3 中间包作废 |
+| v0.2.3（v0.2.3b + Issue #1；未发布 · 本地候选） | 2026-12-28/29 | 项目页进度合并（顶部单条可点击阶段进度；删 `.pd-tabs`）；混音台 Master/主音量上移；每轨 **10 段图示均衡器（「EQ」按钮 → 弹出面板；32Hz–16kHz、±12 dB/0.5、RBJ peaking Q=1.41、`eq_bands_db` 导出 +「清晰去闷」预设）**；`de_muffle` 清晰人声（去闷/提亮，实验性）+「清晰（去闷）」预设（`protect 0.33`）+ `docs/DE_FAKE.md`；底栏摘要精简 ≤3 项（68px 单行/42/36 不变）；版本 0.2.3；**仅本地构建/验证，未 push/tag/CI/Release**（GitHub 仍 v0.2.2）；本地包 `MusicCover Studio-0.2.3-arm64.{dmg,zip}`（hashes 见 §7.5 与 `RELEASE_NOTES_v0.2.3.md`）；**Issue #1 修复**：安装/修复运行环境默认含模型（约 1.5 GB；`--with-models`/`-WithModels`）、模型下载失败非致命（退出码 0；`未全部完成（可在应用「设置 → 缺失依赖」一键重试）`/成功 `下载完成（缺失项已安装）`）、设置页提示框「一键下载缺失依赖」、下载重试+断点续传+`hf-mirror→ModelScope→HF` 回退、`swift.onnx` 可选；旧 3 段 EQ/旧 0.2.3b 中间包/旧 v0.2.2 本地包作废 |
 | v0.2.2 | 2026-12-28 | 波形拖动（全部预览波形 + 混音通道/transport）、混音台透亮度（-12..+12 dB，3200Hz high-shelf）与干湿度（0–100%，确定性卷积混响；实时预览与导出同配方、旧输出逐位一致）、卡片布局重做（子页签 + 底部固定操作栏 + 等高卡片；各页 tab/底栏）、版本 0.2.2；最终包 `MusicCover Studio-0.2.2-arm64.{dmg,zip}` 与 CI Release 6 附件（大小/SHA-256 见 `docs/RELEASE_NOTES_v0.2.2.md`）；CI 状态/冒烟/已知限记录于 §7.3、§12 与 release notes |
 | v0.1 | 2026-12-27 | pywebview 六页签版安装指南（已归档） |
 | v0.2.1 | 2026-12-27 | 应用名修复（app.setName / macOS 自定义应用菜单首项 MusicCover Studio / About 面板 / Windows AppUserModelID；打包 `.app` Name/DisplayName/Executable 均为 MusicCover Studio）；图标重做为极简（石墨 squircle + 5 根银白竖条，仅中间 Logic 蓝；无圆环/星芒/弧/投影/发光；brand 仅符号、favicon 含 squircle）；版本 0.2.1；最终包 `MusicCover Studio-0.2.1-arm64.{dmg,zip}`（dmg 131,730,666 B / sha256 `5a567084…`；zip 117,732,109 B / sha256 `99902847…`）；`--debug` 修复（Electron 拒绝 `--debug`→启动器/脚本映射 `--mc-debug`；直启用 `--mc-debug`/`MUSIC_COVER_DEBUG=1`）；`__musicCoverQA.info()` 增加 appName/appVersion/appId/packaged/menuLabels/menuFirstLabel |
@@ -632,4 +655,4 @@ Electron 关闭窗口即退出应用（macOS 也如此），会终止 Python/UVR
 
 ---
 
-*文档版本：v0.2.3 本地候选（2026-12-28；已发布基线 v0.2.2）；维护：PM 主笔 + infra 审改（安装/打包/脚本命令）；如与 `scripts/`/`package.json`/`electron/main.js` 不一致，以实际代码为准并请反馈。*
+*文档版本：v0.2.3 本地候选（2026-12-29；v0.2.3b + Issue #1；已发布基线 v0.2.2）；维护：PM 主笔 + infra 审改（安装/打包/脚本命令）；如与 `scripts/`/`package.json`/`electron/main.js` 不一致，以实际代码为准并请反馈。*

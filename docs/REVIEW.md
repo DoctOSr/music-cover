@@ -1045,3 +1045,129 @@ V21-F04（只读 DMG stderr 噪声/`--debug` 映射/dev 限制均已文档化）
 **结论：通过（v0.2.3b 本地候选；未发布）**。用户新反馈「EQ 改为按钮 + 10 段图示均衡器面板」**全部落地**：EQ 按钮（默认无面板、圆点/aria 摘要）→ 点击打开 Teleport 10 段面板（32…16k Hz peaking Q1.41 ±12 步 0.5；10 竖直滑块+值/刻度；实时不重启；清晰去闷预设 bands `[0,0,-1,-2,-1.5,-0.5,+1,+3,+2.5,+2]`+透亮 1.5+干湿 12%；重置 EQ 仅 10 段；整轨重置清 5 项+EQ 并关面板；Esc/遮罩/完成/切轨/FX 互斥）；「特效」面板仅声像/透亮度/干湿度；导出 `eq_bands_db`（10 元、旧字段作废/忽略、无旧字段）+ 日志 `EQ 10段` 只列非零段；旧 3 段实现/文档/dist/包全部作废。独立复核：后端 **21/21**（默认逐位/10 段频响/组合/v0.2.2 回归/校验/日志/tracks==files/性能/DE_MUFFLE 不变）；Web Audio 10 段 **0.000 dB**（组合 ≤0.021 dB）；真实 Electron **1440 33/33、1280 33/33**（面板/实时/预设/重置/整轨重置/关闭矩阵/导出 payload+日志/回归）；新包 **82d34ce3…/eb51ed5c…** 独立复核 + `test_packaging` **13/13**；文档全量 10 段、无旧值残留（除作废/历史）；远端未变（GitHub v0.2.2）、无 push/tag/Release。**无 P0/P1 阻断**；遗留为听感未盲测、demuffle 部分通过（交叉覆盖）、RVC 非确定性、既有观察与系统项（V23b.4）。
 
 **签署（devmgr，2026-12-29 09:32，v0.2.3b 本地候选、未发布）**：**通过（本地候选）**。审核范围：CONTRACT_V2 §9.3（v0.2.3b 口径）+ task-46 清单；证据见 V23b.1/V23b.2/V23b.3；第五部分（v0.2.3 3 段版）为历史记录，3 段实现/包/dist 作废，以本附录为准。**不 push/tag/Release；GitHub 保持 v0.2.2；是否发布待用户明确指示。**
+
+---
+
+# 第七部分（Issue #1 修复附录）· 安装含模型 + 提示框一键下载 + 国内镜像/重试续传 + swift 可选（v0.2.3c；2026-12-29 09:40–09:58；本地候选、**未发布**）
+
+> 范围：GitHub **issue #1**（v0.2.1 macOS：点「安装/修复运行环境」后引擎 3/3 就绪，但持续提示「RVC 预训练资源：缺少 contentvec / rmvpe / fcpe / f0G40k / f0D40k」）。契约：`docs/CONTRACT_V2.md` §10（09:40 更新；task-48–53）。发布纪律：**仅本地；未执行任何 git push / tag / Release / gh 写**；GitHub main / tag / Release 仍为 **v0.2.2**；本地 commit 基线 `b79755e`（v0.2.3b）；v0.2.3b 旧包作废（`/tmp/mc-v023b-issue1-old/`）；是否发布/回复 issue 待 lead/用户明确指示。
+>
+> 本附录为 **v0.2.3 最终口径（v0.2.3b 10 段 EQ + issue #1 修复）** 的审核记录；第六部分（v0.2.3b）继续有效，其 10 段 EQ 回归见 V23c.2 G；第五部分（v0.2.3 3 段版）为历史。写范围仅 `docs/REVIEW.md`。
+
+## V23c.0 根因核对（pre-fix 基线 = commit `b79755e`；devmgr 逐项 `git show`）
+
+| # | 根因（CONTRACT §10 / issue #1） | pre-fix 代码证据（HEAD `b79755e`） | 修复落点 | 核对 |
+|---|---|---|---|---|
+| ① | Electron `run_setup` 只装 Python/UVR/Applio/FFmpeg，**不下载**约 1.5 GB 模型 | `electron/main.js::runSetup` args = `[SETUP_SCRIPT,'--engines-dir',ENGINES_DIR,'--yes']` / win `[…-Yes]`（+仅 QA `--setup-args`）；**无 `--with-models`/`-WithModels`**；`setup_macos.sh` 默认 `WITH_MODELS=0`（「模型文件默认不在安装时下载」） | `electron/main.js`：mac 加 `--with-models`、win 加 `-WithModels`（QA extra 仍追加）；`scripts/setup_macos.sh`/`setup_windows.ps1` 支持并文档化；`setupManualCommand` 同步 | ✅ 确认 |
+| ② | RVC 预训练大文件走 HuggingFace Xet（`hf-mirror` 302 → `cas-bridge.xethub.hf.co`），国内易失败；且单次尝试、无续传 | `backend/rvc.py`：`RVC_PRETRAINED_FILES` 无国内镜像；`deps()` URLs = `_HF_MIRROR_RES_BASE+rel` → `_HF_RES_BASE+rel`（仅 hf-mirror → HF）；`backend/downloads.py::_download_to` 单次 `urlopen`、`open(tmp,"wb")`、无 Range/重试/Content-Length 校验、失败即删 `.part` | `rvc.py`：每项 `mirror_urls`=ModelScope；`deps()` `urls=[hf-mirror, ModelScope, HuggingFace]`+`sources`+`mirror_note`；`downloads.py`：重试/退避/断点续传/CL 校验/416/`.part`+meta | ✅ 确认（Xet 302 行为按 CONTRACT/issue 记录；本机当前 hf-mirror 小文件可达，大文件 Xet 路径未复测） |
+| ③ | 失败后仅底部「缺失依赖」区可重试，**提示框无直接入口** | `web/src/pages/SettingsPage.vue`：`<div v-if="issues.length || taskErrorEntries.length" class="callout warn">` 无下载按钮；下载按钮仅在下方「缺失依赖」区；`store.runSetup` 完成固定 `toast.success('运行环境安装完成',…)`（不检查剩余 deps）；`setupManualCommand` 无 `--with-models` | `SettingsPage` 提示框 `v-if=…||deps.length` + `settings-warning-actions`/`settings-warning-download`；`store.runSetup` 完成仍有 deps→`toast.warning('运行环境已就绪，仍有 N 项模型未下载',…)`；`setupManualCommand` 带 `--with-models`/`-WithModels`；`derived` rvc-pretraineds detail 追加「（设置页可一键下载）」 | ✅ 确认 |
+| ④ | 可选 `swift.onnx` 混在必需下载中，失败会拖垮整批（应用实际未使用 swift） | `RVC_PRETRAINED_FILES` 含 `rvc.swift` 且**无 `optional`**；旧 `deps()` 对全部 item 生成 dep（含 swift）；旧 `download_missing` 无 optional 概念 | `rvc.swift` 标 `optional: True`；`deps()` 跳过 optional；`downloads.RVC_OPTIONAL_PRETRAINED={"swift"}`；`engine_status` 保留 `pretraineds.swift` 但不因仅缺 swift 报 engine 不完整；`download_missing` 跳过 optional 不入 done/failed | ✅ 确认 |
+
+> 补充：旧 `setup_macos.sh --with-models` 下载失败 `die`（退出码 1）→ 若 Electron 直接加参数会把模型失败变成安装失败；本次同时改为 warn+继续（见 V23c.2 E）。旧 `downloads._download_to` 失败会 `tmp.unlink()`（不保留断点）。以上与 CONTRACT §10 根因/修复一致。
+
+## V23c.1 交付物与冻结版本（devmgr 独立核对）
+
+- **前端 dist（09:43 冻结；`bun run build` 同 hash）**：`web/dist/assets/index-yOEpaKbd.js` **452,518 B** sha256 `55995a244ddd82665f1eb4d7582524064771a8db338bd5c0760ead44caa38dd7`；`style-BqPuBp_R.css` **148,972 B** sha256 `582ede4108e661499e1471cfd285fe7e371e95d7618eab057e7e93ef84bb1438`；`index.html` 927 B `bff8579072640f3bc0657a22…`。bundle 含 `settings-warning-download`（1）、`一键下载缺失依赖`、`--with-models`/`-WithModels`、`1.5 GB`/`780 MB`、`运行环境已就绪，仍有`、`设置页可一键下载`；**EQ 10 段/进度/Master/底栏/de_muffle 标记仍在**（`mixer-eq-toggle`×1、`eq_bands_db`×6、`EQ 10段`、`protect 0.33`×6）；旧 `CwewHTdc`/`CMcwKONn` 已删。
+- **本地候选包（09:43–09:44；未发布；`release/` 仅此）**：dmg **131,848,584 B** sha256 `72a86953ce03ab2de475585516ea7e0ec34bcf7508f90e95a944a7395371a44d`；zip **117,801,744 B** sha256 `3f7ceebd1067b3d4547b0355df5a8adbd98c474838d90603c0e2dcbbca81b426`。**devmgr 独立复核**：DMG 只读挂载+zip 解压 app 内 dist=`yOEpaKbd`/`BqPuBp_R`/`bff85790…` 与 repo 同 hash；app 内 `electron/main.js`（`b72f8ceb…`）、`backend/downloads.py`（`03308782…`）、`backend/rvc.py`（`b5e4a100…`）、`scripts/setup_macos.sh`（`1ac47528…`）、`scripts/setup_windows.ps1`（`36e9cdfe…`）与 repo **逐文件同 hash**；Info.plist `0.2.3`；`--app-version`=`MusicCover Studio 0.2.3`；`--print-runtime --no-python` 正常；无 engines/workspace/models/release；old v0.2.3b 包（`82d34ce3…`/`eb51ed5c…`）已移出并作废。
+- **后端（rvc task-48；09:42）**：`backend/downloads.py`（21,186 B；+350 行级）：`_download_to` 默认 4 次尝试（首次+3 重试，退避 0.5/1/2 s、60 s 超时）；`.part`+`.part.json`（url/total）**仅同 URL 续传**；Range 206 校验 `Content-Range` 起始/总长后追加；200 忽略 Range 覆盖重下；416 丢弃断点重试；Content-Length 与最终大小双校验；失败保留有效 `.part`+meta；成功 `replace` 清理；`download_missing` 每必需项按 `urls` 顺序全试（hf-mirror 1 次、ModelScope/HF 各 2 次），optional 跳过不入 done/failed，失败继续其余+中文汇总 `RuntimeError`；`download_deps_task` 返回 `{"downloaded":[…]} `+`invalidate_cache()`。`backend/rvc.py`（106,536 B）：6 项必需（contentvec bin/config、rmvpe、fcpe、f0G40k、f0D40k）+ `swift` optional；每项 `urls=[hf-mirror, ModelScope, HuggingFace]`、`sources`、`mirror_note`；`size_mb` 沿用估算（361/1/173/41/70/136）；`RVC_PRETRAINED`/`engine_status.pretraineds` 保留 swift。
+- **Electron/脚本（infra task-49；09:41）**：`electron/main.js` run_setup mac `--with-models`/win `-WithModels`（QA `--setup-args` 保留）；`scripts/setup_macos.sh`（`--with-models`/默认文档/help）：模型下载失败 `warn` 继续、exit 0、`MODELS_STATE="未全部完成（可在应用「设置 → 缺失依赖」一键重试）"`；成功 `"下载完成（缺失项已安装）"`；无 HELPER_PY 亦 warn；`bash -n` OK；`setup_windows.ps1`：`-WithModels`、失败 `Warning` 继续不 throw、`$ModelsState` 同步、help 说明。
+- **前端（frontend task-50；09:41–09:43）**：`SettingsPage.vue`（`settings-warning` 条件含 deps；`settings-warning-actions`；`settings-warning-download` 文案 `一键下载缺失依赖（约 X MB）`；`canDownload = hasBackend && !needsSetup && deps>0 && !downloading`；`disabled=!canDownload`、`aria-busy`、spinner、`正在下载…`；说明含 RVC 780 MB/自动下载/1.5 GB；下方按钮同源一致；`onDownloadDeps`）；`store.ts`（`setupManualCommand` 带 `--with-models`/`-WithModels`；`runSetup` 完成仍有 `leftDeps` → warning toast + 约 MB 重试提示，否则 success）；`derived.ts`（`rvc-pretraineds` detail 追加（设置页可一键下载））；`RuntimeSetupCard.vue`（1.5 GB/780 MB/自动下载/失败不影响/`runtime-setup-run`/`setup-manual-command`）；`SystemBanner.vue`（`system-banner-text`、2 行/标题）；`mock-bridge.ts`（`?rvcpre=missing` 5 项 782 MB；`?scenario=deps` 2 项 242 MB；runSetup 模拟）。
+- **测试**：新增 `tests/test_downloads_v023.py`（14 项，747 行）、`tests/electron_v023c.js`、`tests/test_downloads_indep_qa.py`（QA 独立 5 项）；同步 `tests/test_rvc.py`（test_08：缺失 7→6、swift 不在 deps、urls/sources/mirror_note）、`tests/test_scripts.py`（+test_09，9 项）、`tests/test_packaging.py`、`tests/test_state.py`、`tests/ui_electron.py`（v023c mode：真实备份/移走/恢复 config+SHA 校验）；`tests/electron_v023.js` 等沿用。
+- **文档（最终；infra/PM/QA 落盘后 devmgr 逐项复核）**：`README.md` **67,205 B / 09:55:32**；`docs/QUICKSTART.md` **108,417 B / 09:54:53**；`docs/PRODUCT.md` **263,134 B / 09:55:36**；`docs/ACCEPTANCE.md` **189,451 B / 09:55:28**；`docs/RELEASE_NOTES_v0.2.3.md` **27,068 B / 09:53:23**；`docs/ELECTRON.md` **108,524 B / 09:54:36**；`docs/INSTALL.md` **88,485 B / 09:54:36**；`docs/UI_NOTES.md` 138,901 B / 09:47；`docs/ISSUE1_FIX.md` **11,358 B / 09:44**；`docs/QA_REPORT.md` **237,164 B / 09:52**；`docs/CONTRACT_V2.md` §10。**复核**：模板占位变量、未签/待办类措辞、旧「31 张/如顺利」说法等在 README/QS/PRODUCT/ACC/RN/ELECTRON/INSTALL/UI_NOTES/ISSUE1_FIX/REVIEW 全部为 **0**（`30 → 32` 为 32 图说明）；`docs/REVIEW.md` 第七部分签发前占位（文档清单/签署时间）已全部替换；旧 0.2.3b 包/旧 dist/旧 3 段值逐处仅作废/历史；`ELECTRON.md` 旧「模型不在 run_setup 里下载」「run_setup 仅 `--yes`」矛盾已修（现 L198–199 含 `--with-models`/`-WithModels`、L203 模型随 run_setup 下载；另修 L60/L170/L534 同源）；`INSTALL.md` L97/L104 已改为「单独命令行默认不下载；应用内安装/修复自 v0.2.3 起默认带 `--with-models`」；截图 **32 张（01–32；重拍 27 + 沿用 5：15/18/19/20/29；31=466,424 B/09:51、32=329,628 B/09:51）**；README/PRODUCT/ACC 已写入「REVIEW 第七部分 2026-12-29 09:58 通过（v0.2.3c 本地候选、未发布）」且链接检查 0 死链；QA 终稿 `QA_REPORT.md` §0.3c + `ui_electron_report.json` 613,126 B/09:52:18/1055/1055/0/32 图 + `qa_timings.json` 22,342 B 与本文一致。
+
+## V23c.2 独立实测（devmgr；证据 `/tmp/mc-issue1/`、`/tmp/ms_test/`）
+
+**A. 根因基线**：见 V23c.0（pre-fix `git show` 逐项确认 ①②③④；旧脚本 `--with-models` 失败 `die`；旧下载单次/无续传；旧 swift 在必需列表；旧提示框无按钮；旧 manual 命令无 `--with-models`；旧 runSetup 固定 success toast）。
+
+**B. 下载鲁棒性 12/12 PASS**（`verify_downloads.py`；自建本地 `ThreadingHTTPServer`，确定性 300 KB 体；真实 `backend.downloads`）：
+- D1 重试：HTTP 500×2→200，3 次尝试，日志 `第 1/4 次`/`重试`/`下载完成`，body sha 一致，`.part`+meta 清理；
+- D2 断点续传：首响应截断→重试带 `Range: bytes=…-`→206 追加，最终 body 精确，日志 `断点续传/已续传`，清理；
+- D3 服务端忽略 Range：第二次 200 → 覆盖重下（**无重复追加**），日志 `忽略 Range`；
+- D4 Content-Length 不符（声明 len+50）：3 次尝试失败、有效 `.part` 前缀 300,000 B+meta 保留、日志 `不完整/均失败`；
+- D5 404：按预算重试、无 dest/无 `.part`、日志 `HTTP 404`/`均失败`；
+- D6 跨 run 续传：失败 run 保留 `.part`+meta → 后续同 URL 发 Range → 206 → 精确 body；
+- D7 异 URL 旧 `.part`（meta url 不同）：丢弃、不发 Range、全新下载、清理；
+- D8 416：丢弃断点重试全新 200 成功；
+- D9 预算：hf-mirror 0 retries（1 次）、ModelScope 1（2 次）、HF 1（2 次）；
+- D10 `download_missing`：optional `rvc.swift` 跳过且不下载/不失败；req1 404→flaky(重试)→成功；req2 成功；返回 `['a.req1','b.req2']`；无 swift 文件；
+- D11 失败继续：失败项试尽全部 URL（2×2），继续下载成功项，中文汇总仅含失败必需项（不含 optional）；成功项已落盘；
+- D12 仅 optional 缺失：返回 `[]`、不尝试下载、日志 `所有必需依赖均已就绪（可选资源未安装，不影响使用）`。
+- rvc 交付测试佐证：`tests/test_downloads_v023.py` **14/14 PASS 4.18 s**（我独立复跑）；`tests/test_state.py` 5/5；`tests/test_scripts.py` 9/9。
+
+**C. RVC 镜像顺序 / swift 可选 / 真实恢复 7/7 PASS**（`verify_rvc_mirrors.py`；真实工作区 0 缺失；仅临时 rvc_dir 注入）：
+- R0 真实环境 `rvc.deps()==[]`、`downloads.missing_deps()==[]`；`scripts/download_models.py --list` → **所有模型依赖均已就绪，无需下载**；
+- R1 空 rvc dir：`rvc.deps()` = 6 项（`rvc.contentvec.bin/config`、`rmvpe`、`fcpe`、`f0G40k`、`f0D40k`），**无 swift**；每项 `urls==[hf-mirror+rel, ModelScope, HF+rel]`、`sources==['hf-mirror','modelscope','huggingface']`、`mirror_note`、dest 在 temp；
+- R2 `downloads.missing_deps()` 同 6 项、无 `rvc.swift`；
+- R3 空 rvc dir 的 `engine_status.rvc`：`ok=true`（环境在）、message=`RVC 预训练资源不完整，可在设置页一键下载`；`pretraineds` 5 必需键+`swift` 全 false；
+- R4 **仅缺 swift**：`rvc.deps()==[]`、`missing_deps()` 无 RVC 项；`engine_status` `ok=true`、`message=""`、`pretraineds` 必需全 true、`swift=false` → 可选不阻塞；
+- R5 仅缺 `contentvec/config.json`：`deps()`/`missing_deps()` 精确 1 项，URLs 顺序正确、dest 在 temp；
+- R6 **真实恢复（缺 config）**：`download_missing()` 从 **hf-mirror** 下载（1.4 s），文件 **1,388 B / SHA `2ddde063b795d38d9051a721…` == 官方**，deps→0，`.part` 清理，日志 `尝试…hf-mirror`→`完成: …（来源：hf-mirror 国内镜像）`；
+- 另：**ModelScope 直连** `contentvec/config.json` 0.46 s 成功、SHA 同 `2ddde063…`；**CLI 隔离** `--list` 报 1 项 → `download_models.py` 下载 1/1（hf-mirror）→ 0 缺失、SHA 同；QA 也实测 ModelScope 5 文件（rmvpe/f0G/f0D/contentvec/fcpe）2–6 s 可达且 hash 与 `/tmp/ms_test` 一致（QA §0.3c.2）。
+- 边界：`hf-mirror` 首试最长 60 s 超时（Xet 卡住场景）后回退 ModelScope；`size_mb` 为估算（contentvec 361 vs 镜像 189 MB）；fcpe 仅兼容回退；跨 URL 禁止拼接（189 vs 378 MB）。
+
+**D. 镜像内容等价/兼容（devmgr 独立复算；官方文件 `/Users/music/tool/rvc/Applio/rvc/models/`；镜像 `/tmp/ms_test/`）**：
+- **逐位一致**：`rmvpe.pt` 官方/镜像均 `6d62215f4306e3ca278246188607209f09af3dc77ed4232efdd069798c4ec193`；`f0G40k.pth` `3b2c4403…`；`f0D40k.pth` `6b6ab091…`；`config.json` `2ddde063…`（1388 B，diff 相同）；
+- **contentvec bin 输出等价**：官方 `d8dd400e…` 378,342,945 B（213 keys，fp32）vs 镜像 `ffb0dc37…` 189,206,647 B（213 keys，fp16）；独立校验：官方全部 213 keys 均 **fp16-exact**（`t.half().float()==t` 0 例外）、镜像 == `official.half()` 0 例外；用 Applio `HubertModelWithFinalProj.from_pretrained` 固定 1 s 输入 forward：`last_hidden_state (1,49,768)` **maxdiff=0.0、exact_equal=True** → 输出逐值一致（非逐位文件）；
+- **fcpe 兼容非逐位**：官方 `8544427e…` vs 镜像 `b9aeaeb6…`；`torchfcpe.spawn_infer_model_from_pt` 均加载+推理成功（220 Hz 正弦：官方 101 帧 217.78–220.76/均值 219.81 Hz；镜像 219.13–222.55/均值 219.91 Hz）；非 Applio 同名逐位一致，仅最后回退；`swift.onnx` 官方 `6385e8c2…` 存在但 optional；
+- 现有 `/tmp/ms_test/verify_v023.json`（rvc）与 QA 独立 hash/下载证据一致。
+
+**E. 安装脚本非致命功能验证（devmgr 沙箱；fake root 复制 `setup_macos.sh`+`configure_settings.py`，stub `download_models.py`）**：
+- 失败分支：`--skip-app --skip-uvr --skip-applio --with-models --engines-dir tmp` → **EXIT=0**；输出 `[警告] 模型下载未全部成功（运行环境已就绪，安装继续）。可稍后在应用「设置 → 缺失依赖」一键重试…`；汇总 `模型 : 未全部完成（可在应用「设置 → 缺失依赖」一键重试）`；settings.json 写入（214 B）；
+- 成功分支：stub exit 0 → **EXIT=0**、`模型 : 下载完成（缺失项已安装）`；
+- `bash -n scripts/setup_macos.sh` OK；`--help` 含 `--with-models`（约 1.5 GB、Electron 默认启用、失败不中止/重试指引）；`tests/test_scripts.py` 9/9（含 `test_09`：main 含 `--with-models`/`-WithModels`、manual 命令、脚本不 die/不 throw、`MODELS_STATE`、help、`bash -n`）；Windows 脚本仅静态核对（`-WithModels` switch、`Warning`+继续、`$ModelsState`、help、无 `throw "模型下载…`；未在 Windows 实机运行）。
+
+**F. 真实 Electron 缺 1 项小文件 → 设置页一键下载恢复 15/15 PASS**（新 dist；**隔离 env**：`/tmp/mc-issue1/eng-iso/Applio/rvc/models` 为符号链接场、仅缺 `embedders/contentvec/config.json`；`/tmp/mc-issue1/ws-ui` settings 指向该 rvc_dir、`models/` 指向真实 diarization；**不触碰真实 Applio**；headless 1440×920）：
+- 前置：`state.deps` 仅 `rvc.contentvec.config`（1 项、约 1 MB、3 URL）；真实 config 缺失；
+- 首页：`system-banner` 可见，`RVC 预训练资源（缺少 contentvec（设置页可一键下载））；1 项依赖待下载（约 1 MB）`；无横滚；
+- 设置页：`settings-warning` 可见（`检测到 1 项需要处理 · RVC 预训练资源：缺少 contentvec（设置页可一键下载）`）；`settings-warning-actions` 内 `settings-warning-download`（`一键下载缺失依赖（约 1 MB）`，enabled、`aria-busy=false`）；说明含 `RVC 预训练约 780 MB`/自动下载/1.5 GB；`setup-manual-command` = `bash "/Users/music/tool/music-cover/scripts/setup_macos.sh" --engines-dir "/tmp/mc-issue1/eng" --with-models`；`runtime-setup-run` 在，文案 `含自动下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB）；模型下载失败不影响运行环境…`；下方「一键下载全部缺失依赖」enabled 且列 contentvec config；1440/1280 提示框+按钮在框内、无溢出/无横滚（`i1-*.png`）；
+- 点击：**捕获下载中**——按钮 `disabled=true`、`aria-busy=true`、文案 `正在下载…`、spinner 在、下方按钮同步禁用；真实 job `download_deps` `j_fefe4faa` status=done，result `{downloaded:["rvc.contentvec.config"]}`；日志 `尝试 RVC · ContentVec 配置（config.json） ← hf-mirror 国内镜像 …（最多 1 次）` → `下载完成 …（来源：hf-mirror 国内镜像）` → `完成: …`；
+- 完成：warning+按钮消失；`state.deps` 无 rvc 项；下方按钮 `无缺失依赖` 且 disabled；首页 Banner 不再提 RVC 缺失；重开设置无 warning；**落盘 `config.json` 1,388 B / SHA `2ddde063b795…` == 官方**，`.part` 清理；无 renderer JS error；
+- 独立隔离 env 与 QA 真实工作区 E2E 互补（QA 对真实 `/Users/music/tool/rvc/Applio/.../config.json` 备份→移走→一键下载→恢复→SHA 校验；`v023c` 24/24；31/32 截图；见 V23c.4）。
+
+**G. 回归（新 dist，我的 v0.2.3b 套件 `js_v023b_ui.js` + 真实 3 轨 ws `/tmp/mc-v023b/e2e_ws`）**：**1440×920 33/33 PASS**、**1280×800 33/33 PASS**（`/tmp/mc-issue1/res_reg_reg1440.json`、`res_reg_reg1280.json`）——10 段 EQ 按钮/Teleport 面板/10 滑块/预设 `[0,0,-1,-2,-1.5,-0.5,1,3,2.5,2]`+透亮 1.5+干湿 12/实时不重启/重置 EQ/整轨重置/关闭矩阵/FX 仅 3 项/导出 payload `eq_bands_db` 10 元+无旧字段+日志 `EQ 10段`/进度合并/Master 顶部/底栏 4 页≤3/de_muffle 预设 0.33/0.5/0.6/无 JS 错/无横滚——**issue #1 改动未回归 10 段 EQ 等既有功能**。QA 亦重跑 `v023` 1023/1023、`flow` 1008/1008、`layout` 1017/1017、`interact` 1022/1022（含 10 段 EQ/进度/Master/底栏/de_muffle 断言与重拍）。
+- 另：`tests/test_v023_eq.py` 7/7（QA 25.097 s）、`tests/test_mixer.py` 20/20（62.076 s）、`tests/test_v022_dsp.py` 8/8（19.441 s）；`tests/test_v023_demuffle.py` 沿用 v0.2.3 结论（de_muffle 未改；交叉证据）。
+
+**H. 打包/首启/测试**：见 V23c.1 包复核；`tests/test_packaging.py`：**QA 13/13 PASS（11.845 s，新包）**、**devmgr 复跑 13/13 OK（20.025 s，新包）**；我在 QA layout/v023 + 回归并发时曾遇 `test_04_packaged_no_python_firstrun` 一次超时（`res=None`，12/13；QA 同刻 13/13 通过；安静复跑 13/13 OK）→ 判并发负载瞬时失败，非产品/用例缺陷；`test_scripts` 9/9；`packaged`（QA：firstrun_nopy 4.54 s + real_env 10.33 s）PASS。
+
+**I. 其它 owner 证据（交叉）**：rvc（`test_downloads_v023` 14/14、`test_rvc test_08` PASS 4.92 s、CLI 真实缺 config→hf-mirror 1 s→SHA 恢复、`/tmp/ms_test/verify_v023.json`）；frontend（mock E2E `/tmp/mc-e2e-v23c.mjs` 73 断言；真实 Electron 无缺失 21 断言：无 `settings-warning`/按钮、全部就绪、新文案、真实 `--with-models` 命令、1280 无横滚、进度合并/10 段 EQ 面板/Master 首行回归）；PM 探针（新 dist 设置页/首页文案、无 JS 错）；QA（见 V23c.4）。
+
+## V23c.3 问题/观察清单（F23c）
+
+- **F23c-01 [根因确认]** ① electron `run_setup` 不带 `--with-models`/`-WithModels` 且默认不下载模型；② RVC 仅 hf-mirror→HF（Xet 风险）且下载单次无续传/无镜像回退；③ 提示框无下载入口、runSetup 固定 success；④ swift 混入必需下载。pre-fix 证据见 V23c.0。→ 修复见 V23c.1。
+- **F23c-02 [已修复]** 安装含模型：`electron/main.js` mac `--with-models`/win `-WithModels`（QA extra 保留）；`setupManualCommand` 同步；`tests/test_scripts.py::test_09` + 我的 `--with-models` 真实命令核对（F）→ 闭环。
+- **F23c-03 [已修复]** 模型下载失败非致命：mac 不 `die`/exit 0、win 不 `throw`；`MODELS_STATE`/`$ModelsState` 正确；沙箱功能测失败/成功两分支均 EXIT=0（E）；`bash -n`；help 含 1.5 GB/Electron/重试 → 闭环（Windows 实机未验）。
+- **F23c-04 [已修复]** 下载鲁棒性：重试/退避/`.part`+meta/同 URL Range 206 追加/200 覆盖/CL+最终大小/416/跨 URL 丢弃/失败保留前缀/可选跳过/全 URL 顺序/预算/失败继续+汇总；独立 12/12 + rvc 14/14 + QA 5/5 → 闭环。
+- **F23c-05 [已修复]** 国内镜像：ModelScope 回退（huggingface 前、hf-mirror 后）；rmvpe/f0G/f0D 逐位一致、config 同 SHA、contentvec 189 MB 输出逐值一致（独立 forward maxdiff 0.0）、fcpe torchfcpe 兼容非逐位（独立复验）；ModelScope/hf-mirror 真实可达与恢复（我的 R6/CLI/Electron、QA 5 文件实测、rvc CLI）→ 闭环；边界见 V23c.5。
+- **F23c-06 [已修复]** swift 可选：`optional` 标记；`deps()`/`missing_deps` 排除；engine 仅缺 swift 不报不完整；下载跳过不入 done/failed；仅剩 optional 不报错；QA `test_downloads_indep_qa` 与 rvc 测试覆盖 → 闭环。
+- **F23c-07 [已修复]** 提示框一键下载：`settings-warning`（deps-only 也显示）+ `settings-warning-download`（约 X MB；enabled/disabled/spinner/`aria-busy`/`正在下载…`；下方按钮同源）；真实缺 config：我 15/15（隔离）、QA `v023c` 24/24（真实工作区+备份恢复 SHA）；无缺失隐藏/禁用（frontend 21 + QA flow 正常态）；1440/1280 无溢出 → 闭环。
+- **F23c-08 [已修复]** `runSetup` 完成仍有依赖 → warning toast（`运行环境已就绪，仍有 N 项模型未下载` + 约 MB 重试）；无缺失 → success；`setupManualCommand` 带 `--with-models`；store 代码核对 + frontend mock（runSetup 2/5 项 warning+success 73 断言）+ QA mock 35/35 → 闭环。**真实 `run_setup` 完整安装未执行**（见 V23c.5）。
+- **F23c-09 [观察/设计]** hf-mirror 首试最长 60 s 超时（Xet 卡住）后回退；`size_mb` 估算（contentvec 361 vs 189 MB）；fcpe 非逐位仅兼容回退；`.part` 跨 URL 隔离避免 189/378 MB 混拼；`deps()` 在 `<rvc_dir>/rvc/models` 缺失时返回 `[]`（既有行为）。均写入 `ISSUE1_FIX.md`/`INSTALL.md`/QA §0.3c.5，不阻塞。
+- **F23c-10 [已处理]** 旧 v0.2.3b 包（`82d34ce3…`/`eb51ed5c…`）与旧 dist（`CwewHTdc`/`CMcwKONn`）作废移出；`release/` 仅新包；文档旧值仅作废/历史；无模板占位/待定措辞残留（详见 V23c.1 文档复核）；PM 文档已写入 REVIEW 第七部分 09:58 通过口径。
+- **F23c-11 [已澄清/非产品]** ① QA `test_rvc test_08` 首跑 `RvcTest` loader ERROR = QA runner 类名笔误（应为 `RvcSelfTest`）且当时真实 config 处于 v023c 受控移走窗口；修复命令+恢复 config 后 **PASS 5.014 s**；单跑 `-m unittest` 需前序项目夹具故失败（rvc 自测 PASS 4.92 s）；`test_state` 首跑撞 v023c config 窗口→恢复后 5/5；② QA `home navigated` 文本误判已改 `['新建项目']`；③ 我 `test_packaging` 并发 `test_04` 瞬时超时→安静复跑 13/13（QA 13/13）；④ QA `v023c` 首跑 report `errors` 为 `NameError hashlib`（QA harness）→ 修后 report `errors=[]`。
+- **F23c-12 [既有观察]** RVC 跨 run 非确定性、导出页签高度差/已导出语义（`localStorage`）、`test_v023_demuffle test_02–05` 主机内存 SIGKILL、`test_state` 的 dev-layout 自定义 pth 模型目录说明（QA §0.3c.5/6/7）；均非本轮引入、不阻塞；10 段 EQ/进度/Master/底栏/de_muffle 回归通过（G）。
+- **F23c-13 [未验证/残余]** ① 真实 `run_setup` 完整安装（含 1.5 GB 模型下载）未端到端触发（mock/静态/沙箱/真实下载链路分段覆盖；`--with-models` 参数由 main.js 代码+`test_scripts`+manual 命令+沙箱脚本验证）；② Windows/Linux 实机、PowerShell 实际执行、未签名/公证/空机器完整首装未做；③ hf-mirror Xet 大文件失败路径未复现（按 issue/契约；本机 hf-mirror 小文件可达、ModelScope 大文件 QA 实测可达）；④ contentvec/fcpe 镜像等价边界（升级 RVC 后需重核；fcpe 仅兼容回退）；⑤ 主观听感/盲测未做；⑥ 真实 1.5 GB 全量下载由 QA/rvc 分段实测（哈希/等价/5 文件可达），我未重复全量下载；⑦ GitHub issue #1 回复未做（本轮禁 gh 写；由 lead 负责）。
+- **F23c-14 [发布]** 未 push/tag/Release/gh；GitHub main `dbc3c0d2a701…`、tag v0.2.2 `d4a33c036…`、Release 最新 v0.2.2（6 附件），无 v0.2.3 tag/Release；本地 HEAD `b79755e`（v0.2.3b），v0.2.3c 改动在工作区待 lead 本地 commit；旧 0.2.3b 包在 `/tmp/mc-v023b-issue1-old/`。
+
+## V23c.4 QA 最终数据（devmgr 逐项读取复核）
+
+- **`docs/QA_REPORT.md` = 237,164 B / mtime 2026-12-29 09:52**：标题/§0.3c 为 **v0.2.3c 本地候选（未发布；Issue #1 修复）**；§0.3c.1 最终产物（dist `yOEpaKbd`/`BqPuBp_R`、dmg `72a86953…`/131,848,584 B、zip `3f7ceebd…`/117,801,744 B、GitHub 保持 v0.2.2）；§0.3c.2 后端（QA 独立 `test_downloads_indep_qa` **5/5**、rvc 14/14、镜像 5 文件实测可达+hash、真实 CLI 缺 config 恢复）；§0.3c.3 前端/Electron（真实缺 contentvec config E2E）；§0.3c.4 回归/打包/截图 + 合并报告；§0.3c.5 风险/未验证（真实 `run_setup` 完整安装未执行、弱网/Windows、镜像边界、`test_state` 说明、沿用 18/29 等）；含 devmgr 独立复核交叉证据（下载 12/12、RVC 7/7、镜像等价、沙箱、隔离 rvc_dir 真实 Electron 15/15）。
+- **`docs/screenshots/ui_electron_report.json` = 613,126 B / mtime 09:52:18 / `at` 2026-12-29 09:52:18 / 1055 checks / 1055 passed / 0 failed / 0 errors / 32 图**（v0.2.3b 1006 + issue #1 净增 49）；`qa_timings.json` 22,342 B；docs 截图 **32 张**（01–32；`31-settings-warning-download.png` 466,424 B/09:51、`32-home-banner-rvc-missing.png` 329,628 B/09:51；01–09/11/14/17/26、06/10/22–25、28/14/27/30 重拍；05/15/18/19/20/29 沿用，18 仍为 v0.2.1 旧布局、29 与 16 同结果页——QA §0.3c.5.7）。
+- **模式终值**：`v023c` **24/24**（23.92 s；真实缺 config → Banner/提示框/一键下载 `j_f9083c7b`（hf-mirror）→恢复 SHA `2ddde063…` 与备份一致；31/32；1440+1280）；`flow` 1008/1008、`layout` 1017/1017、`interact` 1022/1022、`v023` 1023/1023、`desktop` PASS；`packaged` PASS（4.54+10.33 s）；`test_packaging` 13/13（11.845 s）。测试：`test_downloads_v023` 14/14（4.18 s）、`test_downloads_indep_qa` 5/5（1.918 s）、`test_rvc test_08` **PASS 5.014 s**（QA 修 runner 类名+恢复 config 后）、`test_scripts` 9/9、`test_state` 5/5（隔离 root；首跑撞 v023c 窗口→恢复后复跑）、`test_v023_eq` 7/7、`test_mixer` 20/20、`v022_dsp` 8/8；QA mock warning toast 35/35（2/242、5/782、firstrun 3/212、success；Banner/1280）；frontend mock 73 + 真实 Electron 21。
+- **真实 config 恢复核对**：`/Users/music/tool/rvc/Applio/rvc/models/embedders/contentvec/config.json` 1,388 B / SHA `2ddde063b795…`（09:51 恢复，与官方/备份一致）；QA 备份 `/tmp/music-cover-qa/issue1-backup/config.json` 保留。
+- **QA 遗留/风险**：真实 `run_setup` 完整安装未执行；弱网/代理/hf-mirror 60 s 超时回退；Windows/Linux 未实机；contentvec/fcpe 镜像边界；`test_state` 的 dev-layout 用户模型说明；`test_v023_demuffle` 沿用；18/29 沿用；主观盲听未做。
+
+## V23c.5 未验证 / 遗留 / 放行说明
+
+1. **真实 `run_setup` 完整安装**（重装/修复 + `--with-models` 全量下载）未端到端触发（风险/耗时；lead/QA/frontend/devmgr 一致）；覆盖：`electron/main.js` 参数（代码+`test_scripts::test_09`+manual 命令+真实设置页命令文本）、`setup_macos.sh` 失败/成功两分支沙箱功能测（E）、`test_scripts` 9/9、mock 73+35 的 `runSetup` warning/success、真实缺 config 的 UI/CLI/后端下载恢复（F/C/QA）——**放行**，列为残余。
+2. **Windows/Linux/PowerShell 实机**、未签名/公证、空机器首装、CI/Release 未做（本轮本地候选、不发布）。
+3. **网络/镜像边界**：hf-mirror 首试最长 60 s 超时后回退 ModelScope；ModelScope/hf-mirror 本机实测可达（QA 5 文件、rvc CLI、devmgr config）；不同地区/代理/时间可用性不保证；`contentvec` 镜像为 189 MB fp16 等价版（输出逐值一致）、`fcpe` 为 torchfcpe 兼容回退（非逐位）——文档已注明；RVC 模型升级后需重核。
+4. **测试环境/沿用**：`test_v023_demuffle test_02–05` 主机内存 SIGKILL（沿用 v0.2.3 部分通过+交叉证据）；`test_state` dev-layout 用户模型说明（QA §0.3c.5）；`test_rvc test_08` 单跑 `-m unittest` 需前序项目夹具（用例经 `-k test_08` 及 rvc 自测 PASS）；QA `v023c` 首跑 report `errors=NameError hashlib` 已修（终稿 `0 errors`）；截图 18/29 沿用。
+5. **既有观察**：RVC 跨 run 非确定、导出页签高度差/已导出语义、主观听感未盲测；非本轮引入，不阻塞。
+6. **发布**：未 push/tag/Release/gh；GitHub 保持 v0.2.2；issue #1 回复由 lead 负责（本轮禁 gh 写）；本地 commit 由 lead 统一（HEAD `b79755e`；v0.2.3c 改动在工作区）。是否发布待用户明确指示。
+
+## V23c.6 结论与签署
+
+**结论：通过（v0.2.3c 本地候选 = v0.2.3 最终口径 [v0.2.3b 10 段 EQ + issue #1 修复]；未发布）**。Issue #1 四项根因经 pre-fix 代码逐项确认并全部修复：① 安装/修复运行环境默认含模型（`--with-models`/`-WithModels`；失败非致命、`MODELS_STATE` 正确；手工命令同步）；② 下载重试/退避/断点续传（`.part`+meta 同 URL Range 206/200 覆盖/416/Content-Length 与最终大小校验/失败保留有效前缀）；③ RVC 预训练国内 ModelScope 回退（`hf-mirror→ModelScope→HF`；rmvpe/f0G/f0D 逐位一致、config 同 SHA、contentvec 189 MB 输出逐值一致、fcpe torchfcpe 兼容回退）；④ `swift.onnx` 标 optional，不参与必需下载/失败/engine 完整性；提示框内「一键下载缺失依赖（约 X MB）」（下载中禁用/spinner/`aria-busy`；无缺失隐藏/禁用；与下方按钮同源）；`runSetup` 完成仍有依赖 → warning toast + 重试指引；文案/手动命令/1440+1280 布局/回归（10 段 EQ/进度/Master/底栏/de_muffle）全部通过。devmgr 独立实测：后端下载 12/12、RVC 镜像/可选/恢复 7/7、镜像内容等价（contentvec forward maxdiff=0.0；fcpe 双向加载推理）、沙箱非致命（失败/成功 EXIT=0）、**真实缺 contentvec config 的 Electron 一键下载恢复 15/15**（隔离 env；不碰真实 Applio）、CLI 隔离恢复、v0.2.3b 回归 1440/1280 各 33/33、包/文档逐项复核、`test_packaging` 13/13（安静复跑）；QA 终稿 `1055/1055`、`0 failed`、`0 errors`、32 图、`v023c 24/24`、真实工作区缺 config 恢复 SHA 与备份一致；`QA_REPORT.md` 237,164 B/09:52。所有 P0/P1 闭环；残余（真实完整 `run_setup`、弱网/Windows、镜像边界、沿用用例、主观听感）已在 V23c.5/QA §0.3c.5 如实记录，不阻塞本地候选。
+
+**签署（devmgr，2026-12-29 09:58，v0.2.3c 本地候选、未发布）**：**通过（本地候选）**。审核范围：`docs/CONTRACT_V2.md` §10（issue #1 根因/修复/测试/发布纪律）+ task-53 清单；证据见 V23c.1/V23c.2/V23c.4 与 `/tmp/mc-issue1/`、`/tmp/ms_test/`、`docs/QA_REPORT.md` §0.3c、`docs/ISSUE1_FIX.md`。本附录与第六部分（v0.2.3b 10 段 EQ）共同构成 **v0.2.3 最终口径**；第五部分（3 段版）为历史；v0.2.3b 旧包/旧 dist 作废。**不 push/tag/Release/gh；GitHub 保持 v0.2.2**；是否发布/回复 issue 待 lead/用户明确指示；本地 commit 由 lead 统一。
+

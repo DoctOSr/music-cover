@@ -385,9 +385,9 @@ export const setupManualCommand = computed(() => {
   const script = rt?.setup_script || (app.platform.startsWith('win') ? 'scripts\\setup_windows.ps1' : 'scripts/setup_macos.sh')
   const engines = rt?.engines_dir || 'engines'
   if (/\.ps1$/i.test(script)) {
-    return `powershell -ExecutionPolicy Bypass -File "${script}" --engines-dir "${engines}"`
+    return `powershell -ExecutionPolicy Bypass -File "${script}" --engines-dir "${engines}" -WithModels`
   }
-  return `bash "${script}" --engines-dir "${engines}"`
+  return `bash "${script}" --engines-dir "${engines}" --with-models`
 })
 
 let setupPollTimer = 0
@@ -431,7 +431,19 @@ export async function runSetup(): Promise<void> {
           if (app.runtime && app.runtime.python_found !== false) {
             await refreshState({ silent: true, force: true })
           }
-          toast.success('运行环境安装完成', '已重新检测 Python 与引擎状态')
+          // issue #1: setup now installs models too (--with-models / -WithModels); if some models are
+          // still missing (e.g. network), warn with a direct retry hint instead of claiming full success.
+          const leftDeps = app.state?.deps || []
+          if (leftDeps.length > 0) {
+            const n = leftDeps.length
+            const mb = Math.round(leftDeps.reduce((sum, d) => sum + (Number(d.size_mb) || 0), 0))
+            toast.warning(
+              `运行环境已就绪，仍有 ${n} 项模型未下载`,
+              `点「一键下载全部缺失依赖」重试（约 ${mb} MB）；也可重新运行安装/修复`,
+            )
+          } else {
+            toast.success('运行环境安装完成', '已重新检测 Python 与引擎状态；缺失模型已全部就绪')
+          }
           return
         }
         if (st.state === 'error') {

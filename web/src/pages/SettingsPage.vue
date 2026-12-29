@@ -90,8 +90,11 @@ const engineCards = computed(() => {
 
 const deps = computed<DepItem[]>(() => state.value.deps || [])
 const depsSizeMB = computed(() => deps.value.reduce((s, d) => s + (Number(d.size_mb) || 0), 0))
+const depsSizeLabel = computed(() => Math.round(depsSizeMB.value))
 const tempCount = computed(() => ephemeralProjects.value.length)
 const issues = computed(() => engineIssues(state.value))
+/** “检测到 N 项需要处理” 的计数：优先 issues + 任务错误；仅缺依赖而无 issues 时退回依赖项数。 */
+const warningCount = computed(() => issues.value.length + taskErrorEntries.value.length || deps.value.length)
 
 /* ------------------------------------------------------------ refresh / workspace */
 
@@ -316,14 +319,36 @@ onBeforeUnmount(() => {
     <!-- runtime setup -->
     <RuntimeSetupCard variant="settings" />
 
-    <!-- issue summary -->
-    <div v-if="issues.length || taskErrorEntries.length" class="callout warn">
+    <!-- issue summary (issue #1: one-click download directly inside the warning callout) -->
+    <div v-if="issues.length || taskErrorEntries.length || deps.length" class="callout warn" data-testid="settings-warning">
       <AppIcon name="alert" :size="16" class="callout-icon" />
       <div class="callout-body">
-        <div class="callout-title">检测到 {{ issues.length + taskErrorEntries.length }} 项需要处理</div>
+        <div class="callout-title">检测到 {{ warningCount }} 项需要处理</div>
         <div v-for="i in issues" :key="i.key" class="issue-line">· {{ i.label }}：{{ i.detail }}</div>
         <div v-for="[k, v] in taskErrorEntries" :key="k" class="issue-line">· {{ k }}：{{ v }}</div>
-        <div style="margin-top: 4px; font-size: 11.5px; color: var(--muted)">部分功能可能不可用；可按下方提示补齐依赖或修正路径后刷新检测。</div>
+        <div v-if="deps.length" class="issue-actions" data-testid="settings-warning-actions">
+          <button
+            type="button"
+            class="btn btn-primary btn-sm warning-dl-btn"
+            data-testid="settings-warning-download"
+            :disabled="!canDownload"
+            :aria-busy="downloading ? 'true' : 'false'"
+            :title="downloading ? '正在下载缺失依赖，请稍候…' : canDownload ? `下载全部 ${deps.length} 项缺失模型/资源（约 ${depsSizeLabel} MB）` : '当前无法下载（请先完成运行环境安装或检查后端连接）'"
+            @click="onDownloadDeps"
+          >
+            <span v-if="downloading" class="spinner" />
+            <AppIcon v-else name="download" :size="14" />
+            {{ downloading ? '正在下载…' : `一键下载缺失依赖（约 ${depsSizeLabel} MB）` }}
+          </button>
+          <span class="issue-action-hint">
+            <template v-if="downloading">下载中，进度见下方「缺失依赖」；完成后自动重新检测并刷新本提示。</template>
+            <template v-else>
+              若提示 RVC 预训练资源（contentvec / rmvpe / fcpe / f0G40k / f0D40k）缺失，点此即可补齐（RVC 预训练约 780 MB；上方按钮按全部缺失项合计约 {{ depsSizeLabel }} MB）。
+              也可重新运行上方「安装 / 修复运行环境」（现在会自动下载缺失模型）。
+            </template>
+          </span>
+        </div>
+        <div style="margin-top: 4px; font-size: 11.5px; color: var(--muted)">部分功能可能不可用；可点上方按钮下载缺失模型（或到下方「缺失依赖」），也可重新运行「安装 / 修复运行环境」后刷新检测。</div>
       </div>
     </div>
 
@@ -334,7 +359,7 @@ onBeforeUnmount(() => {
           <div class="eyebrow">ENGINES · 引擎状态</div>
           <div class="page-section-title"><AppIcon name="cpu" :size="16" /> 本地引擎</div>
         </div>
-        <span class="page-section-sub">检测结果来自本地后端；缺失项可在下方「缺失依赖」一键下载</span>
+        <span class="page-section-sub">检测结果来自本地后端；缺失项可在上方提示框或下方「缺失依赖」一键下载（安装/修复运行环境也会自动下载缺失模型）</span>
       </div>
       <div class="engine-grid">
         <div v-for="e in engineCards" :key="e.key" class="engine-card" :class="{ ok: e.ok, optional: e.optional }" :data-engine="e.key">
@@ -383,7 +408,7 @@ onBeforeUnmount(() => {
         </button>
       </div>
       <div class="panel-sub">
-        缺失的 UVR / RVC / 多人声模型会按需下载到引擎目录（需要网络；约 {{ Math.round(depsSizeMB) || 0 }} MB）。下载过程中会实时刷新进度与日志，完成后自动重新检测引擎。
+        缺失的 UVR / RVC / 多人声模型会按需下载到引擎目录（需要网络；约 {{ Math.round(depsSizeMB) || 0 }} MB；RVC 预训练约 780 MB，支持重试与断点续传）。下载过程中会实时刷新进度与日志，完成后自动重新检测引擎；上方提示框与本区按钮状态一致。
       </div>
       <JobProgress v-if="depsJob" :job="depsJob" title="下载缺失依赖" />
       <div v-if="deps.length" class="dep-list">
@@ -1016,6 +1041,43 @@ onBeforeUnmount(() => {
   }
   .adv-summary {
     display: none;
+  }
+}
+
+
+/* issue #1: warning callout inline one-click download */
+.issue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 9px;
+  margin-top: 9px;
+  min-width: 0;
+}
+
+.issue-actions .warning-dl-btn {
+  flex: none;
+  height: 32px;
+  padding: 0 12px;
+  gap: 5px;
+  font-size: 12px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.issue-action-hint {
+  flex: 1 1 260px;
+  min-width: 0;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--muted);
+  word-break: break-word;
+}
+
+@media (max-width: 900px) {
+  .issue-actions .warning-dl-btn {
+    width: 100%;
+    justify-content: center;
   }
 }
 </style>

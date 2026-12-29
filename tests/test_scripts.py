@@ -120,6 +120,14 @@ class ScriptsTest(H.QATestCase):
             self.assertIn(token, ps, f"setup_windows.ps1 missing {token!r}")
         self.assertIn("$SkipEngines", ps)
         self.assertIn("$WithModels", ps)
+        # issue #1 (v0.2.3): model download failure non-fatal (Warning + continue), help documents install-with-models
+        self.assertIn("未全部完成（可在应用「设置 → 缺失依赖」一键重试）", ps)
+        self.assertRegex(ps, r'Warning "模型下载未全部成功')
+        self.assertRegex(ps, r'Warning "无法下载模型')
+        self.assertNotIn('throw "模型下载未全部成功', ps, "setup_windows.ps1 must not throw when model download fails")
+        self.assertNotIn('throw "无法下载模型', ps, "setup_windows.ps1 must not throw when no interpreter for models")
+        self.assertIn("约 1.5 GB", ps)
+        self.assertIn("缺失依赖", ps)
         self.assertNotIn("pywebview", ps.lower().replace("不再需要 pywebview", ""), "setup_windows.ps1 should not require pywebview")
         self.assertNotIn("backend\\main.py", ps)
         bat = _read(SCRIPTS / "start_windows.bat")
@@ -171,6 +179,20 @@ class ScriptsTest(H.QATestCase):
         help_text = proc.stdout + proc.stderr
         for token in ("--engines-dir", "--yes", "--with-models", "--skip-app", "--skip-engines", "MUSIC_COVER_ENGINES_DIR", "MUSIC_COVER_DATA"):
             self.assertIn(token, help_text, f"setup_macos.sh --help missing {token}")
+        # issue #1: --help explains Electron install includes models (~1.5 GB) & retry-on-failure
+        for token in ("约 1.5 GB", "Electron", "缺失依赖", "重试"):
+            self.assertIn(token, help_text, f"setup_macos.sh --help missing issue-#1 explanation token {token!r}")
+        # issue #1: setup_macos.sh model failures are non-fatal (warn + continue; no die)
+        mac = _read(SCRIPTS / "setup_macos.sh")
+        self.assertIn("--with-models", mac)
+        self.assertIn("未全部完成（可在应用「设置 → 缺失依赖」一键重试）", mac)
+        self.assertRegex(mac, r'warn "模型下载未全部成功')
+        self.assertRegex(mac, r'warn "无法下载模型')
+        self.assertNotIn('die "模型下载未全部成功', mac, "setup_macos.sh must not die when model download fails")
+        self.assertNotIn('die "无法下载模型', mac, "setup_macos.sh must not die when no interpreter for models")
+        self.assertIn("下载完成（缺失项已安装）", mac)
+        syn = subprocess.run(["bash", "-n", str(SCRIPTS / "setup_macos.sh")], capture_output=True, text=True, timeout=60)
+        self.assertEqual(syn.returncode, 0, f"bash -n setup_macos.sh failed: {syn.stderr[-500:]}")
         # configure_settings.py --help (writes settings.json only) and --print-only
         proc = subprocess.run([str(H.BRIDGE_PY), str(SCRIPTS / "configure_settings.py"), "--help"], capture_output=True, text=True, timeout=60)
         self.assertEqual(proc.returncode, 0, f"configure_settings.py --help failed:\n{proc.stderr[-500:]}")
@@ -212,7 +234,7 @@ class ScriptsTest(H.QATestCase):
         self.assertIn("run_electron_builder", sc.get("dist:win", ""), "dist:win should go through run_electron_builder.mjs")
         # main.js invokes setup scripts non-interactively with --engines-dir/--yes
         main = _read(ELECTRON / "main.js")
-        for token in ("setup_macos.sh", "setup_windows.ps1", "--engines-dir", "--yes", "setup.log"):
+        for token in ("setup_macos.sh", "setup_windows.ps1", "--engines-dir", "--yes", "--with-models", "-WithModels", "setup.log"):
             self.assertIn(token, main, f"electron/main.js missing {token}")
 
     # ------------------------------------------------------------------ 08
@@ -243,6 +265,56 @@ class ScriptsTest(H.QATestCase):
                               capture_output=True, text=True, timeout=60, env=env, cwd=str(REPO))
         self.assertEqual(proc.returncode, 0, f"launch_electron --app-version failed: {proc.stderr[-500:]}")
         self.assertRegex(proc.stdout + proc.stderr, r"MusicCover Studio 0\.2\.\d+", proc.stdout[-200:])
+
+
+    # ------------------------------------------------------------------ 09
+    def test_09_issue1_install_includes_models(self):
+        """Issue #1 (v0.2.3): Electron run_setup always installs models; script model-download failure is non-fatal.
+
+        - electron/main.js: macOS `--with-models`, Windows `-WithModels`; QA `--setup-args`/`setupArgs` extra still appended.
+        - setup_macos.sh: `--with-models` failure -> warn + continue (no die; exit 0), MODELS_STATE explains retry;
+          success -> MODELS_STATE="下载完成（缺失项已安装）"; no HELPER_PY -> warn + continue; --help explains default/retry/size.
+        - setup_windows.ps1: `-WithModels` failure -> Warning + continue (no throw), $ModelsState explains retry; help synced.
+        """
+        main = _read(ELECTRON / "main.js")
+        self.assertRegex(main, r"args = \[SETUP_SCRIPT, '--engines-dir', ENGINES_DIR, '--yes', '--with-models'\]",
+                         "macOS run_setup must pass --with-models")
+        self.assertRegex(main, r"-EnginesDir', ENGINES_DIR, '-Yes', '-WithModels'\]",
+                         "Windows run_setup must pass -WithModels")
+        self.assertIn("args = args.concat(extra)", main, "QA extra setup args must still be appended")
+        self.assertIn("opts.setupArgs", main)
+
+        mac = _read(SCRIPTS / "setup_macos.sh")
+        self.assertIn('if [ "$WITH_MODELS" = "1" ]; then', mac)
+        self.assertIn("MODELS_STATE=\"未全部完成（可在应用「设置 → 缺失依赖」一键重试）\"", mac)
+        self.assertIn("MODELS_STATE=\"下载完成（缺失项已安装）\"", mac)
+        self.assertRegex(mac, r'warn "模型下载未全部成功（运行环境已就绪，安装继续）')
+        self.assertRegex(mac, r'warn "无法下载模型：找不到可用的 Python 解释器；运行环境安装继续')
+        self.assertNotIn('die "模型下载未全部成功', mac)
+        self.assertNotIn('die "无法下载模型', mac)
+        self.assertIn('if "$HELPER_PY" "$ROOT/scripts/download_models.py"; then', mac)
+        proc = subprocess.run(["bash", str(SCRIPTS / "setup_macos.sh"), "--help"], capture_output=True, text=True, timeout=60)
+        self.assertEqual(proc.returncode, 0)
+        ht = proc.stdout + proc.stderr
+        for token in ("--with-models", "约 1.5 GB", "Electron", "缺失依赖", "重试"):
+            self.assertIn(token, ht, f"setup_macos.sh --help missing {token!r}")
+        syn = subprocess.run(["bash", "-n", str(SCRIPTS / "setup_macos.sh")], capture_output=True, text=True, timeout=60)
+        self.assertEqual(syn.returncode, 0, f"bash -n setup_macos.sh failed: {syn.stderr[-400:]}")
+
+        win = _read(SCRIPTS / "setup_windows.ps1")
+        self.assertIn("[switch]$WithModels", win)
+        self.assertIn('$ModelsState = "未全部完成（可在应用「设置 → 缺失依赖」一键重试）"', win)
+        self.assertIn('$ModelsState = "下载完成（缺失项已安装）"', win)
+        self.assertRegex(win, r'Warning "模型下载未全部成功（运行环境已就绪，安装继续）')
+        self.assertRegex(win, r'Warning "无法下载模型：找不到可用的 Python 解释器；运行环境安装继续')
+        self.assertNotIn('throw "模型下载未全部成功', win)
+        self.assertNotIn('throw "无法下载模型', win)
+        self.assertIn("约 1.5 GB", win)
+        self.assertIn("Electron", win)
+        self.assertIn("缺失依赖", win)
+        self.assertIn("重试", win)
+        self.assertIn("安装脚本默认不下载模型", win)
+        self.assertIn("安装脚本默认不下载模型", mac)
 
 
 if __name__ == "__main__":

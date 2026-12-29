@@ -1594,13 +1594,23 @@ class RvcSelfTest(unittest.TestCase):
             (fake_dir / "rvc" / "models").mkdir(parents=True, exist_ok=True)
             rvc.rvc_settings = lambda: {**real_settings(), "rvc_dir": fake_dir}  # type: ignore[assignment]
             missing = rvc.deps()
-            self.assertEqual(len(missing), 7, f"expected 7 missing pretrained files, got {[d['id'] for d in missing]}")
+            # v0.2.3 issue #1: swift.onnx is optional → 6 required entries, never swift
+            self.assertEqual(len(missing), 6, f"expected 6 required missing pretrained files, got {[d['id'] for d in missing]}")
+            self.assertFalse(any("swift" in d["id"] for d in missing), "optional rvc.swift must not be a required dep")
+            self.assertEqual(
+                [d["id"] for d in missing],
+                ["rvc.contentvec.bin", "rvc.contentvec.config", "rvc.rmvpe", "rvc.fcpe", "rvc.f0G40k", "rvc.f0D40k"],
+            )
             for d in missing:
                 self.assertEqual(d["module"], "rvc")
                 self.assertTrue(d["id"].startswith("rvc."))
                 self.assertIsInstance(d["urls"], list)
+                self.assertEqual(len(d["urls"]), 3, d)
                 self.assertTrue(any("hf-mirror" in u for u in d["urls"]), d)
+                self.assertTrue(any("modelscope" in u for u in d["urls"]), d)
                 self.assertTrue(any("huggingface.co" in u for u in d["urls"]), d)
+                self.assertEqual(d["sources"], ["hf-mirror", "modelscope", "huggingface"], d)
+                self.assertTrue(d.get("mirror_note"), f"mirror_note missing: {d}")
                 self.assertEqual(d["kind"], "file")
                 self.assertTrue(str(d["dest"]).startswith(str(fake_dir)))
         finally:
