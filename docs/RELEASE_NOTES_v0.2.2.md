@@ -20,7 +20,7 @@
 
 Release 页面：<https://github.com/Naiteiy/music-cover/releases/tag/v0.2.2>
 
-> 说明：上文/下表以 **CI 构建的 Release 附件**为准（下载请从 Release 页面取）；本地验证包与 CI 产物的 app 内容一致，但容器哈希会因打包时间戳不同。本地验证（macOS arm64，main `edee1b8`，最终冻结 dist `index-Bx6pT2zf.js`/`style-Csk8zdlT.css`）：dmg `131,773,121 B`（sha256 `fc1dcea2…`）、zip `117,764,697 B`（sha256 `6909d83e…`）；DMG 挂载/拷出启动、zip 解压、无 Python 首启 13/13、真实桥接 UI 7 路由@1280×800 无 JS 错误/无横向溢出、子页签+底栏标记、底栏实测（68px/主按钮 42px/次按钮 36px/单行摘要/108px 留白）均已实测；横向轨道行/特效折叠/导出由 QA/devmgr/frontend 真实 Electron 验证。
+> 说明：上文/下表以 **CI 构建的 Release 附件**为准（下载请从 Release 页面取）；本地验证包与 CI 产物的 app 内容一致，但容器哈希会因打包时间戳不同。本地验证（macOS arm64，main `edee1b8`，最终冻结 dist `index-Bx6pT2zf.js`/`style-Csk8zdlT.css`）：dmg `131,773,121 B`（sha256 `fc1dcea2…`）、zip `117,764,697 B`（sha256 `6909d83e…`）；DMG 挂载/拷出启动、zip 解压、无 Python 首启 13/13、真实桥接 UI 7 路由 1280×800 无 JS 错误/无横向溢出、子页签+底栏标记、底栏实测（68px/主按钮 42px/次按钮 36px/单行摘要/108px 留白）均已实测；横向轨道行/特效折叠/导出由 QA/devmgr/frontend 真实 Electron 验证。
 
 ### 校验（SHA-256，CI 产物）
 
@@ -38,7 +38,7 @@ Release 页面：<https://github.com/Naiteiy/music-cover/releases/tag/v0.2.2>
 > 校验示例（macOS）：`shasum -a 256 MusicCover.Studio-0.2.2-arm64.dmg`；Windows PowerShell：`Get-FileHash .\MusicCover.Studio-0.2.2-x64-setup.exe -Algorithm SHA256`。以上 6 项来自 GitHub Release v0.2.2 的附件元数据（发布后复核）。
 
 <!-- CI_SMOKE_START -->
-本机对 CI Release 的 `MusicCover.Studio-0.2.2-arm64.dmg`（**131,744,555 B**；sha256 `0c01ff510ae9dd479d9cb549e989571b51932952a7206bb0ca52842166cbe258`，与 GitHub Release digest 一致）做了冒烟：只读挂载成功（含 app + `/Applications` 软链）→ 拷出 app（模拟拖入 Applications）→ `--app-version` = `MusicCover Studio 0.2.2`；Info.plist 0.2.2 / Name=DisplayName=Executable=MusicCover Studio / bundleID `com.naiteiy.musiccover`；app 内 `web/dist/assets` = `index-Bx6pT2zf.js`（sha256 `83508af5…`）+ `style-Csk8zdlT.css`（`0d0547cc…`），与冻结前端/仓库一致；`icon.icns` 与 `build/icon.icns` 同 hash（`876f3488…`）；`--print-runtime --no-python`（空 engines → `python_found:false`、app_dir 在 .app 内）；无 Python 首启 `tests/electron_firstrun.js` **13/13**、无 JS 错误；真实桥接 UI@1280×800：7 路由无 JS 错误/无横向溢出、`get_state().version=0.2.2`、`appName/menuFirstLabel=MusicCover Studio`、`zoomFactor=1`、`inner=1280×800`；带真实 Python 运行 6s 后退出：运行中 `rpc_server` PID 消失、无新增残留 rpc_server（退出清理正常）。Windows 产物由 CI 构建、**未在 Windows 实机运行**。
+本机对 CI Release 的 `MusicCover.Studio-0.2.2-arm64.dmg`（**131,744,555 B**；sha256 `0c01ff510ae9dd479d9cb549e989571b51932952a7206bb0ca52842166cbe258`，与 GitHub Release digest 一致）做了冒烟：只读挂载成功（含 app + `/Applications` 软链）→ 拷出 app（模拟拖入 Applications）→ `--app-version` = `MusicCover Studio 0.2.2`；Info.plist 0.2.2 / Name=DisplayName=Executable=MusicCover Studio / bundleID `com.naiteiy.musiccover`；app 内 `web/dist/assets` = `index-Bx6pT2zf.js`（sha256 `83508af5…`）+ `style-Csk8zdlT.css`（`0d0547cc…`），与冻结前端/仓库一致；`icon.icns` 与 `build/icon.icns` 同 hash（`876f3488…`）；`--print-runtime --no-python`（空 engines → `python_found:false`、app_dir 在 .app 内）；无 Python 首启 `tests/electron_firstrun.js` **13/13**、无 JS 错误；真实桥接 UI 1280×800：7 路由无 JS 错误/无横向溢出、`get_state().version=0.2.2`、`appName/menuFirstLabel=MusicCover Studio`、`zoomFactor=1`、`inner=1280×800`；带真实 Python 运行 6s 后退出：运行中 `rpc_server` PID 消失、无新增残留 rpc_server（退出清理正常）。Windows 产物由 CI 构建、**未在 Windows 实机运行**。
 <!-- CI_SMOKE_END -->
 
 > 构建未签名/未公证：macOS 首次打开请在「应用程序」里**右键 → 打开**（或 系统设置 → 隐私与安全性 → 仍要打开）。
@@ -86,7 +86,7 @@ Release 页面：<https://github.com/Naiteiy/music-cover/releases/tag/v0.2.2>
 - **各页面**：
   - **首页**：统计条（4 等宽卡）→ 最近项目（全宽等高网格）→ 独立工具（4 等宽卡）→ 最近任务（全宽卡）。
   - **新建项目**：上传原唱 → 项目设置（单列/等高分组）→ 底栏「创建项目并开始分离」。
-  - **项目详情**：分离阶段 `分离设置 | 分离结果(N)` + 底栏「开始/重新分离」；音色阶段 `转换 | 模型库 | 转换结果(N)` + 底栏摘要 + 转换按钮；混音阶段 `混音 | 导出` + 底栏 transport（播放/停止/时间）+ 导出按钮；**混音台为横向轨道行**（左控制列约 232–243px（1280=232/1440=243）：响度 + 「特效」按钮默认折叠，展开含声像/透亮度/干湿度、同时只展开一轨；右侧横向波形约 746px@1280 / 895px@1440；Master 横向行；行高约 88px），全宽无横向滚动。
+  - **项目详情**：分离阶段 `分离设置 | 分离结果(N)` + 底栏「开始/重新分离」；音色阶段 `转换 | 模型库 | 转换结果(N)` + 底栏摘要 + 转换按钮；混音阶段 `混音 | 导出` + 底栏 transport（播放/停止/时间）+ 导出按钮；**混音台为横向轨道行**（左控制列约 232–243px（1280=232/1440=243）：响度 + 「特效」按钮默认折叠，展开含声像/透亮度/干湿度、同时只展开一轨；右侧横向波形约 746px（1280）/ 895px（1440）；Master 横向行；行高约 88px），全宽无横向滚动。
   - **工具页**：分离台 `分离设置 | 分离结果`；音色转换同音色阶段（含文件上传）；人声训练 `训练设置 | 模型与保存点`；混音台 `混音 | 导出`（同为横向轨道行 + Master 横向行）——均带底栏主操作与摘要。
   - **设置 / 项目列表**：全宽分组 / 等高网格，不出现并排不等高卡。
 - 1280×800 与 1440×920 均无横向滚动；主操作在底栏始终可见；切页签不导致布局漂移；内容区底部留白，Toast 不压底栏；保留既有语义/aria/文案，并新增自动化用 `data-testid`（如 `subtab-*`、`actionbar`、`action-primary`、`waveform`、`mixer-tone-brightness`、`mixer-tone-wet`、`transport-progress`）。
