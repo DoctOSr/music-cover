@@ -2,16 +2,90 @@
 
 > 归属：frontend（task-9 / task-17 / task-33 / task-43）｜对应契约：`docs/CONTRACT_V2.md`（含 §6 Logic Pro 视觉规范、§6.5 模型导入、§9.3 v0.2.3b 10 段 EQ）、`docs/PRODUCT.md`、`docs/ACCEPTANCE.md`
 > 源码：`web/`｜生产构建：`web/dist/`（随仓库提交，**已冻结**）｜Mock 构建：`web/dist-mock/`（gitignore）
-> **当前最终冻结产物（v0.2.3 / issue #1 修复，本地候选，2026-12-29 09:43；未发布，不 push/tag/Release）**：
-> - `web/dist/index.html`（971 B，sha256 `bff8579072640f3bc0657a2244f39872e54e7fcb3ea6d46b230c5b3f6db92aa3`）
-> - `web/dist/assets/index-yOEpaKbd.js`（452,518 B，sha256 `55995a244ddd82665f1eb4d7582524064771a8db338bd5c0760ead44caa38dd7`）
-> - `web/dist/assets/style-BqPuBp_R.css`（148,972 B，sha256 `582ede4108e661499e1471cfd285fe7e371e95d7618eab057e7e93ef84bb1438`）
+> **当前最终冻结产物（v0.2.4 本地候选，2026-12-29 23:27；未发布，不 push/tag/Release）**：
+> - `web/dist/index.html`（971 B，sha256 `0a6775ed73df9055493882a9e95972f92b28d5dde4a86f9d875000971a75b8a6`）
+> - `web/dist/assets/index-DVOIXPZp.js`（453,021 B，sha256 `f40c2864619225b4f54cf91f35d6a42936e9fe4193b148e1eebc15a6d4dc7026`）
+> - `web/dist/assets/style-_R7jem13.css`（149,524 B，sha256 `90ca35e5cc2bb63cbcf0802aa3595384cee1bcd3bbe8787c848bd858ab85fc30`）
 > - `web/dist/brand-icon.svg`（616 B，md5 `ed5ea1d1…`）、`web/dist/favicon.svg`（1,014 B，md5 `391a6a46…`）未变。
-> - 可复现：`cd web && bun run build` 连跑两次得到相同三个 hash（09:43 两次同 hash）；`bun run build:mock` 同步生成 `web/dist-mock`（含 `?rvcpre=missing`）。
-> - 冻结内容：**issue #1 修复（v0.2.3）**：设置页提示框内「一键下载缺失依赖（约 X MB）」、安装/修复运行环境含模型文案（约 1.5 GB / RVC 预训练约 780 MB）、`--with-models`/`-WithModels` 手动命令、`runSetup` 完成仍有依赖 warning toast、RVC 预训练 issue/Banner「（设置页可一键下载）」、mock `?rvcpre=missing` 注入；**叠加 v0.2.3b 10 段图示 EQ（EQ 按钮+面板）与 v0.2.3 全部功能（进度合并 / Master 顶置 / de_muffle + 预设 0.33 / 底栏精简 / frontend-b 4 页）**；后端/electron/脚本由 rvc/infra 同步落盘（下载重试/续传、ModelScope 镜像、`run_setup` 带 `--with-models`/`-WithModels`、setup 模型失败非致命）。**最终 dist 仅由 frontend 执行 `bun run build` 生成**；**仅本地候选，未推远端/未打 tag/未发 Release**（发布纪律见 CONTRACT_V2 §9.5/§10）。旧版 dist（v0.2.3b `CwewHTdc`/`CMcwKONn` 09:17；v0.2.3 3 段 `C9rf-quE`/`BJVYUMVb` 23:39）已被本版取代；旧 3 段 EQ 实现（`mixer-eq-low/mid/high`、`eq_low_db/eq_mid_db/eq_high_db`、`EQ 低/中/高` 日志、297px 行高）仅保留历史说明。
-> - **本地候选包（infra 已按 issue #1 新 dist 重打；仅本地，未 push/tag/Release/gh）**：`release/MusicCover Studio-0.2.3-arm64.dmg` **131,848,584 B** / sha256 `72a86953ce03ab2de475585516ea7e0ec34bcf7508f90e95a944a7395371a44d`；`release/MusicCover Studio-0.2.3-arm64.zip` **117,801,744 B** / sha256 `3f7ceebd1067b3d4547b0355df5a8adbd98c474838d90603c0e2dcbbca81b426`；包内 app/web/dist = 仓库冻结版（`index-yOEpaKbd.js` `55995a24…` + `style-BqPuBp_R.css` `582ede41…` + `index.html` `bff85790…`）；Info.plist/`--app-version`=0.2.3；旧包（v0.2.3b `CwewHTdc`/`CMcwKONn` 的 dmg `82d34ce3…`/zip `eb51ed5c…`；v0.2.3 初版 `C9rf-quE` 的 `81d09266…`/`879e34f0…`）均**作废**（infra 已移出旧包）。infra 冒烟/打包记录待其回填（`docs/ELECTRON.md`/`RELEASE_NOTES_v0.2.3.md`/`INSTALL.md` 同步）。**仅本地；不 push/tag/Release/gh**。
+> - 可复现：`cd web && bun run build` 连跑两次得到相同三个 hash（23:27 两次同 hash）；`bun run build:mock` 同步生成 `web/dist-mock`（含 `?cover=1`/`?cover=fail`/`?longname=1`/`?rvcpre=missing`）。
+> - **版本：0.2.4**（根/`web/package.json`、`store.ts` 回退、侧栏、设置页、`App.vue`、mock `state.version`/`ping`/`versions.app` 均 0.2.4；后端/electron 由 backend/infra 同步）；`--app-version`/Info.plist 在 infra 新本地包中应为 0.2.4。
+> - 冻结内容：**v0.2.4（专辑封面 + 项目页按钮布局 + 混音台左列 4 行）** + v0.2.3（issue #1 一键下载/安装含模型 + 10 段 EQ 按钮/面板 + 进度合并 + Master 顶置 + de_muffle/预设 0.33 + 底栏精简）+ backend `project_cover`/封面提取（pipeline task-58，已落盘：白名单 `rpc_server.py`/`preload.js`/`main.js` 已含 `project_cover`；任何异常/无封面返回 `{data_url:null,mime:"",size:0}` 不抛错；`get_state`/`get_project` 只含 `source.cover` 文件名不含 base64）。**最终 dist 仅由 frontend 执行 `bun run build` 生成**；**仅本地候选，未推远端/未打 tag/未发 Release**（发布纪律见 CONTRACT_V2 §11.4：GitHub 已发布仍为 v0.2.3；不 push/tag/Release/gh）。
+> - 旧版 dist（issue #1 `yOEpaKbd`/`BqPuBp_R` 09:43；v0.2.3b 10 段 EQ `CwewHTdc`/`CMcwKONn` 09:17；v0.2.3 3 段 `C9rf-quE`/`BJVYUMVb` 23:39）均已被本版取代；旧 3 段 EQ 与旧包仅保留历史/作废说明。
+> - **本地候选包（infra 已按 v0.2.4 新 dist 重打；仅本地，未 push/tag/Release/gh）**：`release/MusicCover Studio-0.2.4-arm64.dmg` **131,875,243 B** / sha256 `b7855fb33c441d65abaa98405c167ff4a82afbf14526f6ef5ee594f5cbe2c2e7`；`release/MusicCover Studio-0.2.4-arm64.zip` **117,821,123 B** / sha256 `a0a0c7fdd0f2269c279edb14e1bd8ff89e1d0d96c36a8fe02c5f46ff9025f134`；解压核对 app 内 dist = 仓库冻结版（`index-DVOIXPZp.js` `f40c2864…` + `style-_R7jem13.css` `90ca35e5…` + `index.html` `0a6775ed…`），Info.plist `CFBundleShortVersionString=0.2.4`；`release/` 仅 0.2.4 新包（旧 0.2.3/issue #1 包 dmg `72a86953…`/zip `3f7ceebd…` 已移出作废）；**infra 打包冒烟 + 真实探针通过（23:28–23:35）**：`--app-version`=`MusicCover Studio 0.2.4`、`icon.icns`=`876f3488…`；包内 `electron/main.js`/`preload.js`、`backend/covers.py`/`bridge.py`/`rpc_server.py`/`separation.py`、`scripts/setup_macos.sh` 与 repo 逐文件同 hash；bundle `project-cover`=1、`project_cover`=3、`master-summary`=1、`tr-ops-row`=2、`pd-actions-sep`=1、`v0.2.4`=1、`pc-del`=0；DMG/zip/首启 13/13/7 路由通过；真实探针（1280×800，副本注入 cover.png+source.cover）：有封面 `project-cover` 84×84 / `data:image/png` / alt=专辑封面 / 与头部按钮无重叠 / 切阶段与混音保持；无封面 `project-cover`=0、`pd-info` x=253；混音台 5 轨行高 122、Master 122；`特效` 67×26 / `EQ` 34×26 / `重置` 40×26 两两不重叠/无截断/重置靠右；`master-summary`=`导出格式 WAV·参与导出 2 / 5 条 保存至 项目 exports`；`pd-actions-sep`×1；无横滚；列表 `pc-del`=0、底部删除保留；旧 0.2.3 本地包移出 `/tmp/mc-obsolete-release-v023/` 作废；`docs/RELEASE_NOTES_v0.2.4.md`/`ELECTRON.md`/`INSTALL.md` 已按 v0.2.4 更新（仅 `{{V024_QA_EVIDENCE}}` 待 QA）。**仅本地；不 push/tag/Release/gh**。
 >
-> 历史：v0.2.3b（10 段 EQ）冻结于 2026-12-29 09:17（`index-CwewHTdc.js` / `style-CMcwKONn.css` / `index.html` `970b03a9…`）→ 已被 issue #1 版取代；v0.2.3 初版（3 段内嵌 EQ）冻结于 2026-12-28 23:39（`index-C9rf-quE.js` / `style-BJVYUMVb.css` / `index.html` `ab789826…`）→ 已被 v0.2.3b 取代；v0.2.2 最终 `index-Bx6pT2zf.js` / `style-Csk8zdlT.css`（22:48，已发布 GitHub v0.2.2）；v0.2.1 冻结于 2026-12-27 22:51（`index-C8uay1ls.js` / `style-D20E0S05.css`）；v0.2.0 冻结于 2026-12-27 21:22。GitHub 远端保持 v0.2.2（`dbc3c0d` / tag/Release v0.2.2）不动。
+> 历史：v0.2.3 / issue #1 修复冻结于 2026-12-29 09:43（`index-yOEpaKbd.js` / `style-BqPuBp_R.css` / `index.html` `bff85790…`）→ 已被 v0.2.4 取代；v0.2.3b（10 段 EQ）冻结于 2026-12-29 09:17（`index-CwewHTdc.js` / `style-CMcwKONn.css` / `index.html` `970b03a9…`）→ 已被 issue #1 版取代；v0.2.3 初版（3 段内嵌 EQ）冻结于 2026-12-28 23:39（`index-C9rf-quE.js` / `style-BJVYUMVb.css` / `index.html` `ab789826…`）→ 已被 v0.2.3b 取代；v0.2.2 最终 `index-Bx6pT2zf.js` / `style-Csk8zdlT.css`（22:48，已发布 GitHub v0.2.2）；v0.2.1 冻结于 2026-12-27 22:51（`index-C8uay1ls.js` / `style-D20E0S05.css`）；v0.2.0 冻结于 2026-12-27 21:22。GitHub 远端保持 v0.2.2（`dbc3c0d` / tag/Release v0.2.2）不动。
+
+---
+
+## v0.2.4 增量（专辑封面 + 项目页按钮布局 + 混音台左列 4 行；本地候选）
+
+> 对应 `docs/CONTRACT_V2.md` §11（**v0.2.4 本地候选，未发布；禁止 push/tag/Release/gh；GitHub 已发布仍为 v0.2.3**）。用户反馈：① 项目页/卡片删除按钮与 MP3 等徽标重叠；② 混音台音轨左侧按钮太挤（响度+特效+EQ+重置一行）；③ 希望从歌曲文件内嵌封面自动显示专辑封面（取不到不展示）。
+> 前端改动文件：`web/src/pages/ProjectDetailPage.vue`、`web/src/components/ProjectCard.vue`、`web/src/components/MixWorkbench.vue`、`web/src/lib/bridge.ts`、`web/src/lib/types.ts`、`web/src/lib/mock-bridge.ts`、`web/src/lib/store.ts`/`SidebarNav`/`SettingsPage`/`App.vue`（版本 0.2.4）、`docs/UI_NOTES.md`；后端：`backend/covers.py`/`separation.py`/`bridge.py`（pipeline task-58）、`rpc_server.py`/`preload.js`/`main.js` 白名单；QA/PM/infra 配套。
+> **最终 dist：`index-DVOIXPZp.js` / `style-_R7jem13.css` / `index.html` `0a6775ed…`（23:27，可复现）**；**版本 0.2.4**；mock 构建 `web/dist-mock` 保留（`?cover=1`/`?cover=fail`/`?longname=1`）。
+
+### 1) 专辑封面（`ProjectDetailPage.vue` + `bridge.ts` + mock）
+
+- **类型/桥接**：`SourceInfo.cover?: string | null`（后端有封面时 `source.cover = "cover.jpg|png|webp"`，无封面时**没有该键**）；`bridge.ts` 注册 `project_cover`（label `读取专辑封面`，timeout 15s，`METHOD_LABELS`/`METHOD_TIMEOUTS`）并导出 `getProjectCover(projectId)`：`callSilent('project_cover', [projectId], { timeoutMs: 15000 })`；仅当返回 `data_url` 为 `data:image/*` 字符串时视为成功，**任何异常/缺失/非法返回 → `null`（静默，不弹错）**。
+- **加载与缓存**：`ProjectDetailPage` 仅在 `project.source?.cover` 存在时调用 `getProjectCover`（watch `[project.id, source.cover]`，`immediate`；缓存 `coverData`；请求 token 防竞态）；三阶段（separate/voice/mixer）共用同一头部，切阶段**不重新请求、不闪烁、保持显示**；切项目/卸载清空。
+- **显示**：`coverData` 有值时渲染 `<div class="pd-cover pd-cover-art">`（**84×84**、圆角 10、`overflow:hidden`；inset ring 代替 border 保证 img 填满 84×84）+ `<img class="pd-cover-img" :src="coverData" alt="专辑封面" data-testid="project-cover" @error="onCoverError" draggable="false" />`（`object-fit: cover`）+ 保留格式小标 `.pd-cover-fmt`（`sourceFormatLabel(project)`，如 `MP3`/`FLAC`/`NCM`，叠加右下 6px）。
+- **无封面/失败**：无 `source.cover` → **不渲染 `.pd-cover`/`project-cover`/任何占位或渐变图标**，`pd-info` 从头部左侧 padding 开始（1280：head.x=236，info.x=253=+16+1）；RPC 返回 null（mock `?cover=fail`、真实无封面/坏图/越界）或 `<img @error>` → `coverData=null` → 元素整体移除（无破图、无占位、无 toast）；旧项目（无 cover）自然不显示。
+- **mock**：`?cover=1|true` → `p_demo_wind.source.cover='cover.jpg'` 且 `api.project_cover('p_demo_wind')` 返回 `{data_url:'data:image/png;base64,...', mime:'image/png', size:15762}`（96×96 内嵌 PNG，base64 常量）；`?cover=fail` → `source.cover` 存在但 RPC 返回 `{data_url:null,mime:'',size:0}`（验证失败隐藏）；默认无 cover；无 cover 项目调用返回 `{data_url:null,mime:'',size:0}`；`?longname=1` → `p_demo_wind` 超长项目名（布局压力）。
+- **真实链路**：pipeline `project_cover` 已落盘（白名单齐全，永不抛错）；真实 Electron 验证：在测试副本注入 `cover.png`+`source.cover='cover.png'` → 真实 RPC 返回 `data:image/png`（size 15762）→ 头部 84×84 显示（格式小标 `MP3`），三阶段保持；真实无封面项目（lead_clip）→ 不渲染占位/破图、`pd-info` 从左侧（info.x=253 / head.x=236）；测试后已恢复副本（`project.json` 还原、`cover.png` 删除）。真实「导入带封面 NCM/mp3/flac/m4a」端到端由 QA（真实 NCM 样本）验证；提取范围/限制见 `docs/COVER_IMPL.md`。
+- **布局**：有封面 1280：cover `253→337`、info `x=351 w=535`、actions `900→1239`、progress `y=182`，互不重叠、头部无溢出；1440：cover 84×84、按钮不重叠、不压标题/进度；无封面时 `pd-info` 宽 633（1280）自适应。项目列表卡片本轮不显示封面（保持原样，仅修重叠）。
+
+### 2) `ProjectCard.vue`：移除浮动删除
+
+- **删除封面右上角浮动 `.pc-del`**（模板 + CSS 一并移除，bundle 中 `pc-del` 0 次；此前压住 `MP3` 徽标）；删除只在底部操作行保留：`打开项目`（btn-primary）+ `删除`（btn-ghost，trash 图标）+ 右侧 `下一步：…`；`.pc-actions` `gap: 7px`、可换行；`@click.stop` 防止误触打开；点击「删除」弹确认框且不跳转。
+- 封面区 `.pc-cover`：`.pc-cover-icon`（42×42 左）+ `.pc-cover-fmt`（格式徽标右，`justify-content: space-between; gap: 8px`），无按钮、不重叠（1280：icon `250→292`、fmt `511→553`、cover 宽 329）。
+- `compact` 卡（首页最近项目）：`compact` 时 `.pc-actions{display:none}` 且无浮动删除（DOM：`.pc-del`=0、`.pc-cover button`=0、`.pc-actions`=0）；保留图标+格式徽标。
+- 项目列表（`#/projects`）`showActions` → 操作行三段；首页最近项目 `compact` 无操作行；1280/1440 无溢出、间距 ≥6（打开↔删除 7px、删除↔下一步 37px）。
+
+### 3) 项目详情 `pd-actions`：分组/分隔/换行
+
+- 保留 4 按钮与既有 title/aria：`在文件夹中显示`（title `在文件夹中显示项目目录`）、`去混音台`（btn-primary，title `进入混音阶段并导出`）、`导出`（title `导出混音`）、删除（`.icon-btn.danger.pd-del-btn`，`aria-label="删除项目"`，`title="删除项目"`）；无 data-testid（沿用原样）。
+- 分组：前三按钮 + 分隔线 `.pd-actions-sep`（1×18px 竖线，`margin: 0 2px`，`aria-hidden`）+ 删除按钮（`margin-left: 2px`）；`.pd-actions { gap: 8px; flex-wrap: wrap; justify-content: flex-end; flex: 0 1 auto; max-width: 100%; }`；`.pd-head { flex-wrap: wrap; gap: 14px; }`；`.pd-info { flex: 1 1 260px; min-width: 200px; max-width: 100%; }`；`.pd-name` ellipsis（长名不撑破）。
+- 实测：常规名 1280 四按钮同行：`在文件夹中显示 900→1022`、`去混音台 1030→1116`、`导出 1124→1186`、分隔线 `x=1196`、删除 `1209→1239`；gap：8 / 8 / 23（含分隔线与额外间距）；`?longname=1`（长项目名）1280/1440：按钮同行不重叠、不压标题/info/进度、头部无溢出；窄宽时 `.pd-actions` 可换行（`flex-wrap`，与标题/信息保持 flex 布局不重叠）。
+- 头部溢出隐藏保留（`overflow:hidden`），实测 `head.scrollWidth=1018=clientWidth`（1280）/1440 同。
+
+### 4) `MixWorkbench.vue` 左列 4 行（去紧凑）
+
+- 左列宽保持 `clamp(232px, 21%, 268px)`（**1280=232 / 1440=243**）；`tr-main` grid 未改 → 波形宽 **746（1280）/ 895（1440）**、高 52 不变；轨道行宽 1020 / 1180。
+- **行高 122px**（实测 Master 与全部轨道均 122，差 0；由 padding 8×2+border 2+head 24+meta 16+音量行 26+操作行 26+行距 4×3 组成）：
+  1. `head`（24）：色点 + 音色名 + M/S/试听/删除（不变）；
+  2. `meta`（16）：副标题 + kind/状态徽标（不变）；
+  3. **音量行**（`.tr-vol-row`，26）：`响度` + range（占满剩余宽，`flex:1 1 80px`）+ dB 值（`mixer-volume`/`mixer-volume-value`，**行内无按钮**）；
+  4. **操作行**（`.tr-ops-row`，26）：`特效`（`mixer-fx-toggle`，icon+文字+caret）、`EQ`（`mixer-eq-toggle`，文案 `EQ`）、`重置`（`channel-reset`，`margin-left:auto` 靠右至左列右缘，距右缘 0px）；按钮高 **26px**、字号 **11px**、padding 0 8px、圆角 6px；`特效`↔`EQ` gap **7px**；`EQ`↔`重置` 为剩余空间（**84px@1280 / 95px@1440**）；三者同 y、互不重叠、均在左列内、操作行 `scrollWidth<=clientWidth`、无换行/裁切；默认/激活态（`.open`/`.has-fx`/`.has-eq` 圆点）保留。
+- **Master 行对齐同高**：第 1–3 行同结构（主音量行仅 主音量+range+dB；删除 `.master-vol-spacer`）；第 4 行左列 `.tr-ops-row.master-ops-row`（26px）→ `.master-summary` 两行：`导出格式 WAV·参与导出 N / M 条`（`·` 文本 + `.ms-dot` 样式）/`保存至 项目 exports`（tool：`工作区 exports`）；右侧 `.master-right` 仅一行提示：`响度在每轨左侧调整；声像/透亮度/干湿度在「特效」、10 段 EQ 在行内「EQ」按钮展开；试听与导出使用同一配方（0 dB / 0% 与旧输出一致）。`（不重复导出摘要）；Master 无任何按钮。
+- **FX 展开**：`+106px`（122 → 228；`fx-panel` 高 99，仍仅 声像/透亮度/干湿度 3 项、无 EQ 控件）；**EQ 浮层** 仍 **880×389**、不改行高（保持 122）；5 轨（真实「庐州月」= Master+5 = 6 行）纵向滚动、1280/1440 无横滚；`w>h*3` 仍成立（1020>366）。
+- 交互回归：`mixer-volume`/`master-volume`/`mixer-fx-toggle`/`mixer-eq-toggle`/`channel-reset`/`master-row`/`channel` 等 testid 全保留；新布局下 10 段 EQ 预设→导出 payload `eq_bands_db`（10 元）+ 日志 `EQ 10段` 仍通过；`channel-reset` 清响度/EQ/特效并关 EQ 面板；底栏 3 项 `发声 2/4 · 主音量 0.0 dB · 格式 WAV` 不变；进度合并 4 节点不变。
+- 说明文案：`mixer-hint` 已同步（声像/透亮度/干湿度在「特效」、EQ 用行内「EQ」按钮、重置清 10 段 EQ）。
+
+### 5) 版本 / mock / 测试记录
+
+- 版本 **0.2.4**：根/`web/package.json`（已由 lead/infra 升级）、`store.ts` 回退、`SidebarNav`/`SettingsPage` 回退、`App.vue` splash/无桥接、`mock-bridge` `state.version`/`ping`/`versions.app` 均 0.2.4；`--app-version`/Info.plist 由 infra 新包核对；**本地候选未发布**（GitHub 仍 v0.2.3）。
+- mock 新 hooks：`?cover=1|true`（带封面示例）、`?cover=fail`（RPC null → 隐藏）、`?longname=1`（超长项目名）；`api.project_cover(pid)`；`?rvcpre=missing`/`?scenario=deps` 等旧 hook 保留。
+- **Mock E2E `/tmp/mc-e2e-v240.mjs`（最终 dist-mock 同源码，23:27）**：**96 断言全 PASS、零 JS 错误**：
+  - A 无封面（默认 `?scenario=demo`）：`project-cover`/`.pd-cover`/`.pd-head img` 均 0；`pd-info` 从左侧（x=253=head.x+16）；RPC 返回 `{data_url:null,mime:'',size:0}`；separate/voice/mixer 三阶段均无封面；无横滚。
+  - B `?cover=1`：`project-cover` `<img>` alt=专辑封面、data:image/png、源图 96×96；渲染 84×84、圆角 10、object-fit cover；格式小标 `FLAC` 在封面内；无 glow/svg 占位；头部 cover/info/actions/progress 互不重叠、无溢出；三阶段保持同一 data URL；1440 封面 84×84/按钮不重叠；`?cover=fail`：无元素/无占位/无 toast、`pd-info` 回左、RPC null。
+  - C ProjectCard：`.pc-del`=0；封面区无按钮；图标左/格式徽标右 gap≥6；操作行 `打开项目`+`删除`+`下一步` gap 7/37px、不重叠、在卡片内、无溢出；点击删除→确认框且不跳转；1440 同；compact 卡无操作行/无浮动删除、保留图标+徽标。
+  - D pd-actions：4 按钮/title/aria 保留；gap 8；分隔线 1×18 + 额外间距（导出→删除 23px）；长项目名 1280/1440 按钮同行不重叠、不压标题/info/进度、头部无溢出；常规名同行。
+  - E 混音台：5 行（Master+4）均 122；Master 等高；左列 232/1440=243；4 行 24/16/26/26、顺序与行距 4；音量行 0 按钮；操作行 3 按钮 26px、间距 7/84（1440 7/95）、重置贴右缘 0px、不重叠/不溢出；Master 第 4 行摘要两行 + 右侧仅提示/无按钮；波形 746×52（1440 895）；FX 展开 +106（228）、3 项无 EQ；EQ 浮层 880×389、行高不变；预设→导出 payload `eq_bands_db`/日志 `EQ 10段`、`channel-reset` 清空；`#app-main` 纵向滚动、无横滚；底栏 3 项/进度/侧栏 v0.2.4。
+  - 截图：`/tmp/mc-shots/v240-01..15-*.png`（01 无封面、02 cover separate、03 cover mixer、04 cover 1440、05 cover fail、06 卡片、07 删除确认、08 卡片 1440、09 首页 compact、10 长名 1280、11 长名 1440、12 常规 actions、13 4 行 1280、14 FX 展开、15 4 行 1440）。
+- **真实 Electron（最终 dist + 真实后端 0.2.4 + 真实 `project_cover` RPC；「庐州月」5 轨注入 `cover.png`+`source.cover`、lead_clip 无封面）**：**42 断言全 PASS**（`/tmp/mc-electron-v240.js`；截图 `/tmp/mc-fe-electron-shots-v240/fe-v240-01..07-*.png`）：
+  - 侧栏/后端 v0.2.4；真实 RPC 有封面返回 `data:image/png`（size 15762）、无封面返回 `{data_url:null,mime:'',size:0}`；真实头部封面 84×84/alt=专辑封面/源图 96×96/格式小标 `MP3`；三阶段保持；真实无封面项目（lead_clip）无 `project-cover`/`.pd-cover`/img、`pd-info` 从左侧；封面/信息/操作/进度互不重叠、4 按钮 gap≥8、删除前 1×18 分隔线 + 额外间距（导出→删除 23px）、title/aria 保留。
+  - 项目列表：`.pc-del`=0、封面区无按钮、操作行 打开项目+删除、间距 ≥6、图标/格式徽标不重叠、无溢出。
+  - 混音台（5 轨+Master=6 行）：行高全 122；Master 等高；左列 232；波形 746×52；音量行 26 无按钮 + 操作行 26 三按钮；按钮 26px、间距 7/84、重置靠右 0px、不重叠；Master 第 4 行 `导出格式 WAV·参与导出 2 / 5 条` / `保存至 项目 exports`、右侧仅提示；6 行纵向滚动（1282>754）、无横滚；FX 展开 +106；EQ 浮层 880×389 不改行高；进度合并回归。
+  - 真实工作区已恢复（`project.json` 还原、注入的 `cover.png` 删除）；真实带封面 NCM/mp3/flac/m4a 导入端到端由 QA 用真实样本验证（`[导入] 已提取专辑封面` + `source.cover` + 页面显示）。
+- 外部（同步）：pipeline `project_cover`/`covers.py`/`separation.py` 已落盘（白名单已含、永不抛错）；QA 用真实 NCM 样本（带封面 `许嵩 - 心安之地.ncm` / 无封面 `庐州月.ncm`）端到端 + 重拍 02/06/10/14/22/27/28/30 + 新增 `33-project-cover`/`34-mixer-left-spacious`（不新增 35）；**infra 已按 23:27 dist 重打 v0.2.4 本地包并完成冒烟**：dmg `131,875,243 B` / `b7855fb3…`、zip `117,821,123 B` / `a0a0c7fd…`；解压核对 app 内 dist = 冻结版、Info.plist/`--app-version` 0.2.4；`release/` 仅 0.2.4 新包（旧 0.2.3/issue #1 包作废）；真实探针（有/无封面、5 轨 Master 122、按钮 67/34/40×26、重置靠右、`master-summary`、`pd-actions-sep`、列表 `pc-del`=0、无横滚）与我的 mock 96 + 真实 Electron 42 断言数值逐项一致；`docs/RELEASE_NOTES_v0.2.4.md`/`ELECTRON.md`/`INSTALL.md` 已按 v0.2.4 更新（仅 `{{V024_QA_EVIDENCE}}` 待 QA）；PM 更新 README/QS/PRODUCT/ACC（v0.2.4 本地候选、未发布）；devmgr 独立复核。
+- **历史（已作废，不再作为验收口径）**：v0.2.3/issue #1（`yOEpaKbd`/`BqPuBp_R`，09:43）；v0.2.3b 10 段 EQ（`CwewHTdc`/`CMcwKONn`，09:17）；v0.2.3 初版 3 段 EQ（`C9rf-quE`/`BJVYUMVb`）——其行高 88 / 297 / 按钮挤在一行等均为旧口径。
+
+### 6) v0.2.4 选择器 / 已知事项
+
+- 封面：`[data-testid="project-cover"]`（`<img>`，alt=`专辑封面`，位于 `.pd-cover.pd-cover-art` 84×84 内；格式小标 `.pd-cover-fmt`；无封面/失败时两者均不存在）；`bridge.getProjectCover(pid)` → `project_cover` RPC（15s silent）；mock `?cover=1`/`?cover=fail`；`?longname=1`。
+- ProjectCard：无 `.pc-del`；`.pc-actions`（`打开项目`/`删除`/`.pc-next`）；`.pc-cover-icon`/`.pc-cover-fmt`；`compact` 无 `.pc-actions`。
+- pd-actions：`.pd-actions`（4 按钮）、`.pd-actions-sep`、`.pd-del-btn`；按钮 title/aria 见上。
+- 混音台：`.tr-left`（4 行）、`.tr-head`/`.tr-meta`/`.tr-vol-row`/`.tr-ops-row`；`mixer-fx-toggle`/`mixer-eq-toggle`/`channel-reset` 位于 `.tr-ops-row`；Master：`master-row`/`master-ops-row`/`.master-summary`/`.master-right`；`master-vol-spacer` 已移除；行高 122、左列 232/243、波形 746/895、FX +106、EQ 880×389。
+- 已知事项：① 封面仅来自歌曲文件内嵌元数据（MP3 ID3v2 APIC/PIC、FLAC PICTURE、M4A covr、NCM 解密后），不联网抓取；无内嵌封面（Ogg/WAV 等）→ 不显示；项目列表卡片本轮不显示封面（仅修重叠）。② 真实封面页在数据/路径异常时静默隐藏（不弹错）；mock `?cover=fail` 覆盖 RPC null，真实 `img @error` 也隐藏。③ `?longname=1`/`?cover=1` 为 mock 注入；真实封面需真实导入带内嵌封面文件（QA NCM 样本）。④ `pd-actions` 4 按钮无 data-testid（沿用文本/title/aria）；如需可加，但会改 QA 旧断言，故保持。⑤ 版本 0.2.4 本地候选未发布；GitHub 仍 v0.2.3；**不 push/tag/Release/gh**。⑥ 真实 Electron 本次未触发真实 `run_setup`/未导入真实带封面 NCM（由 QA 真实样本端到端覆盖）；测试副本已恢复。
 
 ---
 

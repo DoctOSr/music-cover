@@ -43,16 +43,6 @@ function onOpen(): void {
       <div class="pc-cover-glow" aria-hidden="true" />
       <span class="pc-cover-icon"><AppIcon name="library" :size="22" /></span>
       <span class="pc-cover-fmt">{{ sourceFormatLabel(project) }}</span>
-      <button
-        v-if="showActions"
-        type="button"
-        class="pc-del"
-        :aria-label="`删除项目 ${project.name}`"
-        title="删除项目"
-        @click.stop="emit('delete')"
-      >
-        <AppIcon name="trash" :size="14" />
-      </button>
     </div>
 
     <div class="pc-body">
@@ -127,6 +117,7 @@ function onOpen(): void {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   padding: 12px 13px;
   overflow: hidden;
 }
@@ -166,28 +157,6 @@ function onOpen(): void {
   border: 1px solid rgba(255, 255, 255, 0.24);
   border-radius: 6px;
   padding: 2px 6px;
-}
-
-.pc-del {
-  position: absolute;
-  top: 9px;
-  right: 9px;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  background: rgba(0, 0, 0, 0.45);
-  color: #fff;
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
-  z-index: 2;
-}
-
-.pc-del:hover {
-  background: #e11d48;
-  border-color: rgba(255, 255, 255, 0.35);
 }
 
 .pc-body {
@@ -334,7 +303,7 @@ function onOpen(): void {
 .pc-actions {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 7px;
   flex-wrap: wrap;
   margin-top: 3px;
   padding-top: 8px;

@@ -27,6 +27,8 @@ export interface SourceInfo {
   channels: number | null
   format: string | null
   size: number | null
+  /** v0.2.4: relative cover image inside the project dir (e.g. `cover.jpg`); absent/null = no embedded cover. */
+  cover?: string | null
 }
 
 export interface SeparationOptions {

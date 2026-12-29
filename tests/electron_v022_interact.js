@@ -378,13 +378,18 @@
 
   STEP('tool-mixer');
   // ============================================================ F. Tool mixer (files mode, horizontal rows + collapsible FX)
+  // QA v0.2.4: clear any STALE persisted tool-mixer file list (old abs paths to uploads removed by a fresh flow workspace)
+  // so this section always starts from an empty list and adds exactly the two dropped fixtures (test isolation only).
+  try { window.localStorage.removeItem('mc.v02.toolMixer.files'); } catch (_) {}
   add('tool-mixer navigated', await goto('#/tools/mixer', ['混音'], 1500));
   await sleep(700);
   const dropped = await dropOnDropzone([b64ToFile(REF_B64, REF_NAME, 'audio/wav'), b64ToFile(SONG_B64, SONG_NAME, 'audio/mpeg')]);
   add('tool-mixer: 2 files dropped (added as rows)', !!dropped, 'drop=' + dropped);
   await waitFor(() => $$('[data-testid=channel]').filter(visible).length >= 2 && !/正在加载音频/.test(mainText()), 18000);
+  await waitFor(() => $$('[data-testid=channel] [data-testid=waveform]').length >= 2, 12000).catch(() => null);
   await sleep(1300);
   const tch = $$('[data-testid=channel]').filter(visible);
+  add('tool-mixer: exactly 2 rows from the 2 dropped files (stale persisted session cleared)', tch.length === 2, 'rows=' + tch.length + ' names=' + JSON.stringify($$('.ch-name').map((e) => norm(e.innerText))));
   const tmaster = $('[data-testid=master-row]');
   const tMain = $('#app-main').getBoundingClientRect();
   const tGeom = tch.map((r) => { const b = r.getBoundingClientRect(); return { w: Math.round(b.width), h: Math.round(b.height), top: Math.round(b.top) }; });

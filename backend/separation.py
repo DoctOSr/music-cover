@@ -46,7 +46,7 @@ import urllib.parse
 from collections import deque
 from pathlib import Path
 
-from . import config, media, ncm, store
+from . import config, covers, media, ncm, store
 
 # --------------------------------------------------------------------------- constants
 UVR_MODELS: dict[str, dict] = {
@@ -387,6 +387,12 @@ def _import_one(
         info = media.probe(audio_path)
         if info["duration"] <= 0:
             raise RuntimeError("音频时长为 0，无法导入")
+        # Album art (v0.2.4 §11.1): embedded cover only; missing/failed never blocks import.
+        # Extraction writes <pdir>/cover.<jpg|png|webp> atomically; any error is ignored.
+        try:
+            cover_rel = covers.save_cover(pdir, audio_path) or ""
+        except Exception:  # noqa: BLE001 - cover art is strictly optional
+            cover_rel = ""
         rel = f"original/{audio_path.name}"
         project = {
             "id": pid,
@@ -408,7 +414,11 @@ def _import_one(
         }
         if ephemeral:
             project["ephemeral"] = True
+        if cover_rel:
+            project["source"]["cover"] = cover_rel
         store.save_project(project)
+        if cover_rel:
+            job.log("[导入] 已提取专辑封面")
         job.log(
             f"[导入] 完成：{name}（{info['duration']:.1f}s，{info['sample_rate']} Hz / "
             f"{info['channels']} 声道，{info['format']}）"

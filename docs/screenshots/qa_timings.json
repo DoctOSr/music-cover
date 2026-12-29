@@ -1,6 +1,6 @@
 {
-  "at": "2026-12-29 10:12:22",
-  "note": "v0.2 QA timings (M4/16GB, isolated workspaces, serialized heavy tasks). Values vary with machine load. | v0.2.3 PUBLISHED 2026-12-29 (tag v0.2.3 -> 34dd1f1; CI run 52429843988; Release v0.2.3, 6 assets, Latest; issue #1 open / Refs #1).",
+  "at": "2026-12-29 23:42:47",
+  "note": "v0.2 QA timings (M4/16GB, isolated workspaces, serialized heavy tasks). Values vary with machine load. | v0.2.3 PUBLISHED 2026-12-29 (tag v0.2.3 -> 34dd1f1; CI run 52429843988; Release v0.2.3, 6 assets, Latest; issue #1 open / Refs #1). | v0.2.4 LOCAL CANDIDATE (unpublished) 23:42: covers + card/header buttons + mixer 4-row left column; report 1123/1123, 0 failed, 34 shots; current published remains v0.2.3.",
   "v02_backend": {
     "module_elapsed_s": 164.9,
     "tests": 7,
@@ -705,5 +705,118 @@
       "published_at": "2026-12-29T02:09:51Z",
       "latest": true
     }
+  },
+  "v0_2_4": {
+    "window": "2026-12-29 23:20–23:42",
+    "version": "0.2.4",
+    "status": "LOCAL CANDIDATE (unpublished; no push/tag/CI/Release/gh; current published remains v0.2.3; release/ holds only the 0.2.4 local package; old 0.2.3 local package obsolete)",
+    "dist": {
+      "js": "index-DVOIXPZp.js",
+      "js_bytes": 453021,
+      "js_sha256": "f40c2864619225b4f54cf91f35d6a42936e9fe4193b148e1eebc15a6d4dc7026",
+      "css": "style-_R7jem13.css",
+      "css_bytes": 149524,
+      "css_sha256": "90ca35e5cc2bb63cbcf0802aa3595384cee1bcd3bbe8787c848bd858ab85fc30",
+      "html_sha256": "0a6775ed73df9055493882a9e95972f92b28d5dde4a86f9d875000971a75b8a6",
+      "frozen_at": "23:27"
+    },
+    "local_package": {
+      "dmg": "MusicCover Studio-0.2.4-arm64.dmg",
+      "dmg_bytes": 131875243,
+      "dmg_sha256": "b7855fb33c441d65abaa98405c167ff4a82afbf14526f6ef5ee594f5cbe2c2e7",
+      "zip": "MusicCover Studio-0.2.4-arm64.zip",
+      "zip_bytes": 117821123,
+      "zip_sha256": "a0a0c7fdd0f2269c279edb14e1bd8ff89e1d0d96c36a8fe02c5f46ff9025f134",
+      "built_at": "23:27–23:28"
+    },
+    "report": {
+      "checks": 1123,
+      "passed": 1123,
+      "failed": 0,
+      "errors": 0,
+      "screenshots": 34,
+      "shot_quality": 30,
+      "layers": {
+        "v0.2.3c published baseline": 1055,
+        "v0.2.4 increment": 68
+      }
+    },
+    "tests": {
+      "test_covers_v024": "11/11 OK 4.304s",
+      "test_covers_indep_qa": "7/7 OK 4.170s",
+      "v02_rpc": "6/6 OK 31.878s",
+      "v02_backend": "7/7 OK 188.181s",
+      "v02_import_model": "4/4 OK 52.547s",
+      "test_scripts": "9/9 OK 1.536s",
+      "test_state": "5/5 OK 0.824s",
+      "test_downloads_v023": "14/14 OK 4.193s",
+      "test_pipeline": "--skip-uvr EXIT=0 (191 passed)",
+      "test_v023_eq": "7/7 OK 24.692s",
+      "test_mixer": "20/20 OK 64.382s",
+      "v022_dsp": "8/8 OK 23.586s",
+      "v02_visual": "7/7 OK 0.240s",
+      "v021_assets": "5/5 OK 0.025s",
+      "test_packaging": "13/13 OK 19.863s",
+      "electron": {
+        "flow": "1058/1058 PASS 102.59s",
+        "layout": "1073/1073 PASS 90.0s",
+        "interact": "77/77 PASS 52.23s (after stale tool-session fix)",
+        "v023": "74/74 PASS 95.78s",
+        "desktop": "5/5 PASS (after screen wake)",
+        "v024": "34/34 PASS 86.27s",
+        "packaged": "PASS firstrun_nopy 4.43s + real_env 10.3s"
+      }
+    },
+    "screenshots": {
+      "new": [
+        "33-project-cover.png",
+        "34-mixer-left-spacious.png"
+      ],
+      "reshot": [
+        "01-home.png",
+        "02-projects.png",
+        "03-new-project.png",
+        "04-project-separate.png",
+        "05-project-voice.png",
+        "06-project-mixer.png",
+        "07-tool-separate.png",
+        "08-tool-voice.png",
+        "09-tool-train.png",
+        "10-tool-mixer.png",
+        "11-settings.png",
+        "12-setup-firstrun.png",
+        "13-window-desktop.png",
+        "14-1280x800.png",
+        "16-tool-voice-result.png",
+        "17-import-model-dialog.png",
+        "21-menubar-dev-electron.png",
+        "22-mixer-tone-brightness-wet.png",
+        "23-waveform-drag.png",
+        "24-subtabs-actionbar.png",
+        "25-voice-subtabs.png",
+        "26-1280x800-voice.png",
+        "27-project-progress-merged.png",
+        "28-mixer-master-eq.png",
+        "30-voice-bottom-slim.png"
+      ],
+      "kept": [
+        "15-task-center.png",
+        "18-import-model-result.png",
+        "19-new-icon.png",
+        "20-menubar-appname.png",
+        "29-tool-voice-demuffle.png",
+        "31-settings-warning-download.png",
+        "32-home-banner-rvc-missing.png"
+      ]
+    },
+    "test_side_notes": [
+      "interact stale persisted tool-mixer session (test env)",
+      "desktop first run screen sleep (re-run after wake)",
+      "v024 QA duplicate JS key (fixed)",
+      "electron_probe/test_packaging API allowlist 28->29 incl project_cover",
+      "test_v021_assets version assertion 0.2.4",
+      "report rebuilt cumulatively (baseline 1055 + increment 68)"
+    ],
+    "published_remains": "v0.2.3 (tag 34dd1f1; CI run 52429843988; Release 6 assets, Latest; issue #1 open / Refs #1) — unchanged"
   }
 }

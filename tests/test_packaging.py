@@ -138,7 +138,7 @@ class PackagingStaticTest(unittest.TestCase):
         rvc = (REPO / "backend" / "rvc.py").read_text("utf-8")
         self.assertIn('"import_model"', rvc, "import_model must stay a registered task in backend/rvc.py TASKS")
         self.assertIn("import_model_task", rvc)
-        # preload exposes exactly the 28 methods: 17 backend + 11 native (parse only the const arrays, ignoring comments)
+        # preload exposes exactly the 29 methods: 18 backend (+ project_cover v0.2.4) + 11 native (parse only the const arrays, ignoring comments)
         def _methods(const_name: str) -> list[str]:
             m = re.search(r"const " + const_name + r"\s*=\s*Object\.freeze\(\[(.*?)\]\)", preload, re.S)
             self.assertIsNotNone(m, f"preload: {const_name} block not found")
@@ -146,9 +146,10 @@ class PackagingStaticTest(unittest.TestCase):
             return re.findall(r"'([a-z_]+)'", body)
         backend = _methods("BACKEND_METHODS")
         native = _methods("NATIVE_METHODS")
-        self.assertEqual(len(backend), 17, f"expected 17 backend methods, got {backend}")
+        self.assertEqual(len(backend), 18, f"expected 18 backend methods, got {backend}")
         self.assertEqual(len(native), 11, f"expected 11 native methods, got {native}")
-        self.assertEqual(len(set(backend) | set(native)), 28)
+        self.assertEqual(len(set(backend) | set(native)), 29)
+        self.assertIn("project_cover", backend, "v0.2.4 preload BACKEND_METHODS must include project_cover")
         for native_name in ("pick_files", "pick_folder", "reveal", "open_workspace", "window_minimize", "window_toggle_maximize",
                             "window_close", "window_is_maximized", "runtime_info", "run_setup", "setup_status"):
             self.assertIn(native_name, native, f"preload NATIVE_METHODS missing {native_name}")

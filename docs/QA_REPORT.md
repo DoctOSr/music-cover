@@ -1,8 +1,9 @@
-# MusicCover Studio · QA 测试报告（v0.2.3 已发布（`34dd1f1`）· 2026-12-29 · Issue #1 修复：安装含模型/国内镜像/一键下载 + EQ 10 段面板 / 进度合并 / 主音量置顶 / de_muffle / 底栏精简）
+# MusicCover Studio · QA 测试报告（v0.2.4 本地候选 · 未发布 · 当前已发布 v0.2.3（`34dd1f1`）· 专辑封面 + 项目页/混音台按钮布局）
 
-- **版本**：**v0.2.3 已发布（main/tag `v0.2.3` → `34dd1f1`；CI run `52429843988` 全绿；Release v0.2.3 6 附件、`v0.2.3`=Latest；GitHub issue #1 保持 **open** 待反馈 / `Refs #1`，未关闭）**（版本号 0.2.3；`get_state().version = "0.2.3"`、本地包 Info.plist/`--app-version` 0.2.3）；**发布/CI/Release 记录见 §0.3d**；**issue #1 修复验收见 §0.3c**（v0.2.3c 本地候选阶段历史保留）；v0.2.3b（§0.3b）、v0.2.3（§0.3）、v0.2.2 已发布基线（§0.2）保留
+- **版本**：**v0.2.4 本地候选（未发布；不 push/tag/Release/gh；GitHub 仍 v0.2.3；`release/` 仅 0.2.4 本地包，旧 0.2.3 本地包作废）**（版本号 **0.2.4**：`package.json`/`web/package.json`/`backend/config.py`；`get_state().version="0.2.4"`、本地包 Info.plist/`--app-version` 0.2.4）；**当前已发布仍 v0.2.3（§0.3d：tag `v0.2.3` → `34dd1f1`、CI run `52429843988`、Release 6 附件、Latest；issue #1 保持 open / `Refs #1`，未关闭；GitHub 未变）**；**v0.2.4 验收见 §0.3e**；v0.2.3c/v0.2.3b/v0.2.3 本地候选阶段（§0.3c/§0.3b/§0.3）与 v0.2.2 已发布基线（§0.2）保留
 - **测试经理**：QA（v0.2 T14 / task-14；v0.2.1 T21 / task-21；v0.2.2 T27 / task-27）
-- **完成时间**：2026-12-29 10:12（Asia/Shanghai；v0.2.3 发布/CI/Release 记录 10:09；v0.2.3c issue #1 修订 09:40–09:52；v0.2.3b 10 段 EQ 09:08–09:29；v0.2.3 本地候选 12-28 23:20–23:57；v0.2.2 已发布基线 22:00–22:50）
+- **完成时间**：2026-12-29 23:42（Asia/Shanghai；v0.2.4 本地候选 23:20–23:42；v0.2.3 发布/CI/Release 记录 10:09；v0.2.3c issue #1 修订 09:40–09:52；v0.2.3b 10 段 EQ 09:08–09:29；v0.2.3 本地候选 12-28 23:20–23:57；v0.2.2 已发布基线 22:00–22:50）
+- **最终交付（v0.2.4 本地候选；未发布；当前已发布仍 v0.2.3）**：前端 dist `web/dist/assets/index-DVOIXPZp.js`（453,021B，sha256 `f40c2864619225b4f54cf91f35d6a42936e9fe4193b148e1eebc15a6d4dc7026`）+ `style-_R7jem13.css`（149,524B，sha256 `90ca35e5cc2bb63cbcf0802aa3595384cee1bcd3bbe8787c848bd858ab85fc30`）+ `index.html`（sha256 `0a6775ed73df9055493882a9e95972f92b28d5dde4a86f9d875000971a75b8a6`），版本 **0.2.4**；本地候选包 `release/MusicCover Studio-0.2.4-arm64.dmg`（**131,875,243B**，sha256 `b7855fb33c441d65abaa98405c167ff4a82afbf14526f6ef5ee594f5cbe2c2e7`）与 `.zip`（**117,821,123B**，sha256 `a0a0c7fdd0f2269c279edb14e1bd8ff89e1d0d96c36a8fe02c5f46ff9025f134`）；**未发布**（无 push/tag/CI/Release/gh；当前已发布仍 v0.2.3，见 §0.3d）；`release/` 仅 0.2.4 本地包（旧 0.2.3 本地包作废移出）；验收与残余见 **§0.3e**。
 - **最终交付（v0.2.3 已发布；main/tag `34dd1f1`）**：GitHub Release **v0.2.3**（6 附件，`v0.2.3`=Latest）：<https://github.com/Naiteiy/music-cover/releases/tag/v0.2.3>；CI run `52429843988` 全绿；tag `v0.2.3` → `34dd1f1`；CI 附件清单/bytes/SHA-256/CI arm64 dmg 冒烟见 **§0.3d**；附 **issue #1 保持 open（`Refs #1`，未关闭）**。以下为**发布前本地候选阶段**产物（保留作历史；发布产物以 §0.3d CI 6 附件为准）。
 - **最终交付（v0.2.3c issue #1 本地候选；发布前阶段历史；发布产物以 §0.3d 为准）**：dist `web/dist/assets/index-yOEpaKbd.js`（452,518B，sha256 `55995a244ddd82665f1eb4d7582524064771a8db338bd5c0760ead44caa38dd7`）+ `style-BqPuBp_R.css`（148,972B，sha256 `582ede4108e661499e1471cfd285fe7e371e95d7618eab057e7e93ef84bb1438`）+ `index.html`（927B，sha256 `bff8579072640f3bc0657a2244f39872e54e7fcb3ea6d46b230c5b3f6db92aa3`，09:44 冻结）；本地候选包 `release/MusicCover Studio-0.2.3-arm64.dmg`（131,848,584B，sha256 `72a86953ce03ab2de475585516ea7e0ec34bcf7508f90e95a944a7395371a44d`）+ `MusicCover Studio-0.2.3-arm64.zip`（117,801,744B，sha256 `3f7ceebd1067b3d4547b0355df5a8adbd98c474838d90603c0e2dcbbca81b426`）+ app（内 dist 同冻结版、Info.plist/`--app-version` 0.2.3）；**未发布**（无 push/tag/CI/Release/gh；GitHub 仍 v0.2.2）。
 - **最终交付（v0.2.3b 本地候选；发布前阶段历史；发布产物以 §0.3d 为准）**：dist `web/dist/assets/index-CwewHTdc.js`（449,153B，sha256 `4681f716e692c9dc5f4456f4830731eea7f6e84523e047755aa817d16ad63042`）+ `style-CMcwKONn.css`（148,467B，sha256 `89a5f015406ae4f340dbcaa80a42de52b379737ca38ea3daec0f0c977617104b`）+ `index.html`（sha256 `970b03a9f37c2c4333780564dd373198651a5c0cfe7d2dcb974d3496fbd1fa31`，09:17 冻结）；本地候选包 `release/MusicCover Studio-0.2.3-arm64.dmg`（131,831,214B，sha256 `82d34ce30b6e7bcf3a709aecc99c1de1b3f0f6b6b9005b73aac86ad1168161f7`）+ `MusicCover Studio-0.2.3-arm64.zip`（117,791,146B，sha256 `eb51ed5c0ff2f277bb521830076b67c16f7a6283cd0e948432bc685df931c224`）+ app（内 dist 同冻结版、Info.plist/`--app-version` 0.2.3）；**未发布**（无 push/tag/CI/Release/gh；GitHub 仍 v0.2.2）。
@@ -502,6 +503,8 @@
 >
 > **阶段历史**：§0.3c（issue #1 修复验收）、§0.3b（10 段 EQ）、§0.3（v0.2.3 初版）中的“本地候选/未发布/无 CI/Release”为**发布前本地候选阶段**的记录，原样保留；发布后状态以本节为准。本地候选包（release/ 本地构建：dmg 131,848,584B `72a86953…` / zip 117,801,744B `3f7ceebd…`）仅用于发布前验证，**发布产物以 CI / Release 6 附件为准**（同源：dist `index-yOEpaKbd.js`/`style-BqPuBp_R.css`/`index.html`、icon `876f3488…`、Info.plist/`--app-version` 0.2.3）。
 
+> **后续（v0.2.4 本地候选，未发布）**：v0.2.4 为本地候选；**当前已发布仍为本节记录的 v0.2.3**（tag `34dd1f1`/CI run `52429843988`/Release 6 附件不变，issue #1 保持 open/`Refs #1`）；v0.2.4 验收见 **§0.3e**。
+
 ### 0.3d.1 Tag / CI / Release
 
 - **tag**：`v0.2.3`（annotated tag → commit **`34dd1f1`** `fix(v0.2.3): issue #1 RVC pretrained resources (install-with-models, mirrors, retry/resume, one-click download) + 10-band EQ panel`；main 在发布时同样为 `34dd1f1`）。
@@ -528,6 +531,106 @@
 - **发布后状态**：`v0.2.3` = Latest；`v0.2.2`（tag `be582dd` / CI run `52319847533` / Release 6 附件）为历史版本，保留于 §0.2/§0.2.9；v0.2.1/v0.2.0 历史保留。
 - **QA 文件更新**：`docs/QA_REPORT.md`（本节 + header/§0.3c 发布状态更新）、`ui_electron_report.json`（`final_summary.ci`/`release_v0_2_3_published`/`issue1` 更新；保持 1055/1055、0 failed、32 图）、`qa_timings.json`（`v0_2_3.ci` + `v0_2_3.release`）；**不 push**（tag/Release 由 infra 执行；QA 文档提交由 lead/infra 统一本地 commit 或 post-release docs commit）。
 - **残余（沿用 §0.3c.5）**：真实完整 `run_setup` 未执行（参数/脚本非致命/CLI 真实下载覆盖；warning toast mock 注入）；弱网/Windows-Linux 实机未验；contentvec/fcpe 镜像非逐位（等价/回退边界）；`18/29` 沿用；`test_v023_demuffle` 整跑沿用；CI 附件仅做 infra 挂载/首启/桥接/退出清理冒烟（未在 CI 产物上重跑 QA 全套测试）。
+
+## 0.3e v0.2.4 本地候选验收（专辑封面 + 项目页按钮 + 混音台左列 4 行；**本地候选·未发布**；2026-12-29 23:20–23:42）
+
+> **版本与纪律**：本轮为 **v0.2.4 本地候选（未发布）**，按 lead/用户要求**未执行任何 push / tag / CI / Release / gh 远端操作**；**当前已发布仍为 v0.2.3**（§0.3d：tag `v0.2.3` → `34dd1f1`、CI run `52429843988`、Release 6 附件、Latest；**issue #1 保持 open** / `Refs #1`，未关闭；GitHub 未变）。`release/` 现仅含 **0.2.4 本地候选包**；旧 0.2.3 本地包已移出 `/tmp/mc-obsolete-release-v023/` 作废（**发布产物仍以 §0.3d 的 CI 6 附件为准**）；本地 commit 由 lead 统一。验收依据 `docs/CONTRACT_V2.md` §11。
+
+### 0.3e.1 本地候选产物（v0.2.4；未发布）
+
+- **前端 dist（最终冻结 23:27，`bun run build` 两次同 hash）**：`web/dist/assets/index-DVOIXPZp.js`（**453,021B**，sha256 `f40c2864619225b4f54cf91f35d6a42936e9fe4193b148e1eebc15a6d4dc7026`）+ `style-_R7jem13.css`（**149,524B**，sha256 `90ca35e5cc2bb63cbcf0802aa3595384cee1bcd3bbe8787c848bd858ab85fc30`）+ `index.html`（sha256 `0a6775ed73df9055493882a9e95972f92b28d5dde4a86f9d875000971a75b8a6`）；bundle 含 `project-cover`/`project_cover`/`master-summary`/`tr-ops-row`/`pd-actions-sep`/`v0.2.4`，**`pc-del`=0**；`web/dist-mock/` 保留（`?cover=1`/`?cover=fail`/`?longname=1`）。
+- **版本**：`package.json`/`web/package.json`/`backend/config.py::app_version()` 均 **0.2.4**（`get_state().version="0.2.4"`；`test_v021_assets` 断言 package==web==config 且 0.2.4）。
+- **本地候选包（infra 23:27–23:28 构建；`release/` 仅新包）**：`release/MusicCover Studio-0.2.4-arm64.dmg` = **131,875,243B**，sha256 `b7855fb33c441d65abaa98405c167ff4a82afbf14526f6ef5ee594f5cbe2c2e7`；`release/MusicCover Studio-0.2.4-arm64.zip` = **117,821,123B**，sha256 `a0a0c7fdd0f2269c279edb14e1bd8ff89e1d0d96c36a8fe02c5f46ff9025f134`；app 内 dist=`index-DVOIXPZp.js`/`style-_R7jem13.css`/index=`0a6775ed…`（=仓库冻结版）、`icon.icns`=`876f3488…`、`--app-version`=`MusicCover Studio 0.2.4`、Info.plist `0.2.4`；包内 `covers.py`/`bridge.py`/`rpc_server.py`/`main.js`/`preload.js`/`setup_macos.sh` 与仓库逐文件同 hash；`hdiutil verify` 通过。
+- **infra 本地冒烟**：DMG 挂载/拷出、zip 解压 → 0.2.4；`--print-runtime --no-python`；无 Python 首启 `electron_firstrun.js` **13/13**；7 路由@1280×800 无 JS 错误/无横向溢出；`state.version=0.2.4`；真实项目副本探针（有封面→`project-cover` 84×84、无封面→0、5 轨→5 行 122/Master 122、`tr-ops-row`、`master-summary`、无横滚）；退出清理无残留。
+- **当前已发布（未变）**：v0.2.3（tag `v0.2.3`→`34dd1f1`；CI run `52429843988` success；Release v0.2.3 6 附件、Latest；issue #1 open/`Refs #1`）——见 §0.3d；**v0.2.4 未发布**。
+
+### 0.3e.2 ① 后端封面提取与安全（独立验证）
+
+- **实现**（pipeline T58，QA 独立复核）：新 `backend/covers.py`（`extract_cover`/`save_cover`/`cover_payload`/`project_cover_payload`/`detect_image`；`MAX_COVER_BYTES=8,388,608`）；`separation.py::_import_one` 顺序：复制/解密 → probe → 封面解析（先内存校验 → `pdir/.cover.<pid>.<tid>.tmp` → `os.replace` 成 `cover.<ext>`）→ `save_project`；失败 `shutil.rmtree(pdir)` 回滚。纯解析：MP3 ID3v2 `APIC`/`PIC`、FLAC `PICTURE`、M4A/MP4 `covr`；**front cover type 3 优先**；可选 ffmpeg 回退（`-c:v copy` 原流、20s 超时）；图片字节**原样不转码**；magic（JPEG `ff d8 ff`/PNG/WebP）、GIF/BMP 拒绝、>8MiB 忽略、=8MiB 允许；损坏/伪造 → None 不报错。**NCM**：`ncm.decrypt` 到 `original/` 后对**解密文件**走同一提取器（`ncmdump` 已嵌入封面）。
+- **存储/API**：`workspace/projects/<pid>/cover.<jpg|png|webp>` + `project.source.cover="cover.jpg"`（相对项目目录纯文件名；无封面**不写键**；不进 `original/`/`stems/`；旧项目仅以字段为准，磁盘有图但无字段→null）；`bridge.project_cover(pid)` **永不抛错** → `{data_url,mime,size}` 或 `{data_url:null,mime:"",size:0}`；校验项目存在/纯文件名/symlink 逃逸/≤8MiB/magic；`get_state`/`get_project` 无 base64/data URL；`delete_project`/`cleanup_tool_projects` 随目录清 cover；`project_cover` 已入 RPC/preload/main 白名单（`rpc_server.py`/`electron/preload.js`/`electron/main.js`）。
+- **QA 独立测试 `tests/test_covers_indep_qa.py`：7/7 OK（4.170s）**（自建夹具：PIL PNG/JPEG + ffmpeg 嵌入 + mutagen 构造 type-0/type-3 双图 + 手写 RIFF/WEBP；不依赖 pipeline 夹具）：
+  1. **提取/保存**：MP3 APIC(PNG)、FLAC PICTURE(JPEG)、M4A covr(PNG/JPEG) 字节**逐位原样**；MP3/FLAC **front type-3 优先**（type-0 在前仍选 type-3）；WebP magic 接受并原样保存；`save_cover` 原子落盘、清旧扩展名、无 `.tmp`；无封面 wav/mp3/ogg 与 GIF/BMP/伪 magic → None 且不写文件；缺失/目录路径不抛错。
+  2. **上限**：`>8 MiB` 拒绝；**恰 8,388,608B 接受**且字节一致；magic 检测 PNG/JPEG/WebP ✓，GIF/空拒绝。
+  3. **真实 import + project_cover**：mp3/flac/m4a/front-type3 → `source.cover`=`cover.png|jpg`、`cover.*` 字节==嵌入字节、`project_cover` data_url 解码==嵌入字节（mime/size 正确）、cover 仅在项目根、import 日志含“封面”、`get_state`/`get_project` 无 `data:image`。
+  4. **无封面/无效**：wav、纯 mp3、ogg、GIF、BMP、伪 magic、>8MiB → import 成功、`source` **无 `cover` 键**、无 `cover.*`、`project_cover` 空 payload。
+  5. **真实 NCM**：`许嵩 - 心安之地.ncm`（复制进 QA uploads，未改原文件）→ import 成功、`source.cover="cover.jpg"`、`cover.jpg` **262,429B** == 解密后 mp3 的 APIC（JPEG）逐字节一致、`project_cover` 同字节；`许嵩 - 庐州月.ncm` → 解密 mp3 无封面、import 成功、无 cover 键、无文件、空 payload。
+  6. **安全**：无效 id（`p_nope`/空/`p_../x`/超长）、`source.cover` 篡改为 `../outside_cover.jpg`/绝对路径/`sub/cover.jpg`/`cover.exe`、缺失文件、字段缺失但磁盘有 `cover.jpg`、**symlink 逃逸** → 一律空 payload 不抛错；恢复后正常；`delete_project` 后项目目录与 cover 一并清除、`project_cover` 空 payload。
+  7. **回滚**：带合法 APIC 的伪音频（ID3 + 垃圾帧）→ import 失败（status=error）、新增项目 0、`projects/` 下 0 个 cover.* / 0 个残留项目目录。
+- **pipeline 交付测试 `tests/test_covers_v024.py`：11/11 OK（4.304s）**（含 ID3v2.2 PIC/v2.3/v2.4 syncsafe、坏 front 回退、ffmpeg 回退、MP4 64-bit moov/多 data、8MiB+1、PNG 冒充 .jpg、RPC stdio 调用）；`docs/COVER_IMPL.md` 记录实现口径。
+
+### 0.3e.3 ② Electron / UI 验收（**`v0.2.4-v024`: 34/34 PASS**，86.27s；1440×920 + 1280×800；真实导入 + 真实 IPC + 真实 `project_cover` RPC）
+
+- **真实封面链路**（专用 QA 工作区 `v024/data`，真实 import 任务导入）：
+  - `v0.2.4 封面验收 · MP3`（300×300 PNG APIC）、`· FLAC`（320×320 JPEG PICTURE）、`· M4A`（PNG covr）、`· NCM`（心安之地 → `cover.jpg` 262,429B JPEG）：项目页头部 `[data-testid="project-cover"]` 显示 **84×84**（圆角 10、`object-fit: cover`）、`alt="专辑封面"`、`data:image/*` 可加载（naturalWidth>0）、格式小标 `MP3`/`FLAC`/`M4A`/`MP3`（NCM 解密为 mp3）；**分离/音色/混音三阶段**均显示且为**同一 data URL**（无重复请求/闪烁）；封面在 `.pd-head` 内左上，与标题/`pd-actions`/进度条**无重叠**，`pd-info` 在其右侧。
+  - **无封面**（纯 mp3 与 `庐州月.ncm`）：`project-cover` 0、`.pd-cover` 0、头部 `<img>` 0；无占位/无破图；`pd-info` 从左侧开始（x=253，head.x=236）；头部正常；无 h-scroll。
+  - **坏封面**（导入带封面 mp3 后把磁盘 `cover.png` 字节改坏，保留 `source.cover`；`project_cover` 返回 null）：`project-cover`/`.pd-cover`/头部 img 均 0，页面正常渲染、无 JS 错误、无破图。
+  - 旧项目（无 cover 字段）→ 不显示（后端以字段为准；Electron 无 cover 即 0 元素）。
+- **项目卡片**（项目列表 10 卡 + 首页 6 compact 卡）：
+  - **浮动删除已移除**：`.pc-del`=0、`.pc-cover` 内 button=0（DOM 级）；删除仅在底部 `.pc-actions`（`打开项目` / `删除`(trash) / 右侧 `下一步：…`）；每卡均有操作行；按钮 rect 互不重叠、**间距 7px（≥6）**、均在卡片内、位于进度行下方；`.pc-next` 不溢出；无横滚。
+  - 封面区：`.pc-cover-icon` 42×42 左、格式徽标右（`justify-content: space-between`），**不重叠**、均在 `.pc-cover` 内；compact 卡（首页最近项目）无 `.pc-actions`、无浮动删除。
+  - 1280：10 卡操作行间距仍 7px、不重叠/在卡内/进度下方；无横滚。**`02-projects.png` 重拍**。
+- **项目详情头部 `pd-actions`**（真实项目 + 真实长名项目：`v0.2.4 封面长名验收 · …极端情况`）：
+  - 4 按钮：`在文件夹中显示`（title=在文件夹中显示项目目录）/`去混音台`（title=进入混音阶段并导出）/`导出`（title=导出混音）/ 删除（`.pd-del-btn`，aria/title=`删除项目`）；删除前 `.pd-actions-sep`（1×18 分隔线）；实测 gaps **8 / 8 / 23px**（删除前 23px）；按钮同行、互不重叠、均在 `.pd-head` 与视口内、不压标题/info/进度条；头部无横向溢出；无 h-scroll。
+  - 长名：`sw=1458 > cw=695`（ellipsis 截断），1440 与 1280 均 **1 行**、按钮不重叠、不压标题/进度、头部无溢出；**1440/1280 均 PASS**。
+  - 1440 `33-project-cover.png`（真实 MP3 封面项目 · 音色阶段：84×84 圆角封面 + `MP3` 小标 + 标题/4 按钮/进度/侧栏 v0.2.4）。
+- **混音台左列 4 行（真实 5 轨项目**：保留工程 + 真实 `Naiteiy_tain_mic`/`Naiteiy_music_train` 两次 RVC 转换 = 5 轨：伴奏/人声/test01/Naiteiy_tain_mic/Naiteiy_music_train；+ Master = 6 行）：
+  - 实测（1440 / 1280）：5 轨道行高全 **122**（118–124）；**Master 122**（差 0）；左列 **243@1440 / 232@1280**；波形 **895@1440 / 746@1280**（与 v0.2.3b 基线一致、未变）；行宽 1180/1020（`w>h*3`）；5 轨 `#app-main` **纵向滚动**、无横滚；一屏内不重叠。
+  - 左列 4 行：head（24）/ meta（16）/ 音量行（26：`响度` + range + dB，**0 按钮**）/ 操作行（26：`特效`（icon+文字+caret，67×26）、`EQ`（34×26）、`重置`（40×26））；三按钮**同 y、高 26、字号 11、内边距 8px、互不重叠**；gap **`特效`↔`EQ`=7px**、**`EQ`↔`重置`=95@1440 / 84@1280**（`重置` `margin-left:auto` 右对齐，距左列右缘 0）；均在左列内、无换行/溢出/裁切；行内 4 行自上而下不重叠、左列无横向溢出。
+  - Master：第 1–3 行同结构；第 4 行 `.master-summary` 两行 `导出格式 WAV·参与导出 2 / 5 条` / `保存至 项目 exports`，**无按钮/无波形**；右侧仅说明提示；`master-volume` -60..6 step 0.5（默认 0）。
+  - **FX 展开**：点 `特效` → 行高 **122→228（Δ=+106）**，`fx-panel` 仅含 声像/透亮度/干湿度（无 EQ 控件）；其余行高不变；再点收起回 122。
+  - **EQ 浮层**：点 `EQ` → `mixer-eq-panel` **880×389**（overlay），轨道行高保持 122 不变；关闭后正常。
+  - 交互回归（新左列）：`响度` +6 → `+6.0 dB`、`channel-reset` 可用 → 点击后 `0.0 dB` 且按钮再次禁用；transport 播放 `data-playing=true`、进度推进；`data-testid`（`mixer-volume`/`mixer-volume-value`/`mixer-fx-toggle`/`mixer-eq-toggle`/`channel-reset`/`master-row`/`master-volume`/`channel`）全部保留。
+  - 1440 `34-mixer-left-spacious.png`（5 轨 + Master，4 行左列宽松布局；底部 `5 条音轨`/`混音 (5)`）。
+- **frontend 交叉证据**：mock E2E **96 断言全 PASS**（`?cover=1`/`?cover=fail`/`?longname=1`、1440/1280、卡片/头部/4 行/FX/EQ/导出 EQ 回归）；真实 Electron **42 断言全 PASS**（真实 `project_cover` IPC、真实列表/头部/5 轨混音台；测试副本注入后已还原）。
+
+### 0.3e.4 ③ 回归 / 测试 / 打包 / 截图
+
+| 项 | 结果 | 证据 |
+|---|---|---|
+| `test_covers_v024`（pipeline 交付） | ✅ **11/11 OK**（4.304s） | `/tmp/music-cover-qa/logs/v024_backend_regress.log`、`/tmp/covers-v024b.log` |
+| `test_covers_indep_qa`（QA 独立 7 项） | ✅ **7/7 OK**（4.170s；含真实 NCM） | 同上、`evidence/v024_covers_indep_evidence.json` |
+| `test_v02_rpc` / `test_v02_backend` / `test_v02_import_model` | ✅ **6/6**（31.878s）/ **7/7**（188.181s）/ **4/4**（52.547s） | 同上 |
+| `test_scripts` / `test_state` / `test_downloads_v023` | ✅ 9/9（1.536s）/ 5/5（0.824s）/ 14/14（4.193s） | 同上 |
+| `test_pipeline --skip-uvr` | ✅ EXIT=0（pipeline：191 passed） | 同上；pipeline T58 报告 |
+| `test_v023_eq` / `test_mixer` / `v022_dsp` | ✅ **7/7**（24.692s）/ **20/20**（64.382s）/ **8/8**（23.586s） | `/tmp/music-cover-qa/logs/v024_eq.log`、`mixer-v024.log`、`v022_dsp-v024.log` |
+| `test_v02_visual` / `test_v021_assets` | ✅ 7/7（0.240s）/ 5/5（0.025s；版本断言改为 package==web==config 且 0.2.4） | `visual-v024.log`、`v021_assets-v024.log` |
+| `flow`（新 dist；重拍 01–09/16/29 等） | ✅ 1058/1058（102.59s；`v0.2.2-flow` 43/43；累计 0 failed） | `run_v024_chain.log` |
+| `layout`（新 dist；重拍 01–09/11/14/17/26） | ✅ 1073/1073（90.0s；`v0.2.2-layout` **233/233**；+4 新增“内容不被底栏遮挡”检查） | 同上 |
+| `interact`（重拍 06/10/22–25；tool-mixer 修复后） | ✅ 77/77（52.23s；`v0.2.2-interact` 全 PASS；见 §0.3e.5 测试侧说明） | `run_v024_fix2.log` |
+| `v023`（10 段 EQ/进度/底栏回归；重拍 14/27/28/30） | ✅ **74/74**（95.78s） | `run_v024_chain.log` |
+| `desktop`（13/21 重拍；唤醒后） | ✅ 5/5 PASS | `run_v024_fix2.log` |
+| **`v024`（封面/卡片/头部/4 行/5 轨；02/33/34；1440+1280）** | ✅ **34/34 PASS**（86.27s） | `run_v024_fix2.log`、`ui_electron_report.json` |
+| `packaged`（新 0.2.4 包；12 重拍） | ✅ firstrun_nopy 4.43s + real_env 10.3s；`packaged` 13/13、`packaged real` **86/86** | `run_v024_fix3.log` |
+| `test_packaging`（新包；版本 0.2.4） | ✅ **13/13 OK**（19.863s；API 白名单 18 backend/29 total 含 `project_cover`） | `packaging-v024.log` |
+| 合并 `ui_electron_report.json` | ✅ **1123/1123、0 failed、0 errors、34 图、shot_quality 30/34**（v0.2.3c 基线 1055 + v0.2.4 增量 **68** = v024 34 + layout 4 + interact 1 + 新质量/指标 29） | `docs/screenshots/ui_electron_report.json` |
+| 独立交叉证据 | infra 本地冒烟/真实项目探针；frontend mock 96 + 真实 Electron 42；devmgr 独立复核（进行中/待签） | 各 owner 报告 |
+| 发布 | **未发布**：无 push/tag/CI/Release/gh；GitHub 仍 v0.2.3（§0.3d）；`release/` 仅 0.2.4 本地包；旧 0.2.3 本地包作废 | 本轮纪律 |
+
+**截图清单（`docs/screenshots/`，共 34 张 `01`–`34`；本轮新增/重拍/沿用如下）**：
+
+- **新增**：**`33-project-cover.png`**（178,878B / 23:37；1440；真实带内嵌封面 MP3 项目 · 音色阶段：84×84 圆角封面 + `MP3` 小标 + 标题/4 按钮/进度不重叠）；**`34-mixer-left-spacious.png`**（363,476B / 23:38；1440；真实 5 轨项目混音台：Master + 5 轨、左列 4 行、`特效`/`EQ`/`重置` 宽松、行高 122、Master 等高）。
+- **重拍（新 dist / 新包）**：`01-home`（23:29；compact 卡无浮动删除）、`02-projects`（23:37；10 卡操作行/无浮动删除/间距 7）、`03-new-project`、`04-project-separate`、`05-project-voice`、`06-project-mixer`（23:36；无封面 4 行左列）、`07-tool-separate`、`08-tool-voice`、`09-tool-train`、`10-tool-mixer`（23:36；4 行左列）、`11-settings`（23:30；新 dist 正常态）、`12-setup-firstrun`（23:41；**新 0.2.4 包首启** 216,916B）、`13-window-desktop`（23:36；908,774B 唤醒后重拍）、`14-1280x800`（23:33；1280 EQ 面板）、`16-tool-voice-result`、`17-import-model-dialog`、`21-menubar-dev-electron`（23:36；151,556B）、`22-mixer-tone-brightness-wet`（23:36）、`23-waveform-drag`、`24-subtabs-actionbar`、`25-voice-subtabs`、`26-1280x800-voice`、`27-project-progress-merged`（23:32）、`28-mixer-master-eq`（23:32；EQ 880×389 不改行高）、`30-voice-bottom-slim`（23:33）。
+- **沿用**：`15-task-center`、`18-import-model-result`、`19-new-icon`、`20-menubar-appname`、`29-tool-voice-demuffle`（12-27/12-28 历史）、`31-settings-warning-download`、`32-home-banner-rvc-missing`（09:51；v0.2.3c issue #1 场景 UI 未变；settings 正常态 11 已重拍）。
+- **质量抽检**：`shot_quality` 30/34（重拍/新增 30 张）；历史 `19-new-icon`/`20-menubar-appname`/`21-menubar-dev-electron`/`29-tool-voice-demuffle` 不参与 quality 抽检（沿用既往口径；13 桌面图 `allow_margin` var 610.98≥8）。
+
+### 0.3e.5 ④ 测试侧修复 / 环境说明（**均非产品缺陷**）
+
+1. **interact tool-mixer 4 fail（测试侧，旧会话残留）**：首轮 interact 的 tool mixer 出现 **4 行**（2 旧 + 2 新）——`v022_interact/userdata` localStorage `mc.v02.toolMixer.files` 残留上一轮 2 条旧绝对路径（指向被 fresh flow 清理的旧 `uploads/u_*/…`）；首行旧文件无 waveform（`wfW:null`）且导出首条旧路径报 `音频文件不存在` → 级联 4 fail。修复：进入 tool-mixer 前清 `mc.v02.toolMixer.files` + **fresh `v022_interact/userdata`** + 断言恰好 **2 行** + 等 `[data-testid=waveform]`≥2；重跑后 tool-mixer 全部 PASS（新 drop 2 条导出成功、payload 2 条、路径有效、日志含透亮度/干湿度）；**产品无回归**。
+2. **desktop 2 fail（环境：屏幕休眠）**：23:33 首跑时屏幕休眠 → `screencapture` 全黑（`13-window-desktop.png` Laplacian var 0.0；`21-menubar` 裁剪 2200×120 不符）。`caffeinate -u` 唤醒（实测截屏 mean 90.1/stddev 91.9）后重跑：13/21 重拍正常（908,774B / 151,556B；var 610.98），desktop 5/5 PASS。
+3. **v024 1 fail（QA 脚本 bug）**：`mAudit` 中 `vol` 键被“音量参数”覆盖 rect → Master 行堆叠断言取不到 rect；实际 Master 122 高、head/meta/volRow/ops 四行正常、`导出格式 WAV·参与导出 2 / 5 条`、无按钮/无波形 ✓；改 `volRow`/`mvol` 重跑 → 34/34 PASS。
+4. **`test_packaging` 测试断言更新**：新增合法 API `project_cover` → `electron_probe.js` 期望 28→29 方法（18 backend + 11 native）、`test_packaging.py` preload 断言 17→18/28→29 并显式断言 `project_cover`；`test_06`（退出后无残留 python）在并发 Electron 探针存在时可能误报（`ROOT=/tmp/music-cover-qa/packaging` 外的并发实例/竞态）→ 安静窗口重跑 **13/13 OK**（`leftover=[]`）。
+5. **`test_v021_assets`**：版本断言原硬编码 `0.2.3` → 改为 package==web/package.json==backend `app_version()` 且 `0.2.4`；5/5 OK。
+6. **报告重建**：按既有口径（v0.2.3c 发布基线 1055 累计保留 + v0.2.4 同名 latest-wins + 新增 names=增量 68）；清理旧黑屏 `13` quality 与 else-branch artifact 旧名；最终 **1123/1123、0 failed、0 errors**。
+
+### 0.3e.6 ⑤ 残余 / 未验证 / 沿用（v0.2.4 本地候选）
+
+1. **未发布**：v0.2.4 为本地候选；**无 push/tag/CI/Release/gh**；GitHub 仍 **v0.2.3**（tag `34dd1f1`、CI run `52429843988`、Release 6 附件、Latest 不变）；**issue #1 保持 open（`Refs #1`，未关闭）**；本地 commit 由 lead 统一。
+2. **包与发布产物**：`release/` 仅 0.2.4 本地候选包（dmg 131,875,243B `b7855fb3…` / zip 117,821,123B `a0a0c7fd…`）；旧 0.2.3 本地包移出作废（`/tmp/mc-obsolete-release-v023/`）；**当前发布产物仍为 v0.2.3 CI 6 附件**（§0.3d 不变）。
+3. **平台/网络**：本地仅 arm64 包（/Applications 冒烟由 infra；x64/Windows 未本地构建，仅 v0.2.3 CI 有）；真实完整 `run_setup` 未执行（沿用 §0.3c.5：参数/脚本非致命/CLI 真实下载覆盖）；弱网/代理/Windows-Linux 实机未验。
+4. **封面限制（按契约）**：仅内嵌封面（MP3 APIC/PIC、FLAC PICTURE、M4A covr、NCM 解密后内嵌）；Ogg/WAV 等无内嵌 → 不展示；GIF/BMP 不支持；>8MiB 忽略；ffmpeg 回退仅当纯解析无结果且系统 ffmpeg 可用；损坏/伪造忽略不报错；项目列表卡片本轮不显示封面（仅详情页头部）；旧项目无 cover 不显示；封面按需 `project_cover` 加载、不进 `get_state`/`get_project`。
+5. **场景**：5 轨混音场景为保留 QA 工程（伴奏/人声/test01 + 真实 `Naiteiy_tain_mic`/`Naiteiy_music_train` 转换）；真实 NCM 来自仓库 `workspace/uploads` 现有样本（未改原文件）；`31/32` 沿用 v0.2.3c、`15/18/19/20/29` 沿用历史、`29` 未重拍；`test_v023_demuffle` 整跑沿用 v0.2.3 结论；`v023c` 未重跑（issue #1 场景 UI 未变）。
+6. **质量抽检**：`shot_quality` 30/34（历史 `19/20/21/29` 不参与，沿用既往口径）。
+7. **版本口径**：**当前已发布仍 v0.2.3（§0.3d 有效）；v0.2.4 为本地候选·未发布**；README 下载/校验/Release 链接不变；发布需用户明确授权后由 infra 执行 tag/CI/Release 并另行回填。
 
 
 ## 1. 环境、数据与测试方法
@@ -1150,6 +1253,7 @@ cd tests && /Users/music/tool/envs/uvr/bin/python -m unittest -v test_state
 
 ## 8. 结论
 
+> **v0.2.4 本地候选（未发布）补充（23:42）**：v0.2.4 本地候选完成专辑封面（真实 mp3/flac/m4a/NCM 内嵌 + 无/坏封面 + `source.cover`/`project_cover`）、项目卡片/详情头部按钮布局、混音台左列 4 行（真实 5 轨）验收：`ui_electron_report.json` **1123/1123、0 failed、0 errors、34 图**（v0.2.3c 基线 1055 + v0.2.4 增量 68）；**未发布**（无 push/tag/CI/Release/gh；当前已发布仍 v0.2.3，§0.3d 不变；issue #1 保持 open/`Refs #1`）；详见 **§0.3e**。
 > **v0.2.3 已发布（2026-12-29 10:12）**：v0.2.3 已正式发布（tag `v0.2.3` → `34dd1f1`；CI run `52429843988` 全绿；Release v0.2.3 6 附件、Latest）；**issue #1 修复随该版本发布，issue 保持 open 待反馈（Refs #1，未关闭）**；详见 **§0.3d**。
 > **v0.2.3c 本地候选（未发布）结论补充（2026-12-29 09:52）**：**Issue #1 已修复并验收 PASS**——安装/修复运行环境默认含模型（`--with-models`/`-WithModels`，模型失败非致命）；下载重试/续传/校验 + ModelScope 国内镜像（rmvpe/f0G40k/f0D40k 逐位一致、contentvec 189MB 输出等价、fcpe 可加载回退）；`swift` 可选不进必需；设置页提示框「一键下载缺失依赖（约 X MB）」+ 真实缺 contentvec `config.json` 端到端恢复验证；`runSetup` 仍有依赖 → warning toast（mock 注入）；**本地候选未发布、GitHub 仍 v0.2.2**；详见 **§0.3c**；下方 §0.3b/§0.3 为历史增量。
 > **v0.2.3b 本地候选（未发布）结论补充（2026-12-29 09:29）**：EQ 已按用户反馈改为 **「EQ」按钮 + 10 段图示均衡器面板**（32/64/125/250/500/1k/2k/4k/8k/16k Hz ±12 步 0.5；`eq_bands_db`；旧 3 段作废）；v0.2.3b 增量验收 **PASS**（本地候选未发布、GitHub 仍 v0.2.2）；详见 **§0.3b**；下方 §0.3 为 v0.2.3（3 段 EQ）历史。

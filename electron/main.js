@@ -40,6 +40,7 @@ const BACKEND_METHODS = new Set([
   'ping', 'get_state', 'submit', 'job', 'jobs', 'audio', 'checkpoint_audio', 'save_upload',
   'delete_project', 'delete_stem', 'set_active_project', 'set_active_checkpoint', 'delete_model',
   'save_settings', 'audio_file', 'get_project', 'cleanup_tool_projects',
+  'project_cover',
 ])
 const NATIVE_METHODS = new Set([
   'pick_files', 'pick_folder', 'reveal', 'open_workspace',

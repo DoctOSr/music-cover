@@ -64,6 +64,8 @@ ALLOWED_METHODS = {
     "audio_file",
     "get_project",
     "cleanup_tool_projects",
+    # v0.2.4 additions
+    "project_cover",
 }
 
 _api: Api | None = None

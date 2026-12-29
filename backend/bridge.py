@@ -17,7 +17,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import config, downloads, store
+from . import config, covers, downloads, store
 from .jobs import JobManager
 
 TASK_MODULES = ("separation", "mixer", "rvc", "training", "downloads")
@@ -224,6 +224,32 @@ class Api:
                     return None
                 return _jsonable(self._media().get_audio_payload(path))
         raise RuntimeError("保存点不存在")
+
+    def project_cover(self, project_id: str) -> dict:
+        """Return a project's stored album cover as a base64 data URL (v0.2.4 §11.1).
+
+        ``{"data_url": str | None, "mime": str, "size": int}``.  Missing project, no
+        ``source.cover`` field, unsafe/oversized/non-image cover file and any read error
+        all return ``{"data_url": None, "mime": "", "size": 0}`` — this method never
+        raises and never triggers a UI error.  Loaded on demand only; the base64 payload
+        is never stored in ``get_state`` / ``get_project``.
+        """
+        empty = {"data_url": None, "mime": "", "size": 0}
+        try:
+            project = store.get_project(project_id)
+            if not project:
+                return empty
+            payload = covers.project_cover_payload(project)
+            data_url = payload.get("data_url") if isinstance(payload, dict) else None
+            if not data_url:
+                return empty
+            return {
+                "data_url": str(data_url),
+                "mime": str(payload.get("mime") or ""),
+                "size": int(payload.get("size") or 0),
+            }
+        except Exception:  # noqa: BLE001 - cover loading is best-effort / silent
+            return empty
 
     # ------------------------------------------------------------------ project ops
     def set_active_project(self, project_id: str | None) -> bool:

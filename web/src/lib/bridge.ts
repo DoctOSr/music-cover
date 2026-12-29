@@ -33,6 +33,7 @@ const METHOD_LABELS: Record<string, string> = {
   audio_file: '加载音频波形',
   checkpoint_audio: '加载试听音频',
   get_project: '读取项目',
+  project_cover: '读取专辑封面',
   cleanup_tool_projects: '清理临时工具项目',
   delete_project: '删除项目',
   delete_stem: '删除音轨',
@@ -62,6 +63,7 @@ const METHOD_TIMEOUTS: Record<string, number> = {
   audio_file: 120_000,
   checkpoint_audio: 120_000,
   get_project: 20_000,
+  project_cover: 15_000,
   cleanup_tool_projects: 60_000,
   pick_files: 0, // native dialog: user may take as long as they like
   pick_folder: 0,
@@ -235,6 +237,29 @@ export function call<T = unknown>(name: string, ...args: unknown[]): Promise<T> 
 /** Like `call`, but errors are returned to the caller instead of toasted. */
 export function callSilent<T = unknown>(name: string, args: unknown[] = [], opts: Omit<CallOptions, 'silent'> = {}): Promise<T> {
   return callOpts<T>(name, args, { ...opts, silent: true })
+}
+
+/** v0.2.4 album cover result from `project_cover` (CONTRACT_V2 §11.1). */
+export interface ProjectCoverResult {
+  data_url: string | null
+  mime: string
+  size: number
+}
+
+/**
+ * v0.2.4: fetch the project's embedded album cover as a data URL (never part of get_state/get_project).
+ * Silent: any error / missing cover / invalid payload resolves to `null` (callers simply hide the cover).
+ */
+export async function getProjectCover(projectId: string): Promise<ProjectCoverResult | null> {
+  if (!projectId) return null
+  try {
+    const res = await callSilent<ProjectCoverResult>('project_cover', [projectId], { timeoutMs: 15_000 })
+    if (!res || typeof res !== 'object') return null
+    if (typeof res.data_url !== 'string' || !res.data_url.startsWith('data:image/')) return null
+    return { data_url: res.data_url, mime: typeof res.mime === 'string' ? res.mime : '', size: Number(res.size) || 0 }
+  } catch {
+    return null
+  }
 }
 
 /**

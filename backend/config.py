@@ -264,4 +264,4 @@ def platform_name() -> str:
 
 
 def app_version() -> str:
-    return "0.2.3"
+    return "0.2.4"

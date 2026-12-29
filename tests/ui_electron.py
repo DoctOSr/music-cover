@@ -1267,6 +1267,76 @@ def mode_v023c() -> None:
         _check_shot_quality(n, (1440, 920), dpr=None)
 
 
+def mode_v024() -> None:
+    """v0.2.4 (LOCAL candidate, unpublished) acceptance: embedded album cover (real mp3/flac/m4a/NCM imports),
+    project card / detail header button layout, mixer left column 4-row layout on a 5-track project; 1440+1280;
+    shots 02-projects / 33-project-cover / 34-mixer-left-spacious. Dedicated workspace ROOT/v024/data staged by
+    tests/v024_stage.py (independent from the retained v0.2.2 workspace)."""
+    import subprocess as _sp
+    base_case = _v022_retained_case("v024")
+    data_dir = ROOT / "v024" / "data"
+    case = {"data": data_dir, "userdata": base_case["userdata"], "engines": base_case["engines"],
+            "base": ROOT / "v024", "shots": ROOT / "v024" / "shots"}
+    case["shots"].mkdir(parents=True, exist_ok=True)
+    stage_log = ROOT / "v024" / "stage.log"
+    with open(stage_log, "w", encoding="utf-8") as fh:
+        p = _sp.run([sys.executable, str(TESTS_DIR / "v024_stage.py")], cwd=str(REPO), stdout=fh, stderr=_sp.STDOUT, timeout=300)
+    stage_file = Path("/tmp/music-cover-qa/v024_stage.json")
+    stage = json.loads(stage_file.read_text("utf-8")) if stage_file.is_file() else {}
+    check("v0.2.4-v024: workspace staged (real cover mp3/flac/m4a/NCM, no-cover, NCM no-cover, bad-cover, long-name, 5-track project)",
+          p.returncode == 0 and bool(stage.get("fivetrack")), f"rc={p.returncode} log={stage_log}")
+    if p.returncode != 0 or not stage:
+        try:
+            print(f"[ui] v024 stage log tail: {stage_log.read_text('utf-8')[-900:]}", flush=True)
+        except Exception:
+            pass
+        return
+    REPORT["modes"]["v024_case"] = {
+        "data": str(data_dir), "userdata": str(case["userdata"]), "stage": str(stage_file),
+        "projects": {k: (v.get("pid") if isinstance(v, dict) else v) for k, v in stage.items()
+                     if k in ("cover_mp3", "cover_flac", "cover_m4a", "cover_ncm", "longname", "nocover", "badcover", "ncm_nocover", "fivetrack")},
+    }
+    js = _js("electron_v024.js", {"__STAGE_JSON__": json.dumps(stage, ensure_ascii=False)}, case["base"])
+    r = run_electron(js, flags=_base_flags(case, headless=False, extra=["--test-wait", "3", "--test-timeout", "480"]), timeout=560, label="v024")
+    res = r.get("result") if isinstance(r.get("result"), dict) else None
+    if not isinstance(res, dict):
+        print(f"[ui] v024 debug: stdout_tail={r.get('stdout_tail')!r}", flush=True)
+        print(f"[ui] v024 debug: stderr_tail={r.get('stderr_tail')!r}", flush=True)
+    check("v0.2.4 run (rc=0, JS result)", r["rc"] == 0 and r["js_error"] is None and isinstance(res, dict), r["js_error"] or r["stdout_tail"][-600:])
+    if not isinstance(res, dict):
+        return
+    if res.get("fatal"):
+        print(f"[ui] v024 fatal: step={res.get('step')!r} fatal={str(res.get('fatal'))[:1800]}", flush=True)
+        check("v0.2.4: no fatal JS exception", False, f"step={res.get('step')!r} :: {str(res.get('fatal'))[:700]}")
+    arts = res.get("artifacts") or {}
+    REPORT["modes"]["v024"] = arts
+    for cname, okv, detail in res.get("checks", []):
+        check(f"v0.2.4-v024: {cname}", okv, detail)
+    errs = res.get("errors", [])
+    REPORT["errors"] += [str(e) for e in errs]
+    check("v0.2.4-v024: no renderer JS errors", not errs, json.dumps(errs[:8], ensure_ascii=False))
+    produced = r.get("shots", []) + list(res.get("shots", []))
+    _shot_ok(produced, res.get("shots_expected", []), case["shots"])
+    # artifact checks: real cover files on disk (mp3/flac/m4a + NCM JPEG 262,429 B); bad-cover project's stored file corrupted
+    try:
+        d = data_dir / "projects"
+        cov = {}
+        for key, want in (("cover_mp3", "cover.png"), ("cover_flac", "cover.jpg"), ("cover_m4a", "cover.png"), ("cover_ncm", "cover.jpg")):
+            pid = (stage.get(key) or {}).get("pid")
+            f = d / pid / want if pid else None
+            cov[key] = {"path": str(f), "exists": bool(f and f.is_file()), "bytes": f.stat().st_size if f and f.is_file() else 0}
+        bad = stage.get("badcover") or {}
+        bp = d / bad.get("pid", "_") / (bad.get("source_cover") or "cover.png")
+        bad_ok = bp.is_file() and bp.read_bytes()[:5] == b"BROKE"
+        check("v0.2.4-v024 artifact: real cover files stored in project dirs (mp3/flac/m4a png/jpg + NCM JPEG 262,429B); bad-cover project's stored cover corrupted",
+              all(v["exists"] for v in cov.values()) and cov["cover_ncm"]["bytes"] == 262429 and bad_ok,
+              json.dumps({"cov": cov, "bad": str(bp), "bad_ok": bad_ok}))
+    except Exception as exc:  # noqa: BLE001
+        check("v0.2.4-v024 artifact: real cover files", False, f"{type(exc).__name__}: {exc}")
+    for n in ("02-projects.png", "33-project-cover.png", "34-mixer-left-spacious.png"):
+        _check_shot_quality(n, (1440, 920), dpr=None)
+
+
 def mode_desktop() -> None:
     """Visible Electron window + desktop screencapture; crops the capture to the Electron window.
 
@@ -1606,7 +1676,7 @@ def _packaged_paths() -> dict:
 # =========================================================================== main
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", default="all", choices=["discover", "static", "probe", "display", "flow", "v021_flow", "firstrun", "desktop", "lock", "packaged", "voice_verify", "flow_recheck", "shots_final", "mixer_shot", "v022_flow", "v022_layout", "v022_interact", "all", "light", "v023", "v023c"])
+    ap.add_argument("--mode", default="all", choices=["discover", "static", "probe", "display", "flow", "v021_flow", "firstrun", "desktop", "lock", "packaged", "voice_verify", "flow_recheck", "shots_final", "mixer_shot", "v022_flow", "v022_layout", "v022_interact", "all", "light", "v023", "v023c", "v024"])
     ap.add_argument("--merge", action="store_true", help="merge into existing ui_electron_report.json instead of replacing it (use after --mode flow)")
     ap.add_argument("--app", default=None, help="path to packaged app binary (default: auto-discover)")
     args = ap.parse_args(argv)
@@ -1674,6 +1744,8 @@ def main(argv=None) -> int:
                 mode_v023()
             elif m == "v023c":
                 mode_v023c()
+            elif m == "v024":
+                mode_v024()
         except Exception as exc:  # noqa: BLE001
             REPORT["errors"].append(f"{m}: {type(exc).__name__}: {exc}")
             print(f"[ui] mode {m} exception: {exc}\n{traceback.format_exc()[-1200:]}", flush=True)

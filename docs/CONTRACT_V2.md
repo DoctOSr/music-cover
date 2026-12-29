@@ -362,3 +362,33 @@ window.musicCover = {
 - 真实链路：至少验证（1）`scripts/download_models.py --list` 当前 0 缺失；（2）受控缺 1 项小文件（如 contentvec config）→ 设置页/CLI 下载恢复；（3）镜像 URL 可达/哈希（rmvpe/f0/contentvec 已实测记录）。（4）本地重建包/首启/打包测试。
 - 文档：README/QUICKSTART/INSTALL/RELEASE_NOTES_v0.2.3/FAQ 说明「安装运行环境含模型」「若失败如何重试/国内镜像」「issue #1 修复」；REVIEW 记录。
 - **发布纪律**：本轮仍不 push/tag/Release；GitHub 仅回复 issue（说明原因/临时解法/修复在下一版）；是否发布待用户明确指示。
+
+---
+
+## 11. v0.2.4 本地候选（**未发布**）——专辑封面 + 项目页/混音台按钮布局
+
+> 用户反馈：① Release 出现陌生贡献者「1280」（已修：GitHub Release 的 Contributors 取自说明里的 `@mention`，`UI@1280×800` 等被当作 GitHub 用户 1280；已改写发布说明并 `gh release edit`，v0.2.3/v0.2.2 页面已无 Contributors/1280；文档见 `docs/RELEASE_NOTES_v0.2.2/0.2.3.md`）；② 添加歌曲专辑封面：默认从歌曲文件内嵌封面取，取不到就不展示；取到的在整个项目流程上部分显示；③ 优化项目页按钮布局（删除按钮与其它按钮/徽标重合）；④ 混音台音轨左侧按钮太紧凑。本轮只做本地实现/构建/验证，**不 push/tag/Release**（等待用户明确发布要求）。
+
+### 11.1 专辑封面
+- **提取（默认内嵌；导入时执行，失败/没有不报错、不阻塞导入）**：MP3 ID3v2 `APIC`/`PIC`（front cover type 3 优先）、FLAC `PICTURE`（type 3 优先）、M4A/MP4 `covr`；NCM 解密后的文件内嵌封面（ncmdump 已嵌入）；可选 ffmpeg 回退（仅当系统 ffmpeg 可用且纯解析未取到时）；上限约 8 MB，magic 校验（JPEG/PNG/WebP），不支持/损坏 → 忽略。Ogg/WAV 等无内嵌封面 → 不展示。
+- **存储**：`workspace/projects/<pid>/cover.<jpg|png|webp>`；成功时 `project.source.cover = "cover.jpg"`（相对项目目录，仅成功存在）；不入 `original/`/`stems/`；删除项目随目录清理；失败不留半成品。
+- **API**：`bridge.project_cover(project_id)` → `{data_url, mime, size}`；无封面返回 `{data_url: null, mime: ""}`；校验项目存在与封面在项目目录内、mime 合法；按需加载（不把 base64 塞进 `get_state`/`get_project`）；`bridge.ts`/mock 同步；错误可忽略（不弹错）。
+- **UI**：项目流程页 `ProjectDetailPage` 头部（分离/音色/混音三阶段共用，即“整个项目流程上部分”）：有封面 → 头部左上显示圆角专辑封面（约 84×84，`object-fit: cover`，替换原渐变音乐图标占位；`data-testid="project-cover"`、`alt="专辑封面"`；保留格式小标）；**无封面 → 不渲染任何封面占位/元素**（头部自适应，`pd-info` 从左开始）；加载失败 → 隐藏；封面不影响头部按钮/进度条，1440/1280 不重叠/不溢出；`mock` 提供带封面示例（如 `?cover=1`）。项目列表卡片本轮不强制显示封面（保持原样，仅修重叠）。
+- **测试**：生成带封面 mp3/flac/m4a 夹具（ffmpeg 嵌入或构造）→ 导入 → `source.cover`、`project_cover` data URL 可解码且尺寸/mime 正确、头部显示；无封面文件 → 无 `source.cover`、无 `project-cover`、导入成功；损坏/伪造/过大/路径越界安全；旧项目（无 cover）不显示；三阶段切换封面保持；1440/1280 无重叠/无横滚。
+
+### 11.2 项目页按钮布局
+- **ProjectCard**：移除封面右上角浮动删除图标（与 `MP3` 等格式徽标重叠）；删除只在底部操作行保留（`打开项目` / `删除` / `下一步`）；格式徽标与封面图标左右分布不重叠；按钮/文字间距 ≥6px；compact 卡（首页最近项目）无操作行/无浮动删除；1440/1280 不重叠不溢出。
+- **ProjectDetailPage 头部 `pd-actions`**：按钮分组/间距清晰（gap ≥8px），删除与其它按钮用分隔（如左侧分隔线/额外间距）区分，`flex-wrap` 允许窄宽换行；长项目名、1280/1440 下按钮之间/与标题/进度条不重叠；保留 `在文件夹中显示 / 去混音台 / 导出 / 删除` 与现有 testid/title/aria。
+
+### 11.3 混音台音轨左侧按钮（去紧凑）
+- 左列宽保持 `clamp(232px,21%,268px)`（1280=232 / 1440=243；波形 746/895 不变），由 3 行改 **4 行**：
+  1. head：色点 + 音色名 + M/S/试听/删除（不变）；
+  2. meta：子标题 + kind/状态徽标（不变）；
+  3. 音量行：`响度` + range（占满剩余宽度）+ dB 值（**不再放按钮**）；
+  4. **操作行**：`特效`（icon+文字+caret）、`EQ`、`重置` 三按钮，高约 26px、字号 11px、内边距 8–10px、间距 6–8px；`重置` 可右对齐；不换行/不溢出/不裁切；默认态与激活态（open/圆点）保留。
+- 行高由约 88px → 约 **118–124px**（含 4 行 + 间距 + padding）；Master 行对齐同一高度：第 1–3 行同结构，第 4 行显示导出摘要（`导出格式 WAV · 参与导出 N/M 条 · 保存至 …`），右侧只保留说明提示（不重复第一行）；轨道行与 Master 行等高（差 ≤2px）；展开特效后行高约 +100px（`fx-panel` 不变）；EQ 浮层仍 880×389 不改行高；5 轨纵向滚动、无横滚。
+- 保留/更新 testid：`mixer-volume`/`mixer-volume-value`、`mixer-fx-toggle`、`mixer-eq-toggle`、`channel-reset`、`master-row`/`master-volume`、`channel` 等；`特效`/`EQ`/`重置` 三个按钮 rect 互不重叠、与左列边界间距 ≥4px；文字不截断（允许 `title` 兜底但视觉不应挤压）。
+- 测试/截图/文档更新：QA 更新行高/按钮 rect/间距断言；重拍 06/10/14/22/28/27/02 等；UI_NOTES/PRODUCT/QUICKSTART/ACCEPTANCE/QA_REPORT/REVIEW 同步。
+
+### 11.4 版本与纪律
+- 版本 bump **0.2.4**（package/web/config/lock）；**本地候选，未发布**；不 push/tag/Release/gh 写；本地 commit 由 lead 统一；本地 `dist:mac` + 安装 `/Applications` 验证；文档写明当前已发布仍为 v0.2.3（README 下载/校验不变），v0.2.4 为本地候选。

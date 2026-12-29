@@ -38,14 +38,14 @@
   add('renderer has no window.electron / window.node', !('electron' in window) && !('node' in window));
   add('contextIsolation: no process.env leak', !(window.process && window.process.env));
   const apiKeys = Object.keys(api).sort();
-  // 17 backend methods + 11 native Electron methods = 28 (import_model is a submit task, not an api method)
+  // v0.2.4: 18 backend methods (+ project_cover) + 11 native Electron methods = 29 (import_model is a submit task, not an api method)
   const required = ['audio', 'audio_file', 'checkpoint_audio', 'cleanup_tool_projects', 'delete_model', 'delete_project', 'delete_stem',
-    'get_project', 'get_state', 'job', 'jobs', 'open_workspace', 'pick_files', 'pick_folder', 'ping', 'reveal',
+    'get_project', 'get_state', 'job', 'jobs', 'open_workspace', 'pick_files', 'pick_folder', 'ping', 'project_cover', 'reveal',
     'run_setup', 'runtime_info', 'save_settings', 'save_upload', 'set_active_checkpoint', 'set_active_project', 'setup_status',
     'submit', 'window_close', 'window_is_maximized', 'window_minimize', 'window_toggle_maximize'];
   const missing = required.filter((k) => !apiKeys.includes(k));
   const extra = apiKeys.filter((k) => !required.includes(k));
-  add('api exposes all 28 contract methods (17 backend + 11 native)', missing.length === 0, 'missing=' + JSON.stringify(missing));
+  add('api exposes all 29 contract methods (18 backend + 11 native; + project_cover v0.2.4)', missing.length === 0, 'missing=' + JSON.stringify(missing));
   add('api exposes no unexpected/unsafe keys', extra.length === 0, 'extra=' + JSON.stringify(extra));
   add('import_model is a submit task (not an api method)', !apiKeys.includes('import_model'), 'api has import_model=' + apiKeys.includes('import_model'));
   let writeBlocked = false;

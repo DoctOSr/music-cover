@@ -10,7 +10,7 @@ import MixWorkbench from '@/components/MixWorkbench.vue'
 import ProjectSeparateStage from '@/components/ProjectSeparateStage.vue'
 import VoiceWorkbench from '@/components/VoiceWorkbench.vue'
 import { stopAudition } from '@/lib/audition'
-import { call, callSilent } from '@/lib/bridge'
+import { call, callSilent, getProjectCover } from '@/lib/bridge'
 import { confirmDialog } from '@/lib/confirm'
 import { projectProgress, projectStageInfo } from '@/lib/derived'
 import {
@@ -43,7 +43,34 @@ const stage = computed<StageKey>(() => app.route.stage || 'separate')
 const loading = ref(true)
 const deleting = ref(false)
 const revealing = ref(false)
+/** v0.2.4: album cover is fetched on demand from `project_cover` (never stored in state/project JSON). */
+const coverData = ref<string | null>(null)
+let coverReqToken = 0
 let lastLoadedId = ''
+
+/** Load the embedded cover only when `source.cover` is present; failures simply hide the cover (no placeholder). */
+async function loadCover(): Promise<void> {
+  const p = project.value
+  const token = ++coverReqToken
+  coverData.value = null
+  if (!p || !p.source?.cover) return
+  const res = await getProjectCover(p.id)
+  if (token !== coverReqToken) return
+  if (res && res.data_url && res.data_url.startsWith('data:image/')) coverData.value = res.data_url
+}
+
+function onCoverError(): void {
+  // Broken data URL / decode failure → hide the cover element entirely (no broken image, no placeholder).
+  coverData.value = null
+}
+
+watch(
+  () => [project.value?.id || '', project.value?.source?.cover || ''] as const,
+  () => {
+    void loadCover()
+  },
+  { immediate: true },
+)
 
 async function ensureProject(force = false): Promise<void> {
   const id = projectId.value
@@ -233,9 +260,9 @@ void revealStemPath
     <template v-else>
       <!-- project header -->
       <section class="pd-head card">
-        <div class="pd-cover" :style="{ background: grad }">
-          <div class="pd-cover-glow" aria-hidden="true" />
-          <AppIcon name="library" :size="30" :stroke-width="1.7" />
+        <!-- v0.2.4: show the embedded album cover only when it loaded; no cover/failure → no placeholder at all -->
+        <div v-if="coverData" class="pd-cover pd-cover-art" :style="{ background: grad }">
+          <img class="pd-cover-img" :src="coverData" alt="专辑封面" data-testid="project-cover" draggable="false" @error="onCoverError" />
           <span class="pd-cover-fmt">{{ sourceFormatLabel(project) }}</span>
         </div>
         <div class="pd-info">
@@ -268,7 +295,8 @@ void revealStemPath
           <button type="button" class="btn btn-sm" title="导出混音" @click="goStage('mixer')">
             <AppIcon name="download" :size="14" /> 导出
           </button>
-          <button type="button" class="icon-btn danger" :disabled="deleting" aria-label="删除项目" title="删除项目" @click="onDeleteProject">
+          <span class="pd-actions-sep" aria-hidden="true" />
+          <button type="button" class="icon-btn danger pd-del-btn" :disabled="deleting" aria-label="删除项目" title="删除项目" @click="onDeleteProject">
             <span v-if="deleting" class="spinner" style="width: 12px; height: 12px" />
             <AppIcon v-else name="trash" :size="15" />
           </button>
@@ -366,15 +394,30 @@ void revealStemPath
 
 .pd-cover {
   position: relative;
-  width: 76px;
-  height: 76px;
-  border-radius: 8px;
+  width: 84px;
+  height: 84px;
+  border-radius: 10px;
   display: grid;
   place-items: center;
   color: #fff;
   flex: none;
   box-shadow: none;
   overflow: hidden;
+}
+
+/* v0.2.4 embedded album cover: fills the 84×84 rounded box; format badge overlays bottom-right. */
+.pd-cover.pd-cover-art {
+  background: #1c1c1e;
+  /* inset ring instead of a border so the <img> fills the full 84×84 rounded box. */
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
+.pd-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  user-select: none;
 }
 
 .pd-cover-glow {
@@ -403,8 +446,9 @@ void revealStemPath
 }
 
 .pd-info {
-  flex: 1;
-  min-width: 220px;
+  flex: 1 1 260px;
+  min-width: 200px;
+  max-width: 100%;
 }
 
 .pd-title-row {
@@ -457,8 +501,25 @@ void revealStemPath
 .pd-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: flex-end;
+  gap: 8px;
   flex-wrap: wrap;
+  flex: 0 1 auto;
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* v0.2.4: separate the destructive delete action from the primary group (gap 8 + 1px divider + extra 2px). */
+.pd-actions-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--border);
+  flex: none;
+  margin: 0 2px;
+}
+
+.pd-actions .pd-del-btn {
+  margin-left: 2px;
   flex: none;
 }
 
@@ -622,6 +683,12 @@ void revealStemPath
 }
 
 @media (max-width: 1024px) {
+  .pd-head {
+    gap: 10px 12px;
+  }
+  .pd-actions {
+    gap: 7px;
+  }
   .step {
     padding: 4px 5px;
   }

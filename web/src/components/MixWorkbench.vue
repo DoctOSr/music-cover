@@ -785,20 +785,18 @@ onBeforeUnmount(() => {
                     @input="onMasterInput"
                   />
                   <span class="ch-val num" data-testid="master-volume-value">{{ formatDb(masterGainDb) }}</span>
-                  <span class="master-vol-spacer" aria-hidden="true" />
+                </div>
+                <div class="tr-ops-row master-ops-row">
+                  <div class="master-summary">
+                    <span><b>导出格式</b> {{ format.toUpperCase() }}<span class="ms-dot" aria-hidden="true">·</span><b>参与导出</b> {{ audibleCount }} / {{ tracks.length }} 条</span>
+                    <span><b>保存至</b> {{ saveLocation }}</span>
+                  </div>
                 </div>
               </div>
               <div class="tr-right master-right">
-                <div class="master-line">
-                  <span><b>导出格式</b> {{ format.toUpperCase() }}</span>
-                  <span class="ab-sep" aria-hidden="true" />
-                  <span><b>参与导出</b> {{ audibleCount }} / {{ tracks.length }} 条</span>
-                  <span class="ab-sep" aria-hidden="true" />
-                  <span><b>保存至</b> {{ saveLocation }}</span>
-                </div>
                 <div class="master-line faint">
                   <AppIcon name="info" :size="12" />
-                  响度在每轨左侧调整；声像 / 透亮度 / 干湿度在「特效」中按需展开（默认折叠）；试听与导出使用同一配方（0 dB / 0% 与旧输出一致）。
+                  响度在每轨左侧调整；声像/透亮度/干湿度在「特效」、10 段 EQ 在行内「EQ」按钮展开；试听与导出使用同一配方（0 dB / 0% 与旧输出一致）。
                 </div>
               </div>
             </div>
@@ -898,6 +896,8 @@ onBeforeUnmount(() => {
                     @input="onGainInput(t, $event)"
                   />
                   <span class="ch-val num" data-testid="mixer-volume-value" :data-track-id="t.id">{{ formatDb(t.gainDb) }}</span>
+                </div>
+                <div class="tr-ops-row">
                   <button
                     type="button"
                     class="fx-btn"
@@ -1491,7 +1491,7 @@ onBeforeUnmount(() => {
 .tr-left {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -1640,10 +1640,11 @@ onBeforeUnmount(() => {
   gap: 3px;
 }
 
+/* v0.2.4: row 3 = 响度 + full-width slider + dB value (no buttons). */
 .tr-vol-row {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 5px;
   height: 26px;
   min-width: 0;
   flex-wrap: nowrap;
@@ -1651,46 +1652,57 @@ onBeforeUnmount(() => {
 }
 
 .tr-vol-row .ch-mini-label {
-  font-size: 10px;
+  font-size: 10.5px;
   color: var(--muted);
   flex: none;
-  width: 22px;
+  width: 24px;
   white-space: nowrap;
 }
 
 .tr-vol-row .ch-mini-label.master-vol-label {
-  width: 30px;
+  width: 32px;
 }
 
 .tr-vol-range {
-  flex: 1 1 28px;
-  min-width: 28px;
+  flex: 1 1 80px;
+  min-width: 80px;
   height: 18px;
 }
 
 .tr-vol-row .ch-val {
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 500;
   color: var(--text-2);
   flex: none;
-  min-width: 38px;
+  min-width: 44px;
   text-align: right;
   white-space: nowrap;
+}
+
+/* v0.2.4: row 4 = 特效 / EQ / 重置 (reset pushed to the right edge); 26px high, 11px font, 7px gaps. */
+.tr-ops-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  min-width: 0;
+  flex-wrap: nowrap;
+  overflow: hidden;
 }
 
 .fx-btn {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  height: 24px;
-  padding: 0 4px;
-  border-radius: 5px;
+  gap: 3px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
   border: 1px solid #4a4a4e;
   background: #303034;
   color: var(--text-2);
   font-family: inherit;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 500;
   cursor: pointer;
   flex: none;
@@ -1747,14 +1759,15 @@ onBeforeUnmount(() => {
 }
 
 .ch-reset {
-  height: 24px;
-  padding: 0 4px;
-  border-radius: 5px;
+  height: 26px;
+  padding: 0 8px;
+  margin-left: auto;
+  border-radius: 6px;
   border: 1px solid #3a3a3d;
   background: transparent;
   color: var(--text-2);
   font-family: inherit;
-  font-size: 10px;
+  font-size: 11px;
   cursor: pointer;
   flex: none;
   transition: background 0.13s ease, color 0.13s ease;
@@ -1937,15 +1950,15 @@ onBeforeUnmount(() => {
 .eq-btn {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
-  height: 24px;
-  padding: 0 4px;
-  border-radius: 5px;
+  gap: 3px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 6px;
   border: 1px solid #4a4a4e;
   background: #303034;
   color: var(--text-2);
   font-family: inherit;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.01em;
   cursor: pointer;
@@ -2294,43 +2307,55 @@ onBeforeUnmount(() => {
   margin-left: 2px;
 }
 
-.master-vol-spacer {
-  width: 36px;
-  flex: none;
-}
-
-.master-right {
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 5px;
-  min-width: 0;
-}
-
-.master-line {
+/* v0.2.4: Master row matches the track rows (4 lines); row 4 = export summary in the left column. */
+.master-ops-row {
   display: flex;
   align-items: center;
-  gap: 7px;
-  flex-wrap: wrap;
-  font-size: 11.5px;
-  color: var(--text-2);
-  line-height: 1.5;
+  height: 26px;
   min-width: 0;
+  overflow: hidden;
 }
 
-.master-line b {
+.master-summary {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0;
+  width: 100%;
+  min-width: 0;
+  font-size: 10.5px;
+  line-height: 1.25;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.master-summary > span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.master-summary b {
   color: var(--text);
   font-weight: 600;
 }
 
-.master-line .ab-sep {
-  width: 1px;
-  height: 12px;
-  background: var(--border);
-  flex: none;
+.master-summary .ms-dot {
+  color: var(--faint);
+  margin: 0 5px;
+}
+
+.master-right {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  min-width: 0;
 }
 
 .master-line.faint {
+  display: flex;
+  align-items: center;
   color: var(--muted);
   font-size: 11px;
   gap: 5px;
@@ -2339,6 +2364,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   width: 100%;
+  min-width: 0;
 }
 
 .master-line.faint svg {

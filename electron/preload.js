@@ -34,6 +34,7 @@ const BACKEND_METHODS = Object.freeze([
   'audio_file',
   'get_project',
   'cleanup_tool_projects',
+  'project_cover',
 ])
 
 /** 由 Electron 主进程实现的原生方法（CONTRACT_V2 §2）。 */
