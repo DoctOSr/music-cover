@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-29 09:52:18",
+  "at": "2026-12-29 10:12:22",
   "modes": {
     "flow": {
       "rc": 0,
@@ -14072,7 +14072,7 @@
     "release_v0_2_3c_local_candidate": {
       "version": "0.2.3 (v0.2.3c, issue #1)",
       "published": false,
-      "note": "LOCAL candidate only; no push/tag/CI/Release/gh; GitHub main/tag/Release remain v0.2.2",
+      "note": "pre-release local candidate (superseded by v0.2.3 Release; see release_v0_2_3_published)",
       "app": "release/mac-arm64/MusicCover Studio.app (in-app dist = index-yOEpaKbd.js / style-BqPuBp_R.css)",
       "dmg": "MusicCover Studio-0.2.3-arm64.dmg",
       "dmg_bytes": 131848584,
@@ -14081,7 +14081,8 @@
       "zip_bytes": 117801744,
       "zip_sha256": "3f7ceebd1067b3d4547b0355df5a8adbd98c474838d90603c0e2dcbbca81b426",
       "info_plist": "0.2.3 / CFBundleName·DisplayName·Executable = MusicCover Studio",
-      "smoke_source": "infra local smoke (DMG mount/copy, --app-version 0.2.3, --print-runtime --no-python, no-python firstrun 13/13, 7 routes @1280x800, 首启/设置 约1.5GB 文案 + --with-models manual command, bundle contains settings-warning-download); QA packaged/test_packaging on this package"
+      "smoke_source": "infra local smoke (DMG mount/copy, --app-version 0.2.3, --print-runtime --no-python, no-python firstrun 13/13, 7 routes @1280x800, 首启/设置 约1.5GB 文案 + --with-models manual command, bundle contains settings-warning-download); QA packaged/test_packaging on this package",
+      "superseded": true
     },
     "release_v0_2_2_published": {
       "version": "0.2.2",
@@ -14116,11 +14117,122 @@
         "release": "https://github.com/Naiteiy/music-cover/releases/tag/v0.2.2"
       },
       "v0_2_3c": {
-        "status": "not published (local candidate)",
-        "note": "no tag/CI/Release; GitHub remains v0.2.2; GitHub issue #1 reply handled by lead (offline)"
+        "status": "superseded by v0.2.3 release",
+        "note": "released as tag v0.2.3 -> 34dd1f1; CI run 52429843988; Release v0.2.3 (6 assets, Latest); issue #1 remains open (Refs #1)"
+      },
+      "v0_2_3": {
+        "run": 52429843988,
+        "url": "https://github.com/Naiteiy/music-cover/actions/runs/52429843988",
+        "status": "success（全绿）",
+        "tag": "v0.2.3",
+        "tag_commit": "34dd1f1",
+        "main": "34dd1f1",
+        "jobs": [
+          {
+            "name": "macOS (arm64 + x64)",
+            "duration": "6m39s（02:02:12–02:08:51Z）"
+          },
+          {
+            "name": "Windows (x64)",
+            "duration": "3m05s（02:02:07–02:05:12Z）"
+          },
+          {
+            "name": "Publish GitHub Release",
+            "duration": "54s（02:08:59–02:09:53Z）"
+          }
+        ],
+        "release": "https://github.com/Naiteiy/music-cover/releases/tag/v0.2.3",
+        "published_at": "2026-12-29T02:09:51Z",
+        "published_at_local": "2026-12-29 10:09:51（Asia/Shanghai）",
+        "latest": true,
+        "assets": 6,
+        "issue1": {
+          "state": "open",
+          "refs": "Refs #1",
+          "closed": false,
+          "note": "fix shipped with v0.2.3; issue kept open for user feedback"
+        }
       }
     },
-    "updated_at": "2026-12-29 09:52:18"
+    "updated_at": "2026-12-29 10:12:22",
+    "release_v0_2_3_published": {
+      "version": "0.2.3",
+      "tag": "v0.2.3",
+      "tag_commit": "34dd1f1",
+      "main": "34dd1f1",
+      "ci_run": 52429843988,
+      "ci_url": "https://github.com/Naiteiy/music-cover/actions/runs/52429843988",
+      "ci_status": "success（全绿）",
+      "release": "https://github.com/Naiteiy/music-cover/releases/tag/v0.2.3",
+      "published_at": "2026-12-29T02:09:51Z",
+      "published_at_local": "2026-12-29 10:09:51（Asia/Shanghai）",
+      "latest": true,
+      "assets": [
+        {
+          "name": "MusicCover.Studio-0.2.3-arm64.dmg",
+          "bytes": 131819071,
+          "sha256": "e841ff371474d1008aba2aed08301fa9f9505d6c6021407b16e42c3b39326d1f"
+        },
+        {
+          "name": "MusicCover.Studio-0.2.3-arm64.zip",
+          "bytes": 117807539,
+          "sha256": "dad76dd705b57c895a5a58b7ac2fad798851b14d48a4d2abda30789251aabc9d"
+        },
+        {
+          "name": "MusicCover.Studio-0.2.3-x64.dmg",
+          "bytes": 137322093,
+          "sha256": "49901eb66919f1e3eead916225cbe09335ee750326fa765a6c3f068a078210c9"
+        },
+        {
+          "name": "MusicCover.Studio-0.2.3-x64.zip",
+          "bytes": 121959642,
+          "sha256": "03b2507e3cb0dc45fb2595d32d6031613a473f6139df844babeaf40f561b0039"
+        },
+        {
+          "name": "MusicCover.Studio-0.2.3-x64-setup.exe",
+          "bytes": 121928049,
+          "sha256": "043bd2f5207c7722d56ed09ac3f55423f22097d6700e79034c70c7cf873bb5e3"
+        },
+        {
+          "name": "MusicCover.Studio-0.2.3-x64-win.zip",
+          "bytes": 153975446,
+          "sha256": "75ed8ffa8a5fc00f95cc0a3a4b86b7074b18de466a9d760de7d5b174ad1794ff"
+        }
+      ],
+      "release_notes_refs": "Refs #1 (issue #1 kept open; not closed)",
+      "issue1": {
+        "state": "open",
+        "refs": "Refs #1",
+        "closed": false
+      },
+      "dist": {
+        "js": "index-yOEpaKbd.js",
+        "js_sha256": "55995a244ddd82665f1eb4d7582524064771a8db338bd5c0760ead44caa38dd7",
+        "css": "style-BqPuBp_R.css",
+        "css_sha256": "582ede4108e661499e1471cfd285fe7e371e95d7618eab057e7e93ef84bb1438",
+        "html_sha256": "bff8579072640f3bc0657a2244f39872e54e7fcb3ea6d46b230c5b3f6db92aa3"
+      },
+      "local_candidate_package": {
+        "dmg": "MusicCover Studio-0.2.3-arm64.dmg",
+        "dmg_bytes": 131848584,
+        "dmg_sha256": "72a86953ce03ab2de475585516ea7e0ec34bcf7508f90e95a944a7395371a44d",
+        "zip": "MusicCover Studio-0.2.3-arm64.zip",
+        "zip_bytes": 117801744,
+        "zip_sha256": "3f7ceebd1067b3d4547b0355df5a8adbd98c474838d90603c0e2dcbbca81b426",
+        "note": "pre-release local package; superseded by CI/Release 6 assets as release artifact"
+      },
+      "smoke_ci_arm64_dmg": "**① infra 原始摘要（发布后实测）**：下载 `MusicCover.Studio-0.2.3-arm64.dmg`（131,819,071B）→ sha256 `e841ff371474d1008aba2aed08301fa9f9505d6c6021407b16e42c3b39326d1f` = GitHub digest ✓ → `hdiutil attach -readonly`（含 `Applications` 软链）→ 拷出 app → `--app-version`=`MusicCover Studio 0.2.3`；Info.plist `0.2.3 / MusicCover Studio / MusicCover Studio / MusicCover Studio / com.naiteiy.musiccover`；app 内 dist=`index-yOEpaKbd.js`（`55995a244ddd8266…`）+`style-BqPuBp_R.css`（`582ede4108e66149…`）=仓库冻结版；`icon.icns`=`build/icon.icns`（`876f34887b854f88…`）；包内 `electron/main.js`、`scripts/setup_macos.sh`/`setup_windows.ps1`、`backend/downloads.py`、`backend/rvc.py` 与仓库逐文件同 hash；`--print-runtime --no-python` → `python_found:false, platform:darwin, app_dir_in_bundle:true`；无 Python 首启 `tests/electron_firstrun.js` **13/13 checks / 0 failed / 无 JS 错误**；真实桥接 UI@1280×800：7 路由无 JS 错误/无横向溢出、`state.version='0.2.3'`、`appName='MusicCover Studio'`、`appVersion='0.2.3'`、`packaged=true`、`menuFirstLabel='MusicCover Studio'`、`zoomFactor=1`、`inner=1280×800`；设置页 `setup-manual-command`=`bash \".../setup_macos.sh\" --engines-dir \".../engines\" --with-models`、设置页/首页含 `约 1.5 GB`/安装含模型文案、`runtime-setup-run` 存在、无横向溢出；带真实 Python 运行 6s 退出：运行中 rpc PID 68864 消失、`new_rpc_after_exit=[]` 无残留。**x64 / Windows 仅 CI 构建、未实机**（沿用 v0.2 说明）。 **② QA 独立只读复核**：GitHub API 核对 6 附件 name/bytes/digest 与上表一致；`gh release list` 确认 **`v0.2.3` = Latest**；独立下载 arm64 dmg = **131,819,071B**、sha256 `e841ff37…` = release digest、`hdiutil attach -readonly` 成功、拷出 app：`--app-version`=`MusicCover Studio 0.2.3`、`--print-runtime --no-python`→`python_found:false`、app 内 dist `index-yOEpaKbd.js`(`55995a24…`)/`style-BqPuBp_R.css`(`582ede41…`)/`index.html`(`bff85790…`)=仓库冻结版、`icon.icns`(`876f3488…`)；`gh issue view 1` = **OPEN**（未关闭）；Release body 已回填（17,697 字符，含 `Refs #1`/6 附件 SHA/冒烟/Release URL）。",
+      "note": "v0.2.3 PUBLISHED 2026-12-29 (user-authorized; infra executed tag/CI/Release; QA did not push). v0.2.2 remains historical (tag be582dd / run 52319847533). issue #1 kept OPEN (Refs #1). QA report final: 1055/1055, 0 failed, 32 screenshots.",
+      "updated_at": "2026-12-29 10:12:22"
+    },
+    "published": true,
+    "published_version": "v0.2.3",
+    "issue1": {
+      "state": "open",
+      "refs": "Refs #1",
+      "closed": false,
+      "note": "fix shipped with v0.2.3; issue kept open for user feedback"
+    }
   },
   "v0.2.3c_new_checks": 49
 }

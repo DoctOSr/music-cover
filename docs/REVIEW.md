@@ -1171,3 +1171,48 @@ V21-F04（只读 DMG stderr 噪声/`--debug` 映射/dev 限制均已文档化）
 
 **签署（devmgr，2026-12-29 09:58，v0.2.3c 本地候选、未发布）**：**通过（本地候选）**。审核范围：`docs/CONTRACT_V2.md` §10（issue #1 根因/修复/测试/发布纪律）+ task-53 清单；证据见 V23c.1/V23c.2/V23c.4 与 `/tmp/mc-issue1/`、`/tmp/ms_test/`、`docs/QA_REPORT.md` §0.3c、`docs/ISSUE1_FIX.md`。本附录与第六部分（v0.2.3b 10 段 EQ）共同构成 **v0.2.3 最终口径**；第五部分（3 段版）为历史；v0.2.3b 旧包/旧 dist 作废。**不 push/tag/Release/gh；GitHub 保持 v0.2.2**；是否发布/回复 issue 待 lead/用户明确指示；本地 commit 由 lead 统一。
 
+---
+
+# 第八部分（v0.2.3 发布附录）· 用户授权发布 → main/tag/CI/Release v0.2.3 + issue #1 保持 open（2026-12-29 10:02–10:17；**已发布**）
+
+> **发布授权**：用户已明确授权发布 v0.2.3（"提交代码，关联这个issue，但不要标记已解决，重新构建新版本的release发布，并回复让他重试"）。发布操作由 lead/infra 执行；devmgr 仅做**只读复核**（`gh api`/`gh release view` 只读、下载 CI 附件核验）+ 本地追加本附录（**未执行任何 push/tag/Release/gh 写**）。**第七部分（09:58 签署，本地候选、未发布）的"未发布/本地候选"为发布前阶段历史，原样保留；发布后状态以本附录为准**。第六部分（v0.2.3b）、第五部分（v0.2.3 3 段版）历史不变。
+
+## V23d.1 发布事实（devmgr 只读复核）
+
+- **main / 提交**：`main` = **`34dd1f1`**（`fix(v0.2.3): issue #1 RVC pretrained resources (install-with-models, mirrors, retry/resume, one-click download) + 10-band EQ panel`）→ 发布记录文档提交 **`1100357`**（`docs(v0.2.3): release notes (published), CI 6-asset checksums + arm64 dmg smoke, INSTALL/Electron release records`；当前 main=`1100357`）。两提交均含 `Refs #1 (do not close: reporter to verify after release)`；**关闭关键字（`Fix(es)/Close(s)/Resolve(s) #1` 或 issue URL）命中 = 0**（`git show %B` 正则核验 34dd1f1/1100357）。
+- **tag**：`v0.2.3` 为 **annotated tag**（tag object `68904228fb1b8fad99db6d57940aaff9930e987b`，tagger 2026-12-29T02:02:00Z）→ **commit `34dd1f1`**；tag message 关闭关键字命中 = 0。**tag 未随文档提交移动**（仍 34dd1f1；main 已到 1100357+post-release docs）；**`v0.2.2` tag 未动**（`d4a33c036…`）。
+- **CI（Build Desktop Apps，tag run `52429843988`）**：**completed success（全绿）**，run 02:02:04Z–02:09:53Z（<https://github.com/Naiteiy/music-cover/actions/runs/52429843988>）：macOS (arm64 + x64) **6m39s**（02:02:12–02:08:51Z）、Windows (x64) **3m05s**（02:02:07–02:05:12Z）、Publish GitHub Release **54s**（02:08:59–02:09:53Z）；main push run `52429772407` 亦 completed success（Publish skipped）。
+- **Release**：`MusicCover Studio v0.2.3`（tag `v0.2.3`），**已发布** `2026-12-29T02:09:51Z`（10:09:51 Asia/Shanghai）；`draft=false`、`prerelease=false`、**Latest=`v0.2.3`**；URL：<https://github.com/Naiteiy/music-cover/releases/tag/v0.2.3>；**6 附件**（GitHub API `digest`/size = infra = `RELEASE_NOTES_v0.2.3.md` = `QA_REPORT.md` §0.3d，逐项相等）：
+  | 附件（GitHub Release 文件名） | bytes | SHA-256 |
+  |---|---|---|
+  | `MusicCover.Studio-0.2.3-arm64.dmg` | 131,819,071 | `e841ff371474d1008aba2aed08301fa9f9505d6c6021407b16e42c3b39326d1f` |
+  | `MusicCover.Studio-0.2.3-arm64.zip` | 117,807,539 | `dad76dd705b57c895a5a58b7ac2fad798851b14d48a4d2abda30789251aabc9d` |
+  | `MusicCover.Studio-0.2.3-x64.dmg` | 137,322,093 | `49901eb66919f1e3eead916225cbe09335ee750326fa765a6c3f068a078210c9` |
+  | `MusicCover.Studio-0.2.3-x64.zip` | 121,959,642 | `03b2507e3cb0dc45fb2595d32d6031613a473f6139df844babeaf40f561b0039` |
+  | `MusicCover.Studio-0.2.3-x64-setup.exe` | 121,928,049 | `043bd2f5207c7722d56ed09ac3f55423f22097d6700e79034c70c7cf873bb5e3` |
+  | `MusicCover.Studio-0.2.3-x64-win.zip` | 153,975,446 | `75ed8ffa8a5fc00f95cc0a3a4b86b7074b18de466a9d760de7d5b174ad1794ff` |
+  - Release notes 已由 infra `gh release edit v0.2.3 --notes-file` 回填并复核（保留 title/6 附件）：body **137 行 / 28,573 B**（= RELEASE_NOTES 已发布口径：Release URL/CI run/6 SHA/CI 冒烟/`Refs #1`/旧本地候选仅历史/本地验证记录；无"尚未发布"、无关闭关键字）；`v0.2.2`（6 附件）/`v0.2.1`（6 附件）Release 未动。
+  - **CI 附件与本地候选包关系**：CI 在 tag `34dd1f1` 重新构建；app 内容同源（dist=`index-yOEpaKbd.js`/`style-BqPuBp_R.css`/`index.html`=`bff85790…`、icon=`876f3488…`、Info/`--app-version` 0.2.3），容器 bytes/SHA 因打包时间戳不同（本地 09:44 验证包 dmg 131,848,584 B/`72a86953…`、zip 117,801,744 B/`3f7ceebd…` **仅历史/不作下载**；旧 v0.2.3b 中间包 `82d34ce3…`/`eb51ed5c…`、旧 3 段包 `C9rf-quE`/`BJVYUMVb` 及旧 v0.2.2 本地包均作废/历史）。
+- **GitHub issue #1**：**保持 OPEN**（`state=open`、`closed_at=null`、comments=2；未被 commit/tag/Release 自动关闭）；lead 已于 `2026-12-29T02:10:50Z` 回复要求更新后重试并告知是否解决（附图/6 附件名/Release 链接）；commit/tag message/release body/文档均无 `Fix(es)/Close(s)/Resolve(s) #1` 关闭关键字（命中 0），仅有 `Refs #1 (do not close…)`/「issue 保持 open 待反馈」表述 → **不关闭、待反馈**。
+- **未移动 tag**：`v0.2.3` 仍指 `34dd1f1`（发布 commit；文档提交 `1100357` 与 post-release docs 不回写/不移动 tag）。
+
+## V23d.2 CI arm64 dmg 冒烟（infra 记录 + devmgr 独立复核）
+
+- **infra 发布后实测（记录）**：CI dmg `MusicCover.Studio-0.2.3-arm64.dmg`（131,819,071 B；sha256 `e841ff37…` = GitHub digest）→ `hdiutil attach -readonly`（含 app + `/Applications`）→ 拷出 → `--app-version`=`MusicCover Studio 0.2.3`；Info.plist 0.2.3；app 内 dist=`yOEpaKbd`/`BqPuBp_R`/`bff85790…`=仓库；icon=`876f3488…`；包内 `main.js`/`scripts/*`/`backend/downloads.py`/`rvc.py` 与 repo 同 hash；`--print-runtime --no-python`；无 Python 首启 **13/13**；7 路由@1280×800 无 JS 错误/无横向溢出；`state.version=0.2.3`；设置页 `setup-manual-command` 含 `--with-models`、`约 1.5 GB` 文案、`runtime-setup-run` 存在；真实 Python 运行 6 s 退出无 RPC 残留；**x64 macOS 与 Windows 产物仅 CI 构建、未实机运行**。
+- **devmgr 独立复核（只读下载 CI 附件）**：下载 `MusicCover.Studio-0.2.3-arm64.dmg` = **131,819,071 B**，sha256 **`e841ff37…`** == GitHub digest == RELEASE_NOTES/QA/infra；挂载含 `Applications` + app；拷出后核对：app 内 `web/dist/assets/index-yOEpaKbd.js`（`55995a24…`）/`style-BqPuBp_R.css`（`582ede41…`）/`index.html`（`bff85790…`）与 repo 同 hash；app 内 `electron/main.js`（`b72f8ceb…`）、`backend/downloads.py`（`03308782…`）、`backend/rvc.py`（`b5e4a100…`）、`scripts/setup_macos.sh`（`1ac47528…`）、`scripts/setup_windows.ps1`（`36e9cdfe…`）与 repo 同 hash；Info.plist 0.2.3；icon `876f3488…`；`--app-version`=`MusicCover Studio 0.2.3`；`--print-runtime --no-python` → `python_found:false`；**在 CI app 上独立跑 `tests/electron_firstrun.js`：13/13 PASS、RC=0、0 JS errors**（headless 1440×920；产出 `12-setup-firstrun.png`）→ 与 infra 冒烟互证。
+- **未在本机验证的 CI 产物**：x64 dmg/zip、Windows setup/win zip 仅核 SHA-256/bytes 与 CI 构建记录（未实机运行；未签名/未公证仍适用）。
+
+## V23d.3 文档状态（发布口径；devmgr 复核）
+
+- **已提交（`1100357`，main 已含）**：`docs/RELEASE_NOTES_v0.2.3.md` **28,572 B / 10:11:26**（标题「已发布 · 2026-12-29」；Release URL/CI run/6 附件表/CI 冒烟/`Refs #1`；本地验证记录与旧包仅历史；无占位）；`docs/ELECTRON.md` **113,196 B / 10:11**；`docs/INSTALL.md` **86,700 B / 10:11**（已发布状态/CI/6 附件/下载校验/FAQ；旧「未发布/本地候选」仅历史）。
+- **工作区 post-release 文档（由 lead/infra 统一 post-release docs commit；devmgr 复核时均未提交）**：`README.md` **68,705 B / 10:12**；`docs/QUICKSTART.md` **108,585 B / 10:12**；`docs/PRODUCT.md` **267,187 B / 10:12**；`docs/ACCEPTANCE.md` **196,058 B / 10:12**；`docs/QA_REPORT.md` **246,965 B / 10:12**（新增 §0.3d 发布/CI/Release 记录；header/§0.3c 改「已发布 v0.2.3（`34dd1f1`）」，v0.2.3c 本地候选阶段历史保留）；`docs/screenshots/ui_electron_report.json` **619,841 B / 10:12:22**（`final_summary.ci.v0_2_3`、`release_v0_2_3_published`、`issue1={state:open,refs:'Refs #1',closed:false}`；仍 **1055/1055、0 failed、0 errors、32 图**）；`docs/screenshots/qa_timings.json` **27,486 B / 10:12**（`v0_2_3.ci/release`）；+ 本附录（`docs/REVIEW.md`）。
+- **复核结果**：8 份文档均为「已发布 v0.2.3」（tag `v0.2.3`→`34dd1f1`、CI run 52429843988、Release v0.2.3、6 CI 附件 SHA-256 含 `e841ff37…`）；README/QS/PRODUCT/ACC/RELEASE_NOTES/INSTALL/ELECTRON/QA 均含 CI 6 附件/`e841ff37…`；`{{V023_*}}`/未回填占位 = 0；旧本地候选/旧包（`72a86953…`/`3f7ceebd…`/`82d34ce3…`/`eb51ed5c…`/`CwewHTdc`/`CMcwKONn`/`C9rf-quE`/`BJVYUMVb`）仅出现在历史/作废说明；无「v0.2.3 当前未发布/以 v0.2.2 为下载」现役表述（v0.2.2 为历史基线）；截图仍 32 张（01–32，未重拍/未新增）。
+- **REVIEW 记录关系**：第六部分（v0.2.3b，09:32）、第七部分（v0.2.3c/issue #1，09:58，**本地候选/未发布**）原样保留为发布前阶段历史；**第八部分（本附录）为发布后记录，发布状态/下载/校验/Release 以本附录为准**。
+
+## V23d.4 结论与签署
+
+**结论：v0.2.3 发布记录复核通过（已发布；2026-12-29）**。① tag `v0.2.3`（annotated）→ commit `34dd1f1`（未移动；main 已含发布记录提交 `1100357`）；② tag CI run `52429843988` **全绿**（macOS 6m39s + Windows 3m05s + Publish 54s）；③ Release `MusicCover Studio v0.2.3` **已发布**（非 draft/pre、Latest、2026-12-29 10:09:51 CST、URL），**6 附件 bytes/SHA-256 与 GitHub API digest、RELEASE_NOTES、QA §0.3d、infra 回填逐项一致**；CI arm64 dmg 冒烟（infra：挂载/版本/dist/icon/包内同 hash/`--print-runtime --no-python`/首启 13/13/7 路由@1280/设置页 `--with-models`/真实 Python 退出清理；devmgr 独立：sha256=digest/挂载/app 内 dist+关键文件同 repo/plist+icon+version/`--print-runtime --no-python`/首启 13/13）通过；x64/Windows 仅 CI 构建未实机；④ **issue #1 保持 OPEN**（未关闭；lead 已回复要求重试；commit/tag/release/文档无关闭关键字，仅 `Refs #1`）；⑤ 文档全量「已发布 v0.2.3」，CI 6 附件/Release URL/CI run/冒烟/`Refs #1` 一致，旧本地候选包/中间包仅历史/作废，无占位；⑥ `v0.2.2` tag/Release 未动；`v0.2.3` tag 未移动。
+**残余（如实，沿用第七部分 V23c.5 / QA §0.3c.5 / §0.3d）**：x64 macOS 与 Windows 产物未实机运行、未签名/未公证；CI 产物仅做冒烟（未重跑 QA 全套/未重拍）；真实完整 `run_setup` 未端到端触发；弱网/镜像边界、fmpeg/fcpe 等价边界、`test_v023_demuffle` 整跑、18/29 沿用、主观盲听未做；post-release docs commit（README/QS/PRODUCT/ACC/QA_REPORT/report/qa_timings + 本附录）由 lead/infra 统一提交（**不移动 tag、不关 issue #1**）；GitHub issue #1 后续由 maintainer 按用户反馈关闭/跟进。
+
+**签署（devmgr，2026-12-29 10:17，v0.2.3 已发布）**：**发布记录核对通过**。审核范围：用户发布授权 + task-57 清单；只读证据：GitHub API（tag/main/CI runs/Release/issue）/`gh release view`/Release 附件下载校验、`docs/RELEASE_NOTES_v0.2.3.md`、`INSTALL.md`、`ELECTRON.md`、README/QS/PRODUCT/ACC、`QA_REPORT.md` §0.3d、`ui_electron_report.json`、`qa_timings.json`、`docs/REVIEW.md` 第七部分（历史）。发布由 lead/infra 执行；devmgr **未执行任何 push/tag/Release/gh 写**（仅只读 + 本地追加本附录）；`task-57` complete。**v0.2.3 已发布；issue #1 保持 open 待反馈。**
+
