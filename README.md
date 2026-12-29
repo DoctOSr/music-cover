@@ -2,8 +2,6 @@
 
 **本地 AI 翻唱工作台**：上传一首歌，完成人声/伴奏分离、去混响降噪，用 RVC 换成你的音色，再到 Logic 风格混音台对轨、导出。全程本机运行，**音频不上传云端**。
 
-![首页](docs/screenshots/01-home.png)
-
 > macOS 12+（Apple Silicon 已实机验证）· Windows 10/11 / Intel Mac 提供 CI 构建（未实机验证）· 当前版本 **v0.2.3（2026-12-29 发布）** · [MIT License](LICENSE)
 >
 > **[下载 v0.2.3](https://github.com/Naiteiy/music-cover/releases/tag/v0.2.3)** · [新手教程](docs/QUICKSTART.md) · [安装与排错](docs/INSTALL.md) · [完整文档](#文档)
@@ -25,15 +23,30 @@
 - **清爽布局**：项目页一条可点击阶段进度、子页签、固定底栏（68px 单行摘要、主按钮 42px）、等高卡片，1440 与 1280 均无横向滚动。
 - **本地优先**：无账号、无云上传、无遥测；运行环境和模型装好后可离线使用。
 
-## 界面
+## 主要界面
 
-![混音台：Master 置顶 + 10 段 EQ 面板](docs/screenshots/28-mixer-master-eq.png)
-*混音台：Master 主音量置顶；每轨「EQ」按钮打开 10 段均衡器面板，实时试听与导出一致*
+> 点击缩略图查看大图；全部 32 张真实 Electron 截图见 [docs/screenshots/](docs/screenshots/)。
 
-![项目进度合并](docs/screenshots/27-project-progress-merged.png)
-*项目页：一条可点击阶段进度（导入 → 分离 → 音色 → 混音），下方不再重复三卡*
-
-全部 32 张真实 Electron 截图见 [docs/screenshots/](docs/screenshots/)。
+<table>
+  <tr>
+    <td align="center"><a href="docs/screenshots/01-home.png"><img src="docs/screenshots/01-home.png" width="200" alt="首页"></a><br><sub>首页</sub></td>
+    <td align="center"><a href="docs/screenshots/02-projects.png"><img src="docs/screenshots/02-projects.png" width="200" alt="项目列表"></a><br><sub>项目列表</sub></td>
+    <td align="center"><a href="docs/screenshots/03-new-project.png"><img src="docs/screenshots/03-new-project.png" width="200" alt="新建项目"></a><br><sub>新建项目</sub></td>
+    <td align="center"><a href="docs/screenshots/04-project-separate.png"><img src="docs/screenshots/04-project-separate.png" width="200" alt="项目 · 分离"></a><br><sub>项目 · 分离</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/screenshots/05-project-voice.png"><img src="docs/screenshots/05-project-voice.png" width="200" alt="项目 · 音色（RVC 换声）"></a><br><sub>项目 · 音色（RVC 换声）</sub></td>
+    <td align="center"><a href="docs/screenshots/28-mixer-master-eq.png"><img src="docs/screenshots/28-mixer-master-eq.png" width="200" alt="项目 · 混音台 + 10 段 EQ"></a><br><sub>项目 · 混音台 + 10 段 EQ</sub></td>
+    <td align="center"><a href="docs/screenshots/07-tool-separate.png"><img src="docs/screenshots/07-tool-separate.png" width="200" alt="工具 · 分离台"></a><br><sub>工具 · 分离台</sub></td>
+    <td align="center"><a href="docs/screenshots/29-tool-voice-demuffle.png"><img src="docs/screenshots/29-tool-voice-demuffle.png" width="200" alt="工具 · 音色转换（清晰人声）"></a><br><sub>工具 · 音色转换（清晰人声）</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/screenshots/09-tool-train.png"><img src="docs/screenshots/09-tool-train.png" width="200" alt="工具 · 人声训练"></a><br><sub>工具 · 人声训练</sub></td>
+    <td align="center"><a href="docs/screenshots/10-tool-mixer.png"><img src="docs/screenshots/10-tool-mixer.png" width="200" alt="工具 · 混音台"></a><br><sub>工具 · 混音台</sub></td>
+    <td align="center"><a href="docs/screenshots/11-settings.png"><img src="docs/screenshots/11-settings.png" width="200" alt="设置"></a><br><sub>设置</sub></td>
+    <td align="center"><a href="docs/screenshots/31-settings-warning-download.png"><img src="docs/screenshots/31-settings-warning-download.png" width="200" alt="设置 · 缺失依赖一键下载"></a><br><sub>设置 · 缺失依赖一键下载</sub></td>
+  </tr>
+</table>
 
 ## 下载与安装
 
