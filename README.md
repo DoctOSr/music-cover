@@ -17,7 +17,7 @@
 
 ---
 
-**官网（GitHub Pages）**：<https://naiteiy.github.io/music-cover/> —— 产品介绍、完整功能、界面预览与最新版下载，都在官网。
+**官网（GitHub Pages）**：<https://naiteiy.github.io/music-cover> —— 产品介绍、完整功能、界面预览与最新版下载，都在官网。
 
 **MusicCover Studio** 是一个本地优先的 AI 翻唱桌面应用：上传一首歌，完成人声/伴奏分离、去混响降噪、RVC 换声（或训练自己的音色）、10 段 EQ 混音，最后导出 WAV / MP3。从导入到导出都在你的电脑上完成，**音频不上传云端**。
 
