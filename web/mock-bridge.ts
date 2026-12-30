@@ -744,7 +744,7 @@ export function installMockBridge(options: MockOptions = {}): void {
   function stateDto(): AppState {
     ensureActive()
     return {
-      version: '0.2.4',
+      version: '0.2.5',
       platform,
       workspace: WORKSPACE,
       engines: enginesDto(),
@@ -1264,7 +1264,9 @@ export function installMockBridge(options: MockOptions = {}): void {
 
   async function runExport(j: Job, p: Record<string, unknown>): Promise<Record<string, unknown>> {
     const format = p.format === 'mp3' ? 'mp3' : 'wav'
-    const master = Number(p.master_gain_db) || 0
+    // v0.2.5: UI faders are -24…+24 dB (0 dB center); backend GAIN_LIMIT_DB=(-80, 24) is mirrored here.
+    const gainLimit = (v: unknown): number => clamp(Number(v) || 0, -80, 24)
+    const master = gainLimit(p.master_gain_db)
     const tracks = Array.isArray(p.tracks)
       ? (p.tracks as Array<{ stem_id?: string; gain_db?: number; pan?: number; muted?: boolean; brightness_db?: unknown; wet?: unknown; eq_bands_db?: unknown }>)
       : []
@@ -1324,9 +1326,10 @@ export function installMockBridge(options: MockOptions = {}): void {
         const w = toneNum(t.wet, 'wet', stem.label)
         const eB = eqBands(t.eq_bands_db, stem.label)
         const eqOn = eB.some((v) => Math.abs(v) > 0.0005)
+        const g = gainLimit(t.gain_db)
         appliedTracks.push({
           stem_id: t.stem_id,
-          gain_db: Number(t.gain_db) || 0,
+          gain_db: g,
           pan: Number(t.pan) || 0,
           muted: !!t.muted,
           brightness_db: b,
@@ -1338,11 +1341,11 @@ export function installMockBridge(options: MockOptions = {}): void {
           audible++
           duration = Math.max(duration, project.source?.duration || 0)
           const eqPart = eqOn ? `，${eqText(eB)}` : ''
-          logLine(j, `音轨「${stem.label}」：透亮度 ${b >= 0 ? '+' : ''}${b.toFixed(1)} dB，干湿度 ${Math.round(w * 100)}%${eqPart}`)
+          logLine(j, `音轨「${stem.label}」：增益 ${g >= 0 ? '+' : ''}${g.toFixed(1)} dB，透亮度 ${b >= 0 ? '+' : ''}${b.toFixed(1)} dB，干湿度 ${Math.round(w * 100)}%${eqPart}`)
         }
       }
       if (!audible) throw new Error('导出失败：所有音轨都处于静音状态（或独奏模式下没有可导出音轨）')
-      logLine(j, `项目：${project.name} · ${tracks.length} 条音轨（${audible} 条发声）· 主音量 ${master > 0 ? '+' : ''}${master} dB`)
+      logLine(j, `项目：${project.name} · ${tracks.length} 条音轨（${audible} 条发声）· 主增益 ${master >= 0 ? '+' : ''}${master.toFixed(1)} dB · 硬限幅 ±1`)
     } else {
       if (!files.length) throw new Error('导出失败：没有可混合的音频文件')
       for (const f of files) {
@@ -1352,9 +1355,10 @@ export function installMockBridge(options: MockOptions = {}): void {
         const w = toneNum(f.wet, 'wet', label)
         const eB = eqBands(f.eq_bands_db, label)
         const eqOn = eB.some((v) => Math.abs(v) > 0.0005)
+        const g = gainLimit(f.gain_db)
         appliedFiles.push({
           path: f.path,
-          gain_db: Number(f.gain_db) || 0,
+          gain_db: g,
           pan: Number(f.pan) || 0,
           muted: !!f.muted,
           brightness_db: b,
@@ -1365,11 +1369,11 @@ export function installMockBridge(options: MockOptions = {}): void {
         if (!f.muted) {
           audible++
           const eqPart = eqOn ? `，${eqText(eB)}` : ''
-          logLine(j, `音轨「${label}」：透亮度 ${b >= 0 ? '+' : ''}${b.toFixed(1)} dB，干湿度 ${Math.round(w * 100)}%${eqPart}`)
+          logLine(j, `音轨「${label}」：增益 ${g >= 0 ? '+' : ''}${g.toFixed(1)} dB，透亮度 ${b >= 0 ? '+' : ''}${b.toFixed(1)} dB，干湿度 ${Math.round(w * 100)}%${eqPart}`)
         }
       }
       if (!audible) throw new Error('导出失败：所有音轨都处于静音状态（或独奏模式下没有可导出音轨）')
-      logLine(j, `文件模式：${files.length} 条音轨（${audible} 条发声）· 主音量 ${master > 0 ? '+' : ''}${master} dB`)
+      logLine(j, `文件模式：${files.length} 条音轨（${audible} 条发声）· 主增益 ${master >= 0 ? '+' : ''}${master.toFixed(1)} dB · 硬限幅 ±1`)
     }
     if (toneCount > 0) {
       logLine(j, `音色处理：${toneCount} 轨启用 EQ 10段/透亮度/干湿度（10 段 peaking 32Hz–16kHz Q1.41 → 高架 3200 Hz → 确定性卷积混响 1.2s；干湿线性混合）`)
@@ -1584,7 +1588,7 @@ export function installMockBridge(options: MockOptions = {}): void {
     /* -------- backend (17) -------- */
     async ping(): Promise<Record<string, unknown>> {
       if (!runtimeFound) throw new Error('未找到 Python 运行环境：请先在设置页安装 / 修复运行环境')
-      return { ok: true, version: '0.2.4' }
+      return { ok: true, version: '0.2.5' }
     },
     async get_state(): Promise<AppState> {
       if (!runtimeFound) throw new Error('未找到 Python 运行环境：请先在设置页安装 / 修复运行环境')
@@ -1850,7 +1854,7 @@ export function installMockBridge(options: MockOptions = {}): void {
   const root = {
     isElectron: true,
     platform,
-    versions: { app: '0.2.4', electron: '45.8.2', chrome: '156.0.8078.159', node: '24.24.0' },
+    versions: { app: '0.2.5', electron: '45.8.2', chrome: '156.0.8078.159', node: '24.24.0' },
     api,
   }
   try {

@@ -378,6 +378,10 @@ class V02BackendTest(H.QATestCase):
 
     # ------------------------------------------------------------------ 06
     def test_06_train_files(self):
+        # Re-run safety: a previous interrupted run may have left the fixed-name test models/datasets behind.
+        for nm in ("qa_v02_files", "qa_v02_mix"):
+            shutil.rmtree(H.WORKSPACE / "models" / "rvc" / nm, ignore_errors=True)
+            shutil.rmtree(H.WORKSPACE / "datasets" / nm, ignore_errors=True)
         before_models = {m["id"] for m in self.state()["models"]}
         # ---- files-only training (2 files, 5 epochs, save every 5 -> 1 save point, default preview)
         j1 = H.run_task(self.api, "train", {

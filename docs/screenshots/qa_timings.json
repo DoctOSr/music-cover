@@ -1,6 +1,6 @@
 {
-  "at": "2026-12-29 23:42:47",
-  "note": "v0.2 QA timings (M4/16GB, isolated workspaces, serialized heavy tasks). Values vary with machine load. | v0.2.3 PUBLISHED 2026-12-29 (tag v0.2.3 -> 34dd1f1; CI run 52429843988; Release v0.2.3, 6 assets, Latest; issue #1 open / Refs #1). | v0.2.4 LOCAL CANDIDATE (unpublished) 23:42: covers + card/header buttons + mixer 4-row left column; report 1123/1123, 0 failed, 34 shots; current published remains v0.2.3.",
+  "at": "2026-12-30 09:23:13",
+  "note": "v0.2 QA timings (M4/16GB, isolated workspaces, serialized heavy tasks). Values vary with machine load. | v0.2.3 PUBLISHED 2026-12-29 (tag v0.2.3 -> 34dd1f1; CI run 52429843988; Release v0.2.3, 6 assets, Latest; issue #1 open / Refs #1). | v0.2.4 LOCAL CANDIDATE (unpublished) 23:42: covers + card/header buttons + mixer 4-row left column; report 1123/1123, 0 failed, 34 shots; current published remains v0.2.3. | v0.2.5 LOCAL CANDIDATE (unpublished) 09:23: narrower left column 192/197 + waveform 786/941 + -24..+24 dB faders 0-centered; report 1189/1189, 0 failed, 35 shots; current published remains v0.2.3; v0.2.4 obsolete.",
   "v02_backend": {
     "module_elapsed_s": 164.9,
     "tests": 7,
@@ -709,7 +709,7 @@
   "v0_2_4": {
     "window": "2026-12-29 23:20–23:42",
     "version": "0.2.4",
-    "status": "LOCAL CANDIDATE (unpublished; no push/tag/CI/Release/gh; current published remains v0.2.3; release/ holds only the 0.2.4 local package; old 0.2.3 local package obsolete)",
+    "status": "OBSOLETE local candidate (unpublished; superseded by v0.2.5)",
     "dist": {
       "js": "index-DVOIXPZp.js",
       "js_bytes": 453021,
@@ -816,6 +816,159 @@
       "electron_probe/test_packaging API allowlist 28->29 incl project_cover",
       "test_v021_assets version assertion 0.2.4",
       "report rebuilt cumulatively (baseline 1055 + increment 68)"
+    ],
+    "published_remains": "v0.2.3 (tag 34dd1f1; CI run 52429843988; Release 6 assets, Latest; issue #1 open / Refs #1) — unchanged",
+    "obsolete": true,
+    "note": "v0.2.4 local candidate was never published; superseded by v0.2.5; its local package moved to /tmp/mc-obsolete-release-v024/"
+  },
+  "v0_2_5": {
+    "window": "2026-12-30 09:02–09:23",
+    "version": "0.2.5",
+    "status": "LOCAL CANDIDATE (unpublished; no push/tag/CI/Release/gh; current published remains v0.2.3; release/ holds only the 0.2.5 local package; old 0.2.4 local package obsolete)",
+    "dist": {
+      "js": "index-By9gFPof.js",
+      "js_bytes": 455263,
+      "js_sha256": "49bc2798b05c6e17e9aead5c632d6832c37bcffbe40d12828eac00018bf7ef2e",
+      "css": "style-BKblF6Mf.css",
+      "css_bytes": 150894,
+      "css_sha256": "cbd399a89a9f9eea140b10951472bc82c3914588c19a7e0c8f4956451cbe65b3",
+      "html_sha256": "bd00969dcd061b14e116921a40d6e29ae68940fba243a6842af0106272872a29",
+      "frozen_at": "09:05"
+    },
+    "local_package": {
+      "dmg": "MusicCover Studio-0.2.5-arm64.dmg",
+      "dmg_bytes": 131854069,
+      "dmg_sha256": "080dfe0324ac06161b973768e2ec73a0e2ffae846b1fb7498ee4fd45d27677c1",
+      "zip": "MusicCover Studio-0.2.5-arm64.zip",
+      "zip_bytes": 117832576,
+      "zip_sha256": "eacfbb3f39aa6edb436f43b42c32e355c7361ba9dc9675b2cf7247deb17821c8"
+    },
+    "report": {
+      "checks": 1189,
+      "passed": 1189,
+      "failed": 0,
+      "errors": 0,
+      "screenshots": 35,
+      "shot_quality": 31,
+      "layers": {
+        "base_kept": 1113,
+        "superseded_dropped": 10,
+        "v0_2_5_increment": 76
+      }
+    },
+    "measurements": {
+      "left_column": {
+        "1440": 197,
+        "1280": 192,
+        "spec": "clamp(192px,17%,212px); 192@1280 / 197@1440 (±3)"
+      },
+      "waveform": {
+        "1440": 941,
+        "1280": 786,
+        "spec": "≈786@1280 / ≈941@1440 (±4; >=760/>=900)"
+      },
+      "rows": {
+        "heights": 122,
+        "master_h": 122,
+        "structure": "head 24 / meta 16 / vol 26 / ops 26; EQ 880×389; FX +106 unchanged"
+      },
+      "faders": {
+        "min": -24,
+        "max": 24,
+        "step": 0.5,
+        "default": 0,
+        "thumb": "centered at 50% (tick center == range center)",
+        "bipolar_fill": "0: 50%/50% (no highlight); +24: 50%/100% (full right); -24: 0%/50% (full left); +12: 50%/75%; -12: 25%/50%",
+        "display": "+24.0/+12.0/0.0/-12.0/-24.0 dB",
+        "end_labels": "-24 / +24",
+        "center_tick": "vol-zero-tick data-testid",
+        "clip_hint": "mixer-clip-hint when any audible track or master > +12 dB (hidden at 0 and +12; muted track ignored)",
+        "ui_clamp": "+30 via input -> 24 (+24.0 dB)",
+        "reset": "channel-reset -> gain/sidechain/EQ 0 & disabled; master fader back to 0"
+      },
+      "gain_chain": {
+        "track_-24": 0.0631,
+        "track_-12": 0.2512,
+        "track_+12": 3.981,
+        "track_+24": 15.8485,
+        "master_-12": 0.2512,
+        "combined_-12_-12": 0.0631,
+        "clamp": "+30≡+24, -100→-80 (GAIN_LIMIT -80..24)",
+        "clipping": "0.5-amp +24 -> hard-limited ±FS (121,680 clipped samples in QA sine), warning log 混音峰值 7.924（+17.98 dBFS）…削波; export result has no peak field",
+        "default_zero": "two default exports bit-identical (SHA equal); 0 dB RMS == source RMS"
+      }
+    },
+    "tests": {
+      "test_v025_gain_indep_qa": "6/6 OK 4.544s",
+      "test_mixer": "23/23 OK 82.0s",
+      "test_v023_eq": "7/7 OK",
+      "test_covers_v024": "11/11 OK",
+      "v02_rpc": "6/6",
+      "v02_backend": "7/7",
+      "v02_import_model": "4/4",
+      "test_scripts": "9/9",
+      "test_state": "5/5",
+      "test_downloads_v023": "14/14",
+      "test_v02_visual": "7/7",
+      "test_v021_assets": "5/5",
+      "test_packaging": "13/13 OK（20.528s；新包）",
+      "electron": {
+        "flow": "PASS（217.97s；rc=0，JS result=ok）",
+        "layout": "PASS（91.2s；rc=0，JS result=ok）",
+        "interact": "PASS（53.06s；rc=0，JS result=ok）",
+        "v023": "PASS（95.8s；rc=0，JS result=ok）",
+        "v024": "PASS（86.3s；rc=0，JS result=ok）",
+        "v025": "**PASS**（80.25s；rc=0，JS result=ok；v0.2.5 脚本修复后重跑）",
+        "desktop": "PASS",
+        "packaged": "PASS（firstrun_nopy 4.51s + real_env 10.35s；12 重拍）"
+      }
+    },
+    "screenshots": {
+      "new": [
+        "35-mixer-volume-center.png"
+      ],
+      "reshot": [
+        "01-home.png",
+        "02-projects.png",
+        "03-new-project.png",
+        "04-project-separate.png",
+        "05-project-voice.png",
+        "06-project-mixer.png",
+        "07-tool-separate.png",
+        "08-tool-voice.png",
+        "09-tool-train.png",
+        "10-tool-mixer.png",
+        "11-settings.png",
+        "12-setup-firstrun.png",
+        "13-window-desktop.png",
+        "14-1280x800.png",
+        "16-tool-voice-result.png",
+        "17-import-model-dialog.png",
+        "21-menubar-dev-electron.png",
+        "22-mixer-tone-brightness-wet.png",
+        "23-waveform-drag.png",
+        "24-subtabs-actionbar.png",
+        "25-voice-subtabs.png",
+        "26-1280x800-voice.png",
+        "27-project-progress-merged.png",
+        "28-mixer-master-eq.png",
+        "30-voice-bottom-slim.png",
+        "33-project-cover.png",
+        "34-mixer-left-spacious.png"
+      ],
+      "kept": [
+        "15-task-center.png",
+        "18-import-model-result.png",
+        "19-new-icon.png",
+        "20-menubar-appname.png",
+        "29-tool-voice-demuffle.png",
+        "31-settings-warning-download.png",
+        "32-home-banner-rvc-missing.png"
+      ]
+    },
+    "test_side_notes": [
+      "old width/range assertions updated to v0.2.5 (185-215 / 192-197 / waveform >=900/>=760 / -24..24; resetRight 4px)",
+      "new tests/test_v025_gain_indep_qa.py (6) + electron_v025.js + mode_v025; report cumulative baseline 1123 with superseded v0.2.4 width/range checks dropped"
     ],
     "published_remains": "v0.2.3 (tag 34dd1f1; CI run 52429843988; Release 6 assets, Latest; issue #1 open / Refs #1) — unchanged"
   }

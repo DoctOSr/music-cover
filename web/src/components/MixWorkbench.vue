@@ -475,9 +475,20 @@ function onWetInput(t: MixerTrack, e: Event): void {
 function onMasterInput(e: Event): void {
   setMasterGainDb(Number((e.target as HTMLInputElement).value))
 }
-function gainFill(db: number): string {
-  return `${clamp(((db + 60) / 66) * 100, 0, 100)}%`
+/** v0.2.5 bipolar fader fill: 0 dB sits at 50%; positive fills 50→right, negative fills left→50. */
+function gainFillLo(db: number): string {
+  const pct = clamp(((Number(db) || 0) + 24) / 48 * 100, 0, 100)
+  return `${Math.min(50, pct)}%`
 }
+function gainFillHi(db: number): string {
+  const pct = clamp(((Number(db) || 0) + 24) / 48 * 100, 0, 100)
+  return `${Math.max(50, pct)}%`
+}
+/** True when any audible track or the master fader is pushed above +12 dB → show a soft clipping hint. */
+const clipRisk = computed(() => {
+  if (Number(masterGainDb.value) > 12) return true
+  return tracks.value.some((t) => !isEffectivelyMuted(t) && Number(t.gainDb) > 12)
+})
 function panFill(pan: number): string {
   return `${clamp(((pan + 1) / 2) * 100, 0, 100)}%`
 }
@@ -543,12 +554,12 @@ function kindStyle(t: MixerTrack) {
 function meterOn(t: MixerTrack, seg: number): boolean {
   if (isEffectivelyMuted(t)) return false
   const eff = effectiveGain(t)
-  const base = clamp((eff + 60) / 66, 0, 1)
+  const base = clamp((eff + 24) / 48, 0, 1)
   const lift = playing.value ? 0.22 : 0.08
   return seg / 12 <= clamp(base * 0.78 + lift, 0, 1)
 }
 function masterMeterOn(seg: number): boolean {
-  const base = clamp((masterGainDb.value + 60) / 66, 0, 1)
+  const base = clamp((masterGainDb.value + 24) / 48, 0, 1)
   const lift = playing.value ? 0.22 : 0.08
   return seg / 12 <= clamp(base * 0.78 + lift, 0, 1)
 }
@@ -753,6 +764,13 @@ onBeforeUnmount(() => {
 
       <!-- ============================== MIX PANEL ============================== -->
       <section v-if="tab === 'mix'" id="subtab-panel-mix" class="subtab-panel" role="tabpanel" aria-labelledby="subtab-mix" data-testid="subtab-panel-mix">
+        <div v-if="clipRisk" class="callout warn clip-warn" role="status" data-testid="mixer-clip-hint">
+          <AppIcon name="alert" :size="15" class="callout-icon" />
+          <div class="callout-body">
+            <b>响度 / 主音量已大幅提升（&gt; +12 dB），可能削波</b>：导出时后端会硬限幅 ±1 并在日志告警；建议先试听，必要时降低推子或主音量。范围 -24…+24 dB（0 dB 居中；+24 dB ≈ 15.85×，-24 dB ≈ 0.063×）。
+          </div>
+        </div>
+
         <div class="channels track-list" role="group" aria-label="混音轨道">
           <!-- Master output row (horizontal; no tone/FX/M/S) -->
           <article class="track-row master-row" data-testid="master-row" data-kind="master" aria-label="主输出 Master">
@@ -771,19 +789,28 @@ onBeforeUnmount(() => {
                 </div>
                 <div class="tr-vol-row">
                   <span class="ch-mini-label master-vol-label">主音量</span>
-                  <input
-                    class="range tr-vol-range"
-                    type="range"
-                    min="-60"
-                    max="6"
-                    step="0.5"
-                    :value="masterGainDb"
-                    :style="{ '--fill': gainFill(masterGainDb) }"
-                    aria-label="主音量（dB）"
-                    data-testid="master-volume"
-                    :data-value="masterGainDb"
-                    @input="onMasterInput"
-                  />
+                  <div class="vol-slider">
+                    <input
+                      class="range tr-vol-range vol-range"
+                      type="range"
+                      min="-24"
+                      max="24"
+                      step="0.5"
+                      :value="masterGainDb"
+                      :style="{ '--fill-lo': gainFillLo(masterGainDb), '--fill-hi': gainFillHi(masterGainDb) }"
+                      aria-label="主音量（-24…+24 dB，0 dB 居中）"
+                      title="-24…+24 dB（0 dB 居中）；大幅提升可能削波（导出时硬限幅 ±1 保护）"
+                      data-testid="master-volume"
+                      :data-min="-24"
+                      :data-max="24"
+                      :data-step="0.5"
+                      :data-value="masterGainDb"
+                      @input="onMasterInput"
+                    />
+                    <span class="vol-zero-tick" data-testid="vol-zero-tick" aria-hidden="true" />
+                    <span class="vol-end vol-end-lo" aria-hidden="true">-24</span>
+                    <span class="vol-end vol-end-hi" aria-hidden="true">+24</span>
+                  </div>
                   <span class="ch-val num" data-testid="master-volume-value">{{ formatDb(masterGainDb) }}</span>
                 </div>
                 <div class="tr-ops-row master-ops-row">
@@ -796,7 +823,7 @@ onBeforeUnmount(() => {
               <div class="tr-right master-right">
                 <div class="master-line faint">
                   <AppIcon name="info" :size="12" />
-                  响度在每轨左侧调整；声像/透亮度/干湿度在「特效」、10 段 EQ 在行内「EQ」按钮展开；试听与导出使用同一配方（0 dB / 0% 与旧输出一致）。
+                  响度/主音量范围 -24…+24 dB（0 dB 居中，默认 0 dB）；声像/透亮度/干湿度在「特效」、10 段 EQ 在行内「EQ」按钮展开；大幅提升可能削波；试听与导出使用同一配方（0 dB / 0% 与旧输出一致）。
                 </div>
               </div>
             </div>
@@ -880,21 +907,30 @@ onBeforeUnmount(() => {
                 </div>
                 <div class="tr-vol-row">
                   <span class="ch-mini-label">响度</span>
-                  <input
-                    class="range tr-vol-range"
-                    type="range"
-                    min="-60"
-                    max="6"
-                    step="0.5"
-                    :value="t.gainDb"
-                    :style="{ '--fill': gainFill(t.gainDb) }"
-                    :disabled="t.loading"
-                    :aria-label="`${t.label} 响度（dB）`"
-                    data-testid="mixer-volume"
-                    :data-track-id="t.id"
-                    :data-value="t.gainDb"
-                    @input="onGainInput(t, $event)"
-                  />
+                  <div class="vol-slider">
+                    <input
+                      class="range tr-vol-range vol-range"
+                      type="range"
+                      min="-24"
+                      max="24"
+                      step="0.5"
+                      :value="t.gainDb"
+                      :style="{ '--fill-lo': gainFillLo(t.gainDb), '--fill-hi': gainFillHi(t.gainDb) }"
+                      :disabled="t.loading"
+                      :aria-label="`${t.label} 响度（-24…+24 dB，0 dB 居中）`"
+                      title="-24…+24 dB（0 dB 居中）；大幅提升可能削波（导出时硬限幅 ±1 保护）"
+                      data-testid="mixer-volume"
+                      :data-track-id="t.id"
+                      :data-min="-24"
+                      :data-max="24"
+                      :data-step="0.5"
+                      :data-value="t.gainDb"
+                      @input="onGainInput(t, $event)"
+                    />
+                    <span class="vol-zero-tick" data-testid="vol-zero-tick" aria-hidden="true" />
+                    <span class="vol-end vol-end-lo" aria-hidden="true">-24</span>
+                    <span class="vol-end vol-end-hi" aria-hidden="true">+24</span>
+                  </div>
                   <span class="ch-val num" data-testid="mixer-volume-value" :data-track-id="t.id">{{ formatDb(t.gainDb) }}</span>
                 </div>
                 <div class="tr-ops-row">
@@ -1071,7 +1107,7 @@ onBeforeUnmount(() => {
 
         <div class="mixer-hint">
           <AppIcon name="info" :size="12" />
-          每轨一行：左侧调节「响度」，M 静音 / S 独奏 / 试听；声像、透亮度、干湿度收在「特效」下拉里（默认折叠）；「EQ」按钮打开 10 段图示均衡器面板（默认不展示）；右侧长波形可点击或拖动跳转播放位置；「重置」一键还原响度 / 声像 / 透亮度 / 干湿度 / 10 段 EQ。独奏时仅独奏轨参与导出（所见即所得）。
+          每轨一行：左侧调节「响度」（-24…+24 dB，0 dB 居中；默认 0 dB），M 静音 / S 独奏 / 试听；声像、透亮度、干湿度收在「特效」下拉里（默认折叠）；「EQ」按钮打开 10 段图示均衡器面板（默认不展示）；右侧长波形可点击或拖动跳转播放位置；「重置」一键还原响度 / 声像 / 透亮度 / 干湿度 / 10 段 EQ。大幅提升响度/主音量（> +12 dB）可能削波，导出时后端硬限幅 ±1 并告警。独奏时仅独奏轨参与导出（所见即所得）。
         </div>
       </section>
 
@@ -1084,7 +1120,7 @@ onBeforeUnmount(() => {
             <div class="page-section-title"><AppIcon name="download" :size="15" /> 导出格式与范围</div>
             <div class="panel-sub">
               {{ isProject ? '由本地引擎用原始音轨做硬性混音，保存在当前项目的 exports 目录。' : '由本地引擎把工作区音频文件做硬性混音，保存在工作区 exports 目录。' }}
-              按当前音量 / 声像 / 透亮度 / 干湿度 / 静音 / 独奏 / 主音量计算，与试听一致。
+              按当前音量 / 声像 / 透亮度 / 干湿度 / 静音 / 独奏 / 主音量计算，与试听一致（每轨响度与主音量范围 -24…+24 dB，0 dB 居中；+24 dB ≈ 15.85×，-24 dB ≈ 0.063×；大幅提升可能削波，导出硬限幅 ±1）。
             </div>
 
             <div class="format-row" role="radiogroup" aria-label="导出格式">
@@ -1189,7 +1225,7 @@ onBeforeUnmount(() => {
               <li v-if="isProject"><b>互斥</b>：转换轨与原人声内容重叠，默认静音源人声；对比时可用「S」独奏。</li>
               <li v-else><b>文件模式</b>：音轨来自你添加的音频文件；移除音轨不会删除工作区原文件。</li>
               <li><b>所见即所得</b>：独奏时只有独奏轨参与导出；静音轨会被跳过；透亮度/干湿度与试听使用同一配方。</li>
-              <li><b>防削波</b>：多轨叠加过响时，适当降低轨道或 Master 推子后再导出。</li>
+              <li><b>防削波</b>：响度/主音量范围 -24…+24 dB（0 dB 居中）；大幅提升（&gt; +12 dB）可能削波，导出时后端硬限幅 ±1 并在日志告警；多轨叠加过响时适当降低轨道或 Master 推子。</li>
               <li><b>内存</b>：切换页面或项目时会停止播放并释放已解码音频。</li>
             </ul>
           </section>
@@ -1480,9 +1516,9 @@ onBeforeUnmount(() => {
 
 .tr-main {
   display: grid;
-  /* v0.2.2d: compact left control column → longer waveform on the right.
-     1280: row inner ≈1000 → left 232, waveform ≈758; 1440: inner ≈1160 → left ≈244, waveform ≈906. */
-  grid-template-columns: clamp(232px, 21%, 268px) minmax(0, 1fr);
+  /* v0.2.5: narrower left control column → longer waveform on the right.
+     1280: row inner ≈998 → left 192, waveform ≈786; 1440: inner ≈1158 → left ≈197, waveform ≈941. */
+  grid-template-columns: clamp(192px, 17%, 212px) minmax(0, 1fr);
   gap: 10px;
   align-items: center;
   min-width: 0;
@@ -1493,6 +1529,8 @@ onBeforeUnmount(() => {
   flex-direction: column;
   gap: 4px;
   min-width: 0;
+  /* v0.2.5: 4px inset keeps the 特效/EQ/重置 buttons ≥4px from both column edges inside the 192px column. */
+  padding: 0 4px;
 }
 
 .tr-head {
@@ -1663,10 +1701,90 @@ onBeforeUnmount(() => {
   width: 32px;
 }
 
-.tr-vol-range {
-  flex: 1 1 80px;
-  min-width: 80px;
+/* v0.2.5: volume row = 响度 + bipolar slider (with 0 dB center tick / ±24 ends) + dB value. */
+.tr-vol-row .vol-slider {
+  position: relative;
+  flex: 1 1 60px;
+  min-width: 60px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+}
+
+.tr-vol-row .vol-slider .tr-vol-range {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
   height: 18px;
+}
+
+/* 0 dB center tick: sits behind the thumb (covered when centered, visible after moving). */
+.vol-zero-tick {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1px;
+  height: 11px;
+  transform: translate(-50%, -50%);
+  background: rgba(255, 255, 255, 0.36);
+  border-radius: 1px;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.vol-end {
+  position: absolute;
+  top: 0;
+  font-family: var(--mono);
+  font-size: 7.5px;
+  line-height: 8px;
+  color: var(--faint);
+  pointer-events: none;
+  z-index: 1;
+  user-select: none;
+}
+
+.vol-end-lo {
+  left: 0;
+}
+
+.vol-end-hi {
+  right: 0;
+}
+
+/* Bipolar fill: grey track, accent segment from 0 dB center (50%) to the thumb. */
+.vol-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    #3a3a3d 0%,
+    #3a3a3d var(--fill-lo, 50%),
+    var(--accent) var(--fill-lo, 50%),
+    var(--accent) var(--fill-hi, 50%),
+    #3a3a3d var(--fill-hi, 50%),
+    #3a3a3d 100%
+  );
+}
+
+.vol-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: #f5f5f6;
+  border: 1px solid #1c1c1e;
+  box-shadow: 0 0 0 2px rgba(77, 163, 255, 0.22);
+}
+
+.vol-range:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 .tr-vol-row .ch-val {
@@ -2280,6 +2398,17 @@ onBeforeUnmount(() => {
   padding: 0 11px;
   font-size: 12px;
   border-radius: 6px;
+}
+
+/* v0.2.5 soft-clip hint above channels (only when a fader is pushed above +12 dB) */
+.clip-warn {
+  margin-bottom: 2px;
+  font-size: 11.5px;
+  line-height: 1.55;
+}
+
+.clip-warn b {
+  color: #ffd166;
 }
 
 /* Master output row *//* Master output row */
@@ -2916,7 +3045,7 @@ onBeforeUnmount(() => {
 
 @media (max-width: 1120px) {
   .tr-main {
-    grid-template-columns: clamp(220px, 26%, 250px) minmax(0, 1fr);
+    grid-template-columns: clamp(184px, 22%, 204px) minmax(0, 1fr);
     gap: 8px;
   }
 }

@@ -1337,6 +1337,98 @@ def mode_v024() -> None:
         _check_shot_quality(n, (1440, 920), dpr=None)
 
 
+def mode_v025() -> None:
+    """v0.2.5 (LOCAL candidate, unpublished) acceptance: narrower mixer left column (192/197, waveform 786/941) +
+    symmetric -24..+24 dB faders (0 dB centered, bipolar fill, center tick, ±24 ends, clip hint, payload/log/gain ratios,
+    default 0 bit-exact, reset/realtime, +24 clipping warning). Reuses the v024 staged 5-track workspace; shot 35."""
+    import subprocess as _sp
+    base_case = _v022_retained_case("v025")
+    data_dir = ROOT / "v024" / "data"
+    case = {"data": data_dir, "userdata": base_case["userdata"], "engines": base_case["engines"],
+            "base": ROOT / "v025", "shots": ROOT / "v025" / "shots"}
+    case["shots"].mkdir(parents=True, exist_ok=True)
+    stage_log = ROOT / "v025" / "stage.log"
+    with open(stage_log, "w", encoding="utf-8") as fh:
+        p = _sp.run([sys.executable, str(TESTS_DIR / "v024_stage.py")], cwd=str(REPO), stdout=fh, stderr=_sp.STDOUT, timeout=300)
+    stage_file = Path("/tmp/music-cover-qa/v024_stage.json")
+    stage = json.loads(stage_file.read_text("utf-8")) if stage_file.is_file() else {}
+    check("v0.2.5-v025: 5-track workspace staged (v024 stage helper; covers/long-name etc. present)", p.returncode == 0 and bool(stage.get("fivetrack")), f"rc={p.returncode} log={stage_log}")
+    if p.returncode != 0 or not stage:
+        return
+    REPORT["modes"]["v025_case"] = {"data": str(data_dir), "userdata": str(case["userdata"]), "fivetrack": stage.get("fivetrack")}
+    js = _js("electron_v025.js", {"__STAGE_JSON__": json.dumps(stage, ensure_ascii=False)}, case["base"])
+    r = run_electron(js, flags=_base_flags(case, headless=False, extra=["--test-wait", "3", "--test-timeout", "540"]), timeout=640, label="v025")
+    res = r.get("result") if isinstance(r.get("result"), dict) else None
+    if not isinstance(res, dict):
+        print(f"[ui] v025 debug: stdout_tail={r.get('stdout_tail')!r}", flush=True)
+        print(f"[ui] v025 debug: stderr_tail={r.get('stderr_tail')!r}", flush=True)
+    check("v0.2.5 run (rc=0, JS result)", r["rc"] == 0 and r["js_error"] is None and isinstance(res, dict), r["js_error"] or r["stdout_tail"][-600:])
+    if not isinstance(res, dict):
+        return
+    if res.get("fatal"):
+        print(f"[ui] v025 fatal: step={res.get('step')!r} fatal={str(res.get('fatal'))[:1800]}", flush=True)
+        check("v0.2.5: no fatal JS exception", False, f"step={res.get('step')!r} :: {str(res.get('fatal'))[:700]}")
+    arts = res.get("artifacts") or {}
+    REPORT["modes"]["v025"] = arts
+    for cname, okv, detail in res.get("checks", []):
+        check(f"v0.2.5-v025: {cname}", okv, detail)
+    errs = res.get("errors", [])
+    REPORT["errors"] += [str(e) for e in errs]
+    check("v0.2.5-v025: no renderer JS errors", not errs, json.dumps(errs[:8], ensure_ascii=False))
+    produced = r.get("shots", []) + list(res.get("shots", []))
+    _shot_ok(produced, res.get("shots_expected", []), case["shots"])
+    # ---- Python-side audio analysis of the Electron exports (bit-exact default 0 dB; RMS ratios; clipping hard limit)
+    try:
+        import wave as _wave
+        import numpy as _np
+
+        def _rd(path):
+            with _wave.open(str(path), "rb") as w:
+                raw = w.readframes(w.getnframes())
+            a = _np.frombuffer(raw, dtype="<i2").astype(_np.float64) / 32768.0
+            return a
+
+        import hashlib as _hl
+
+        def _shaf(path):
+            return _hl.sha256(Path(path).read_bytes()).hexdigest()
+
+        exps = {e.get("tag"): e for e in (arts.get("exports") or [])}
+        proj_dir = data_dir / "projects" / str(stage.get("fivetrack"))
+        rec = {}
+        for tag, e in exps.items():
+            resd = (e or {}).get("result") or {}
+            rp = resd.get("path")
+            if rp and Path(rp).is_file():
+                a = _rd(rp)
+                rec[tag] = {"path": rp, "sha": _shaf(rp), "rms": float(_np.sqrt(_np.mean(a * a))) if a.size else 0.0,
+                            "peak": float(_np.max(_np.abs(a))) if a.size else 0.0,
+                            "clipped": int(_np.count_nonzero(_np.abs(a) >= 32767 / 32768.0 - 1e-6)),
+                            "under_project_exports": str(Path(rp).resolve()).startswith(str((proj_dir / "exports").resolve()))}
+        z1, z2 = rec.get("zero1"), rec.get("zero2")
+        check("v0.2.5-v025 export: default 0 dB exported twice -> bit-identical WAV (SHA-256 equal) under project exports",
+              bool(z1 and z2 and z1["sha"] == z2["sha"] and z1["under_project_exports"] and z2["under_project_exports"]),
+              json.dumps({"sha": (z1 or {}).get("sha", "")[:16], "same": bool(z1 and z2 and z1["sha"] == z2["sha"])}))
+        base = rec.get("solo0", {}).get("rms") or 0.0
+        ratios = {}
+        for tag, want, tol in (("solo_track_-12", 10 ** (-12 / 20), 0.03), ("solo_track_-24", 10 ** (-24 / 20), 0.05),
+                               ("solo_master_-12", 10 ** (-12 / 20), 0.03), ("solo_both_-12", 10 ** (-24 / 20), 0.05)):
+            got = (rec.get(tag, {}).get("rms") or 0.0) / base if base else 0.0
+            ratios[tag] = {"ratio": round(got, 4), "expected": round(want, 4)}
+            check(f"v0.2.5-v025 export: {tag} RMS ratio vs solo 0 dB ≈ 10^(dB/20) = {want:.4f} (measured {got:.4f}; ±{int(tol*100)}%)",
+                  abs(got / want - 1.0) <= tol, json.dumps(ratios[tag]))
+        clip = rec.get("solo_both_+24_clip", {})
+        check("v0.2.5-v025 export: +24 track & +24 master clipping export is hard-limited to full scale (peak ≈ 0.99997, many samples at ±FS), file valid, no crash",
+              bool(clip) and 0.9999 <= clip.get("peak", 0.0) <= 1.0 and clip.get("clipped", 0) > 100, json.dumps({k: clip.get(k) for k in ("peak", "clipped", "sha")}))
+        pos12 = rec.get("solo_track_+12", {})
+        check("v0.2.5-v025 export: +12 dB solo export valid (peak <= 1.0) and recorded for ratio reference", bool(pos12) and pos12.get("peak", 2.0) <= 1.0, json.dumps({k: pos12.get(k) for k in ("peak", "rms", "clipped")}))
+        REPORT["modes"]["v025_exports"] = rec
+        print(f"[ui] v025 exports analysed: {len(rec)} files; zero bit-exact={bool(z1 and z2 and z1['sha']==z2['sha'])}; ratios={ratios}; clip peak={clip.get('peak')} clipped={clip.get('clipped')}", flush=True)
+    except Exception as exc:  # noqa: BLE001
+        check("v0.2.5-v025 export analysis", False, f"{type(exc).__name__}: {exc}")
+    _check_shot_quality("35-mixer-volume-center.png", (1440, 920), dpr=None)
+
+
 def mode_desktop() -> None:
     """Visible Electron window + desktop screencapture; crops the capture to the Electron window.
 
@@ -1676,7 +1768,7 @@ def _packaged_paths() -> dict:
 # =========================================================================== main
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", default="all", choices=["discover", "static", "probe", "display", "flow", "v021_flow", "firstrun", "desktop", "lock", "packaged", "voice_verify", "flow_recheck", "shots_final", "mixer_shot", "v022_flow", "v022_layout", "v022_interact", "all", "light", "v023", "v023c", "v024"])
+    ap.add_argument("--mode", default="all", choices=["discover", "static", "probe", "display", "flow", "v021_flow", "firstrun", "desktop", "lock", "packaged", "voice_verify", "flow_recheck", "shots_final", "mixer_shot", "v022_flow", "v022_layout", "v022_interact", "all", "light", "v023", "v023c", "v024", "v025"])
     ap.add_argument("--merge", action="store_true", help="merge into existing ui_electron_report.json instead of replacing it (use after --mode flow)")
     ap.add_argument("--app", default=None, help="path to packaged app binary (default: auto-discover)")
     args = ap.parse_args(argv)
@@ -1746,6 +1838,8 @@ def main(argv=None) -> int:
                 mode_v023c()
             elif m == "v024":
                 mode_v024()
+            elif m == "v025":
+                mode_v025()
         except Exception as exc:  # noqa: BLE001
             REPORT["errors"].append(f"{m}: {type(exc).__name__}: {exc}")
             print(f"[ui] mode {m} exception: {exc}\n{traceback.format_exc()[-1200:]}", flush=True)

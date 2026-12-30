@@ -47,7 +47,7 @@ export const TOOL_TITLES: Record<string, string> = {
 }
 
 const EMPTY_STATE: AppState = {
-  version: '0.2.4',
+  version: '0.2.5',
   platform: bridgePlatform(),
   workspace: '',
   engines: {

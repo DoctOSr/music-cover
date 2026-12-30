@@ -68,9 +68,16 @@ class VisualStaticTest(unittest.TestCase):
         lin = _scan(SRC, r"(linear|radial|conic)-gradient\(")
         radial = _scan(SRC, r"radial-gradient|conic-gradient")
         self.assertFalse(radial, f"radial/conic gradients must be removed: {radial[:4]}")
-        self.assertLessEqual(len(lin), 4, f"too many CSS gradients left in web/src (functional fills only): {lin}")
+        self.assertLessEqual(len(lin), 5, f"too many CSS gradients left in web/src (functional fills only): {lin}")
+        blocks: dict[str, list[str]] = {}
         for rel, ln, text in lin:
-            ok = bool(re.search(r"linear-gradient\(\s*to (right|top|bottom|left)\s*,\s*var\(--accent\)", text))
+            if rel not in blocks:
+                blocks[rel] = (SRC / rel).read_text("utf-8", errors="replace").splitlines()
+            block = " ".join(blocks[rel][max(0, ln - 1):ln + 10])
+            # functional fills: (a) accent bar; (b) v0.2.5 bipolar fader fill (grey base + accent segment controlled by --fill-lo/--fill-hi)
+            ok = bool(re.search(r"linear-gradient\(\s*to (right|top|bottom|left)\s*,\s*var\(--accent\)", block)) or (
+                bool(re.search(r"linear-gradient\(\s*to right\s*,", block)) and "var(--accent)" in block and ("--fill-lo" in block or "--fill-hi" in block)
+            )
             self.assertTrue(ok, f"gradient is not a functional accent fill: {rel}:{ln}: {text}")
         # dist must be the Logic build, not the old gradient build (pre-rebuild dist had 44 gradient/17 backdrop hits)
         if (DIST / "index.html").is_file():

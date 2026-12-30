@@ -1,6 +1,6 @@
 # 混音台 DSP：透亮度（高架）、干湿度（卷积混响）与 10 段图示 EQ
 
-> 版本：v0.2.2（CONTRACT_V2 §8.2）+ **v0.2.3b 增量**（§9.3 **10 段图示 EQ** `eq_bands_db`、§9.4 de_muffle 共享工具；见 **§10**）· 实现：`backend/mixer.py`、`backend/dsp_eq.py`（共享 RBJ 工具）· 测试：`tests/test_mixer.py::MixerDspTest`/`MixerEqTest`、`tests/test_v022_dsp.py`、`tests/test_v023_eq.py`（QA，10 段）、`tests/test_v023_demuffle.py`（QA）
+> 版本：v0.2.2（CONTRACT_V2 §8.2）+ **v0.2.3b 增量**（§9.3 **10 段图示 EQ** `eq_bands_db`、§9.4 de_muffle 共享工具；见 **§10**）+ **v0.2.5 增量**（§12 音量滑块 UI `-24…+24 dB` 步 0.5 / 0 dB 居中；后端增益链路验证见 **§11**）· 实现：`backend/mixer.py`、`backend/dsp_eq.py`（共享 RBJ 工具）· 测试：`tests/test_mixer.py::MixerDspTest`/`MixerEqTest`/`MixerGainRangeTest`、`tests/test_v022_dsp.py`、`tests/test_v023_eq.py`（QA，10 段）、`tests/test_v023_demuffle.py`（QA）
 > 本文是前后端共用的**唯一实现配方**：前端 Web Audio 实时预览与后端 `export_mix` 导出按同一组系数、同一个 IR、同一处理顺序实现。
 > 结论：Web Audio 预览与 Python 导出在**高架滤镜 / 10 段图示 EQ / 卷积混响 / 干湿 / 声像律 / 处理顺序**上逐项实测一致（见 §7、§10），差异仅来自 float32 vs float64 的舍入（约 1e-7 量级）。
 > 前端实现：`web/src/lib/mixer-engine.ts`（`buildReverbIR`、`panGains`、`MONO_UPGAIN = Math.SQRT1_2`；v0.2.3b 起 10 段 EQ 为 10 个 `BiquadFilter('peaking', 32..16k, Q=1.41)`，位于 3200 shelf 之前；EQ 按钮 + 弹出面板）；声像已按 lead 裁决改为 `upmix → ChannelSplitter(2) → GainL/GainR → ChannelMerger(2)`，**不再使用 StereoPannerNode**，与后端 `_pan_gains` 完全同律（见 §4/§7-B）。
@@ -234,7 +234,7 @@ merger.connect(conv); conv.connect(wetGain); wetGain.connect(master);
 
 **C. 回归**
 
-- `tests/test_mixer.py`：v0.2.2 时 13/13；v0.2.3（3 段）时 20/20；**v0.2.3b（10 段）**：旧 `MixerTest` 6 + `MixerDspTest` 7 未改动继续通过，`MixerEqTest` 重写为 10 段 7 项 → 全文件 **20/20 OK（66.5 s，`/tmp/mixer-v023b.log`）**；`MixerEqTest` 单独 7/7 OK（24.2 s，`/tmp/eq10-test3.log`）。
+- `tests/test_mixer.py`：v0.2.2 时 13/13；v0.2.3（3 段）时 20/20；v0.2.3b（10 段）20/20（66.5 s）；**v0.2.5 增补 `MixerGainRangeTest` 3 项后全文件 23/23 OK（82.0 s，`/tmp/mixer-v025.log`）**——旧 20 项未改动继续通过；`MixerEqTest` 7/7（24.2 s）、`MixerGainRangeTest` 3/3（11.4 s）单独均通过。
 - `tests/test_v022_dsp.py`（QA 独立参考链，含不等长轨尾部、pan/level law）：v0.2.2 时 8/8；v0.2.3 时 8/8；**v0.2.3b 后复跑 8/8 OK**（42.9 s，`/tmp/v022-dsp-v023b.log`）——透亮度/干湿/声像/默认逐位均不受 EQ 改动影响。
 - `tests/test_v023_eq.py`（QA，已重写为 **10 段独立参考**）：**7/7 OK（26.7 s，`/tmp/v023b-eq.log`）**；`tests/test_v023_demuffle.py`（rvc de_muffle，未受本次改动影响；rvc `test_13_de_muffle` PASS 144.6 s）：见 §10.7。
 - `tests/test_v02_backend.py`：v0.2.2 时 7/7（185.8 s）；`tests/test_pipeline.py --skip-uvr`：191 passed / 0 failed（v0.2.2/0.2.3 时；v0.2.3b 未改默认路径）。
@@ -247,7 +247,7 @@ v0.2.3b 增量证据见 **§10.7**（`MixerEqTest` 7/7、10 段频响/组合/预
 1. **数值精度**：Python 内部 float64、Web Audio float32；跨端对比按容差（实测 ~1e-7 相对），不要求逐位相同；Python 自身对同一输入确定性逐位可复现。
 2. **高架 FIR 近似**：kernel 截断到 4096 采样；对 |dB|≤12、3200 Hz/44.1 kHz 误差 < 1e-15；若未来改 fc 极低/采样率极低需复核 kernel 长度。
 3. **声像律**：后端 `_pan_gains` **未改动**（沿用 v0.1 等功率 balance：中心 1/1、硬左 1/0、硬右 0/1；`pan=-0.6 → 1.0/0.437`），故缺省/旧参数导出仍逐位一致。v0.2.2 前端已按 lead 裁决改为同一律：`upmix(mono ×0.7071；stereo ×1) → ChannelSplitter(2) → GainL(gl)/GainR(gr) → ChannelMerger(2)`（不再用 StereoPannerNode）；mono→stereo 与 ffmpeg `-ac 2` 的 ×0.7071 一致。旧 StereoPanner 立体声中心 −3.01 dB 的差异已消除，前后端声像/电平已对齐（仍属 float32 vs float64 容差）。
-4. **混响 IR 固定**：1.2 s、固定种子、无预延迟/hold 可调；不做立体声宽度、高通（湿声含低频）、LFE 处理；不做自动增益/限幅（峰值 >0 dBFS 仍按旧规则削波并警告，混响可能使峰值升高，日志会提示）。
+4. **混响 IR 固定**：1.2 s、固定种子、无预延迟/hold 可调；不做立体声宽度、高通（湿声含低频）、LFE 处理；不做自动增益/归一化/限幅器（峰值 >0 dBFS 按旧规则**硬限幅 ±1 + 警告**，混响/大幅增益可能使峰值升高，日志会提示；v0.2.5 ±24 dB 增益/削波细节见 §11）。
 5. **性能**：O(N log N)；3 min 1 轨（仅透亮度+干湿）~0.7 s DSP；**3 min 立体声 10 段 EQ（全 10 段非零）+ 透亮度 + 干湿：总导出约 1.0–1.8 s（DSP 0.7–1.4 s；EQ+透亮合并单次级联 FIR/OLA，wet 单独一次）**，远低于 10 s/轨目标；10 min 级仍线性增长；多轨顺序处理，内存峰值约 2–3 个 3 min 立体声 float 数组（数百 MB 级）。`_apply_track_dsp` 仅在该轨 EQ/透亮度/wet 任一非零时分配 float64 副本；全 0 轨不额外分配。
 6. **参数校验**：`muted` 轨也校验新字段；`null` 视为缺省 0；`bool` 拒绝；数字字符串接受（与既有 `gain_db`/`pan` 口径一致）。
 7. **仅 tracks/files 项级参数**：不支持整段/主输出透亮度/干湿度/EQ；`wet` 为线性干湿比（非等功率），与合同一致（`dry=1-wet`）。
@@ -386,3 +386,78 @@ const eqNodes = GRAPHIC_EQ_FREQS.map((freq, i) => {
 3. **旧 3 段遗留**：`eq_low_db/eq_mid_db/eq_high_db` 被忽略（不报错）；`mixer_eq_specs`/`MIXER_EQ_*` 已删除（rvc 未使用）；旧 3 段测试（`test_v023_eq.py` 旧版、`MixerEqTest` 3 段版）已由 10 段版替换；旧 3 段预设 `-1/-2/+3` 作废，新预设见 §10.4。
 4. **面板/交互**（EQ 按钮、10 滑块、预设/重置/完成、实时生效、payload/`__mcLastExport`/mock）由前端实现并由 QA Electron 测试覆盖；后端只消费 `eq_bands_db` 并输出日志，不回填参数。
 5. **de_muffle 不变**：仍为转换阶段开关（`de_muffle` 默认 false；`de_electric` 之后；未启用不触碰；失败回退；无 Web Audio 预览）；见 §10.3/§9.4 与 `docs/DE_FAKE_IMPL.md`。
+
+---
+
+## 11. v0.2.5 增量：混音台音量范围 -24…+24 dB（0 dB 居中）与后端增益链路
+
+> 背景（CONTRACT_V2 §12.2）：用户反馈原 `-60…+6 dB` 滑块「增大不了很多声音」且 0 dB 不在中间；前端改为**每轨「响度」与 Master「主音量」统一 `-24…+24 dB`、步 0.5、默认 0 dB 居中**（对称中点填充 + 0 dB 中心刻度，T64）。**后端 `GAIN_LIMIT_DB=(-80.0, 24.0)` 与增益/限幅逻辑无需改动**（T69 只做验证 + 测试 + 文档）。
+> 实现：`backend/mixer.py`（未改）、`tests/test_mixer.py::MixerGainRangeTest`（新增 3 项）；前端 `web/src/lib/mixer-engine.ts`（`GAIN_MIN=-24/GAIN_MAX=24`、`gainFill=(db+24)/48`）与 `MixWorkbench.vue`（滑块/中点填充/中心刻度）由 T64 负责。
+
+### 11.1 范围、默认与 clamp
+
+| 字段 | 位置 | 后端范围 (`GAIN_LIMIT_DB`) | 前端滑块（v0.2.5） | 默认 | 增益律 |
+|---|---|---|---|---|---|
+| `gain_db` | `tracks[]`/`files[]` 每项 | clamp **[-80, +24]** | `-24…+24`，步 0.5，0 dB 居中 | 0 | `10^(dB/20)` |
+| `master_gain_db` | `export_mix` 顶层 | clamp **[-80, +24]** | `-24…+24`，步 0.5，0 dB 居中 | 0 | `10^(dB/20)` |
+
+- **后端接受 +24**（不变）；**后端范围比 UI 宽**（保留 -80 下界与历史 `-60…+6` payload/旧项目兼容；前端只发 -24…+24）。
+- **越界 = clamp（不报错）**：`+30` / `+24.5` / `+100` → **+24**（导出字节与 `+24.0` 完全相同，日志显示有效值 `增益 +24.0 dB` / `主增益 +24.0 dB`）；`-100` / `-81` / `-80.5` → **-80**（字节 == `-80.0`）；`-24` 在范围内不被夹取；数字字符串（`"24"`、`"-12"`）接受；非数字/`bool`/NaN/Inf → 中文错误（既有 `_num` 口径：`参数无效：… 必须是数字/有限数字`）。
+- **默认/0 dB 逐位一致**：缺省、`gain_db=0`、`master_gain_db=0`、字符串 `"0"` → 与旧公式参考 WAV **SHA 相同**（0 dB 仍走原始 float32 路径，不额外乘 1.0）。
+- tracks/files 同源同参（含 `gain_db=±24` 且 `master_gain_db=±24`）**SHA 相同**。
+
+### 11.2 增益律（实测）
+
+`gain = 10^(dB/20)`，逐轨在 pan 前、master 在汇总后（见 §2）。440 Hz 正弦、2.0 s、stereo、幅度 0.05（不削波）相对 0 dB 的 RMS / 峰值比：
+
+| 设置 | 理论 `10^(dB/20)` | 实测 RMS 比（track / master） | 相对误差 |
+|---|---|---|---|
+| +24 dB | 15.848932 | **15.848453** | 3.0e-5 |
+| +12 dB | 3.981072 | 3.980958 | 2.9e-5 |
+| 0 dB | 1.000000 | 1.000000 | 0 |
+| -12 dB | 0.251189 | 0.251171 | 7.1e-5 |
+| -24 dB | 0.063096 | **0.063080** | 2.5e-4 |
+
+- **+24 ≈ 15.85×；-24 ≈ 0.0631×**（峰值比同理论值；int16 量化导致 ~1e-5–2.5e-4 相对偏差）。
+- **轨 +24 与 Master +24 同时**（幅度 0.002 正弦，避免削波）：实测 **251.18×**（= `10^(48/20)` = 251.1886×）→ 两处增益独立相乘。
+- 增益实现未改：旧路径 `mix[:n,c] += data[:,c] * np.float32(gain * gl)`，DSP 路径 `_apply_track_dsp` 内 `sig[:,0] *= gain * gl`；master `mix *= np.float32(10^(master/20))`（仅当 ≠1）。
+
+### 11.3 削波：硬限幅 ±1 + 警告（结果无 peak/clipped 字段）
+
+- 混音求和（含 EQ/透亮/干湿/增益/声像/master）后**不做自动归一化/限幅器**；写出 PCM16/MP3 时**硬限幅到 [-1, 1]**（PCM16 满幅 ±32767）；峰值 > 1.0 时**记录警告日志**并继续导出（不报错、不中断、时长/采样率/声道不变）。
+- 警告文案（实测，0.5 幅度 440 Hz 正弦 +24 dB）：
+  `[混音] 警告：混音峰值 7.924（+17.98 dBFS）超过 0 dBFS，162240 个采样将被削波；建议降低音量或主增益。`
+  （峰值 = 乘增益后的理论峰值；采样数 = `|mix| > 1.0` 的样本数，随波形/幅度/时长变化；可用 `\d+ 个采样将被削波` 解析。）
+- 不削波时：`[混音] 混音峰值 0.792（-2.02 dBFS）`（0.05 幅度 +24 dB，峰值 = 0.05×15.847 ≈ 0.792，无警告）。
+- **结果结构不变**：仍 `{rel, path, duration}`；**不包含 `peak` / `clipped` / `clipped_samples` 字段**（峰值为内部变量，仅出现在日志；需要时从日志解析或对导出音频自行计算）。
+- 行为矩阵（实测 0.5 幅度正弦）：
+  - track `+24`：理论峰 7.924 → 输出 max ≈ 0.99997（±1 限幅）；与 `clip(base * 10^(24/20), -1, 1)` 最大误差 **4.46e-5**（int16 量化级）；警告 162,240 采样。
+  - master `+24`：同上（警告 + 限幅）。
+  - track `+24` 且 master `+24`：更深度削波，仍限幅 ±1、仍只一条警告、不崩。
+  - track `-24`：峰值 ≈0.0316，无警告；0.05 幅度 `+24`：峰 0.792，无警告；mp3 输出同样先硬限幅再编码。
+- 提示：+24 dB 用于很小音量素材时可能正常（0.05 幅度 → 0.79）；正常电平素材大幅提升会削波（硬限幅失真）——UI 会提示可能削波（T64），后端保持硬限幅 + 警告，不自动降增益。
+
+### 11.4 日志格式
+
+- 轨道行（每条发声轨）：`[混音] 音轨「{label}」：{dur:.2f}s，增益 {gain_db:+.1f} dB，声像 {pan:+.2f}，透亮度 {brightness:+.1f} dB，干湿度 {n}%[，EQ 10段 …]`
+  - `增益 +24.0 dB` / `增益 -24.0 dB` / `增益 +0.0 dB`（clamp 后有效值；`+30` → `+24.0`、`-100` → `-80.0`）。
+- 任务开头汇总：`[混音] {mode}；格式：{fmt}；音轨 N 条（静音跳过 M 条）；主增益 {master_gain_db:+.1f} dB`
+  - `主增益 +24.0 dB` / `主增益 -24.0 dB` / `主增益 +0.0 dB`（clamp 后有效值）。
+- 削波告警见 §11.3；`DSP：` 汇总行与 `DSP 音轨「label」用时` 不变。
+
+### 11.5 测试与证据（v0.2.5）
+
+- **`tests/test_mixer.py::MixerGainRangeTest`（新增 3 项）：3/3 OK，11.4 s**（`/tmp/gain-test.log`）；全文件 **23/23（旧 20 + 新 3）OK，82.0 s**（`/tmp/mixer-v025.log`，含真实 UVR 25 s 分离；旧 20 项未改动继续通过）。
+  - `test_00_gain_law_tracks_and_master`：track/master × {+24,+12,0,-12,-24}（0.05 幅度正弦）RMS/峰值比 == 10^(dB/20)（RMS 容差 0.5%、峰值 0.8%）；+24 ≈15.848×、-24 ≈0.0631×；轨+主 +24 同时 251.18×；日志 `增益 +24.0 dB`/`主增益 +24.0 dB`；tracks/files SHA 相同；结果结构/时长/sr/声道。
+  - `test_01_default_zero_and_out_of_range_clamp`：默认、显式 0、整数 0、字符串 `"0"` 与旧公式参考 **SHA 相同**；`+30`/`+24.5`/`+100` == `+24` 字节、日志 `+24.0`；`-100`/`-81`/`-80.5` == `-80` 字节、日志 `-80.0`；`-24` ≠ `-80`；master 同理（`+30`==`+24`、`-100`==`-80`）；tracks 默认 == 旧参考。
+  - `test_02_clipping_hard_limit_and_warning`：0.5 幅度 +24（track/master/双 +24）→ 硬限幅 max≤1、与 `clip(base*10^(24/20),-1,1)` 误差 4.46e-5、警告 `混音峰值 7.924（+17.98 dBFS）…个采样将被削波…建议降低音量或主增益`、采样数 >100000；0.05 幅度 +24 → 峰 0.792 无警告；`-24` 无警告；结果结构不变。
+- **QA 独立验收（T65）**：`tests/test_v025_gain_indep_qa.py` 按同口径独立验证（增益比、clamp、削波、日志、默认 SHA、tracks/files SHA）；Electron 侧验证滑块 ±24/0 居中/payload/日志/导出。最终数字以 QA §0.3f/交付汇报为准。
+- 回归：`tests/test_mixer.py` 其余 20 项（旧 MixerTest 6 + MixerDspTest 7 + MixerEqTest 7）继续通过；未改 `backend/mixer.py`/`dsp_eq.py`/`rvc` 等代码。
+
+### 11.6 说明与限制（v0.2.5）
+
+1. **UI 范围与后端范围不同**：UI `-24…+24`（步 0.5、0 dB 居中、对称中点填充 + 0 dB 中心刻度，T64）；后端 clamp `[-80, +24]`（保留旧 UI `-60…+6` 的 payload/旧项目兼容；负向到 -80 仍可导出）。文档/UI 不再宣传 `-60…+6`。
+2. **不自动限幅/归一化**：+24 dB 对正常电平素材会硬削波（±1）并告警；输出是硬限幅后的 PCM16（有削波失真），不是软限幅/压限器；需要避免削波请降低增益或用 -12/-24 dB 档。结果无 `peak`/`clipped` 字段，仅日志。
+3. **0 dB 完全不变**：默认/0 dB 走旧路径逐位一致（与 v0.1/v0.2 混音输出相同）；±24 等新增值只影响显式设置。
+4. **tracks/files 一致性**：同源同参（含 ±24）输出逐位相同；mp3 同样先硬限幅再编码（有损编码本身不做逐位比较）。
+5. 本任务未改 `backend/mixer.py`（既有 `GAIN_LIMIT_DB=(-80, 24)`、clamp、硬限幅、告警、日志已满足 §12.2）；仅新增测试与本文档。

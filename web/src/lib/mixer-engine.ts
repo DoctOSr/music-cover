@@ -107,8 +107,9 @@ interface LiveNode {
 const SMOOTH = 0.012
 const LOAD_CONCURRENCY = 3
 const SLOW_LOAD_MS = 7000
-const GAIN_MIN = -60
-const GAIN_MAX = 6
+/* v0.2.5: fader range -24…+24 dB (0 dB centered on the bipolar slider). */
+const GAIN_MIN = -24
+const GAIN_MAX = 24
 /* v0.2.2 tone controls (CONTRACT_V2 §8.2) */
 const BRIGHTNESS_MIN = -12
 const BRIGHTNESS_MAX = 12

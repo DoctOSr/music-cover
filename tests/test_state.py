@@ -24,6 +24,16 @@ SETTINGS_KEYS = {"uvr_python", "rvc_dir", "rvc_python", "uvr_models_dir", "rvc_m
 
 
 class StateTest(H.QATestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        # Shared QA workspace may retain an active project from other suites; reset it so the default-state
+        # assertions below are deterministic (does not touch projects/models/evidence).
+        try:
+            cls.api.set_active_project(None)
+        except Exception:
+            pass
+
     # ------------------------------------------------------------------ A1
     def test_01_state_top_level_fields(self):
         st = self.state()

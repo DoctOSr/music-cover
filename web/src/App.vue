@@ -108,7 +108,7 @@ onBeforeUnmount(() => {
       <div class="splash-card">
         <BrandMark :size="72" />
         <div class="splash-brand">MusicCover <span>Studio</span></div>
-        <div class="splash-tag">本地 AI 翻唱工作台 · v0.2.4</div>
+        <div class="splash-tag">本地 AI 翻唱工作台 · v0.2.5</div>
         <div class="splash-loading">
           <span class="spinner" />
           <span>正在连接桌面桥接与本地后端…</span>

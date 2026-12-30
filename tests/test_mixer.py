@@ -4,6 +4,10 @@ v0.2.2 (CONTRACT_V2 §8.2): ``MixerDspTest`` covers per-track brightness_db (RBJ
 3200 Hz) and wet (deterministic convolution reverb), with an independent numpy reference
 implementation of the contract recipe (no UVR needed).
 
+v0.2.5 (CONTRACT_V2 §12): ``MixerGainRangeTest`` verifies the ±24 dB gain range for
+``gain_db`` / ``master_gain_db`` (gain law 10^(dB/20), clamp, 0 dB bit-identical, hard
+clipping ±1 + warning, logs, tracks/files SHA).
+
 v0.2.3b (CONTRACT_V2 §9.3): ``MixerEqTest`` covers the shared ``backend/dsp_eq.py`` toolkit
 and the per-track 10-band graphic EQ (``eq_bands_db``: RBJ peaking Q=1.41 at
 32/64/125/250/500/1k/2k/4k/8k/16k Hz), the adaptive FIR kernels / merged cascade,
@@ -1645,6 +1649,255 @@ class MixerEqTest(H.QATestCase):
         })
         print(f"\n[evidence] 3min stereo 10-band(all non-zero)+brightness+6+wet40%: elapsed={elapsed:.2f}s (incl. decode+encode); {dsp_logs[-1]}", flush=True)
 
+
+# =========================================================================== v0.2.5 ±24 dB gain range
+class MixerGainRangeTest(H.QATestCase):
+    """v0.2.5 gain-range verification (CONTRACT_V2 §12): UI range -24..+24 dB (step 0.5, 0 dB centre).
+
+    Backend `GAIN_LIMIT_DB = (-80, 24)` already accepts +24; this class verifies the exported
+    gain law for per-track ``gain_db`` and ``master_gain_db`` at +24/+12/0/-12/-24 (RMS /
+    amplitude = 10^(dB/20)), the clamp behaviour for out-of-range values (+30 -> +24,
+    -100 -> -80), bit-identical 0 dB / default output, hard clipping ±1 + warning, logs
+    (``增益 +24.0 dB`` / ``主增益 +24.0 dB``), and tracks/files SHA equality.
+    """
+    SR = DSP_SR
+    EXPECT = {24.0: 10.0 ** (24.0 / 20.0), 12.0: 10.0 ** (12.0 / 20.0), 0.0: 1.0,
+              -12.0: 10.0 ** (-12.0 / 20.0), -24.0: 10.0 ** (-24.0 / 20.0)}
+    # +24 = 15.848932...; -24 = 0.0630957...; product = 251.188643...
+    EXPECT_24 = 15.848932
+    EXPECT_M24 = 0.0630957
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.ups = H.WORKSPACE / "uploads"
+        cls.ups.mkdir(parents=True, exist_ok=True)
+        t = np.arange(2 * cls.SR, dtype=np.float64) / cls.SR
+        cls.waveforms = {}
+        for name, amp in (("gain_sine_005.wav", 0.05), ("gain_loud_05.wav", 0.5), ("gain_tiny_002.wav", 0.002)):
+            x = (amp * np.sin(2.0 * np.pi * 440.0 * t)).astype(np.float32)
+            p = cls.ups / name
+            media.write_wav_pcm16(p, np.stack([x, x], axis=1), cls.SR)
+            cls.waveforms[name] = p
+        cls.f_quiet = cls.waveforms["gain_sine_005.wav"]
+        cls.f_loud = cls.waveforms["gain_loud_05.wav"]
+        cls.f_tiny = cls.waveforms["gain_tiny_002.wav"]
+        # synthetic tracks-mode project (stems are byte-identical copies of the uploads)
+        pid = store.new_id("p")
+        pdir = config.PROJECTS_DIR / pid
+        (pdir / "original").mkdir(parents=True, exist_ok=True)
+        (pdir / "stems").mkdir(parents=True, exist_ok=True)
+        project = {
+            "id": pid, "name": "gain-synth", "created_at": store.now_iso(), "updated_at": store.now_iso(),
+            "state": "separated",
+            "source": {"filename": "gain_sine_005.wav", "rel": "original/gain_sine_005.wav", "duration": 2.0,
+                       "sample_rate": cls.SR, "channels": 2, "format": "wav", "size": 0},
+            "options": {}, "stems": [],
+        }
+        stems = {}
+        for key, src in (("quiet", cls.f_quiet), ("loud", cls.f_loud)):
+            rel = f"stems/{key}.wav"
+            shutil.copy2(src, pdir / rel)
+            info = media.probe(pdir / rel)
+            stems[key] = store.add_stem(
+                project, kind="vocals", label=key, rel=rel,
+                duration=info["duration"], sample_rate=info["sample_rate"], channels=info["channels"],
+            )
+        store.save_project(project)
+        cls.pid, cls.pdir, cls.stems = pid, pdir, stems
+        print(f"\n[setup:gain] sines 440 Hz (0.05/0.5/0.002) + project={pid}", flush=True)
+
+    # ------------------------------------------------------------------ helpers
+    def _run(self, params, label="gain", timeout=180):
+        job = H.run_task(self.api, "export_mix", params, timeout=timeout, label=label)
+        self.assertJobDone(job, label=label, log=False)
+        res = job["result"]
+        self.assertEqual(set(res), {"rel", "path", "duration"})
+        return job, res, Path(res["path"])
+
+    def _files(self, items, *, master=0.0, label="gain_files"):
+        return self._run({"files": items, "format": "wav", "master_gain_db": master}, label=label)
+
+    def _tracks(self, items, *, master=0.0, label="gain_tracks"):
+        return self._run({"project_id": self.pid, "tracks": items, "format": "wav", "master_gain_db": master}, label=label)
+
+    def _file(self, path, **kw):
+        return {"path": str(path), **kw}
+
+    def _stem(self, key, **kw):
+        return {"stem_id": self.stems[key]["id"], **kw}
+
+    def _decode(self, path):
+        data, sr = H.read_audio(path)
+        return np.asarray(data, dtype=np.float64), sr
+
+    @staticmethod
+    def _rms(x):
+        return float(np.sqrt(np.mean(np.asarray(x, dtype=np.float64) ** 2)))
+
+    def _logs(self, job, kind="track"):
+        if kind == "track":
+            return [ln for ln in (job.get("log") or []) if "音轨「" in ln and "透亮度" in ln]
+        return [ln for ln in (job.get("log") or []) if "主增益" in ln]
+
+    # ------------------------------------------------------------------ T00 gain law + logs
+    def test_00_gain_law_tracks_and_master(self):
+        base, base_sr = self._decode(self._files([self._file(self.f_quiet)], label="gain:base")[2])
+        self.assertEqual(base_sr, self.SR)
+        base_rms = self._rms(base)
+        base_peak = float(np.abs(base).max())
+        self.assertGreater(base_rms, 0.03)
+        # ---- per-track gain_db: actual RMS/amplitude ratio == 10^(dB/20)
+        for db in (24.0, 12.0, 0.0, -12.0, -24.0):
+            expect = self.EXPECT[db]
+            job, res, out = self._files([self._file(self.f_quiet, gain_db=db)], label=f"gain:track_{db:+.0f}")
+            y, sr = self._decode(out)
+            self.assertEqual((sr, y.shape), (self.SR, base.shape))
+            self.assertAlmostEqual(res["duration"], 2.0, delta=0.01)
+            ratio = self._rms(y) / base_rms
+            self.assertAlmostEqual(ratio, expect, delta=expect * 0.005, msg=f"track {db:+.0f} dB RMS ratio {ratio:.6f} vs {expect:.6f}")
+            peak_ratio = float(np.abs(y).max()) / base_peak
+            self.assertAlmostEqual(peak_ratio, expect, delta=expect * 0.008, msg=f"track {db:+.0f} dB peak ratio {peak_ratio:.6f}")
+            logs = self._logs(job, "track")
+            self.assertEqual(len(logs), 1)
+            self.assertIn(f"增益 {db:+.1f} dB", logs[0], f"track log must show 增益 {db:+.1f} dB")
+            self.assertNotIn("警告：混音峰值", "\n".join(job.get("log") or []), f"quiet sine at {db:+.0f} dB must not clip")
+        # headline constants: +24 ~= 15.847x, -24 ~= 0.0631x
+        r24 = self._rms(self._decode(self._files([self._file(self.f_quiet, gain_db=24.0)], label="gain:r24")[2])[0]) / base_rms
+        rm24 = self._rms(self._decode(self._files([self._file(self.f_quiet, gain_db=-24.0)], label="gain:rm24")[2])[0]) / base_rms
+        self.assertAlmostEqual(r24, self.EXPECT_24, delta=0.02, msg=f"+24 dB should be ~15.85x, got {r24:.5f}")
+        self.assertAlmostEqual(rm24, self.EXPECT_M24, delta=0.0005, msg=f"-24 dB should be ~0.0631x, got {rm24:.6f}")
+        # ---- master_gain_db: same law, summary log 主增益 +24.0 dB / -24.0 dB
+        for db in (24.0, 12.0, 0.0, -12.0, -24.0):
+            expect = self.EXPECT[db]
+            job, res, out = self._files([self._file(self.f_quiet)], master=db, label=f"gain:master_{db:+.0f}")
+            y, _ = self._decode(out)
+            ratio = self._rms(y) / base_rms
+            self.assertAlmostEqual(ratio, expect, delta=expect * 0.005, msg=f"master {db:+.0f} dB RMS ratio {ratio:.6f} vs {expect:.6f}")
+            self.assertIn(f"主增益 {db:+.1f} dB", "\n".join(job.get("log") or []), f"summary log must show 主增益 {db:+.1f} dB")
+            self.assertNotIn("警告：混音峰值", "\n".join(job.get("log") or []))
+        # ---- tracks vs files: identical sources + params -> byte-identical WAV
+        for db in (24.0, -24.0):
+            _, _, out_f = self._files([self._file(self.f_quiet, gain_db=db)], master=db, label=f"gain:tf_files_{db:+.0f}")
+            _, _, out_t = self._tracks([self._stem("quiet", gain_db=db)], master=db, label=f"gain:tf_tracks_{db:+.0f}")
+            self.assertEqual(sha(out_f), sha(out_t), f"tracks/files must be byte-identical for gain={db:+.0f}, master={db:+.0f}")
+        # ---- combined +24 track AND +24 master on a tiny sine: 10^(48/20) = 251.19x (no clipping)
+        tiny_base, _ = self._decode(self._files([self._file(self.f_tiny)], label="gain:tiny_base")[2])
+        job_c, res_c, out_c = self._files([self._file(self.f_tiny, gain_db=24.0)], master=24.0, label="gain:tiny_24_24")
+        yc, _ = self._decode(out_c)
+        ratio_c = self._rms(yc) / self._rms(tiny_base)
+        self.assertAlmostEqual(ratio_c, 10.0 ** (48.0 / 20.0), delta=10.0 ** (48.0 / 20.0) * 0.005,
+                               msg=f"+24 track + +24 master should be ~251.19x, got {ratio_c:.3f}")
+        self.assertLess(float(np.abs(yc).max()), 1.0, "tiny sine at +48 dB total should stay below 0 dBFS")
+        logs_c = "\n".join(job_c.get("log") or [])
+        self.assertIn("增益 +24.0 dB", logs_c)
+        self.assertIn("主增益 +24.0 dB", logs_c)
+        self.assertNotIn("警告：混音峰值", logs_c)
+        print(f"\n[evidence] gain law: track +24 ratio={r24:.5f} (expect 15.84893), -24 ratio={rm24:.6f} (expect 0.063096); +24&+24 tiny ratio={ratio_c:.2f}; tracks/files SHA equal", flush=True)
+
+    # ------------------------------------------------------------------ T01 default/0 bit-identical + clamp
+    def test_01_default_zero_and_out_of_range_clamp(self):
+        # 0 dB / omitted -> identical bytes; explicit 0 == omitted; matches legacy reference
+        items = [self._file(self.f_quiet)]
+        legacy = _legacy_reference([(self.f_quiet, 0.0, 0.0, False)], master_db=0.0)
+        ref_path = self.ups / "_expected_gain_legacy.wav"
+        media.write_wav_pcm16(ref_path, legacy, self.SR)
+        expected_sha = sha(ref_path)
+        job0, _, out0 = self._files(items, label="gain:default")
+        self.assertEqual(sha(out0), expected_sha, "default 0 dB must be bit-identical to the legacy reference")
+        for label, kw in (
+            ("explicit0", dict(gain_db=0.0, master=0.0)),
+            ("explicit0_int", dict(gain_db=0, master=0)),
+            ("string0", dict(gain_db="0", master="0")),
+        ):
+            items_v = [self._file(self.f_quiet, gain_db=kw["gain_db"])]
+            _, _, out_v = self._files(items_v, master=kw["master"], label=f"gain:zero_{label}")
+            self.assertEqual(sha(out_v), expected_sha, f"{label}: gain_db=0 / master=0 must be bit-identical to default")
+        # +24 is accepted verbatim (not clamped away) and is NOT equal to 0 dB
+        _, _, out_24 = self._files([self._file(self.f_quiet, gain_db=24.0)], label="gain:accepted24")
+        self.assertNotEqual(sha(out_24), expected_sha, "+24 dB must actually change the output")
+        # clamp: +30 / +24.5 -> +24 (bit-identical to +24, log shows effective +24.0)
+        for raw in (30, 24.5, 100):
+            job, _, out = self._files([self._file(self.f_quiet, gain_db=raw)], label=f"gain:clamp_track_{raw}")
+            self.assertEqual(sha(out), sha(out_24), f"track gain_db={raw} must clamp to +24 (same bytes as +24)")
+            self.assertIn("增益 +24.0 dB", "\n".join(job.get("log") or []), f"log must show clamped 增益 +24.0 dB for {raw}")
+        # clamp lower bound: -100 -> -80 (bit-identical to -80, log -80.0); -24 stays -24
+        _, _, out_m80 = self._files([self._file(self.f_quiet, gain_db=-80.0)], label="gain:-80")
+        token = "gain:clamp_low"
+        for raw in (-100, -81, -80.5):
+            job, _, out = self._files([self._file(self.f_quiet, gain_db=raw)], label=f"{token}_{raw}")
+            self.assertEqual(sha(out), sha(out_m80), f"track gain_db={raw} must clamp to -80 (same bytes as -80)")
+            self.assertIn("增益 -80.0 dB", "\n".join(job.get("log") or []))
+        _, _, out_m24 = self._files([self._file(self.f_quiet, gain_db=-24.0)], label="gain:m24")
+        self.assertNotEqual(sha(out_m24), sha(out_m80), "-24 dB must not be clamped to -80")
+        # master clamp: +30 -> +24, -100 -> -80 (summary log shows 主增益 +24.0 / -80.0 dB)
+        _, _, out_m24_master = self._files([self._file(self.f_quiet)], master=24.0, label="gain:master24")
+        for raw in (30, 24.5):
+            job, _, out = self._files([self._file(self.f_quiet)], master=raw, label=f"gain:clamp_master_{raw}")
+            self.assertEqual(sha(out), sha(out_m24_master), f"master_gain_db={raw} must clamp to +24")
+            self.assertIn("主增益 +24.0 dB", "\n".join(job.get("log") or []))
+        _, _, out_m80_master = self._files([self._file(self.f_quiet)], master=-80.0, label="gain:master_m80")
+        job_l, _, out_l = self._files([self._file(self.f_quiet)], master=-100.0, label="gain:clamp_master_low")
+        self.assertEqual(sha(out_l), sha(out_m80_master), "master_gain_db=-100 must clamp to -80")
+        self.assertIn("主增益 -80.0 dB", "\n".join(job_l.get("log") or []))
+        # tracks mode default == files default and explicit 0 -> same legacy bytes
+        _, _, out_t = self._tracks([self._stem("quiet")], label="gain:tracks_default")
+        self.assertEqual(sha(out_t), expected_sha, "tracks mode default 0 dB must equal legacy bytes")
+        print(f"\n[evidence] default/0 dB SHA==legacy; clamp: +30/+24.5/+100 == +24, -100/-81/-80.5 == -80 (bytes equal, logs show effective)", flush=True)
+
+    # ------------------------------------------------------------------ T02 clipping: hard limit + warning
+    def test_02_clipping_hard_limit_and_warning(self):
+        # baseline loud sine (amp 0.5) -> reference for clipping expectation
+        base, _ = self._decode(self._files([self._file(self.f_loud)], label="gain:loud_base")[2])
+        expect_clip = np.clip(base * 10.0 ** (24.0 / 20.0), -1.0, 1.0)
+        # A) track +24 dB: peak 7.92 -> hard-limited to ±1, warning logged, export completes
+        job, res, out = self._files([self._file(self.f_loud, gain_db=24.0)], label="gain:clip_track24")
+        y, sr = self._decode(out)
+        self.assertEqual((sr, y.shape), (self.SR, base.shape))
+        self.assertAlmostEqual(res["duration"], 2.0, delta=0.01)
+        self.assertLessEqual(float(np.abs(y).max()), 1.0 + 1e-6, "export must be hard-limited to <= 0 dBFS")
+        self.assertGreaterEqual(float(np.abs(y).max()), 0.999, "clipped output should reach full scale")
+        err = float(np.abs(y - expect_clip).max())
+        self.assertLess(err, 1e-3, f"clipped output should equal clip(sine*10^(24/20)) (maxerr {err:.2e})")
+        logs = "\n".join(job.get("log") or [])
+        self.assertIn("[混音] 警告：混音峰值", logs, "clipping must produce the peak warning")
+        self.assertIn("超过 0 dBFS", logs)
+        self.assertIn("个采样将被削波", logs)
+        self.assertIn("建议降低音量或主增益", logs)
+        import re as _re
+
+        m = _re.search(r"(\d+) 个采样将被削波", logs)
+        self.assertIsNotNone(m)
+        self.assertGreater(int(m.group(1)), 100000, "a 0.5-amp sine at +24 dB should clip many samples")
+        self.assertIn("增益 +24.0 dB", logs)
+        # B) master +24 dB: same clipping + warning; result structure unchanged
+        job_m, res_m, out_m = self._files([self._file(self.f_loud)], master=24.0, label="gain:clip_master24")
+        ym, _ = self._decode(out_m)
+        self.assertLessEqual(float(np.abs(ym).max()), 1.0 + 1e-6)
+        self.assertLess(float(np.abs(ym - expect_clip).max()), 1e-3)
+        logs_m = "\n".join(job_m.get("log") or [])
+        self.assertIn("[混音] 警告：混音峰值", logs_m)
+        self.assertIn("主增益 +24.0 dB", logs_m)
+        self.assertEqual(set(res_m), {"rel", "path", "duration"})
+        # C) track +24 AND master +24 on the loud sine: harder clipping, still limited to ±1, still one warning
+        job_c, _, out_c = self._files([self._file(self.f_loud, gain_db=24.0)], master=24.0, label="gain:clip_both24")
+        yc, _ = self._decode(out_c)
+        self.assertLessEqual(float(np.abs(yc).max()), 1.0 + 1e-6)
+        self.assertGreaterEqual(float(np.abs(yc).max()), 0.999)
+        self.assertIn("[混音] 警告：混音峰值", "\n".join(job_c.get("log") or []))
+        # D) negative gains never clip; quiet sine at +24 stays below full scale and logs the peak (no warning)
+        job_q, _, out_q = self._files([self._file(self.f_quiet, gain_db=24.0)], label="gain:quiet24")
+        yq, _ = self._decode(out_q)
+        self.assertLess(float(np.abs(yq).max()), 0.8)
+        logs_q = "\n".join(job_q.get("log") or [])
+        self.assertNotIn("警告：混音峰值", logs_q, "quiet +24 dB (peak ~0.79) must not warn")
+        self.assertIn("[混音] 混音峰值 0.792", logs_q)
+        job_neg, _, out_neg = self._files([self._file(self.f_loud, gain_db=-24.0)], label="gain:loud_m24")
+        yn, _ = self._decode(out_neg)
+        self.assertLess(float(np.abs(yn).max()), 0.05)
+        self.assertNotIn("警告：混音峰值", "\n".join(job_neg.get("log") or []))
+        self.assertIn("增益 -24.0 dB", "\n".join(job_neg.get("log") or []))
+        print(f"\n[evidence] clipping: +24 track peak->1.000, maxerr vs clip ref={err:.2e}, warning={m.group(0)}; +24&+24 clipped too; quiet+24 peak={float(np.abs(yq).max()):.3f} no warning", flush=True)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

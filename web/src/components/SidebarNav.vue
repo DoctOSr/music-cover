@@ -144,7 +144,7 @@ void go
       </button>
 
       <div class="sb-foot">
-        <span class="sb-ver">v{{ app.state?.version || app.versions?.app || '0.2.4' }}</span>
+        <span class="sb-ver">v{{ app.state?.version || app.versions?.app || '0.2.5' }}</span>
         <span class="sb-foot-dot">·</span>
         <span class="sb-foot-text">本地处理</span>
         <span v-if="app.mock" class="mock-pill" title="浏览器 Mock 演示模式，未连接真实 Electron/后端">演示</span>
