@@ -555,16 +555,43 @@
     function flash(card) {
       if (!card) return;
       card.classList.add('is-flash');
-      setTimeout(function () { card.classList.remove('is-flash'); }, 1800);
+      setTimeout(function () { card.classList.remove('is-flash'); }, 2200);
+    }
+    function cardFor(link) {
+      if (link.dataset.jump) return $('.dl-card[data-os-card="' + link.dataset.jump + '"]');
+      return $('.dl-card.is-current') || $('.dl-card[data-os-card]');
+    }
+    function scrollToCard(card) {
+      var nav = $('#nav-shell');
+      var navH = nav ? nav.offsetHeight : 68;
+      var top = card.getBoundingClientRect().top + (window.pageYOffset || window.scrollY || 0) - navH - 12;
+      window.scrollTo({ top: Math.max(0, top), behavior: reduceMotion ? 'auto' : 'smooth' });
+      if (card.id && window.history && window.history.replaceState) {
+        window.history.replaceState(null, '', '#' + card.id);
+      }
+      flash(card);
     }
     document.addEventListener('click', function (e) {
       var a = e.target.closest('a[href="#download"]');
       if (!a) return;
-      var card = a.dataset.jump
-        ? $('.dl-card[data-os-card="' + a.dataset.jump + '"]')
-        : $('.dl-card.is-current');
-      setTimeout(function () { flash(card); }, 500);
+      var card = cardFor(a);
+      if (!card) return;
+      e.preventDefault();
+      scrollToCard(card);
     });
+    var hash = (window.location.hash || '').replace('#', '');
+    if (hash && hash.indexOf('dl-') === 0) {
+      var target = document.getElementById(hash);
+      if (target && target.classList.contains('dl-card')) {
+        setTimeout(function () {
+          var nav = $('#nav-shell');
+          var navH = nav ? nav.offsetHeight : 68;
+          var top = target.getBoundingClientRect().top + (window.pageYOffset || window.scrollY || 0) - navH - 12;
+          window.scrollTo({ top: Math.max(0, top), behavior: reduceMotion ? 'auto' : 'smooth' });
+          flash(target);
+        }, 80);
+      }
+    }
   }
 
   /* ----------------------------------------------------------------------
