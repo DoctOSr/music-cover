@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MusicCover Studio — 本地 AI 翻唱工作台 · 分离、换声、混音、导出</title>
+<meta name="description" content="MusicCover Studio 是一个本地优先的 AI 翻唱桌面应用：原唱导入、UVR 人声分离、RVC 换声、人声训练、10 段 EQ 混音与 WAV/MP3 导出，全程在本机完成，音频不上传云端。支持 macOS 与 Windows，MIT 开源。">
+<meta name="theme-color" content="#0a0a0a">
+<meta property="og:type" content="website">
+<meta property="og:title" content="MusicCover Studio — 本地 AI 翻唱工作台">
+<meta property="og:description" content="把一首歌，做成你的翻唱。原唱导入 → 分离 → 换声 → 混音 → 导出，全程本机完成，音频不上传。macOS / Windows · MIT 开源。">
+<meta property="og:image" content="https://naiteiy.github.io/music-cover/screenshots/01-home.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="MusicCover Studio — 本地 AI 翻唱工作台">
+<meta name="twitter:description" content="把一首歌，做成你的翻唱。本地 AI 翻唱桌面应用：分离、换声、训练、混音、导出。音频不上传。">
+<meta name="twitter:image" content="https://naiteiy.github.io/music-cover/screenshots/01-home.png">
+<link rel="icon" type="image/svg+xml" href="site/favicon.svg">
+<link rel="apple-touch-icon" href="site/icon.png">
+<link rel="stylesheet" href="site/site.css">
+</head>
+<body>
+
+<a class="skip-link" href="#main">跳到主要内容 / Skip to content</a>
+<div class="scroll-progress" id="scroll-progress" aria-hidden="true"></div>
+
+<!-- ============ SVG icon sprite ============ -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4.5-4.5M12 15l-4.5-4.5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
+  <symbol id="i-github" viewBox="0 0 16 16"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></symbol>
+  <symbol id="i-apple" viewBox="0 0 24 24"><path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol>
+  <symbol id="i-windows" viewBox="0 0 24 24"><path fill="currentColor" d="M3 5.6 10.6 4.5v7H3V5.6Zm8.6-1.3L21 3v8.5h-9.4V4.3ZM3 12.5h7.6v7L3 18.4v-5.9Zm8.6 0H21V21l-9.4-1.3v-7.2Z"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m0 0-5-5m5 5-5 5"/></symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m0 0 5-5m-5 5 5 5"/></symbol>
+  <symbol id="i-arrow-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M10 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 4.4 3 8.3 7 9.6 4-1.3 7-5.2 7-9.6V6l-7-3Z"/><path d="m9 12 2.2 2.2L15.2 10"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8.5 10V7.5a3.5 3.5 0 0 1 7 0V10"/></symbol>
+  <symbol id="i-cloud-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4l16 16M8.5 7.2A5 5 0 0 1 17 9a4 4 0 0 1 3 3.9c0 .7-.2 1.4-.6 2M7 8.6A4 4 0 0 0 5 12.2 4 4 0 0 0 9 16h6.5"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4M8 6v12M12 9v6M16 5v14M20 10v4"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></symbol>
+  <symbol id="i-eq" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 19V9m4.5 10V5M14 19v-7m4.5 7V7"/></symbol>
+  <symbol id="i-sparkles" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3ZM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/></symbol>
+  <symbol id="i-wand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m4 20 10-10m0 0 3-3m-3 3-3-3m8.5-3.5L21 4m-2 2-1.5 1.5M14 4l.7 1.8L16.5 6.5l-1.8.7L14 9l-.7-1.8L11.5 6.5l1.8-.7L14 4Z"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="m4 17 4.5-4.5 3.5 3.5 2.5-2.5L20 17"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3Z"/></symbol>
+  <symbol id="i-package" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 3v2m6-2v2M9 19v2m6-2v2M3 9h2m-2 6h2m14-6h2m-2 6h2"/></symbol>
+  <symbol id="i-zap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 7 5 5-5 5M13 17h6"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-scissors" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="M8 7.5 20 18M8 16.5 20 6"/></symbol>
+  <symbol id="i-file-audio" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 14v3m3-5v7m3-4v3"/></symbol>
+  <symbol id="i-rotate" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></symbol>
+</svg>
+
+<!-- ============ NAV ============ -->
+<div class="nav-shell" id="nav-shell">
+  <nav class="nav" aria-label="主导航">
+    <a class="brand" href="#top" aria-label="MusicCover Studio 首页">
+      <img src="site/icon.png" width="32" height="32" alt="MusicCover Studio 图标">
+      <span class="brand-text"><span class="brand-name">MusicCover Studio</span><span class="brand-sub">本地 AI 翻唱工作台</span></span>
+    </a>
+    <div class="nav-links" aria-label="页面导航">
+      <a href="#features" data-nav="features">功能</a>
+      <a href="#workflow" data-nav="workflow">流程</a>
+      <a href="#screens" data-nav="screens">界面</a>
+      <a href="#download" data-nav="download">下载</a>
+      <a href="#faq" data-nav="faq">FAQ</a>
+    </div>
+    <div class="nav-actions">
+      <a class="nav-gh" href="https://github.com/Naiteiy/music-cover" target="_blank" rel="noopener" aria-label="GitHub 仓库">
+        <svg aria-hidden="true"><use href="#i-github"></use></svg><span>GitHub</span>
+      </a>
+      <a class="nav-cta" href="https://github.com/Naiteiy/music-cover/releases/latest" target="_blank" rel="noopener">
+        <svg aria-hidden="true" style="width:15px;height:15px"><use href="#i-download"></use></svg>下载
+      </a>
+      <button class="nav-toggle" id="nav-toggle" type="button" aria-label="打开菜单" aria-expanded="false" aria-controls="mobile-menu">
+        <svg aria-hidden="true"><use href="#i-menu"></use></svg>
+      </button>
+    </div>
+  </nav>
+</div>
+<div class="mobile-menu" id="mobile-menu">
+  <a href="#features">功能 <span>Features</span></a>
+  <a href="#workflow">流程 <span>Workflow</span></a>
+  <a href="#screens">界面 <span>Screens</span></a>
+  <a href="#download">下载 <span>Download</span></a>
+  <a href="#faq">FAQ <span>Questions</span></a>
+  <a href="https://github.com/Naiteiy/music-cover" target="_blank" rel="noopener">GitHub <svg aria-hidden="true" style="width:14px;height:14px"><use href="#i-external"></use></svg></a>
+</div>
+
+<main id="main">
+<span id="top"></span>
+
+<!-- ============ HERO ============ -->
+<header class="hero">
+  <div class="hero-glow g1" aria-hidden="true"></div>
+  <div class="hero-glow g2" aria-hidden="true"></div>
+  <div class="hero-glow g3" aria-hidden="true"></div>
+  <div class="wrap">
+    <div class="hero-inner">
+      <div class="hero-copy">
+        <div class="hero-badges reveal">
+          <span class="pill pill-accent"><span class="dot dot-live"></span><span data-latest-version>v0.2.7</span>&nbsp;已发布 · 2026-12-30</span>
+          <span class="pill">macOS 签名修复</span>
+          <span class="pill">MIT 开源</span>
+        </div>
+        <h1 class="reveal" style="--d:60ms">把一首歌，<br><span class="grad">做成你的翻唱。</span></h1>
+        <p class="hero-en reveal" style="--d:110ms">Separate, convert, mix, export — on your machine.</p>
+        <p class="hero-lead reveal" style="--d:150ms">MusicCover Studio 是一个<strong>本地优先的 AI 翻唱工作台</strong>：从原唱导入、人声/伴奏分离、RVC 换声、人声训练到 10 段 EQ 混音与导出，一整首翻唱都在你的电脑上完成——<strong>音频不上传云端</strong>。</p>
+        <p class="hero-en-small reveal" style="--d:180ms">A local-first AI cover studio for macOS &amp; Windows. No account, no cloud upload, no telemetry.</p>
+        <div class="hero-cta reveal" style="--d:220ms">
+          <a class="btn btn-primary" id="hero-download" href="https://github.com/Naiteiy/music-cover/releases/latest" target="_blank" rel="noopener">
+            <svg aria-hidden="true"><use href="#i-download"></use></svg><span id="hero-download-label">下载最新版 <span data-latest-version>v0.2.7</span></span>
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/Naiteiy/music-cover" target="_blank" rel="noopener">
+            <svg aria-hidden="true"><use href="#i-github"></use></svg>查看 GitHub
+          </a>
+        </div>
+        <div class="hero-device-row reveal" style="--d:260ms">
+          <span class="pill"><span class="dot dot-live"></span>当前设备</span>
+          <span id="hero-device">macOS</span>
+          <span aria-hidden="true">·</span>
+          <a href="https://github.com/Naiteiy/music-cover/releases/latest" target="_blank" rel="noopener" data-asset="arm64-dmg">Apple Silicon DMG</a>
+          <a href="https://github.com/Naiteiy/music-cover/releases/latest" target="_blank" rel="noopener" data-asset="x64-dmg">Intel DMG</a>
+          <a href="https://github.com/Naiteiy/music-cover/releases/latest" target="_blank" rel="noopener" data-asset="x64-setup">Windows Setup</a>
+        </div>
+        <div class="hero-trust reveal" style="--d:300ms">
+          <span><svg aria-hidden="true"><use href="#i-shield"></use></svg>音频不上传 · 无账号无遥测</span>
+          <span><svg aria-hidden="true"><use href="#i-sliders"></use></svg>10 段图示 EQ · ±24 dB</span>
+          <span><svg aria-hidden="true"><use href="#i-globe"></use></svg>简体中文 / English</span>
+          <span><svg aria-hidden="true"><use href="#i-check"></use></svg>macOS arm64 实机验证</span>
+        </div>
+      </div>
+
+      <div class="hero-visual reveal" style="--d:160ms" id="hero-visual">
+        <div class="hero-shot-wrap">
+          <div class="hero-shot-glow" aria-hidden="true"></div>
+          <div class="window">
+            <div class="window-bar">
+              <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="window-title">MusicCover Studio — 首页</span>
+            </div>
+            <img src="screenshots/01-home.png" width="2880" height="1840" alt="MusicCover Studio 首页：工作区、新建项目与最近项目" fetchpriority="high">
+          </div>
+          <div class="float-chip c1">
+            <span class="ic"><svg aria-hidden="true"><use href="#i-lock"></use></svg></span>
+            <span><strong>100% 本地处理</strong>音频不上传云端</span>
+          </div>
+          <div class="float-chip c2">
+            <span class="ic"><svg aria-hidden="true"><use href="#i-eq"></use></svg></span>
+            <span><strong>10 段图示 EQ</strong>透亮度 · 干湿度 · 去电音</span>
+          </div>
+          <div class="float-chip c3">
+            <span class="ic"><svg aria-hidden="true"><use href="#i-check"></use></svg></span>
+            <span><strong>±24 dB · 0 dB 居中</strong>混音台 + 削波提示</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ============ MARQUEE ============ -->
+<div class="marquee" aria-hidden="true">
+  <div class="marquee-track">
+    <div class="marquee-group">
+      <span class="marquee-item">UVR 人声/伴奏分离 <em>Separate</em></span>
+      <span class="marquee-item">RVC 换声 <em>Voice conversion</em></span>
+      <span class="marquee-item">人声训练 <em>Voice training</em></span>
+      <span class="marquee-item">去混响 · 降噪 <em>Clean up</em></span>
+      <span class="marquee-item">10 段图示 EQ <em>10-band EQ</em></span>
+      <span class="marquee-item">去电音 / 去闷 <em>De-fake / De-muffle</em></span>
+      <span class="marquee-item">透亮度 · 干湿度 <em>Tone / Wet</em></span>
+      <span class="marquee-item">波形拖动 <em>Waveform drag</em></span>
+      <span class="marquee-item">±24 dB 音量 <em>Volume</em></span>
+      <span class="marquee-item">NCM 解密 <em>NetEase NCM</em></span>
+      <span class="marquee-item">内嵌专辑封面 <em>Cover art</em></span>
+      <span class="marquee-item">WAV / MP3 导出 <em>Export</em></span>
+      <span class="marquee-item">任务中心 <em>Job center</em></span>
+      <span class="marquee-item">中英双语 <em>中文 / English</em></span>
+      <span class="marquee-item">本地处理 · 不上传 <em>Local-first</em></span>
+    </div>
+    <div class="marquee-group">
+      <span class="marquee-item">UVR 人声/伴奏分离 <em>Separate</em></span>
+      <span class="marquee-item">RVC 换声 <em>Voice conversion</em></span>
+      <span class="marquee-item">人声训练 <em>Voice training</em></span>
+      <span class="marquee-item">去混响 · 降噪 <em>Clean up</em></span>
+      <span class="marquee-item">10 段图示 EQ <em>10-band EQ</em></span>
+      <span class="marquee-item">去电音 / 去闷 <em>De-fake / De-muffle</em></span>
+      <span class="marquee-item">透亮度 · 干湿度 <em>Tone / Wet</em></span>
+      <span class="marquee-item">波形拖动 <em>Waveform drag</em></span>
+      <span class="marquee-item">±24 dB 音量 <em>Volume</em></span>
+      <span class="marquee-item">NCM 解密 <em>NetEase NCM</em></span>
+      <span class="marquee-item">内嵌专辑封面 <em>Cover art</em></span>
+      <span class="marquee-item">WAV / MP3 导出 <em>Export</em></span>
+      <span class="marquee-item">任务中心 <em>Job center</em></span>
+      <span class="marquee-item">中英双语 <em>中文 / English</em></span>
+      <span class="marquee-item">本地处理 · 不上传 <em>Local-first</em></span>
+    </div>
+  </div>
+</div>
+
+<!-- ============ STATS ============ -->
+<section class="stats" aria-label="关键数字">
+  <div class="wrap">
+    <div class="stats-grid">
+      <div class="stat reveal">
+        <div class="stat-num"><span class="pre"></span><span data-count="100">100</span><span class="suf">%</span></div>
+        <div class="stat-label">本地处理</div>
+        <div class="stat-sub">Local-first · No upload</div>
+      </div>
+      <div class="stat reveal" style="--d:80ms">
+        <div class="stat-num"><span class="pre"></span><span data-count="10">10</span><span class="suf"> 段</span></div>
+        <div class="stat-label">图示均衡器</div>
+        <div class="stat-sub">10-band EQ</div>
+      </div>
+      <div class="stat reveal" style="--d:160ms">
+        <div class="stat-num"><span class="pre">±</span><span data-count="24">24</span><span class="suf"> dB</span></div>
+        <div class="stat-label">音量 / 主音量范围</div>
+        <div class="stat-sub">0 dB centered</div>
+      </div>
+      <div class="stat reveal" style="--d:240ms">
+        <div class="stat-num"><span class="pre"></span><span data-count="41">41</span><span class="suf"> 张</span></div>
+        <div class="stat-label">真实应用截图</div>
+        <div class="stat-sub">Real Electron captures</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ VALUE ============ -->
+<section class="section" id="why">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="eyebrow">WHY MUSICCOVER <em>为什么是 MusicCover</em></div>
+      <h2>把「能出片」的流程，<span class="grad">收进一个桌面应用。</span></h2>
+      <p class="en">A cover studio that stays on your desktop — and out of your way.</p>
+      <p class="desc">不是把七八个工具拼在一起，而是把「导入 → 分离 → 换声 → 混音 → 导出」做成一条顺畅的项目线；临时用一下，也可以用工具线直达。</p>
+    </div>
+    <div class="value-grid">
+      <article class="value-card reveal">
+        <div class="value-ic"><svg aria-hidden="true"><use href="#i-lock"></use></svg></div>
+        <h3>本地优先，音频不出门</h3>
+        <div class="ven">Local-first &amp; private</div>
+        <p>无账号、无云上传、无遥测；环境与模型就绪后可离线使用。项目、模型与导出文件都留在你的电脑里。</p>
+      </article>
+      <article class="value-card reveal" style="--d:80ms">
+        <div class="value-ic"><svg aria-hidden="true"><use href="#i-layers"></use></svg></div>
+        <h3>一首歌，一个工作台</h3>
+        <div class="ven">One workspace</div>
+        <p>项目线（分离 → 音色 → 混音 → 导出）与工具线（分离台 / 音色转换 / 人声训练 / 混音台）共用同一套引擎与素材。</p>
+      </article>
+      <article class="value-card reveal" style="--d:160ms">
+        <div class="value-ic"><svg aria-hidden="true"><use href="#i-sliders"></use></svg></div>
+        <h3>认真做混音</h3>
+        <div class="ven">A mixer that respects the mix</div>
+        <p>Logic 风格混音台、10 段图示 EQ、去电音/去闷、透亮度、干湿度、波形拖动与 ±24 dB 音量，0 dB 居中。</p>
+      </article>
+      <article class="value-card reveal" style="--d:240ms">
+        <div class="value-ic"><svg aria-hidden="true"><use href="#i-globe"></use></svg></div>
+        <h3>中文 / English · 开源</h3>
+        <div class="ven">Bilingual &amp; MIT</div>
+        <p>默认简体中文，可一键切换 English（含后端可见消息）；MIT 开源；安装运行环境默认包含模型，支持国内镜像与重试。</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ WORKFLOW ============ -->
+<section class="section workflow" id="workflow">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="eyebrow">WORKFLOW <em>工作流程</em></div>
+      <h2>四步，<span class="grad">从原唱到成品。</span></h2>
+      <p class="en">Four steps from original song to finished cover.</p>
+      <p class="desc">项目线会持久保存每一步的产物，随时回来继续；工具线适合临时处理一首歌的某个环节。</p>
+    </div>
+    <div class="steps">
+      <article class="step reveal">
+        <div class="step-top"><span class="step-no">STEP 01</span><span class="step-ic"><svg aria-hidden="true"><use href="#i-upload"></use></svg></span></div>
+        <h3>导入原唱</h3>
+        <div class="sen">Import</div>
+        <p>网易云 <code>.ncm</code> 自动解密；支持 mp3 / wav / flac / m4a / aac / ogg；视频自动提取音轨；导入时读取歌曲内嵌专辑封面（仅内嵌、不联网）。</p>
+        <div class="tags"><span class="pill">NCM 解密</span><span class="pill">视频提音轨</span><span class="pill">内嵌封面</span></div>
+      </article>
+      <article class="step reveal" style="--d:80ms">
+        <div class="step-top"><span class="step-no">STEP 02</span><span class="step-ic"><svg aria-hidden="true"><use href="#i-scissors"></use></svg></span></div>
+        <h3>分离与清洗</h3>
+        <div class="sen">Separate &amp; clean</div>
+        <p>UVR 人声/伴奏分离（HQ3 / Kim / Karaoke 可选）；去混响、降噪；可选多人声分轨，对唱/合唱也能拆开处理。</p>
+        <div class="tags"><span class="pill">UVR</span><span class="pill">去混响</span><span class="pill">降噪</span><span class="pill">多人声</span></div>
+      </article>
+      <article class="step reveal" style="--d:160ms">
+        <div class="step-top"><span class="step-no">STEP 03</span><span class="step-ic"><svg aria-hidden="true"><use href="#i-mic"></use></svg></span></div>
+        <h3>RVC 换声</h3>
+        <div class="sen">Voice conversion</div>
+        <p>选模型与保存点、试听、批量转换；变调、<code>rmvpe/fcpe</code>、<code>index_rate</code>、<code>protect</code> 可调；可导入自己的 RVC 模型，也可训练自己的音色。</p>
+        <div class="tags"><span class="pill">模型 / 保存点</span><span class="pill">批量转换</span><span class="pill">导入模型</span><span class="pill">人声训练</span></div>
+      </article>
+      <article class="step reveal" style="--d:240ms">
+        <div class="step-top"><span class="step-no">STEP 04</span><span class="step-ic"><svg aria-hidden="true"><use href="#i-sliders"></use></svg></span></div>
+        <h3>混音与导出</h3>
+        <div class="sen">Mix &amp; export</div>
+        <p>Logic 风格混音台：10 段图示 EQ、透亮度、干湿度、±24 dB 音量、波形拖动；顶部 Master 主音量；导出 WAV / MP3。</p>
+        <div class="tags"><span class="pill">10 段 EQ</span><span class="pill">去电音/去闷</span><span class="pill">Master</span><span class="pill">WAV / MP3</span></div>
+      </article>
+    </div>
+    <div class="tool-line reveal">
+      <strong>工具线 / TOOLS</strong>
+      <span>临时用一下，不建项目：</span>
+      <span class="pill">分离台</span><span class="pill">音色转换</span><span class="pill">人声训练</span><span class="pill">混音台</span>
+      <span>同样支持任务进度、日志与导出。</span>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FEATURES ============ -->
+<section class="section" id="features">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="eyebrow">FEATURES <em>完整功能</em></div>
+      <h2>该有的都有，<span class="grad">不该上传的不上传。</span></h2>
+      <p class="en">Everything a cover needs — nothing leaves your machine.</p>
+      <p class="desc">从导入到导出，MusicCover Studio 把翻唱流程里的关键环节都做成了开箱可用的功能，并为每一步保留可回退的产物。</p>
+    </div>
+    <div class="features-grid">
+      <article class="feature reveal">
+        <div class="feature-head"><span class="feature-ic"><svg aria-hidden="true"><use href="#i-upload"></use></svg></span><div><h3>原唱导入与内嵌封面</h3><div class="fen">Import &amp; cover art</div></div></div>
+        <p>网易云 <code>.ncm</code> 自动解密；mp3/wav/flac/m4a/aac/ogg 与 mp4/mkv/mov 视频音轨；导入时读取内嵌封面并在项目流程头部展示——仅内嵌、不联网、取不到不显示。</p>
+        <div class="tags"><span class="pill">NCM</span><span class="pill">多格式</span><span class="pill">84×84 封面</span><span class="pill">不联网</span></div>
+      </article>
+      <article class="feature reveal" style="--d:70ms">
+        <div class="feature-head"><span class="feature-ic"><svg aria-hidden="true"><use href="#i-scissors"></use></svg></span><div><h3>UVR 分离与清洗</h3><div class="fen">Separation &amp; clean-up</div></div></div>
+        <p>UVR 人声/伴奏分离（HQ3 / Kim / Karaoke 可选）→ 去混响 → 降噪；可选多人声分轨，对唱/合唱也能逐轨处理；分离产物直接进入后续环节。</p>
+        <div class="tags"><span class="pill">HQ3 / Kim</span><span class="pill">Karaoke</span><span class="pill">去混响</span><span class="pill">降噪</span></div>
+      </article>
+      <article class="feature reveal" style="--d:140ms">
+        <div class="feature-head"><span class="feature-ic"><svg aria-hidden="true"><use href="#i-mic"></use></svg></span><div><h3>RVC 换声</h3><div class="fen">Voice conversion</div></div></div>
+        <p>选模型与保存点、试听、批量转换；变调、<code>rmvpe/fcpe</code>、<code>index_rate</code>、<code>protect</code> 可调；支持导入自己的 RVC 模型（<code>.pth</code> + <code>.index</code>），坏文件会被拒绝。</p>
+        <div class="tags"><span class="pill">模型库</span><span class="pill">保存点</span><span class="pill">试听</span><span class="pill">导入模型</span></div>
+      </article>
+      <article class="feature reveal">
+        <div class="feature-head"><span class="feature-ic"><svg aria-hidden="true"><use href="#i-wave"></use></svg></span><div><h3>人声训练</h3><div class="fen">Voice training</div></div></div>
+        <p>工具线内置人声训练页：整理数据集、设置参数、查看进度与日志；训练完成的模型可直接在「音色转换」里选用，做属于自己的音色。</p>
+        <div class="tags"><span class="pill">训练集</span><span class="pill">进度 / 日志</span><span class="pill">自训模型</span></div>
+      </article>
+      <article class="feature reveal" style="--d:70ms">
+        <div class="feature-head"><span class="feature-ic"><svg aria-hidden="true"><use href="#i-wand"></use></svg></span><div><h3>去电音与去闷</h3><div class="fen">De-fake &amp; de-muffle</div></div></div>
+        <p>去电音（S/SH 修复）、清晰人声 <code>de_muffle</code>（去闷/提亮）、「自然（少电音）/ 清晰（去闷）」预设。均为确定性 DSP 后处理，不是“AI 音质修复”。</p>
+        <div class="tags"><span class="pill">S/SH 修复</span><span class="pill">de_muffle</span><span class="pill">预设</span><span class="pill">确定性 DSP</span></div>
+      </article>
+      <article class="feature reveal" style="--d:140ms">
+        <div class="feature-head"><span class="feature-ic"><svg aria-hidden="true"><use href="#i-eq"></use></svg></span><div><h3>10 段图示均衡器</h3><div class="fen">10-band EQ</div></div></div>
+        <p>10 段按钮面板、预设与恢复默认；与透亮度、干湿度、声像叠加使用；EQ 浮层独立，调整实时生效、不打断播放。</p>
+        <div class="tags"><span class="pill">10 段</span><span class="pill">预设</span><span class="pill">恢复默认</span><span class="pill">实时</span></div>
+      </article>
+      <article class="feature reveal">
+        <div class="feature-head"><span class="feature-ic"><svg aria-hidden="true"><use href="#i-sliders"></use></svg></span><div><h3>Logic 风格混音台</h3><div class="fen">Logic-style mixer</div></div></div>
+        <p>每轨一行横向轨道；左列 4 行（head / meta / 响度 / 操作行），1280 宽下左列 192、1440 宽下 197，波形 786 / 941；顶部 Master 主音量；波形可按住拖动；底部导出摘要。</p>
+        <div class="tags"><span class="pill">4 行左列</span><span class="pill">波形拖动</span><span class="pill">Master</span><span class="pill">±24 dB</span></div>
+      </article>
+      <article class="feature reveal" style="--d:70ms">
+        <div class="feature-head"><span class="feature-ic"><svg aria-hidden="true"><use href="#i-list"></use></svg></span><div><h3>任务中心与模型库</h3><div class="fen">Jobs &amp; models</div></div></div>
+        <p>任务进度、阶段、日志与失败重试集中在任务中心；设置页检测缺失依赖并可「一键下载缺失依赖」；模型库支持查看、导入与删除确认。</p>
+        <div class="tags"><span class="pill">安装含模型</span><span class="pill">失败不中止</span><span class="pill">一键重试</span><span class="pill">国内镜像</span></div>
+      </article>
+      <article class="feature reveal" style="--d:140ms">
+        <div class="feature-head"><span class="feature-ic"><svg aria-hidden="true"><use href="#i-globe"></use></svg></span><div><h3>中文 / English 双语界面</h3><div class="fen">Bilingual UI</div></div></div>
+        <p>默认简体中文；设置 → 界面语言 → English，保存并刷新、重启保持；9 条路由界面与后端可见消息均英译（原始日志、用户数据与品牌/技术名保留原样）。</p>
+        <div class="tags"><span class="pill">默认中文</span><span class="pill">一键切 English</span><span class="pill">重启保持</span><span class="pill">后端消息英译</span></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ============ PRIVACY ============ -->
+<section class="section privacy" id="privacy">
+  <div class="wrap">
+    <div class="privacy-inner">
+      <div class="reveal">
+        <div class="eyebrow">LOCAL-FIRST <em>本地优先</em></div>
+        <h2>你的音频，<br><span class="grad">只留在你的电脑里。</span></h2>
+        <p class="en">Your audio stays on your machine. Always.</p>
+        <p class="lead">MusicCover Studio 没有账号体系、没有云上传、没有遥测。分离、换声、训练、混音与导出都在本机完成；环境和模型准备好之后，断网也能继续做歌。</p>
+      </div>
+      <div class="privacy-points">
+        <div class="privacy-point reveal">
+          <span class="ic"><svg aria-hidden="true"><use href="#i-cloud-off"></use></svg></span>
+          <span><strong>音频不上传</strong><span>导入、分离、换声、混音、导出全在本机；不会把音频或项目传到云端。</span></span>
+        </div>
+        <div class="privacy-point reveal" style="--d:80ms">
+          <span class="ic"><svg aria-hidden="true"><use href="#i-cpu"></use></svg></span>
+          <span><strong>环境就绪后可离线</strong><span>仅首次安装运行环境、下载模型/更新时需要联网；之后可完全离线使用。</span></span>
+        </div>
+        <div class="privacy-point reveal" style="--d:160ms">
+          <span class="ic"><svg aria-hidden="true"><use href="#i-shield"></use></svg></span>
+          <span><strong>开源可审计</strong><span>MIT 许可，代码公开在 GitHub；模型与引擎来自社区开源项目，来源清晰。</span></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ SCREENS ============ -->
+<section class="section screens" id="screens">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="eyebrow">SCREENS <em>界面预览</em></div>
+      <h2>真实界面，<span class="grad">不是概念图。</span></h2>
+      <p class="en">Real Electron screenshots — click any shot to zoom.</p>
+      <p class="desc">以下截图来自真实运行中的 Electron 应用（v0.2.6 / v0.2.7；共 41 张，精选 12 张）。点击大图或缩略图可放大查看，支持键盘 ← / → 切换。</p>
+    </div>
+    <div class="screen-tabs" id="screen-tabs" role="tablist" aria-label="截图分类"></div>
+    <div class="screen-stage reveal">
+      <div class="screen-stage-inner" id="screen-stage-inner">
+        <img id="stage-img" class="is-active" src="screenshots/01-home.png" width="2880" height="1840" alt="MusicCover Studio 首页">
+      </div>
+      <div class="screen-caption">
+        <div class="screen-caption-left">
+          <h3 id="stage-title">首页</h3>
+          <p id="stage-desc">工作区、新建项目与最近项目一屏可达；右上角可进入任务中心与设置。</p>
+        </div>
+        <span class="hint"><svg aria-hidden="true"><use href="#i-image"></use></svg>点击大图放大 · ← / → 切换</span>
+        <div class="screen-nav">
+          <button type="button" id="screen-prev" aria-label="上一张"><svg aria-hidden="true"><use href="#i-arrow-left"></use></svg></button>
+          <button type="button" id="screen-next" aria-label="下一张"><svg aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>
+        </div>
+      </div>
+    </div>
+    <div class="screen-thumbs" id="screen-thumbs" role="tablist" aria-label="截图缩略图"></div>
+  </div>
+</section>
+
+<!-- ============ DOWNLOAD ============ -->
+<section class="section download" id="download">
+  <div class="wrap">
+    <div class="section-head reveal" style="text-align:center;margin-left:auto;margin-right:auto">
+      <div class="eyebrow" style="justify-content:center">DOWNLOAD <em>下载</em></div>
+      <h2>下载 <span class="grad">MusicCover Studio</span></h2>
+      <p class="en">All download buttons point to the latest GitHub Release. Current version: <span data-latest-version>v0.2.7</span> · 2026-12-30.</p>
+      <p class="desc">安装包不包含运行环境与模型：首次启动按引导安装（v0.2.3 起自动包含约 1.5 GB 缺失模型，约 10–40 分钟；失败不中止，可一键重试）。</p>
+    </div>
+
+    <div class="dl-grid">
+      <!-- Apple Silicon -->
+      <article class="dl-card reveal" data-os-card="mac-arm64">
+        <div class="dl-head">
+          <div class="dl-os">
+            <span class="dl-os-ic"><svg aria-hidden="true"><use href="#i-apple"></use></svg></span>
+            <div><h3>macOS</h3><div class="arch">Apple Silicon · arm64</div></div>
+          </div>
+          <span class="dl-badge good">已实机验证</span>
+        </div>
+        <p class="dl-desc">M 系列 Mac 首选。DMG 拖入「应用程序」即可；免安装版可选 ZIP。当前构建为 ad-hoc 本地签名、未公证，首次打开按下方步骤放行一次。</p>
+        <div class="dl-assets">
+          <a class="dl-asset" href="https://github.com/Naiteiy/music-cover/releases/latest" target="_blank" rel="noopener" data-asset="arm64-dmg">
+            <span class="fname"><svg aria-hidden="true"><use href="#i-package"></use></svg><span>MusicCover.Studio-<span data-latest-version>0.2.7</span>-arm64.dmg</span></span>
+            <span class="fsize" data-size="arm64-dmg">125.8 MiB</span>
+          </a>
+          <a class="dl-asset" href="https://github.com/Naiteiy/music-cover/releases/latest" target="_blank" rel="noopener" data-asset="arm64-zip">
+            <span class="fname"><svg aria-hidden="true"><use href="#i-folder"></use></svg><span>MusicCover.Studio-<span data-latest-version>0.2.7</span>-arm64.zip</span></span>
+            <span class="fsize" data-size="arm64-zip">112.5 MiB</span>
+          </a>
+        </div>
+        <a class="btn btn-primary btn-block" href="https://github.com/Naiteiy/music-cover/releases/latest" target="_blank" rel="noopener" data-asset="arm64-dmg">
+          <svg aria-hidden="true"><use href="#i-download"></use></svg>下载 macOS 版（Apple Silicon）
+        </a>
+        <div class="dl-foot">
+          <span>SHA-256 <code data-sha-short="arm64-dmg">28bfc763…3b0d59</code></span>
+          <button class="copy-btn" type="button" data-copy="28bfc763833781f4c62c6fd516e4ce2b3cce294895172f8d9f6bf9882a3b0d59" data-copy-sha="arm64-dmg" aria-label="复制 Apple Silicon DMG 的 SHA-256"><svg aria-hidden="true"><use href="#i-copy"></use></svg>复制校验值</button>
+        </div>
+      </article>
+
+      <!-- Intel -->
+      <article class="dl-card reveal" style="--d:80ms" data-os-card="mac-x64">
+        <div class="dl-head">
+          <div class="dl-os">
+            <span class="dl-os-ic"><svg aria-hidden="true"><use href="#i-apple"></use></svg></span>
+            <div><h3>macOS</h3><div class="arch">Intel · x64</div></div>
+          </div>
+          <span class="dl-badge warn">CI 构建 · 未实机验证</span>
+        </div>
+        <p class="dl-desc">Intel Mac 使用。由 CI 交叉构建并完成签名校验；尚未在 Intel 实机运行验证。DMG 与 ZIP 二选一。</p>
+        <div class="dl-assets">
+          <a class="dl-asset" href="https://github.com/Naiteiy/music-cover/releases/latest" target="_blank" rel="noopener" data-asset="x64-dmg">
+            <span class="fname"><svg aria-hidden="true"><use href="#i-package"></use></svg><span>MusicCover.Studio-<span data-latest-version>0.2.7</span>-x64.dmg</span></span>
+            <span class="fsize" data-size="x64-dmg">132.8 MiB</span>
+          </a>
+          <a class="dl-asset" href="https://github.com/Naiteiy/music-cover/releases/latest" target="_blank" rel="noopener" data-asset="x64-zip">
+            <span class="fname"><svg aria-hidden="true"><use href="#i-folder"></use></svg><span>MusicCover.Studio-<span data-latest-version>0.2.7</span>-x64.zip</span></span>
+            <span class="fsize" data-size="x64-zip">118.1 MiB</span>
+          </a>
+        </div>
+        <a class="btn btn-ghost btn-block" href="https://github.com/Naiteiy/music-cover/releases/latest" target="_blank" rel="noopener" data-asset="x64-dmg">
+          <svg aria-hidden="true"><use href="#i-download"></use></svg>下载 macOS 版（Intel）
+        </a>
+        <div class="dl-foot">
+          <span>SHA-256 <code data-sha-short="x64-dmg">d1cfc72a…df00c8</code></span>
+          <button class="copy-btn" type="button" data-copy="d1cfc72aacba68bec7cd85568d6180872c54e61c9f12df07f53d0adfcc51581f" data-copy-sha="x64-dmg" aria-label="复制 Intel DMG 的 SHA-256"><svg aria-hidden="true"><use href="#i-copy"></use></svg>复制校验值</button>
+        </div>
+      </article>
+
+      <!-- Windows -->
+      <article class="dl-card reveal" style="--d:160ms" data-os-card="win-x64">
+        <div class="dl-head">
+          <div class="dl-os">
+            <span class="dl-os-ic"><svg aria-hidden="true"><use href="#i-windows"></use></svg></span>
+            <div><h3>Windows</h3><div class="arch">Windows 10 / 11 · x64</div></div>
+          </div>
+          <span class="dl-badge warn">CI 构建 · 未实机验证</span>
+        </div>
+        <p class="dl-desc">Windows 10/11 x64 使用。由 CI 构建，未在 Windows 实机运行验证；提供安装版（Setup.exe）与免安装 ZIP。</p>
+        <div class="dl-assets">
+          <a class="dl-asset" href="https://github.com/Naiteiy/music-cover/releases/latest" target="_blank" rel="noopener" data-asset="x64-setup">
+            <span class="fname"><svg aria-hidden="true"><use href="#i-package"></use></svg><span>MusicCover.Studio-<span data-latest-version>0.2.7</span>-x64-setup.exe</span></span>
+            <span class="fsize" data-size="x64-setup">116.3 MiB</span>
+          </a>
+          <a class="dl-asset" href="https://github.com/Naiteiy/music-cover/releases/latest" target="_blank" rel="noopener" data-asset="x64-win-zip">
+            <span class="fname"><svg aria-hidden="true"><use href="#i-folder"></use></svg><span>MusicCover.Studio-<span data-latest-version>0.2.7</span>-x64-win.zip</span></span>
+            <span class="fsize" data-size="x64-win-zip">146.9 MiB</span>
+          </a>
+        </div>
+        <a class="btn btn-ghost btn-block" href="https://github.com/Naiteiy/music-cover/releases/latest" target="_blank" rel="noopener" data-asset="x64-setup">
+          <svg aria-hidden="true"><use href="#i-download"></use></svg>下载 Windows 版（x64）
+        </a>
+        <div class="dl-foot">
+          <span>SHA-256 <code data-sha-short="x64-setup">46f53e72…f11ca</code></span>
+          <button class="copy-btn" type="button" data-copy="46f53e728956c16b560c80ba866b25e0d8d8722eebf142212292d137f10f11ca" data-copy-sha="x64-setup" aria-label="复制 Windows Setup 的 SHA-256"><svg aria-hidden="true"><use href="#i-copy"></use></svg>复制校验值</button>
+        </div>
+      </article>
+    </div>
+
+    <div class="dl-note">
+      <div class="dl-note-item reveal"><span class="n">1</span><span><strong>拖入「应用程序」</strong>打开 DMG，把 MusicCover Studio 拖进 Applications（若提示已存在旧版，选「替换」）。</span></div>
+      <div class="dl-note-item reveal" style="--d:70ms"><span class="n">2</span><span><strong>首次放行一次</strong>若提示「无法验证开发者」：<strong>系统设置 → 隐私与安全性 → 仍要打开</strong>；或双击 DMG 内 <code>Open MusicCover Studio.command</code>（自动复制、清隔离并打开）；终端备选 <code>xattr -dr com.apple.quarantine</code>。</span></div>
+      <div class="dl-note-item reveal" style="--d:140ms"><span class="n">3</span><span><strong>安装运行环境</strong>首次启动按引导安装（约 10–40 分钟，自动下载约 1.5 GB 缺失模型）；未完成可到「设置 → 缺失依赖」一键重试；完成后可离线使用。</span></div>
+    </div>
+
+    <details class="checksums">
+      <summary>
+        <span>SHA-256 校验值 · <span data-latest-version>v0.2.7</span> 全部 6 个附件</span>
+        <span class="sum-right">与 GitHub Release 元数据一致 <svg aria-hidden="true"><use href="#i-chevron-down"></use></svg></span>
+      </summary>
+      <div class="checksums-body">
+        <table>
+          <thead><tr><th>附件</th><th>大小（bytes）</th><th>SHA-256</th><th></th></tr></thead>
+          <tbody>
+            <tr><td>MusicCover.Studio-<span data-latest-version>0.2.7</span>-arm64.dmg</td><td class="num" data-size-bytes="arm64-dmg">131,963,222</td><td class="sha" data-sha="arm64-dmg">28bfc763833781f4c62c6fd516e4ce2b3cce294895172f8d9f6bf9882a3b0d59</td><td><button class="copy-btn" type="button" data-copy-sha="arm64-dmg" aria-label="复制 arm64 dmg SHA-256"><svg aria-hidden="true"><use href="#i-copy"></use></svg></button></td></tr>
+            <tr><td>MusicCover.Studio-<span data-latest-version>0.2.7</span>-arm64.zip</td><td class="num" data-size-bytes="arm64-zip">117,936,312</td><td class="sha" data-sha="arm64-zip">c706c5ec8807a222cae452c3e7e737f012b2b2f22f1be76f392348c4d3a700c4</td><td><button class="copy-btn" type="button" data-copy-sha="arm64-zip" aria-label="复制 arm64 zip SHA-256"><svg aria-hidden="true"><use href="#i-copy"></use></svg></button></td></tr>
+            <tr><td>MusicCover.Studio-<span data-latest-version>0.2.7</span>-x64.dmg</td><td class="num" data-size-bytes="x64-dmg">139,279,094</td><td class="sha" data-sha="x64-dmg">d1cfc72aacba68bec7cd85568d6180872c54e61c9f12df07f53d0adfcc51581f</td><td><button class="copy-btn" type="button" data-copy-sha="x64-dmg" aria-label="复制 x64 dmg SHA-256"><svg aria-hidden="true"><use href="#i-copy"></use></svg></button></td></tr>
+            <tr><td>MusicCover.Studio-<span data-latest-version>0.2.7</span>-x64.zip</td><td class="num" data-size-bytes="x64-zip">123,861,625</td><td class="sha" data-sha="x64-zip">2e67c98932fb4603dd8beea0745a0a0bfd615536308f9e3b59c9965074a7601a</td><td><button class="copy-btn" type="button" data-copy-sha="x64-zip" aria-label="复制 x64 zip SHA-256"><svg aria-hidden="true"><use href="#i-copy"></use></svg></button></td></tr>
+            <tr><td>MusicCover.Studio-<span data-latest-version>0.2.7</span>-x64-setup.exe</td><td class="num" data-size-bytes="x64-setup">121,998,608</td><td class="sha" data-sha="x64-setup">46f53e728956c16b560c80ba866b25e0d8d8722eebf142212292d137f10f11ca</td><td><button class="copy-btn" type="button" data-copy-sha="x64-setup" aria-label="复制 Windows Setup SHA-256"><svg aria-hidden="true"><use href="#i-copy"></use></svg></button></td></tr>
+            <tr><td>MusicCover.Studio-<span data-latest-version>0.2.7</span>-x64-win.zip</td><td class="num" data-size-bytes="x64-win-zip">154,081,886</td><td class="sha" data-sha="x64-win-zip">a04a68c46e0c23c38cc645a3d9b5f999db6978b5870ab8e264c2772c7e7e8328</td><td><button class="copy-btn" type="button" data-copy-sha="x64-win-zip" aria-label="复制 Windows zip SHA-256"><svg aria-hidden="true"><use href="#i-copy"></use></svg></button></td></tr>
+          </tbody>
+        </table>
+        <div class="cmd">
+          <code>macOS: shasum -a 256 ~/Downloads/MusicCover.Studio-0.2.7-arm64.dmg</code>
+          <code>Windows: Get-FileHash .\MusicCover.Studio-0.2.7-x64-setup.exe -Algorithm SHA256</code>
+          <a class="copy-btn" href="https://github.com/Naiteiy/music-cover/releases/latest" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-external"></use></svg>在 Release 页核对全部校验值</a>
+        </div>
+      </div>
+    </details>
+
+    <div class="dl-friendly reveal">
+      <strong>关于首次打开（请先读这段）：</strong>当前构建为 <strong>ad-hoc 本地签名、未做 Apple Developer ID 签名与公证</strong>，因此首次打开需要放行一次（<strong>系统设置 → 隐私与安全性 → 仍要打开</strong>，或 DMG 内的 <code>Open MusicCover Studio.command</code>）。v0.2.7 起不再出现「已损坏」，若仍提示「已损坏」，多半是下载不完整——请先核对上方 SHA-256 并重新下载，<strong>不要点「移到废纸篓」</strong>。x64 macOS 与 Windows 产物由 CI 构建、尚未实机验证；详细说明见 <a href="https://github.com/Naiteiy/music-cover/blob/main/docs/INSTALL.md" target="_blank" rel="noopener">安装指南</a>、<a href="https://github.com/Naiteiy/music-cover/blob/main/docs/RELEASE_NOTES_v0.2.7.md" target="_blank" rel="noopener">v0.2.7 更新日志</a>与会话内 <code>FIRST LAUNCH.txt</code>。
+    </div>
+
+    <div class="dl-platform-row reveal">
+      <span>更多：</span>
+      <a href="https://github.com/Naiteiy/music-cover/releases/latest" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-github"></use></svg>最新 Release</a>
+      <a href="https://github.com/Naiteiy/music-cover/releases/tag/v0.2.7" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-file-audio"></use></svg>v0.2.7 发布页</a>
+      <a href="https://github.com/Naiteiy/music-cover/blob/main/docs/RELEASE_NOTES_v0.2.7.md" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-list"></use></svg>更新日志</a>
+      <a href="https://github.com/Naiteiy/music-cover/blob/main/docs/QUICKSTART.md" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-sparkles"></use></svg>新手教程</a>
+      <a href="https://github.com/Naiteiy/music-cover/blob/main/docs/INSTALL.md" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-package"></use></svg>安装与排错</a>
+      <a href="https://github.com/Naiteiy/music-cover" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-terminal"></use></svg>从源码运行</a>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FAQ ============ -->
+<section class="section" id="faq">
+  <div class="wrap">
+    <div class="section-head center reveal">
+      <div class="eyebrow" style="justify-content:center">FAQ <em>常见问题</em></div>
+      <h2>你可能想先问的<span class="grad">几个问题。</span></h2>
+      <p class="en">Short answers before you download.</p>
+    </div>
+    <div class="faq">
+      <div class="faq-item is-open">
+        <button class="faq-q" type="button" aria-expanded="true">音频会上传到云端吗？需要联网吗？<span class="q-ic"><svg aria-hidden="true"><use href="#i-plus"></use></svg></span></button>
+        <div class="faq-a"><div class="faq-a-inner">不会。导入、分离、换声、训练、混音与导出全部在本机完成，<strong>音频不会上传</strong>；应用没有账号体系、没有遥测。仅首次安装运行环境、下载模型/检查更新时需要联网；环境与模型就绪后，断网也能继续做歌。</div></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" type="button" aria-expanded="false">支持哪些平台？Windows 和 Intel Mac 能用吗？<span class="q-ic"><svg aria-hidden="true"><use href="#i-plus"></use></svg></span></button>
+        <div class="faq-a"><div class="faq-a-inner">提供 macOS（Apple Silicon / Intel）与 Windows 10/11 x64 的安装包。<strong>macOS Apple Silicon 已实机验证</strong>；macOS Intel 与 Windows 产物由 CI 构建、完成签名/结构校验，但<strong>尚未在对应实机运行验证</strong>；Linux 不提供安装包。<a href="https://github.com/Naiteiy/music-cover/blob/main/docs/INSTALL.md" target="_blank" rel="noopener">详见安装指南</a>。</div></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" type="button" aria-expanded="false">首次安装需要多久？占多少空间？<span class="q-ic"><svg aria-hidden="true"><use href="#i-plus"></use></svg></span></button>
+        <div class="faq-a"><div class="faq-a-inner">安装包约 112–147 MiB。首次启动会按引导安装运行环境（Python 引擎、UVR、RVC 等，约 10–40 分钟，视网络而定），v0.2.3 起「安装/修复运行环境」会<strong>同时自动下载缺失模型（约 1.5 GB）</strong>；下载失败不会中止安装，可在「设置 → 缺失依赖」一键重试，支持国内镜像与续传。</div></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" type="button" aria-expanded="false">下载后提示「已损坏，无法移到废纸篓」怎么办？<span class="q-ic"><svg aria-hidden="true"><use href="#i-plus"></use></svg></span></button>
+        <div class="faq-a"><div class="faq-a-inner"><strong>请先升级到 v0.2.7</strong>：v0.2.6 及更早版本外层 <code>.app</code> 未完整签名，浏览器下载后 macOS 可能误报「已损坏」。v0.2.7 已做完整 ad-hoc 深度签名，正常不再出现该提示。若 v0.2.7 仍提示已损坏，请核对上方 SHA-256 并重新下载（通常是下载不完整），<strong>不要点「移到废纸篓」</strong>。仍在使用 v0.2.6 时，可终端执行 <code>xattr -dr com.apple.quarantine "/Applications/MusicCover Studio.app"</code> 后打开。</div></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" type="button" aria-expanded="false">首次打开提示「无法验证开发者 / Apple 无法验证」怎么办？<span class="q-ic"><svg aria-hidden="true"><use href="#i-plus"></use></svg></span></button>
+        <div class="faq-a"><div class="faq-a-inner">这是未公证应用的正常现象。三种方式任选其一：<ul><li><strong>方式 A（推荐）</strong>：双击应用 → 被拦截后打开 <strong>系统设置 → 隐私与安全性</strong> → 找到 MusicCover Studio → 点 <strong>「仍要打开」</strong> → 输入密码确认（一次即可）。</li><li><strong>方式 B</strong>：双击 DMG 内的 <code>Open MusicCover Studio.command</code>（自动复制到 Applications、清除隔离标记并打开；已装旧版会提示替换并保留数据）。</li><li><strong>方式 C</strong>：终端 <code>xattr -dr com.apple.quarantine "/Applications/MusicCover Studio.app"</code> 后 <code>open -a "/Applications/MusicCover Studio.app"</code>。</li></ul></div></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" type="button" aria-expanded="false">支持哪些音频/视频格式？能导出什么？<span class="q-ic"><svg aria-hidden="true"><use href="#i-plus"></use></svg></span></button>
+        <div class="faq-a"><div class="faq-a-inner">导入：网易云 <code>.ncm</code>（自动解密）、<code>mp3</code> / <code>wav</code> / <code>flac</code> / <code>m4a</code> / <code>aac</code> / <code>ogg</code>；视频 <code>mp4</code> / <code>mkv</code> / <code>mov</code> 自动提取音轨。导出：混音结果支持 <strong>WAV / MP3</strong>。专辑封面只读取歌曲文件内嵌的封面（不联网补图；无内嵌/超过约 8 MB 不显示）。</div></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" type="button" aria-expanded="false">怎么切换到英文界面？<span class="q-ic"><svg aria-hidden="true"><use href="#i-plus"></use></svg></span></button>
+        <div class="faq-a"><div class="faq-a-inner">打开 <strong>设置 → 界面语言</strong>，选择 <strong>English</strong>：应用会自动保存并刷新界面，重启后保持；9 条路由页面与后端可见消息（进度/错误/依赖状态等）均已英译。切回 <strong>简体中文</strong> 同理，默认仍为简体中文。原始日志、用户数据与品牌/技术名保留原样。</div></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" type="button" aria-expanded="false">「去电音」「去闷」和 10 段 EQ 是 AI 音质修复吗？<span class="q-ic"><svg aria-hidden="true"><use href="#i-plus"></use></svg></span></button>
+        <div class="faq-a"><div class="faq-a-inner">不是。去电音（S/SH 修复）、<code>de_muffle</code>（去闷/提亮）、10 段图示 EQ、透亮度、干湿度都是<strong>确定性 DSP 后处理</strong>，不会修复跑调/咬字/情感；模型与训练素材仍是第一因素。效果较主观，建议用自己的素材多试听对比。详见 <a href="https://github.com/Naiteiy/music-cover/blob/main/docs/DE_FAKE.md" target="_blank" rel="noopener">DE_FAKE 说明</a>。</div></div>
+      </div>
+      <div class="faq-item">
+        <button class="faq-q" type="button" aria-expanded="false">这是官方产品吗？如何反馈问题？<span class="q-ic"><svg aria-hidden="true"><use href="#i-plus"></use></svg></span></button>
+        <div class="faq-a"><div class="faq-a-inner">MusicCover Studio 是一个 <strong>MIT 开源的独立项目</strong>（非任何官方产品），代码与发布均在 GitHub。反馈请到 <a href="https://github.com/Naiteiy/music-cover/issues" target="_blank" rel="noopener">GitHub Issues</a>；Issue #1（安装/修复运行环境含模型、下载鲁棒性与国内镜像）已在 v0.2.3 修复并随后续版本保留，issue 保持 open 待反馈后关闭。也欢迎先读 <a href="https://github.com/Naiteiy/music-cover/blob/main/docs/QUICKSTART.md" target="_blank" rel="noopener">新手教程</a> 与 <a href="https://github.com/Naiteiy/music-cover/blob/main/docs/INSTALL.md" target="_blank" rel="noopener">安装指南</a>。</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CTA ============ -->
+<section class="cta-band" aria-label="开始使用">
+  <div class="wrap">
+    <div class="cta-card reveal">
+      <div class="eyebrow" style="justify-content:center">GET STARTED <em>开始</em></div>
+      <h2>准备好做<span class="grad">第一首翻唱</span>了吗？</h2>
+      <p class="en">Download the latest release and make it yours.</p>
+      <div class="cta-actions">
+        <a class="btn btn-primary" href="https://github.com/Naiteiy/music-cover/releases/latest" target="_blank" rel="noopener">
+          <svg aria-hidden="true"><use href="#i-download"></use></svg>下载最新版 <span data-latest-version>v0.2.7</span>
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/Naiteiy/music-cover" target="_blank" rel="noopener">
+          <svg aria-hidden="true"><use href="#i-github"></use></svg>去 GitHub 看看
+        </a>
+      </div>
+      <div class="cta-meta">
+        <span>macOS Apple Silicon / Intel</span><span>Windows 10/11 x64</span><span>MIT License</span><span>音频不上传</span>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<!-- ============ FOOTER ============ -->
+<footer class="footer">
+  <div class="wrap">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <a class="brand" href="#top">
+          <img src="site/icon.png" width="32" height="32" alt="MusicCover Studio 图标">
+          <span class="brand-text"><span class="brand-name">MusicCover Studio</span><span class="brand-sub">本地 AI 翻唱工作台</span></span>
+        </a>
+        <p>把「上传原唱 → 分离 → 换声 → 混音导出」收进一个桌面应用。全程本机处理，音频不上传云端。</p>
+        <p class="footer-en">A local-first AI cover studio. Separate, convert, train, mix and export — all on your desktop.</p>
+      </div>
+      <div class="footer-col">
+        <h4>产品</h4>
+        <ul>
+          <li><a href="#features">完整功能</a></li>
+          <li><a href="#workflow">工作流程</a></li>
+          <li><a href="#screens">界面预览</a></li>
+          <li><a href="#download">下载最新版</a></li>
+          <li><a href="https://github.com/Naiteiy/music-cover/blob/main/docs/RELEASE_NOTES_v0.2.7.md" target="_blank" rel="noopener">更新日志 v0.2.7</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>资源</h4>
+        <ul>
+          <li><a href="https://github.com/Naiteiy/music-cover" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#i-github"></use></svg>GitHub 仓库</a></li>
+          <li><a href="https://github.com/Naiteiy/music-cover/releases" target="_blank" rel="noopener">全部 Releases</a></li>
+          <li><a href="https://github.com/Naiteiy/music-cover/blob/main/docs/QUICKSTART.md" target="_blank" rel="noopener">新手教程</a></li>
+          <li><a href="https://github.com/Naiteiy/music-cover/blob/main/docs/INSTALL.md" target="_blank" rel="noopener">安装与排错</a></li>
+          <li><a href="https://github.com/Naiteiy/music-cover/blob/main/docs/PRODUCT.md" target="_blank" rel="noopener">产品规格</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>项目</h4>
+        <ul>
+          <li><a href="https://github.com/Naiteiy/music-cover/issues" target="_blank" rel="noopener">反馈与 Issues</a></li>
+          <li><a href="https://github.com/Naiteiy/music-cover/issues/1" target="_blank" rel="noopener">Issue #1 修复记录</a></li>
+          <li><a href="https://github.com/Naiteiy/music-cover/blob/main/docs/I18N.md" target="_blank" rel="noopener">双语界面（I18N）</a></li>
+          <li><a href="https://github.com/Naiteiy/music-cover/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a></li>
+          <li><a href="https://github.com/Naiteiy/music-cover/blob/main/THIRD_PARTY_NOTICES.md" target="_blank" rel="noopener">第三方声明</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <div class="fb-left">
+        <span>© 2026 MusicCover Studio</span>
+        <span>MIT License</span>
+        <span>独立开源项目 · 非官方产品</span>
+      </div>
+      <div class="fb-right">
+        <span>音频不上传 · 本地处理</span>
+        <span>页面截图来自真实 Electron 应用</span>
+        <a href="#top">回到顶部 ↑</a>
+      </div>
+    </div>
+    <p class="footer-note">音频版权与合规：请仅处理你合法拥有或已获授权的音频与声音模型；应用不提供任何受版权保护的内容下载，也不会上传你的音频。macOS 构建为 ad-hoc 本地签名、未做 Apple 公证；Windows / Intel Mac 产物尚未实机验证。页面中的下载按钮始终指向 GitHub 最新 Release。</p>
+  </div>
+</footer>
+
+<!-- ============ LIGHTBOX ============ -->
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="截图放大查看" hidden>
+  <div class="lightbox-inner">
+    <button class="lightbox-close" id="lightbox-close" type="button" aria-label="关闭"><svg aria-hidden="true"><use href="#i-close"></use></svg></button>
+    <button class="lightbox-prev" id="lightbox-prev" type="button" aria-label="上一张"><svg aria-hidden="true"><use href="#i-arrow-left"></use></svg></button>
+    <button class="lightbox-next" id="lightbox-next" type="button" aria-label="下一张"><svg aria-hidden="true"><use href="#i-arrow-right"></use></svg></button>
+    <div class="lightbox-frame"><img id="lightbox-img" src="screenshots/01-home.png" alt=""></div>
+    <div class="lightbox-meta"><span id="lightbox-caption"><strong>首页</strong> · 截图放大</span><span id="lightbox-count">1 / 12</span></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<button class="to-top" id="to-top" type="button" aria-label="回到顶部"><svg aria-hidden="true"><use href="#i-arrow-up"></use></svg></button>
+
+<script src="site/site.js" defer></script>
+</body>
+</html>
