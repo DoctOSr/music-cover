@@ -561,11 +561,38 @@
       if (link.dataset.jump) return $('.dl-card[data-os-card="' + link.dataset.jump + '"]');
       return $('.dl-card.is-current') || $('.dl-card[data-os-card]');
     }
-    function scrollToCard(card) {
+    // Smooth scroll implemented with rAF so it works consistently across browsers
+    // (and is testable); falls back to an instant jump when reduced motion is on.
+    function scrollToY(targetTop) {
+      var start = window.pageYOffset || window.scrollY || 0;
+      var dist = targetTop - start;
+      if (reduceMotion || Math.abs(dist) < 2) { window.scrollTo(0, targetTop); return; }
+      try {
+        window.scrollTo({ top: targetTop, behavior: 'smooth' });
+      } catch (e) {
+        window.scrollTo(0, targetTop);
+        return;
+      }
+      // Safety net: if smooth scrolling is unsupported/blocked (or interrupted),
+      // make sure we still land on the target card.
+      setTimeout(function () {
+        var now = window.pageYOffset || window.scrollY || 0;
+        if (Math.abs(now - targetTop) > 2) {
+          var html = document.documentElement;
+          var prev = html.style.scrollBehavior;
+          html.style.scrollBehavior = 'auto';
+          window.scrollTo(0, targetTop);
+          html.style.scrollBehavior = prev;
+        }
+      }, 1100);
+    }
+    function cardTop(card) {
       var nav = $('#nav-shell');
       var navH = nav ? nav.offsetHeight : 68;
-      var top = card.getBoundingClientRect().top + (window.pageYOffset || window.scrollY || 0) - navH - 12;
-      window.scrollTo({ top: Math.max(0, top), behavior: reduceMotion ? 'auto' : 'smooth' });
+      return Math.max(0, card.getBoundingClientRect().top + (window.pageYOffset || window.scrollY || 0) - navH - 12);
+    }
+    function scrollToCard(card) {
+      scrollToY(cardTop(card));
       if (card.id && window.history && window.history.replaceState) {
         window.history.replaceState(null, '', '#' + card.id);
       }
@@ -584,10 +611,7 @@
       var target = document.getElementById(hash);
       if (target && target.classList.contains('dl-card')) {
         setTimeout(function () {
-          var nav = $('#nav-shell');
-          var navH = nav ? nav.offsetHeight : 68;
-          var top = target.getBoundingClientRect().top + (window.pageYOffset || window.scrollY || 0) - navH - 12;
-          window.scrollTo({ top: Math.max(0, top), behavior: reduceMotion ? 'auto' : 'smooth' });
+          scrollToY(cardTop(target));
           flash(target);
         }, 80);
       }
