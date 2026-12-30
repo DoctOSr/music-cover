@@ -1,4 +1,6 @@
-# MusicCover Studio v0.2.4（未发布 · 本地候选）
+# MusicCover Studio v0.2.4（未发布 · 本地候选 · **已作废/历史**）
+
+> ⚠️ **本文档为 v0.2.4 本地候选草稿（已作废/历史）**：v0.2.4 未单独发布，其全部改动（专辑封面/项目页按钮/混音台 4 行）已并入 **v0.2.5（已发布 2026-12-30；见 [RELEASE_NOTES_v0.2.5.md](RELEASE_NOTES_v0.2.5.md)）**。文中本地包 hashes（dmg 131,875,243 B/`b7855fb3…`、zip 117,821,123 B/`a0c0c7fd…`）仅历史；旧本地包在 `/tmp/mc-obsolete-release-v024/` 已作废；**下载/校验以 Release v0.2.5 为准**。
 
 > ⚠️ **本版本尚未发布，仅本地实现 / 本地构建 / 本地验证**：**未执行** `git push`、`git tag`、GitHub Release、`gh release`/`gh repo edit` 等任何远端/发布操作。**当前最新已发布 = v0.2.3（2026-12-29）**——Release [v0.2.3](https://github.com/Naiteiy/music-cover/releases/tag/v0.2.3)（tag `v0.2.3`→`34dd1f1`；CI run 52429843988；6 附件）；GitHub `main` 为 `72a8386`（v0.2.3 后 docs 修复，不含 v0.2.4 代码）；**v0.2.4 仅为本地候选（版本号已本地 bump 为 0.2.4），未提交/未打 tag/未触发 CI/未创建 Release**。下载/校验请仍以 [Release v0.2.3](https://github.com/Naiteiy/music-cover/releases/tag/v0.2.3) 为准；本文件是**本地候选草稿**，不构成发布说明；待用户明确要求发布后，才补 CI/Release/6 附件校验与正式发布记录。
 >
