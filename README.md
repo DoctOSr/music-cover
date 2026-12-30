@@ -1,31 +1,53 @@
-# MusicCover Studio
+<div align="center">
+  <img src="build/icon.png" width="120" alt="MusicCover Studio 图标">
+  <h1>MusicCover Studio</h1>
+  <p><strong>本地 AI 翻唱工作台 · 分离、换声、混音、导出，全程在本机完成</strong></p>
+  <p>
+    <a href="https://github.com/Naiteiy/music-cover/releases/latest"><img src="https://img.shields.io/github/v/release/Naiteiy/music-cover?style=for-the-badge&label=release&color=4da3ff" alt="最新 Release"></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2ea44f?style=for-the-badge" alt="MIT License"></a>
+    <a href="https://github.com/Naiteiy/music-cover/releases/latest"><img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows-1f6feb?style=for-the-badge&logo=apple&logoColor=white" alt="平台：macOS / Windows"></a>
+    <a href="package.json"><img src="https://img.shields.io/badge/desktop-Electron%20%2B%20Vue-41B883?style=for-the-badge&logo=electron&logoColor=white" alt="Electron + Vue"></a>
+    <a href="backend/"><img src="https://img.shields.io/badge/AI-RVC%20%2B%20UVR-FF6F00?style=for-the-badge&logo=python&logoColor=white" alt="RVC + UVR"></a>
+  </p>
+  <p>
+    <strong>简体中文</strong> ·
+    <a href="README.en.md">English</a>
+  </p>
+</div>
 
-**本地 AI 翻唱工作台**：上传一首歌，完成人声/伴奏分离、去混响降噪，用 RVC 换成你的音色，再到 Logic 风格混音台对轨、导出。全程本机运行，**音频不上传云端**。
+---
 
-> macOS 12+（Apple Silicon 已实机验证）· Windows 10/11 / Intel Mac 提供 CI 构建（未实机验证）· 当前已发布 **v0.2.5（2026-12-30）** · [MIT License](LICENSE)
->
-> **[下载 v0.2.5](https://github.com/Naiteiy/music-cover/releases/tag/v0.2.5)** · [新手教程](docs/QUICKSTART.md) · [安装与排错](docs/INSTALL.md) · [完整文档](#文档)
+**MusicCover Studio** 是一个本地优先的 AI 翻唱桌面应用：上传一首歌，完成人声/伴奏分离、去混响降噪、RVC 换声（或训练自己的音色）、10 段 EQ 混音，最后导出 WAV / MP3。从导入到导出都在你的电脑上完成，**音频不上传云端**。
+
+当前版本 **v0.2.5（2026-12-30）**：新增专辑封面、整理项目页按钮、混音台左列 4 行再收窄、音量滑块 ±24 dB 且 0 dB 居中。macOS 12+（Apple Silicon 已实机验证）与 Windows 10/11 x64（CI 构建）可用。
+
+## 快速入口
+
+| 用途 | 链接 |
+| --- | --- |
+| 下载最新版（v0.2.5） | <https://github.com/Naiteiy/music-cover/releases/tag/v0.2.5> |
+| 更新日志 / 校验值 | [RELEASE_NOTES_v0.2.5.md](docs/RELEASE_NOTES_v0.2.5.md) |
+| 新手教程 | [docs/QUICKSTART.md](docs/QUICKSTART.md) |
+| 安装与排错 | [docs/INSTALL.md](docs/INSTALL.md) |
+| 界面截图（35 张） | [docs/screenshots/](docs/screenshots/) |
+| 产品规格与验收 | [docs/PRODUCT.md](docs/PRODUCT.md) · [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) |
+| 问题反馈 | [GitHub Issues](https://github.com/Naiteiy/music-cover/issues) |
 
 ## 能做什么
 
-把「`.ncm` 解密 → UVR 分离 → 去混响/降噪 → 多人声分轨 → RVC 换声/训练 → 混音导出」收进一个桌面应用，分成两条主线：
+项目线（完整做一首歌，持久保存）：**新建项目 → 分离 → 音色 → 混音 → 导出**；工具线（临时用一下，不建项目）：**分离台 / 音色转换 / 人声训练 / 混音台**。
 
-```
-项目线（完整做一首歌，持久保存）：新建项目 → 分离 → 音色 → 混音 → 导出
-工具线（临时用一下，不建项目）：分离台 / 音色转换 / 人声训练 / 混音台
-```
-
-- **原唱导入**：网易云 `.ncm`（自动解密）、mp3/wav/flac/m4a/aac/ogg、mp4/mkv/mov（自动提取音轨）；导入时默认读取歌曲**内嵌**专辑封面（MP3/FLAC/M4A/NCM 解密后；仅内嵌、不联网；取不到不显示），有则显示在项目流程页头部。
+- **原唱导入**：网易云 `.ncm`（自动解密）、mp3/wav/flac/m4a/aac/ogg、mp4/mkv/mov（自动提取音轨）；导入时默认读取歌曲**内嵌**专辑封面（仅内嵌、不联网；取不到不显示）。
 - **分离与清洗**：UVR 人声/伴奏分离（HQ3 / Kim / Karaoke 可选）→ 去混响 → 降噪；可选多人声分轨（对唱/合唱）。
 - **RVC 换声**：选模型与保存点、试听、批量转换；可调变调、`rmvpe/fcpe`、`index_rate`、`protect`；支持**导入自己的 RVC 模型**与**人声训练**。
 - **“假/闷”优化**：去电音（S/SH 修复）、清晰人声 `de_muffle`（去闷/提亮）、「自然（少电音）/清晰（去闷）」预设；混音台有 **10 段图示均衡器**、**透亮度**、**干湿度**。均为确定性 DSP，不是 AI 音质修复（见 [docs/DE_FAKE.md](docs/DE_FAKE.md)）。
-- **Logic 风格混音台**：每轨一行横向轨道；左侧 4 行（head / meta / 响度 / 操作行 特效+EQ+重置）+ **EQ 按钮（10 段 EQ 浮层面板）** + 特效（声像/透亮度/干湿度）；顶部 Master 主音量；波形可按住拖动；导出 WAV / MP3。左列 **192@1280 / 197@1440**（clamp 192–212；≤1120 184–204）→ 波形 **786/941**；行高 122、Master 同宽同高；**响度/主音量 -24…+24 dB 步 0.5、默认 0 dB 居中**（中点填充 + 中心 0 刻度；+24≈15.85×，`> +12 dB` 削波提示）；`重置` 靠右；5 轨滚动、无横滚。
+- **Logic 风格混音台**：每轨一行横向轨道；左侧 4 行（head / meta / 响度 / 操作行 `特效`+`EQ`+`重置`）；顶部 Master 主音量；波形可按住拖动；导出 WAV / MP3。左列 192@1280 / 197@1440，波形 786/941；响度/主音量 **-24…+24 dB、默认 0 dB 居中**。
 - **清爽布局**：项目页一条可点击阶段进度、子页签、固定底栏（68px 单行摘要、主按钮 42px）、等高卡片，1440 与 1280 均无横向滚动。
 - **本地优先**：无账号、无云上传、无遥测；运行环境和模型装好后可离线使用。
 
 ## 主要界面
 
-> 点击缩略图查看大图；全部 **35 张**真实 Electron 截图（v0.2.5：新增 33 专辑封面 / 34 混音台左列 / 35 音量 ±24 居中；重拍 01–09/11/13/14/16/17/21–28/30/34；沿用 15/18/19/20/29/31/32）见 [docs/screenshots/](docs/screenshots/)。
+> 点击缩略图查看大图；全部 **35 张**真实 Electron 截图（v0.2.5：新增 33 专辑封面 / 34 混音台左列 / 35 音量 ±24 居中）见 [docs/screenshots/](docs/screenshots/)。
 
 <table>
   <tr>
@@ -66,7 +88,7 @@
 
 1. 下载后打开；当前构建**未签名/未公证**，首次需在「应用程序」里**右键 → 打开**（或 系统设置 → 隐私与安全性 → 仍要打开）。
 2. 首次启动按引导**安装运行环境**（约 10–40 分钟）。**v0.2.3 起会同时自动下载缺失模型**（约 1.5 GB；RVC 预训练约 780 MB），首次耗时较长。
-3. 若网络原因导致模型未下完：设置页会出现「检测到 N 项需要处理」，点提示框内 **「一键下载缺失依赖」** 或「缺失依赖」区的按钮重试即可；也可重新运行「安装 / 修复运行环境」。详见 [QUICKSTART](docs/QUICKSTART.md) 与 [INSTALL](docs/INSTALL.md)（含国内镜像说明）。
+3. 若网络原因导致模型未下完：设置页会出现「检测到 N 项需要处理」，点提示框内 **「一键下载缺失依赖」** 重试即可；也可重新运行「安装 / 修复运行环境」。详见 [QUICKSTART](docs/QUICKSTART.md) 与 [INSTALL](docs/INSTALL.md)（含国内镜像说明）。
 4. 环境与模型就绪后可**离线使用**；项目、模型与导出文件默认保存在 `~/Library/Application Support/MusicCover Studio/`。
 
 <details>
@@ -98,45 +120,38 @@ npm run dist:win                       # 打包 Windows（需在 Windows 或 CI�
 
 ## v0.2.5 更新（2026-12-30）
 
-- **专辑封面**：导入时默认读取歌曲**内嵌**封面（MP3/FLAC/M4A/NCM 解密后；front cover 优先；≤8 MiB；仅内嵌、不联网；取不到/损坏/不支持 → 不显示、不占位、不破图）；项目流程页头部三阶段共用约 **84×84** 圆角封面（无封面不渲染占位）；**项目列表卡片不显示**；旧项目不显示。
-- **项目页按钮**：项目卡片移除封面右上角浮动删除（删除只在底部操作行 `打开项目`/`删除`/`下一步`；compact 无）；详情头部 4 按钮 gap≥8、删除分隔、窄宽可换行，长项目名/1280/1440 不重叠。
-- **混音台左列 4 行更窄**：head / meta / 音量行 / 操作行（`特效`+`EQ`+`重置`）；左列 **192@1280 / 197@1440**（clamp 192–212；≤1120 184–204；≤900 单列）→ 波形 **786×52 / 941×52**（原 746/895）；行高 **122**、Master 同宽同高、按钮 26、`特效↔EQ` 7、`重置` 靠右（距右缘 4px）；5 轨滚动、无横滚。
-- **音量滑块 ±24 dB、0 dB 居中**：每轨「响度」与 Master「主音量」`-24…+24 dB` 步 0.5、默认 **0 dB 居中**；**中点填充**（0→thumb 高亮，正向右/负向左）+ **中心 0 dB 刻度**（端点 `-24`/`+24`）；+24≈**15.85×**、-24≈**0.063×**；整轨重置归 0、Master 无独立重置；默认 0 dB 导出与旧版逐位一致。
-- **削波提示与保护**：Master 或任一发声轨 **> +12 dB** 显示提示条；后端**硬限幅 ±1 + 日志告警**（无自动限幅/归一化），大幅提升可能削波，建议留 1–3 dB 余量；后端仍接受 `-80…+24 dB`（旧 `-60…+6` 仅历史）。
-- **兼容与沿用**：v0.2.3 的 10 段 EQ / 透亮度 / 干湿度 / 去电音 / 清晰人声 / 进度合并 / Master 顶置 / 底栏精简 / issue #1 修复（安装含模型、一键下载、国内镜像、重试续传）全部保留；**v0.2.4 本地候选（封面/项目页按钮/4 行）并入本版、作废/历史**；完整更新日志见 **[RELEASE_NOTES_v0.2.5.md](docs/RELEASE_NOTES_v0.2.5.md)**。
+- **专辑封面**：导入时默认读取歌曲**内嵌**封面（MP3/FLAC/M4A/NCM 解密后；仅内嵌、不联网；取不到/损坏/不支持 → 不显示、不占位、不破图）；项目流程页头部三阶段共用约 84×84 圆角封面；项目列表卡片不显示；旧项目不显示。
+- **项目页按钮**：项目卡片移除封面右上角浮动删除（删除只在底部操作行）；详情头部按钮分隔、可换行，长项目名/1280/1440 不重叠。
+- **混音台左列 4 行更窄**：左列 **192@1280 / 197@1440**，波形 **786×52 / 941×52**（原 746/895）；行高 **122**、Master 同宽同高、按钮 26、`重置` 靠右；5 轨滚动、无横滚。
+- **音量滑块 ±24 dB、0 dB 居中**：每轨「响度」与 Master「主音量」`-24…+24 dB` 步 0.5、默认 0 dB 居中；中点填充 + 中心 0 刻度 + 端点 `-24`/`+24`；+24≈15.85×、-24≈0.063×；默认 0 dB 导出与旧版逐位一致。
+- **削波提示与保护**：Master 或任一发声轨 > +12 dB 显示提示条；后端硬限幅 ±1 + 日志告警（无自动限幅/归一化），大幅提升可能削波，建议留 1–3 dB 余量。
+- **兼容与沿用**：v0.2.3 的 10 段 EQ、透亮度/干湿度、去电音、清晰人声、进度合并、Master 顶置、底栏精简、issue #1 修复全部保留；完整更新日志见 **[RELEASE_NOTES_v0.2.5.md](docs/RELEASE_NOTES_v0.2.5.md)**。
 
-**更早版本**：v0.2.3（2026-12-29 发布；进度合并、Master 顶置、10 段 EQ、清晰人声、底栏精简、issue #1 修复）；v0.2.2（波形拖动、透亮度/干湿度、子页签 + 68px 底栏、横向轨道行）；v0.2.1（去电音、MusicCover Studio 应用名与新图标）。见 [v0.2.3 发布说明](docs/RELEASE_NOTES_v0.2.3.md) / [v0.2.2](docs/RELEASE_NOTES_v0.2.2.md) / [v0.2.1](docs/RELEASE_NOTES_v0.2.1.md)。
+**更早版本**：v0.2.3（10 段 EQ、进度合并、issue #1 修复）；v0.2.2（波形拖动、透亮度/干湿度、68px 底栏、横向轨道行）；v0.2.1（去电音、新应用名与图标）。见 [v0.2.3](docs/RELEASE_NOTES_v0.2.3.md) / [v0.2.2](docs/RELEASE_NOTES_v0.2.2.md) / [v0.2.1](docs/RELEASE_NOTES_v0.2.1.md)。
 
 ## 已知限制
 
 - **平台**：macOS arm64 已实机验证；Windows、Linux、Intel Mac 与空机器完整联网首装未实机验证；安装包未签名/未公证。
-- **专辑封面（v0.2.5）**：仅读取歌曲文件**内嵌**封面（MP3/FLAC/M4A/NCM 解密后；front cover 优先）；**不联网抓取/不补图/无网络请求**；取不到、损坏、超过约 8MB 或格式不支持（如 Ogg/WAV 无内嵌）→ 不显示（不占位、不破图）；**项目列表卡片不显示封面**；旧项目无封面不显示。
-- **音量滑块 ±24 / 0 dB 居中（v0.2.5）**：每轨响度与主音量 `-24…+24 dB` 步 0.5、默认 0 dB 居中；`+24≈15.85×`、`-24≈0.063×`；**大幅提升可能削波**（后端**硬限幅 ±1 + 警告日志**；**无自动限幅/归一化**；结果无 `peak`/`clipped` 字段，仅日志），建议留余量；+24 对正常电平素材会硬削波失真、对很小音量素材可正常提升；后端 clamp `[-80,+24]`（+30→+24、-100→-80）；0 dB/默认与旧输出逐位一致；旧 `-60…+6 dB` 为 v0.2.4 及更早历史。
-- **发布与兼容（v0.2.5）**：当前发布 **v0.2.5（2026-12-30）**（Release + CI 6 附件 + 更新日志）；v0.2.4 本地候选作废/历史；旧本地 v0.2.5 验证包仅历史、与 CI 附件 hash 不同不作下载；x64/win 为 CI 构建未实机验证、未签名/公证、真实完整 `run_setup` 未跑；v0.2.3 发布记录保留。
-- **音质后处理不是“AI 修复”**：去电音、`de_muffle`、10 段 EQ、透亮度、干湿度均为确定性 DSP，不修跑调/咬字/情感，不改变音色身份；模型与训练素材仍是第一因素；效果主观、未做盲听。
-- **模型下载依赖网络与第三方镜像**（hf-mirror / ModelScope / HuggingFace）；失败不会破坏运行环境，可重试或断点续传；fcpe 国内镜像为兼容回退，contentvec 镜像输出等价但字节不同；`swift.onnx` 可选且本应用未使用。旧版 v0.2.2 安装不含模型，请升级或手动一键下载。
-- **重任务**：同一时间只建议跑一个分离/转换/训练任务。
-- **多人声/对唱**：实验性，重叠与和声可能漏检。
-- 完整风险与未验证项见 [QA_REPORT.md](docs/QA_REPORT.md)、[REVIEW.md](docs/REVIEW.md) 与 [ACCEPTANCE.md](docs/ACCEPTANCE.md)。
+- **专辑封面**：仅读取歌曲文件**内嵌**封面；不联网抓取/不补图；取不到、损坏、超过约 8MB 或格式不支持（如 Ogg/WAV 无内嵌）→ 不显示；项目列表卡片不显示；旧项目不显示。
+- **音量滑块 ±24**：+24 dB 对正常电平素材会硬削波失真（后端硬限幅 ±1 + 日志告警，无自动归一化；结果无 `peak`/`clipped` 字段），建议留余量；旧项目低于 -24 dB 的增益按 -24 处理。
+- **音质后处理不是“AI 修复”**：去电音、`de_muffle`、10 段 EQ、透亮度、干湿度均为确定性 DSP，不修跑调/咬字/情感；模型与训练素材仍是第一因素；效果主观、未做盲听。
+- **模型下载依赖网络与第三方镜像**（hf-mirror / ModelScope / HuggingFace）；失败不会破坏运行环境，可重试或断点续传。
+- **重任务**：同一时间只建议跑一个分离/转换/训练任务；多人声/对唱为实验性。
 
 ## 文档
 
 | 文档 | 内容 |
-|---|---|
+| --- | --- |
+| [README.en.md](README.en.md) | English overview（英文简介） |
 | [QUICKSTART.md](docs/QUICKSTART.md) | 新手教程：安装、各页面操作、常见问题 FAQ |
-| [INSTALL.md](docs/INSTALL.md) | 安装/排错、模型下载与国内镜像、国内网络、FAQ |
-| [PRODUCT.md](docs/PRODUCT.md) | 产品规格与完整功能说明 |
-| [ACCEPTANCE.md](docs/ACCEPTANCE.md) | 验收清单与发布验收 |
-| [DE_FAKE.md](docs/DE_FAKE.md) | AI 翻唱“假/闷”感成因与优化选项（电音、闷、齿音、气息、动态等） |
-| [DE_ELECTRIC.md](docs/DE_ELECTRIC.md) | 去电音（S/SH 修复）说明 |
-| [MIXER_DSP.md](docs/MIXER_DSP.md) | 透亮度 / 干湿度 / 10 段 EQ 的 DSP 配方与验证；v0.2.5 音量范围 ±24 dB 与增益链路（§11） |
-| [RELEASE_NOTES_v0.2.3.md](docs/RELEASE_NOTES_v0.2.3.md) | v0.2.3（历史，2026-12-29 发布）发布说明、下载校验、issue #1 修复 |
-| [RELEASE_NOTES_v0.2.5.md](docs/RELEASE_NOTES_v0.2.5.md) | v0.2.5（当前已发布，2026-12-30）：更新日志、下载校验（CI 6 附件）、CI 与已知限制（v0.2.4 本地候选并入/作废历史） |
-| [QA_REPORT.md](docs/QA_REPORT.md) · [REVIEW.md](docs/REVIEW.md) | 测试证据与开发经理评审（v0.2.5 发布 §0.3g / 第十一部分；本地候选 §0.3f / 第十部分；v0.2.4 见 §0.3e / 第九部分历史；v0.2.3 发布记录保留） |
-| [ELECTRON.md](docs/ELECTRON.md) · [UI_NOTES.md](docs/UI_NOTES.md) | Electron 架构、打包与界面实现备注 |
-| [ISSUE1_FIX.md](docs/ISSUE1_FIX.md) | Issue #1（RVC 预训练资源缺失）技术修复记录 |
-| [COVER_IMPL.md](docs/COVER_IMPL.md) | v0.2.4 并入 v0.2.5 专辑封面技术记录（提取格式/安全/存储/导入/API/证据/限制） |
-| [docs/screenshots/](docs/screenshots/) | 35 张真实 Electron 截图（v0.2.5：新增 33/34/35；重拍 01–09/11/13/14/16/17/21–28/30/34；沿用 15/18/19/20/29/31/32） |
+| [INSTALL.md](docs/INSTALL.md) | 安装/排错、模型下载与国内镜像、FAQ |
+| [RELEASE_NOTES_v0.2.5.md](docs/RELEASE_NOTES_v0.2.5.md) | v0.2.5（当前已发布，2026-12-30）：更新日志、下载校验（CI 6 附件）、CI 与已知限制 |
+| [PRODUCT.md](docs/PRODUCT.md) · [ACCEPTANCE.md](docs/ACCEPTANCE.md) | 产品规格与完整功能说明；验收清单与发布验收 |
+| [DE_FAKE.md](docs/DE_FAKE.md) · [MIXER_DSP.md](docs/MIXER_DSP.md) | “假/闷”成因与优化；透亮度/干湿度/10 段 EQ 与 ±24 dB 增益链路 |
+| [QA_REPORT.md](docs/QA_REPORT.md) · [REVIEW.md](docs/REVIEW.md) | 测试证据（§0.3g 发布验收）与开发经理评审（第十一部分发布附录） |
+| [ELECTRON.md](docs/ELECTRON.md) · [UI_NOTES.md](docs/UI_NOTES.md) · [COVER_IMPL.md](docs/COVER_IMPL.md) | Electron 架构与打包、界面实现备注、专辑封面技术记录 |
+| [RELEASE_NOTES_v0.2.3.md](docs/RELEASE_NOTES_v0.2.3.md) · [ISSUE1_FIX.md](docs/ISSUE1_FIX.md) | v0.2.3 历史发布说明；Issue #1 技术修复记录 |
+| [docs/screenshots/](docs/screenshots/) | 35 张真实 Electron 截图（v0.2.5） |
 
 ## 许可与致谢
 
