@@ -27,7 +27,7 @@
 | --- | --- |
 | 下载最新版（v0.2.7）· 更新日志 / 校验值 | <https://github.com/Naiteiy/music-cover/releases/tag/v0.2.7> · [RELEASE_NOTES_v0.2.7.md](docs/RELEASE_NOTES_v0.2.7.md) |
 | 新手教程 · 安装与排错 | [docs/QUICKSTART.md](docs/QUICKSTART.md) · [docs/INSTALL.md](docs/INSTALL.md) |
-| 界面截图（35 张） | [docs/screenshots/](docs/screenshots/) |
+| 界面截图（41 张） | [docs/screenshots/](docs/screenshots/) |
 | 产品规格与验收 | [docs/PRODUCT.md](docs/PRODUCT.md) · [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) |
 | 问题反馈 | [GitHub Issues](https://github.com/Naiteiy/music-cover/issues) |
 
