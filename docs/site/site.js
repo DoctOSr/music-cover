@@ -591,7 +591,17 @@
       var navH = nav ? nav.offsetHeight : 68;
       return Math.max(0, card.getBoundingClientRect().top + (window.pageYOffset || window.scrollY || 0) - navH - 12);
     }
+    function ensureVisible(card) {
+      // Make sure reveal animations already ran for the download section, so a
+      // programmatic jump never lands on invisible (opacity: 0) cards.
+      var section = card.closest ? card.closest('section') : null;
+      if (section) {
+        $$('.reveal', section).forEach(function (el) { el.classList.add('is-in'); });
+      }
+      card.classList.add('is-in');
+    }
     function scrollToCard(card) {
+      ensureVisible(card);
       scrollToY(cardTop(card));
       if (card.id && window.history && window.history.replaceState) {
         window.history.replaceState(null, '', '#' + card.id);
@@ -611,6 +621,7 @@
       var target = document.getElementById(hash);
       if (target && target.classList.contains('dl-card')) {
         setTimeout(function () {
+          ensureVisible(target);
           scrollToY(cardTop(target));
           flash(target);
         }, 80);
