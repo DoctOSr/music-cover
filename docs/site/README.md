@@ -41,3 +41,11 @@ docs/
 - 版本/附件/SHA：无需手工改——页面会自动读取最新 Release；静态值是 v0.2.7 的兜底值（`index.html` + `site.js` 中 `SHA_FALLBACK`）。发布新版本后如需更新兜底值，可同步修改这两处。
 - 如仓库/Pages 地址变化，请更新 `index.html` 中 `og:image` / `twitter:image` 的绝对地址与 `site.js` 的 `REPO` 常量。
 - 本地预览：`python3 -m http.server 8765 -d docs` 然后打开 `http://127.0.0.1:8765/`（直接双击 `docs/index.html` 也可查看，但 GitHub API 可能因 `file://` 来源被浏览器限制，此时下载按钮回退到 Release 页面）。
+
+## 变更记录（发布页）
+
+- **2026-12-30 · 初版上线**（`02e143a`）：`docs/index.html` + `docs/site/*` + `.nojekyll`；页面在 GitHub Pages 上线（`main /docs`）。
+- **2026-12-30 · 用户反馈修订**（`682edac`/`42716c9`/`35e59c4`/`1cd78cd`）：去掉 FEATURES 完整功能模块；LOCAL-FIRST 本地优先移到「预览」下方；所有下载入口滚动到本页下载区并移除右上角下载按钮；hero 去掉 EQ/±24 dB 卖点卡（保留本地处理 + 全流程）；统计改为 100% 本地 / 4 步 / 2 种语言 / 41 张截图；界面区去掉「真实 / 概念图」强调并调整图库；Intel/Windows 徽标只保留「CI 构建」；hero 增加「下载 Windows 版」按钮；导航「为什么→简介」「界面→预览」。
+- **2026-12-30 · README 官网链接**（`bc5be82`/`086c8c6`，用户随后微调 `8789abd`）：`README.md` / `README.en.md` 开头简介与快速入口加入**官网（GitHub Pages）** 链接。
+- **2026-12-30 · 下载跳转修复**（`3c26de1`/`331b164`/`6c2f1fc`）：点击下载入口直接滚动到**对应平台下载卡**（Windows 按钮 → `#dl-win-x64` Windows 卡、macOS 按钮 → `#dl-mac-arm64`、Intel 快捷 → `#dl-mac-x64`；导航/CTA/页脚 → 当前设备卡），带高亮、hash 同步（`/#dl-win-x64` 可直达）、原生平滑滚动 + 1.1s 瞬时兜底，并在跳转前确保下载区 reveal 已显现。
+
