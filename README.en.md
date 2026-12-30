@@ -19,13 +19,13 @@
 
 **MusicCover Studio** is a local-first desktop app for AI song covers: drop in a song, separate vocals and accompaniment, remove reverb and noise, convert the voice with RVC (or train your own voice model), mix with a 10-band EQ, and export WAV / MP3. Everything runs on your machine — **audio never leaves your device**.
 
-Current release: **v0.2.6 (2026-12-30)** — English UI option for the app (Settings → Language: English / 简体中文; full English pages and visible backend messages). **v0.2.7 local candidate (install/UX fix, unreleased)**: full **deep ad-hoc signing** fixes the misleading macOS "damaged" dialog on browser downloads, plus first-launch allow guidance and DMG helpers `Open MusicCover Studio.command` / `FIRST LAUNCH.txt`; no UI feature changes (i18n and 41 screenshots carried over from v0.2.6). Available for macOS 12+ (Apple Silicon tested on real hardware) and Windows 10/11 x64 (CI-built).
+Current release: **v0.2.7 (2026-12-30)** — fixes the misleading macOS "damaged / move to Trash" dialog on browser downloads with **deep ad-hoc signing** + first-launch allow guidance (System Settings → Privacy & Security → Open Anyway / DMG helper `Open MusicCover Studio.command` / `FIRST LAUNCH.txt` / `xattr` fallback) and no `__pycache__` written into the bundle on first run (seal stays valid); **no UI feature changes** (English UI and 41 screenshots carried over from v0.2.6). Available for macOS 12+ (Apple Silicon tested on real hardware) and Windows 10/11 x64 (CI-built).
 
 ## Quick Links
 
 | Purpose | Link |
 | --- | --- |
-| Download latest (v0.2.6) · changelog & checksums | <https://github.com/Naiteiy/music-cover/releases/tag/v0.2.6> · [RELEASE_NOTES_v0.2.6.md](docs/RELEASE_NOTES_v0.2.6.md) |
+| Download latest (v0.2.7) · changelog & checksums | <https://github.com/Naiteiy/music-cover/releases/tag/v0.2.7> · [RELEASE_NOTES_v0.2.7.md](docs/RELEASE_NOTES_v0.2.7.md) |
 | Getting started · install & troubleshooting | [docs/QUICKSTART.md](docs/QUICKSTART.md) · [docs/INSTALL.md](docs/INSTALL.md) |
 | Screenshots (41) · product spec & acceptance | [docs/screenshots/](docs/screenshots/) · [docs/PRODUCT.md](docs/PRODUCT.md) · [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) |
 | Feedback | [GitHub Issues](https://github.com/Naiteiy/music-cover/issues) |
@@ -80,13 +80,13 @@ Two workflows: a **project flow** for finishing a whole song (new project → se
 
 ## Download & Install
 
-Get the latest build from **[Releases v0.2.6](https://github.com/Naiteiy/music-cover/releases/tag/v0.2.6)** (published 2026-12-30):
+Get the latest build from **[Releases v0.2.7](https://github.com/Naiteiy/music-cover/releases/tag/v0.2.7)** (published 2026-12-30):
 
 | Platform | Recommended download | Notes |
 |---|---|---|
-| macOS Apple Silicon | `MusicCover.Studio-0.2.6-arm64.dmg` | Tested on real hardware; portable build: `…-arm64.zip` |
-| macOS Intel | `MusicCover.Studio-0.2.6-x64.dmg` | CI-built, not tested on real hardware |
-| Windows 10/11 x64 | `MusicCover.Studio-0.2.6-x64-setup.exe` | CI-built, not tested on real hardware; portable build: `…-x64-win.zip` |
+| macOS Apple Silicon | `MusicCover.Studio-0.2.7-arm64.dmg` | Tested on real hardware; portable build: `…-arm64.zip` |
+| macOS Intel | `MusicCover.Studio-0.2.7-x64.dmg` | CI-built, not tested on real hardware |
+| Windows 10/11 x64 | `MusicCover.Studio-0.2.7-x64-setup.exe` | CI-built, not tested on real hardware; portable build: `…-x64-win.zip` |
 
 1. Open the DMG → drag **MusicCover Studio** into Applications. The DMG also contains **`FIRST LAUNCH.txt`** (first-launch guide, bilingual) and **`Open MusicCover Studio.command`** (first-launch helper). Builds are **ad-hoc locally signed, not notarized by Apple** (no Developer ID).
 2. **First launch**: since v0.2.7 the misleading "damaged" dialog is gone. If macOS says "cannot verify the developer / Apple cannot verify": **System Settings → Privacy & Security → Open Anyway** (allow once); or double-click **`Open MusicCover Studio.command`** in the DMG (installs/upgrades to v0.2.7, clears quarantine and opens the app; if an old version is running it asks you to quit first — data is kept; if the script is blocked, right-click → Open); Terminal fallback: `xattr -dr com.apple.quarantine "/Applications/MusicCover Studio.app"`.
@@ -94,18 +94,18 @@ Get the latest build from **[Releases v0.2.6](https://github.com/Naiteiy/music-c
 4. Once the runtime and models are ready, the app works **offline**. Projects, models and exports live under `~/Library/Application Support/MusicCover Studio/` by default.
 
 <details>
-<summary>SHA-256 checksums (v0.2.6 · 6 CI assets; matches the Release page)</summary>
+<summary>SHA-256 checksums (v0.2.7 · 6 CI assets; matches the Release page)</summary>
 
 | Asset | bytes | SHA-256 |
 |---|---|---|
-| `MusicCover.Studio-0.2.6-arm64.dmg` | 131,939,829 | `a915c4fde1f3552d78630eab13b90ee9b763067ee19bcbe852be10ebcd267aea` |
-| `MusicCover.Studio-0.2.6-arm64.zip` | 117,905,936 | `547b9c2f2d4b4d489250c2c749168ac56e9d1270776d7c0e0315eebb87aec922` |
-| `MusicCover.Studio-0.2.6-x64.dmg` | 137,461,360 | `12e06dd0c1fd457b428defac3536091a760190559c5f2be33877e20eea84e3ed` |
-| `MusicCover.Studio-0.2.6-x64.zip` | 122,058,039 | `785b29721f8cdd5154f3232d3e768009692a34b482b41c87a1c3d299b3c9451d` |
-| `MusicCover.Studio-0.2.6-x64-setup.exe` | 121,992,471 | `6a1a82cb93390aa03e50fa73090276445b7b21302786a8d9a0c4f9f31fb5e0b7` |
-| `MusicCover.Studio-0.2.6-x64-win.zip` | 154,073,838 | `2f7d245e41f689dbfd1fe462ff3f6f7ebf7b904819b4ee216756a7ef67b30512` |
+| `MusicCover.Studio-0.2.7-arm64.dmg` | 131,963,222 | `28bfc763833781f4c62c6fd516e4ce2b3cce294895172f8d9f6bf9882a3b0d59` |
+| `MusicCover.Studio-0.2.7-arm64.zip` | 117,936,312 | `c706c5ec8807a222cae452c3e7e737f012b2b2f22f1be76f392348c4d3a700c4` |
+| `MusicCover.Studio-0.2.7-x64.dmg` | 139,279,094 | `d1cfc72aacba68bec7cd85568d6180872c54e61c9f12df07f53d0adfcc51581f` |
+| `MusicCover.Studio-0.2.7-x64.zip` | 123,861,625 | `2e67c98932fb4603dd8beea0745a0a0bfd615536308f9e3b59c9965074a7601a` |
+| `MusicCover.Studio-0.2.7-x64-setup.exe` | 121,998,608 | `46f53e728956c16b560c80ba866b25e0d8d8722eebf142212292d137f10f11ca` |
+| `MusicCover.Studio-0.2.7-x64-win.zip` | 154,081,886 | `a04a68c46e0c23c38cc645a3d9b5f999db6978b5870ab8e264c2772c7e7e8328` |
 
-macOS: `shasum -a 256 <file>`; Windows: `Get-FileHash <file> -Algorithm SHA256`. **Full changelog and release notes: [RELEASE_NOTES_v0.2.6.md](docs/RELEASE_NOTES_v0.2.6.md)** (Chinese).
+macOS: `shasum -a 256 <file>`; Windows: `Get-FileHash <file> -Algorithm SHA256`. **Full changelog and release notes: [RELEASE_NOTES_v0.2.7.md](docs/RELEASE_NOTES_v0.2.7.md)** (Chinese).
 
 </details>
 
@@ -120,12 +120,12 @@ npm run dist:mac                            # build for macOS (outputs to releas
 npm run dist:win                            # build for Windows (on Windows or CI)
 ```
 
-## What's new in v0.2.7 (local candidate · unreleased)
+## What's new in v0.2.7 (2026-12-30)
 
 - **Fixes the macOS "damaged / move to Trash" dialog**: the outer `.app` is now **deep ad-hoc signed** (`codesign --verify --deep --strict` passes; `Identifier=com.naiteiy.musiccover`, `Signature=adhoc`, sealed resources). Gatekeeper no longer reports damage; it shows the standard "cannot verify the developer / Apple cannot verify" prompt instead; child processes set `PYTHONDONTWRITEBYTECODE=1` so the first run does not write `__pycache__` into the app bundle and the seal stays valid.
 - **First-launch allow**: **System Settings → Privacy & Security → Open Anyway** (once; no need to disable Gatekeeper); the DMG bundles **`Open MusicCover Studio.command`** (copies to Applications, clears quarantine, opens; right-click → Open if blocked) and **`FIRST LAUNCH.txt`** (bilingual steps, "damaged" troubleshooting and the v0.2.6 note); Terminal fallback `xattr -dr com.apple.quarantine "/Applications/MusicCover Studio.app"`. System Settings shows "MusicCover Studio.app was blocked to protect your Mac" + **Open Anyway**.
 - **Still ad-hoc signed, NOT Developer ID / notarized**: the user allows it once on first launch — **not a silent install**. Configuring `CSC_LINK`/`CSC_NAME` later switches the build to real Developer ID signing and enables notarization in the future (build flow is prepared).
-- **No UI feature changes**: UI, English option, mixer, album cover and export match v0.2.6; **all 41 screenshots carried over** (`12-setup-firstrun` re-shot with the 0.2.7 package); CI now verifies the signature and DMG helper files. See `docs/RELEASE_NOTES_v0.2.7.md` (infra, publishing with the release).
+- **No UI feature changes**: UI, English option, mixer, album cover and export match v0.2.6; **all 41 screenshots carried over** (`12-setup-firstrun` re-shot with the 0.2.7 package); CI now verifies the signature and DMG helper files. Full changelog: **[RELEASE_NOTES_v0.2.7.md](docs/RELEASE_NOTES_v0.2.7.md)**.
 
 **Earlier releases**: **v0.2.6 (2026-12-30; English UI option — Settings → Language: English / 简体中文, saves + reloads + persists across restarts, full English pages and visible backend messages, bilingual README, 41 shots)** — **v0.2.6 and earlier shipped an incompletely signed outer `.app`, so browser downloads may still show "damaged": run `xattr -dr com.apple.quarantine "/Applications/MusicCover Studio.app"` first or upgrade to v0.2.7**; v0.2.5 (album cover, project buttons, 192/197 mixer column, ±24 dB faders centered at 0 dB, clip hint); v0.2.3 (10-band EQ, merged progress, Master on top, issue #1 fixes); v0.2.2 (waveform scrubbing, brightness/dry-wet, 68 px action bar, horizontal track rows); v0.2.1 (de-electric, new name and icon). See [v0.2.6](docs/RELEASE_NOTES_v0.2.6.md) / [v0.2.5](docs/RELEASE_NOTES_v0.2.5.md) / [v0.2.3](docs/RELEASE_NOTES_v0.2.3.md) / [v0.2.2](docs/RELEASE_NOTES_v0.2.2.md) / [v0.2.1](docs/RELEASE_NOTES_v0.2.1.md).
 
@@ -147,10 +147,10 @@ Detailed docs are currently written in **Simplified Chinese**; this README cover
 | --- | --- |
 | [QUICKSTART.md](docs/QUICKSTART.md) | Getting started: install, page-by-page walkthrough, FAQ |
 | [INSTALL.md](docs/INSTALL.md) | Install/troubleshooting, model downloads and mirrors, FAQ |
-| [RELEASE_NOTES_v0.2.6.md](docs/RELEASE_NOTES_v0.2.6.md) · [v0.2.5](docs/RELEASE_NOTES_v0.2.5.md) | v0.2.6 (current release, 2026-12-30): English UI changelog, CI 6-asset checksums, CI and known limits; v0.2.5 (history, 2026-12-30): changelog & historical checksums |
+| [RELEASE_NOTES_v0.2.7.md](docs/RELEASE_NOTES_v0.2.7.md) · [v0.2.6](docs/RELEASE_NOTES_v0.2.6.md) · [v0.2.5](docs/RELEASE_NOTES_v0.2.5.md) | v0.2.7 (current release, 2026-12-30): macOS signing/first-launch fix, CI 6-asset checksums, CI and known limits; v0.2.6 (history, 2026-12-30): English UI changelog; v0.2.5 (history): historical checksums |
 | [PRODUCT.md](docs/PRODUCT.md) · [ACCEPTANCE.md](docs/ACCEPTANCE.md) · [I18N.md](docs/I18N.md) | Product spec and feature reference; acceptance checklist and release acceptance; v0.2.6 interface-English conventions, glossary, scope & limits |
 | [DE_FAKE.md](docs/DE_FAKE.md) · [MIXER_DSP.md](docs/MIXER_DSP.md) | "Fake/muffled" causes and fixes; brightness/dry-wet/10-band EQ and ±24 dB gain chain |
-| [QA_REPORT.md](docs/QA_REPORT.md) · [REVIEW.md](docs/REVIEW.md) | Test evidence (v0.2.7 local candidate §0.3j, 361,351 B/21:17:14: 1433/1433, 0 failed, 41 shots, quality 37/41; v0.2.6 release acceptance §0.3i, 344,722 B/16:51:54: 1352/1352, 41 shots; v0.2.5 §0.3g) and engineering review (part 13 v0.2.7 local candidate approved 2026-12-30 21:18; part 12 v0.2.6 release approved; part 11) |
+| [QA_REPORT.md](docs/QA_REPORT.md) · [REVIEW.md](docs/REVIEW.md) | Test evidence (v0.2.7 release acceptance §0.3k, 379,310 B/21:41:15: 1444/1444, 0 failed, 41 shots, quality 37/41; local candidate §0.3j, 361,351 B/21:17:14: 1433/1433; v0.2.6 release acceptance §0.3i, 344,722 B/16:51:54: 1352/1352; v0.2.5 §0.3g) and engineering review (part 13: local candidate 2026-12-30 21:18 + release approved 2026-12-30 21:40 (sign-off 2); part 12 v0.2.6 release approved; part 11) |
 | [ELECTRON.md](docs/ELECTRON.md) · [UI_NOTES.md](docs/UI_NOTES.md) · [COVER_IMPL.md](docs/COVER_IMPL.md) | Electron architecture and packaging, UI notes, album-cover implementation |
 | [RELEASE_NOTES_v0.2.3.md](docs/RELEASE_NOTES_v0.2.3.md) · [ISSUE1_FIX.md](docs/ISSUE1_FIX.md) | v0.2.3 historical release notes; issue #1 fix record |
 | [docs/screenshots/](docs/screenshots/) | 41 real Electron screenshots (v0.2.7: `12-setup-firstrun` re-shot with the 0.2.7 package; the rest carried over from v0.2.6) |

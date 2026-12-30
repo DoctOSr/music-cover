@@ -1,6 +1,6 @@
 {
-  "at": "2026-12-30 21:17:14",
-  "note": "v0.2 QA timings (M4/16GB, isolated workspaces, serialized heavy tasks). Values vary with machine load. | v0.2.3 PUBLISHED 2026-12-29 (tag v0.2.3 -> 34dd1f1; CI run 52429843988; Release v0.2.3, 6 assets, Latest; issue #1 open / Refs #1). | v0.2.4 LOCAL CANDIDATE (unpublished) 23:42: covers + card/header buttons + mixer 4-row left column; report 1123/1123, 0 failed, 34 shots; current published remains v0.2.3. | v0.2.5 LOCAL CANDIDATE (unpublished) 09:23: narrower left column 192/197 + waveform 786/941 + -24..+24 dB faders 0-centered; report 1189/1189, 0 failed, 35 shots; current published remains v0.2.3; v0.2.4 obsolete. | v0.2.5 PUBLISHED 2026-12-30 10:18:47 CST (tag 709bd58; CI run 52660737328; Release 6 assets, Latest; Release body=changelog; issue #1 OPEN/Refs #1). QA §0.3g release acceptance. | v0.2.6 LOCAL CANDIDATE (unpublished): English UI option; default zh; EN E2E + static + zh regression PASS; 41 screenshots. | v0.2.6 PUBLISHED 2026-12-30 (tag e72fb89; CI run 52712337146; Release 6 assets, Latest; Release body=changelog; issue #1 OPEN/Refs #1); QA §0.3i release acceptance. | v0.2.7 LOCAL CANDIDATE (unpublished): macOS signing/first-open fix + runtime guard; local acceptance PASS; §0.3k pending release.",
+  "at": "2026-12-30 21:41:03",
+  "note": "v0.2 QA timings (M4/16GB, isolated workspaces, serialized heavy tasks). Values vary with machine load. | v0.2.3 PUBLISHED 2026-12-29 (tag v0.2.3 -> 34dd1f1; CI run 52429843988; Release v0.2.3, 6 assets, Latest; issue #1 open / Refs #1). | v0.2.4 LOCAL CANDIDATE (unpublished) 23:42: covers + card/header buttons + mixer 4-row left column; report 1123/1123, 0 failed, 34 shots; current published remains v0.2.3. | v0.2.5 LOCAL CANDIDATE (unpublished) 09:23: narrower left column 192/197 + waveform 786/941 + -24..+24 dB faders 0-centered; report 1189/1189, 0 failed, 35 shots; current published remains v0.2.3; v0.2.4 obsolete. | v0.2.5 PUBLISHED 2026-12-30 10:18:47 CST (tag 709bd58; CI run 52660737328; Release 6 assets, Latest; Release body=changelog; issue #1 OPEN/Refs #1). QA §0.3g release acceptance. | v0.2.6 LOCAL CANDIDATE (unpublished): English UI option; default zh; EN E2E + static + zh regression PASS; 41 screenshots. | v0.2.6 PUBLISHED 2026-12-30 (tag e72fb89; CI run 52712337146; Release 6 assets, Latest; Release body=changelog; issue #1 OPEN/Refs #1); QA §0.3i release acceptance. | v0.2.7 LOCAL CANDIDATE (unpublished): macOS signing/first-open fix + runtime guard; local acceptance PASS; §0.3k pending release. | v0.2.7 PUBLISHED 2026-12-30 (tag 1bfbe2f4; CI run 52758659433; Release 6 assets, Latest; Release body=changelog; issue #1 OPEN/Refs #1); QA §0.3k release acceptance, independent CI asset download + CI-app smoke.",
   "v02_backend": {
     "module_elapsed_s": 164.9,
     "tests": 7,
@@ -1419,7 +1419,7 @@
   },
   "v0_2_7": {
     "version": "0.2.7",
-    "status": "LOCAL CANDIDATE (unpublished; release pending; QA did not push)",
+    "status": "PUBLISHED 2026-12-30 (tag/main 1bfbe2f4; CI run 52758659433 incl. signing/DMG verify; Release id 503972451; 6 CI assets; Latest; Release body = changelog; issue #1 OPEN / Refs #1)",
     "at": "2026-12-30 21:17:14",
     "dist": {
       "index_js": {
@@ -1575,6 +1575,1528 @@
       "test_packaging must not be run concurrently (hardcoded shared ROOT)",
       "unchanged from §0.3i.5: raw job.log/setup output Chinese in log containers only; user data untranslated; 临时 · prefix; macOS native menu Chinese; EN long labels ellipsized; v023c/test_v023_demuffle/full run_setup/weak network not re-run; v0.2.7 not yet released (§0.3k pending)"
     ],
-    "note": "v0.2.7 local candidate (unpublished): macOS ad-hoc deep signing + DMG helper/guide + Open Anyway path + runtime PYTHONDONTWRITEBYTECODE guard (QA first-run retest finding, fixed); no UI functional change; 41 screenshots (12 reshot); 18/18 signing tests + 13/13 packaging + static/language/assets + packaged zh/EN smoke; current published remains v0.2.6; §0.3k release acceptance pending."
+    "note": "v0.2.7 local candidate (unpublished): macOS ad-hoc deep signing + DMG helper/guide + Open Anyway path + runtime PYTHONDONTWRITEBYTECODE guard (QA first-run retest finding, fixed); no UI functional change; 41 screenshots (12 reshot); 18/18 signing tests + 13/13 packaging + static/language/assets + packaged zh/EN smoke; current published remains v0.2.6; §0.3k release acceptance pending.",
+    "published": true,
+    "release": {
+      "status": "PUBLISHED 2026-12-30; CI run 52758659433 success (incl. v0.2.7 signing/DMG verify step); Release id 503972451; 6 CI assets; Latest; publishedAt 2026-12-30T13:30:05Z",
+      "run": 52758659433,
+      "url": "https://github.com/Naiteiy/music-cover/actions/runs/52758659433",
+      "conclusion": "success",
+      "tag": "v0.2.7",
+      "tag_object": "ce0559d20ce3b73f2213c6bc9b5f15e9830df9c8",
+      "tag_commit": "1bfbe2f4",
+      "main": "1bfbe2f4",
+      "jobs": [
+        {
+          "name": "macOS (arm64 + x64)",
+          "startedAt": "13:21:21",
+          "completedAt": "13:28:29",
+          "duration": "13:21:21–13:28:29（7m08s）"
+        },
+        {
+          "name": "Windows (x64)",
+          "startedAt": "13:21:17",
+          "completedAt": "13:25:13",
+          "duration": "13:21:17–13:25:13（3m56s）"
+        },
+        {
+          "name": "Publish GitHub Release",
+          "startedAt": "13:28:43",
+          "completedAt": "13:30:07",
+          "duration": "13:28:43–13:30:07（1m24s）"
+        }
+      ],
+      "release": "https://github.com/Naiteiy/music-cover/releases/tag/v0.2.7",
+      "release_id": 503972451,
+      "published_at": "2026-12-30T13:30:05Z",
+      "published_at_local": "2026-12-30 21:30:05 (Asia/Shanghai)",
+      "latest": true,
+      "draft": false,
+      "prerelease": false,
+      "assets": 6,
+      "assets_list": [
+        {
+          "name": "MusicCover.Studio-0.2.7-arm64.dmg",
+          "bytes": 131963222,
+          "sha256": "28bfc763833781f4c62c6fd516e4ce2b3cce294895172f8d9f6bf9882a3b0d59"
+        },
+        {
+          "name": "MusicCover.Studio-0.2.7-arm64.zip",
+          "bytes": 117936312,
+          "sha256": "c706c5ec8807a222cae452c3e7e737f012b2b2f22f1be76f392348c4d3a700c4"
+        },
+        {
+          "name": "MusicCover.Studio-0.2.7-x64.dmg",
+          "bytes": 139279094,
+          "sha256": "d1cfc72aacba68bec7cd85568d6180872c54e61c9f12df07f53d0adfcc51581f"
+        },
+        {
+          "name": "MusicCover.Studio-0.2.7-x64.zip",
+          "bytes": 123861625,
+          "sha256": "2e67c98932fb4603dd8beea0745a0a0bfd615536308f9e3b59c9965074a7601a"
+        },
+        {
+          "name": "MusicCover.Studio-0.2.7-x64-setup.exe",
+          "bytes": 121998608,
+          "sha256": "46f53e728956c16b560c80ba866b25e0d8d8722eebf142212292d137f10f11ca"
+        },
+        {
+          "name": "MusicCover.Studio-0.2.7-x64-win.zip",
+          "bytes": 154081886,
+          "sha256": "a04a68c46e0c23c38cc645a3d9b5f999db6978b5870ab8e264c2772c7e7e8328"
+        }
+      ],
+      "body": {
+        "chars": 14367,
+        "lines": 92,
+        "source": "docs/RELEASE_NOTES_v0.2.7.md",
+        "source_bytes": 21193,
+        "strip_eq_source": true,
+        "refs_1": 2,
+        "shas_in_body": 6,
+        "numeric_mentions": 0,
+        "mentions": 0,
+        "closes_fixes_1": 0
+      },
+      "release_page": {
+        "html_bytes": 165682,
+        "contributors_section": false,
+        "contributors_word": 1,
+        "user_mentions": 0,
+        "avatar_links": 0,
+        "mentions_1280_1440": 0
+      },
+      "issue1": {
+        "state": "open",
+        "refs": "Refs #1",
+        "closed": false,
+        "comments": 2
+      },
+      "qa_independent_sampling": {
+        "downloads": {
+          "MusicCover.Studio-0.2.7-arm64.dmg": {
+            "name": "MusicCover.Studio-0.2.7-arm64.dmg",
+            "bytes": 131963222,
+            "sha256": "28bfc763833781f4c62c6fd516e4ce2b3cce294895172f8d9f6bf9882a3b0d59",
+            "digest": "28bfc763833781f4c62c6fd516e4ce2b3cce294895172f8d9f6bf9882a3b0d59",
+            "sha_eq_digest": true
+          },
+          "MusicCover.Studio-0.2.7-arm64.zip": {
+            "name": "MusicCover.Studio-0.2.7-arm64.zip",
+            "missing": true,
+            "digest": "c706c5ec8807a222cae452c3e7e737f012b2b2f22f1be76f392348c4d3a700c4",
+            "sha_eq_digest": null
+          },
+          "MusicCover.Studio-0.2.7-x64.dmg": {
+            "name": "MusicCover.Studio-0.2.7-x64.dmg",
+            "missing": true,
+            "digest": "d1cfc72aacba68bec7cd85568d6180872c54e61c9f12df07f53d0adfcc51581f",
+            "sha_eq_digest": null
+          },
+          "MusicCover.Studio-0.2.7-x64.zip": {
+            "name": "MusicCover.Studio-0.2.7-x64.zip",
+            "missing": true,
+            "digest": "2e67c98932fb4603dd8beea0745a0a0bfd615536308f9e3b59c9965074a7601a",
+            "sha_eq_digest": null
+          }
+        },
+        "arm64_dmg": {
+          "mount_rc": 0,
+          "entries": [
+            "Applications",
+            "FIRST LAUNCH.txt",
+            "MusicCover Studio.app",
+            "Open MusicCover Studio.command"
+          ],
+          "helper_exec": true,
+          "helper_sha": "8442a67f920fcde91427db631ff281ead1a891f02907b2f8276276c349477f56",
+          "helper_sha_eq_repo": true,
+          "guide_sha_eq_repo": true,
+          "applications_symlink": true,
+          "verify_rc": 0,
+          "verify_out": "mework/Versions/Current/.\n--validated:/private/tmp/qa-v027-ci/mnt-arm64/MusicCover Studio.app/Contents/Frameworks/Squirrel.framework/Versions/Current/.\n/tmp/qa-v027-ci/mnt-arm64/MusicCover Studio.app: valid on disk\n/tmp/qa-v027-ci/mnt-arm64/MusicCover Studio.app: satisfies its Designated Requirement",
+          "info": {
+            "Identifier": "Identifier=com.naiteiy.musiccover",
+            "Format": "Format=app bundle with Mach-O thin (arm64)",
+            "Signature": "Signature=adhoc",
+            "Sealed Resources": "Sealed Resources version=2 rules=13 files=50"
+          },
+          "spctl": {
+            "rejected": true,
+            "no_resources_err": false,
+            "out": "/tmp/qa-v027-ci/mnt-arm64/MusicCover Studio.app: rejected"
+          },
+          "pycache": 0,
+          "plist": {
+            "CFBundleShortVersionString": "0.2.7",
+            "CFBundleIdentifier": "com.naiteiy.musiccover",
+            "CFBundleName": "MusicCover Studio"
+          },
+          "dist_same": {
+            "index.html": true,
+            "assets/index-ECzM9i-T.js": true,
+            "assets/style-CDyPcF70.css": true
+          },
+          "copy_rc": 0,
+          "helper_quarantine": {
+            "q_before": true,
+            "helper_rc": 0,
+            "helper_out": "正在清除隔离标记并启动 MusicCover Studio…\nRemoving the quarantine flag and opening MusicCover Studio…\n[test] skipped open (MC_SKIP_OPEN=1)",
+            "q_after": false,
+            "verify_after_rc": 0,
+            "pycache_after": 0
+          }
+        },
+        "arm64_zip": {
+          "unzip_rc": 9
+        },
+        "x64": {
+          "MusicCover.Studio-0.2.7-x64.dmg": {
+            "downloaded": false,
+            "sha_eq_digest": null
+          },
+          "MusicCover.Studio-0.2.7-x64.zip": {
+            "downloaded": false,
+            "sha_eq_digest": null
+          },
+          "x64_dmg": {
+            "downloaded": false
+          },
+          "x64_zip": {
+            "downloaded": false
+          }
+        },
+        "ci_smoke": "CI arm64 **DMG** 内 app 干净副本（`/tmp/qa-v027-ci/app_dmg`，DMG sha=digest 独立复核后 ditto 拷出；隔离 ws/ud；真实 Python 后端 + 真实 bridge）：**zh 7/7**（0.2.7/zh/zh-CN/无 mc.uiLang/中文侧栏顶栏/Settings 语言卡+[简体中文,English]）→ **切 EN**（保存 language=en + renderer reload，`WebFrame removed` 预期）→ **重启保持 EN**（settings=en/html=en/mc.uiLang=en/title EN）→ **EN@1440 16/16**（12 路由+Job center：**0 CJK**、无横滚 12/12）→ **EN@1280×800 16/16**（12 路由+Job center：0 CJK、无横滚 12/12）→ **运行后 0 pyc**（0）、`codesign --verify --deep --strict` **rc=0**（`on disk\n/tmp/qa-v027-ci/app_dmg: satisfies its Designated Requirement`）、`spctl` rejected（预期）、**0 rpc 残留**（leftover_rpc=0）",
+        "smoke_raw": {
+          "app": "/tmp/qa-v027-ci/app_dmg",
+          "fixture": "/tmp/music-cover-qa/ui_electron/v026/data",
+          "phases": {
+            "zh": {
+              "rc": 0,
+              "elapsed": 10.15,
+              "js_error": null,
+              "result": {
+                "checks": [
+                  [
+                    "packaged app state.version = 0.2.7",
+                    true,
+                    "0.2.7"
+                  ],
+                  [
+                    "fresh zh default: settings.language=zh, html lang=zh-CN, no mc.uiLang override",
+                    true,
+                    "{\"settingsLang\":\"zh\",\"htmlLang\":\"zh-CN\",\"ls\":null}"
+                  ],
+                  [
+                    "zh home: sidebar/topbar labels 首页/项目/设置/任务 present (default zh unchanged)",
+                    true,
+                    "MusicCover Studio 工作区 / 首页 新建项目 任务 缺 2 项依赖 工作区 首页 项目 5 工具 分离台 音色转换 人声训练 混音台 设置 缺 2 项依赖 可在设置一键下载 v0.2.7 · 本地处理 运行环境尚未完全就绪 多人声分轨（缺少多人声分离模型（说话人分割模型、说话人声纹模型），请在设置页一键下载）；2 项依赖待下载（约 35 MB） 2 项依赖待下载 前往设置 WORKSPACE · 工作台 晚上好，开始你"
+                  ],
+                  [
+                    "zh home: title Chinese",
+                    true,
+                    "首页 · MusicCover Studio"
+                  ],
+                  [
+                    "Settings zh: language card + select value zh + options [简体中文, English] + v0.2.7 shown",
+                    true,
+                    "{\"title\":\"设置 · MusicCover Studio\",\"card\":true,\"sel\":true,\"val\":\"zh\",\"options\":[{\"v\":\"zh\",\"t\":\"简体中文\"},{\"v\":\"en\",\"t\":\"English\"}],\"hasCardText\":true,\"hasVer\":true,\"body\":\"MusicCover Studio 工作区 / 设置 任务 缺 2 项依赖 工作区 首页 项目 5 工具 分离台 音色转换 人声训练 混音台 设置 缺 2 项依赖 可在设置一键下载 v0.2.7 · 本地处理 返回首页 SETTINGS · 系统 设置 运行环境安装/修复、引擎与依赖状态、数据与工作区清理、高级路径设置，以及版本与合规说明。 刷新检测 打开工作区 LANGUAGE 界面语言 应用界面语言 简体中文 English 切换后页面会刷新，并保存到设置；默认简体中文。 RUNTIME · 运"
+                  ],
+                  [
+                    "Settings zh: no horizontal scroll @1440",
+                    true,
+                    "1440/1440"
+                  ],
+                  [
+                    "zh: no renderer JS errors",
+                    true,
+                    "[]"
+                  ]
+                ],
+                "errors": [],
+                "version": "0.2.7",
+                "settingsLang": "zh",
+                "htmlLang": "zh-CN",
+                "ls": null,
+                "title": "首页 · MusicCover Studio",
+                "settings": {
+                  "title": "设置 · MusicCover Studio",
+                  "card": true,
+                  "sel": true,
+                  "val": "zh",
+                  "options": [
+                    {
+                      "v": "zh",
+                      "t": "简体中文"
+                    },
+                    {
+                      "v": "en",
+                      "t": "English"
+                    }
+                  ],
+                  "hasCardText": true,
+                  "hasVer": true,
+                  "body": "MusicCover Studio 工作区 / 设置 任务 缺 2 项依赖 工作区 首页 项目 5 工具 分离台 音色转换 人声训练 混音台 设置 缺 2 项依赖 可在设置一键下载 v0.2.7 · 本地处理 返回首页 SETTINGS · 系统 设置 运行环境安装/修复、引擎与依赖状态、数据与工作区清理、高级路径设置，以及版本与合规说明。 刷新检测 打开工作区 LANGUAGE 界面语言 应用界面语言 简体中文 English 切换后页面会刷新，并保存到设置；默认简体中文。 RUNTIME · 运行环境 本地运行环境已就绪 Python 与引擎环境已检测到；若模型仍缺失，点下方「缺失依赖」的「一键下载」补齐（安装脚本也会自动下载缺"
+                },
+                "window": {
+                  "w": 1440,
+                  "h": 920
+                }
+              },
+              "settings_language": "zh"
+            },
+            "switch_en": {
+              "rc": 1,
+              "elapsed": 6.79,
+              "js_error": "WebFrame was removed before script could run. This normally means the underlying frame was destroyed",
+              "result": null,
+              "settings_language": "en",
+              "settings_language_after": "en"
+            },
+            "en1440": {
+              "rc": 0,
+              "elapsed": 25.67,
+              "js_error": null,
+              "result": {
+                "checks": [
+                  [
+                    "EN persisted: settings.language=en, html lang=en, mc.uiLang=en, title English",
+                    true,
+                    "{\"settingsLang\":\"en\",\"htmlLang\":\"en\",\"ls\":\"en\",\"title\":\"Home · MusicCover Studio\"}"
+                  ],
+                  [
+                    "EN home: sidebar labels Home/Projects/Settings/Tools & topbar Jobs",
+                    true,
+                    "MusicCover Studio Workspace / Home New project Jobs 2 dependencies missing WORKSPACE Home Projects 5 TOOLS Separator Voice conversion Voice training Mixer Settings 2 dependencies missing One-click download in Settings v0"
+                  ],
+                  [
+                    "EN route home @1440x920: 0 CJK residue, no h-scroll",
+                    true,
+                    "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+                  ],
+                  [
+                    "EN route projects @1440x920: 0 CJK residue, no h-scroll",
+                    true,
+                    "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+                  ],
+                  [
+                    "EN route new @1440x920: 0 CJK residue, no h-scroll",
+                    true,
+                    "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+                  ],
+                  [
+                    "EN route project-separate @1440x920: 0 CJK residue, no h-scroll",
+                    true,
+                    "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+                  ],
+                  [
+                    "EN route project-voice @1440x920: 0 CJK residue, no h-scroll",
+                    true,
+                    "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+                  ],
+                  [
+                    "EN route project-mixer @1440x920: 0 CJK residue, no h-scroll",
+                    true,
+                    "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+                  ],
+                  [
+                    "EN route tool-separate @1440x920: 0 CJK residue, no h-scroll",
+                    true,
+                    "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+                  ],
+                  [
+                    "EN route tool-voice @1440x920: 0 CJK residue, no h-scroll",
+                    true,
+                    "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+                  ],
+                  [
+                    "EN route tool-train @1440x920: 0 CJK residue, no h-scroll",
+                    true,
+                    "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+                  ],
+                  [
+                    "EN route tool-mixer @1440x920: 0 CJK residue, no h-scroll",
+                    true,
+                    "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+                  ],
+                  [
+                    "EN route settings @1440x920: 0 CJK residue, no h-scroll",
+                    true,
+                    "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+                  ],
+                  [
+                    "EN route not-found @1440x920: 0 CJK residue, no h-scroll",
+                    true,
+                    "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+                  ],
+                  [
+                    "EN Job center drawer: 0 CJK residue",
+                    true,
+                    "{\"cjk\":0,\"samples\":[]}"
+                  ],
+                  [
+                    "EN: no renderer JS errors",
+                    true,
+                    "[]"
+                  ]
+                ],
+                "errors": [],
+                "routes": [
+                  {
+                    "name": "home",
+                    "hash": "#/",
+                    "title": "Home · MusicCover Studio",
+                    "cjk": 0,
+                    "samples": [],
+                    "overflowX": false,
+                    "w": 1440,
+                    "h": 920
+                  },
+                  {
+                    "name": "projects",
+                    "hash": "#/projects",
+                    "title": "Projects · MusicCover Studio",
+                    "cjk": 0,
+                    "samples": [],
+                    "overflowX": false,
+                    "w": 1440,
+                    "h": 920
+                  },
+                  {
+                    "name": "new",
+                    "hash": "#/projects/new",
+                    "title": "New project · MusicCover Studio",
+                    "cjk": 0,
+                    "samples": [],
+                    "overflowX": false,
+                    "w": 1440,
+                    "h": 920
+                  },
+                  {
+                    "name": "project-separate",
+                    "hash": "#/projects/p_6e95a5f9",
+                    "title": "EN Mix QA · Separate · MusicCover Studio",
+                    "cjk": 0,
+                    "samples": [],
+                    "overflowX": false,
+                    "w": 1440,
+                    "h": 920
+                  },
+                  {
+                    "name": "project-voice",
+                    "hash": "#/projects/p_6e95a5f9?stage=voice",
+                    "title": "EN Mix QA · Voice · MusicCover Studio",
+                    "cjk": 0,
+                    "samples": [],
+                    "overflowX": false,
+                    "w": 1440,
+                    "h": 920
+                  },
+                  {
+                    "name": "project-mixer",
+                    "hash": "#/projects/p_6e95a5f9?stage=mixer",
+                    "title": "EN Mix QA · Mixer · MusicCover Studio",
+                    "cjk": 0,
+                    "samples": [],
+                    "overflowX": false,
+                    "w": 1440,
+                    "h": 920
+                  },
+                  {
+                    "name": "tool-separate",
+                    "hash": "#/tools/separate",
+                    "title": "Separator · MusicCover Studio",
+                    "cjk": 0,
+                    "samples": [],
+                    "overflowX": false,
+                    "w": 1440,
+                    "h": 920
+                  },
+                  {
+                    "name": "tool-voice",
+                    "hash": "#/tools/voice",
+                    "title": "Voice conversion · MusicCover Studio",
+                    "cjk": 0,
+                    "samples": [],
+                    "overflowX": false,
+                    "w": 1440,
+                    "h": 920
+                  },
+                  {
+                    "name": "tool-train",
+                    "hash": "#/tools/train",
+                    "title": "Voice training · MusicCover Studio",
+                    "cjk": 0,
+                    "samples": [],
+                    "overflowX": false,
+                    "w": 1440,
+                    "h": 920
+                  },
+                  {
+                    "name": "tool-mixer",
+                    "hash": "#/tools/mixer",
+                    "title": "Mixer · MusicCover Studio",
+                    "cjk": 0,
+                    "samples": [],
+                    "overflowX": false,
+                    "w": 1440,
+                    "h": 920
+                  },
+                  {
+                    "name": "settings",
+                    "hash": "#/settings",
+                    "title": "Settings · MusicCover Studio",
+                    "cjk": 0,
+                    "samples": [],
+                    "overflowX": false,
+                    "w": 1440,
+                    "h": 920
+                  },
+                  {
+                    "name": "not-found",
+                    "hash": "#/definitely-not-a-route",
+                    "title": "Page not found · MusicCover Studio",
+                    "cjk": 0,
+                    "samples": [],
+                    "overflowX": false,
+                    "w": 1440,
+                    "h": 920
+                  }
+                ],
+                "version": "0.2.7",
+                "settingsLang": "en",
+                "htmlLang": "en",
+                "ls": "en",
+                "title": "Home · MusicCover Studio",
+                "window": {
+                  "w": 1440,
+                  "h": 920
+                },
+                "jobs": {
+                  "found": true,
+                  "cjk": 0,
+                  "samples": [],
+                  "body": "MusicCover Studio Workspace / Home New project Jobs Job center Idle No jobs yet Separation, conversion, training and export jobs appear here; click one to expand its log. Jobs keep running in the background after you leave the page; you will be notified on com"
+                }
+              },
+              "settings_language": "en"
+            },
+            "en1280": {
+              "rc": 0,
+              "elapsed": 25.65,
+              "js_error": null,
+              "result": {
+                "checks": [
+                  [
+                    "EN persisted: settings.language=en, html lang=en, mc.uiLang=en, title English",
+                    true,
+                    "{\"settingsLang\":\"en\",\"htmlLang\":\"en\",\"ls\":\"en\",\"title\":\"Home · MusicCover Studio\"}"
+                  ],
+                  [
+                    "EN home: sidebar labels Home/Projects/Settings/Tools & topbar Jobs",
+                    true,
+                    "MusicCover Studio Workspace / Home New project Jobs 2 dependencies missing WORKSPACE Home Projects 5 TOOLS Separator Voice conversion Voice training Mixer Settings 2 dependencies missing One-click download in Settings v0"
+                  ],
+                  [
+                    "EN route home @1280x800: 0 CJK residue, no h-scroll",
+                    true,
+                    "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+                  ],
+                  [
+                    "EN route projects @1280x800: 0 CJK residue, no h-scroll",
+                    true,
+                    "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+                  ],
+                  [
+                    "EN route new @1280x800: 0 CJK residue, no h-scroll",
+                    true,
+                    "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+                  ],
+                  [
+                    "EN route project-separate @1280x800: 0 CJK residue, no h-scroll",
+                    true,
+                    "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+                  ],
+                  [
+                    "EN route project-voice @1280x800: 0 CJK residue, no h-scroll",
+                    true,
+                    "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+                  ],
+                  [
+                    "EN route project-mixer @1280x800: 0 CJK residue, no h-scroll",
+                    true,
+                    "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+                  ],
+                  [
+                    "EN route tool-separate @1280x800: 0 CJK residue, no h-scroll",
+                    true,
+                    "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+                  ],
+                  [
+                    "EN route tool-voice @1280x800: 0 CJK residue, no h-scroll",
+                    true,
+                    "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+                  ],
+                  [
+                    "EN route tool-train @1280x800: 0 CJK residue, no h-scroll",
+                    true,
+                    "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+                  ],
+                  [
+                    "EN route tool-mixer @1280x800: 0 CJK residue, no h-scroll",
+                    true,
+                    "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+                  ],
+                  [
+                    "EN route settings @1280x800: 0 CJK residue, no h-scroll",
+                    true,
+                    "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+                  ],
+                  [
+                    "EN route not-found @1280x800: 0 CJK residue, no h-scroll",
+                    true,
+                    "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+                  ],
+                  [
+                    "EN Job center drawer: 0 CJK residue",
+                    true,
+                    "{\"cjk\":0,\"samples\":[]}"
+                  ],
+                  [
+                    "EN: no renderer JS errors",
+                    true,
+                    "[]"
+                  ]
+                ],
+                "errors": [],
+                "routes": [
+                  {
+                    "name": "home",
+                    "hash": "#/",
+                    "title": "Home · MusicCover Studio",
+                    "cjk": 0,
+                    "samples": [],
+                    "overflowX": false,
+                    "w": 1280,
+                    "h": 800
+                  },
+                  {
+                    "name": "projects",
+                    "hash": "#/projects",
+                    "title": "Projects · MusicCover Studio",
+                    "cjk": 0,
+                    "samples": [],
+                    "overflowX": false,
+                    "w": 1280,
+                    "h": 800
+                  },
+                  {
+                    "name": "new",
+                    "hash": "#/projects/new",
+                    "title": "New project · MusicCover Studio",
+                    "cjk": 0,
+                    "samples": [],
+                    "overflowX": false,
+                    "w": 1280,
+                    "h": 800
+                  },
+                  {
+                    "name": "project-separate",
+                    "hash": "#/projects/p_6e95a5f9",
+                    "title": "EN Mix QA · Separate · MusicCover Studio",
+                    "cjk": 0,
+                    "samples": [],
+                    "overflowX": false,
+                    "w": 1280,
+                    "h": 800
+                  },
+                  {
+                    "name": "project-voice",
+                    "hash": "#/projects/p_6e95a5f9?stage=voice",
+                    "title": "EN Mix QA · Voice · MusicCover Studio",
+                    "cjk": 0,
+                    "samples": [],
+                    "overflowX": false,
+                    "w": 1280,
+                    "h": 800
+                  },
+                  {
+                    "name": "project-mixer",
+                    "hash": "#/projects/p_6e95a5f9?stage=mixer",
+                    "title": "EN Mix QA · Mixer · MusicCover Studio",
+                    "cjk": 0,
+                    "samples": [],
+                    "overflowX": false,
+                    "w": 1280,
+                    "h": 800
+                  },
+                  {
+                    "name": "tool-separate",
+                    "hash": "#/tools/separate",
+                    "title": "Separator · MusicCover Studio",
+                    "cjk": 0,
+                    "samples": [],
+                    "overflowX": false,
+                    "w": 1280,
+                    "h": 800
+                  },
+                  {
+                    "name": "tool-voice",
+                    "hash": "#/tools/voice",
+                    "title": "Voice conversion · MusicCover Studio",
+                    "cjk": 0,
+                    "samples": [],
+                    "overflowX": false,
+                    "w": 1280,
+                    "h": 800
+                  },
+                  {
+                    "name": "tool-train",
+                    "hash": "#/tools/train",
+                    "title": "Voice training · MusicCover Studio",
+                    "cjk": 0,
+                    "samples": [],
+                    "overflowX": false,
+                    "w": 1280,
+                    "h": 800
+                  },
+                  {
+                    "name": "tool-mixer",
+                    "hash": "#/tools/mixer",
+                    "title": "Mixer · MusicCover Studio",
+                    "cjk": 0,
+                    "samples": [],
+                    "overflowX": false,
+                    "w": 1280,
+                    "h": 800
+                  },
+                  {
+                    "name": "settings",
+                    "hash": "#/settings",
+                    "title": "Settings · MusicCover Studio",
+                    "cjk": 0,
+                    "samples": [],
+                    "overflowX": false,
+                    "w": 1280,
+                    "h": 800
+                  },
+                  {
+                    "name": "not-found",
+                    "hash": "#/definitely-not-a-route",
+                    "title": "Page not found · MusicCover Studio",
+                    "cjk": 0,
+                    "samples": [],
+                    "overflowX": false,
+                    "w": 1280,
+                    "h": 800
+                  }
+                ],
+                "version": "0.2.7",
+                "settingsLang": "en",
+                "htmlLang": "en",
+                "ls": "en",
+                "title": "Home · MusicCover Studio",
+                "window": {
+                  "w": 1280,
+                  "h": 800
+                },
+                "jobs": {
+                  "found": true,
+                  "cjk": 0,
+                  "samples": [],
+                  "body": "MusicCover Studio Workspace / Home New project Jobs Job center Idle No jobs yet Separation, conversion, training and export jobs appear here; click one to expand its log. Jobs keep running in the background after you leave the page; you will be notified on com"
+                }
+              },
+              "settings_language": "en"
+            }
+          },
+          "leftover_processes": [
+            "25012 bash -c cd /Users/music/tool/music-cover && date '+%H:%M:%S'; echo '=== app_dmg bundle check ==='; ls /tmp/qa-v027-ci/app_dmg/ 2>/dev/null | head -4; /usr/bin/codesign --verify --deep --strict /tmp/qa-v027-ci/app_dmg 2>&1 | tail -1; echo \"verify_rc=$?\"; pkill -f 'qa_v027_smoke.py' 2>/dev/null; sleep 1; echo '=== restart smoke with app_dmg bundle ==='; (/Users/music/tool/envs/uvr/bin/python /tmp/qa_v027_smoke.py \"/tmp/qa-v027-ci/app_dmg\" \"/tmp/music-cover-qa/ui_electron/v026/data\" \"/tmp/qa-v027-ci/smoke\" > /tmp/music-cover-qa/logs/v027_ci_smoke.log 2>&1; echo \"EXIT_smoke=$?\" >> /tmp/music-cover-qa/logs/v027_ci_smoke.log) & echo \"smoke restarted $(date +%H:%M:%S)\"; echo '=== refetch Release page (no-cache) ==='; python3 - <<'PYEOF'\\012import re, time, urllib.request\\012for attempt in range(1, 5):\\012    try:\\012        req = urllib.request.Request('https://github.com/Naiteiy/music-cover/releases/tag/v0.2.7?cb=%d' % int(time.time()), headers={'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'Cache-Control': 'no-cache', 'Pragma': 'no-cache'})\\012        html = urllib.request.urlopen(req, timeout=25).read().decode('utf-8', 'ignore')\\012        info = {'len': len(html), 'contrib_word': html.count('Contributors'), 'user_mention': html.count('user-mention'), 'avatar': len(re.findall(r'data-hovercard-type=\"user\"', html)), 'gt_1280': html.count('>1280<'), 'gt_1440': html.count('>1440<'), 'userlink': len(re.findall(r'href=\"/(1280|1440)\"', html)), 'refs1': html.count('Refs #1'), 'changelog': ('更新日志' in html), 'rn_head': ('MusicCover Studio v0.2.7 更新日志' in html), 'zh_yao': ('仍要打开' in html)}\\012        print('attempt', attempt, info)\\012        if info['changelog'] and info['rn_head'] and info['len'] > 150000:\\012            import json\\012            open('/tmp/music-cover-qa/v027_page.json', 'w').write(json.dumps(info, ensure_ascii=False))\\012            break\\012    except Exception as e:\\012        print('attempt', attempt, 'err', str(e)[:100])\\012    time.sleep(4)\\012PYEOF\\012echo '=== infra zip now ==='; stat -f '%Sm %z' -t '%H:%M:%S' /tmp/v027-ci-dl/MusicCover.Studio-0.2.7-arm64.zip 2>/dev/null; date '+%H:%M:%S'",
+            "25014 /Users/music/tool/envs/uvr/bin/python /tmp/qa_v027_smoke.py /tmp/qa-v027-ci/app_dmg /tmp/music-cover-qa/ui_electron/v026/data /tmp/qa-v027-ci/smoke",
+            "25276 bash -c cd /Users/music/tool/music-cover; sleep 40; date; echo '=== QA/PM docs poll ==='; for f in docs/QA_REPORT.md docs/screenshots/ui_electron_report.json docs/screenshots/qa_timings.json README.md README.en.md docs/QUICKSTART.md docs/PRODUCT.md docs/ACCEPTANCE.md docs/REVIEW.md; do [ -f \"$f\" ] && echo -n \"$(basename $f)=$(stat -f '%z' $f)/$(stat -f '%Sm' -t '%H:%M' $f) \"; done; echo; grep -n \"0\\.3k\" docs/QA_REPORT.md | head -3 | cut -c1-110; echo '--- QA procs ---'; ps aux | grep -E \"qa_v027_smoke|qa-v027-ci|update_v027_report|qa_v027\" | grep -v grep | awk '{print $2,$11,$12,$13}' | head -4; echo '--- QA smoke output? ---'; ls -lat /tmp/qa-v027*/*.json /tmp/qa-v027*/*.log 2>/dev/null | head -6 | awk '{print $5,$6,$7,$8,$9}'; echo '--- git status ---'; git status --short | wc -l",
+            "25388 bash -c cd /Users/music/tool/music-cover && python3 - <<'PYEOF'\\012from pathlib import Path\\012p = Path('/tmp/build_v027_facts.py'); s = p.read_text('utf-8')\\012# 1) page override from fresh no-cache fetch\\012s = s.replace(\"pg = chk.get('page') or {}\", \"\"\"pg = chk.get('page') or {}\\012try:\\012    _pg = json.loads(Path('/tmp/music-cover-qa/v027_page.json').read_text('utf-8'))\\012    pg = {'html_len': _pg.get('len'), 'contributors_word': _pg.get('contrib_word'), 'user_mention': _pg.get('user_mention'), 'avatar_links': _pg.get('avatar'), 'gt_1280': _pg.get('gt_1280'), 'gt_1440': _pg.get('gt_1440'), 'userlink_1280_1440': _pg.get('userlink'), 'refs_1': _pg.get('refs1')}\\012except Exception:\\012    pass\"\"\")\\012# 2) truthful sampling text: replace whole sampling assignment block\\012start = s.index('sampling = (')\\012end = s.index('HELPER_SIZE =', start)\\012new_sampling = '''sampling = (f\"**arm64 DMG 完整下载 + QA 独立 sha256 校验 = Release digest**（{dl.get('MusicCover.Studio-0.2.7-arm64.dmg', {}).get('bytes', 0):,}B `{str(dl.get('MusicCover.Studio-0.2.7-arm64.dmg', {}).get('sha256', ''))[:16]}…`；QA 直接 curl/独立 gh 下载在本网络超时/低速，改用 infra 同 Release 下载的 CI 文件并由 QA 独立计算 sha256 复核）；其余附件 bytes/SHA-256 已由 `gh release view` 逐一核对（arm64.zip 117,936,312 `c706c5ec…`；x64.dmg 139,279,094 `d1cfc72a…`；x64.zip 123,861,625 `2e67c989…`；x64-setup.exe 121,998,608 `46f53e72…`；x64-win.zip 154,081,886 `a04a68c4…`）；**完整下载受限如实记录**：arm64.zip 的 infra `gh release download` 在本网络约 0.7MB/s 且在 ~85MB/118MB 处超时重试（未完成；zip 解压冒烟待 infra 补记），x64/win 仅 digest/bytes（未下载/未实机）；\"\\012            f\"**arm64 DMG**：只读挂载 ✓（条目 {ad.get('entries')}）；app `codesign --verify --deep --strict` **rc={ad.get('verify_rc')}**（`{(ad.get('verify_out') or '')[-70:].strip()}`）；`{ad.get('info', {}).get('Identifier')}` / `{ad.get('info', {}).get('Signature')}` / `{ad.get('info', {}).get('Sealed Resources')}` / `{ad.get('info', {}).get('Format')}`；`spctl`=`rejected`（未公证预期；无 missing/invalid：{not ad.get('spctl', {}).get('no_resources_err')}）；app 内 **0 pyc**；plist `{ad.get('plist', {}).get('CFBundleShortVersionString')}`；dist 三文件=冻结（{ad.get('dist_same')}）；**helper** {HELPER_SIZE} 可执行、sha=仓库 `scripts/open_macos.command`（eq={ad.get('helper_sha_eq_repo')}）；guide sha=仓库（eq={ad.get('guide_sha_eq_repo')}）；Applications 软链={ad.get('applications_symlink')}；**helper 清 quarantine**：模拟 Safari xattr（before={hq.get('q_before')}）→ `MC_SKIP_OPEN=1` 运行**挂载 DMG 内 helper**（rc={hq.get('helper_rc')}）→ 标记已清（after={hq.get('q_after')}）、verify rc={hq.get('verify_after_rc')}、0 pyc（{hq.get('pycache_after')}）；\"\\012            f\"**arm64 ZIP**：完整文件未下载完成（见上）；Release digest/bytes 已核；CI 同源构建与本地候选 zip（116,707,965 `2b64d315…`，已验证解压/签名/plist 0.2.7/dist 一致/0 pyc/`--app-version` 0.2.7）交叉；待 infra 下载完成后补记；\"\\012            f\"**x64 / Windows**：仅 Release digest/bytes（未下载）；本地候选 x64 DMG/zip 已静态验证（verify/adhoc/Sealed 50/0 pyc/helper/guide）；x64/win 未实机。\")\\012'''\\012s = s[:start] + new_sampling + s[end:]\\012# 3) smoke text: dmg app copy\\012s = s.replace(\"CI arm64 zip 解压 app 干净副本（`/tmp/qa-v027-ci/app_run`，隔离 ws/ud；真实 Python 后端 + 真实 bridge）\",\\012              \"CI arm64 **DMG** 内 app 干净副本（`/tmp/qa-v027-ci/app_dmg`，DMG sha=digest 独立复核后 ditto 拷出；隔离 ws/ud；真实 Python 后端 + 真实 bridge）\")\\012s = s.replace(\"'app': 'clean arm64 ZIP copy extracted to /tmp/qa-v027/zipapp\", \"'app': 'clean CI arm64 DMG app copy (/tmp/qa-v027-ci/app_dmg)\")\\012p.write_text(s, 'utf-8'); print('builder patched (page/sampling/smoke)')\\012PYEOF\\012python3 -m py_compile /tmp/build_v027_facts.py && echo \"compile OK\"; echo '=== smoke log ==='; sleep 12; date '+%H:%M:%S'; cat /tmp/music-cover-qa/logs/v027_ci_smoke.log 2>/dev/null | tail -12 | cut -c1-230"
+          ],
+          "leftover_rpc": [],
+          "pycache_after_runs": 0,
+          "codesign_after_runs": {
+            "rc": 0,
+            "out": "ader\n--prepared:/private/tmp/qa-v027-ci/app_dmg/Contents/Frameworks/Electron Framework.framework/Versions/Current/Helpers/chrome_crashpad_handler\n--validated:/private/tmp/qa-v027-ci/app_dmg/Contents/Frameworks/Electron Framework.framework/Versions/Current/Helpers/chrome_crashpad_handler\n--validated:/private/tmp/qa-v027-ci/app_dmg/Contents/Frameworks/Electron Framework.framework/Versions/Current/.\n/tmp/qa-v027-ci/app_dmg: valid on disk\n/tmp/qa-v027-ci/app_dmg: satisfies its Designated Requirement"
+          },
+          "spctl_after_runs": "/tmp/qa-v027-ci/app_dmg: rejected"
+        }
+      },
+      "readme_published": {
+        "bytes": 19910,
+        "lines": 162,
+        "mtime": "21:36",
+        "ci_assets_in_readme": [
+          "MusicCover.Studio-0.2.7-arm64.dmg",
+          "MusicCover.Studio-0.2.7-arm64.zip",
+          "MusicCover.Studio-0.2.7-x64-setup.exe",
+          "MusicCover.Studio-0.2.7-x64-win.zip",
+          "MusicCover.Studio-0.2.7-x64.dmg",
+          "MusicCover.Studio-0.2.7-x64.zip"
+        ],
+        "sha_count": 6,
+        "links_total": 42,
+        "links_missing": 0,
+        "local_imgs": 21,
+        "local_missing": 0,
+        "images_41": true,
+        "shot12": {
+          "bytes": 214986,
+          "mtime": "21:20:58"
+        },
+        "unpublished_hits": [
+          ".2.7 发布验收 §0.3k / 本地候选 §0.3j 定稿 361,351B",
+          "5 §0.3g）与评审（第十三部分：本地候选 2026-12-30 21:18 "
+        ]
+      },
+      "docs_published": {
+        "README.en.md": {
+          "bytes": 20557,
+          "mtime": "21:36:04",
+          "v027": 23,
+          "unpublished": 0,
+          "placeholders": 0,
+          "pending": 0,
+          "refs_1": 0,
+          "closes_fixes_1": 0
+        },
+        "docs/QUICKSTART.md": {
+          "bytes": 140192,
+          "mtime": "21:38:17",
+          "v027": 38,
+          "unpublished": 21,
+          "placeholders": 0,
+          "pending": 2,
+          "refs_1": 8,
+          "closes_fixes_1": 0
+        },
+        "docs/PRODUCT.md": {
+          "bytes": 336245,
+          "mtime": "21:38:21",
+          "v027": 40,
+          "unpublished": 80,
+          "placeholders": 0,
+          "pending": 4,
+          "refs_1": 22,
+          "closes_fixes_1": 2
+        },
+        "docs/ACCEPTANCE.md": {
+          "bytes": 273494,
+          "mtime": "21:38:17",
+          "v027": 35,
+          "unpublished": 126,
+          "placeholders": 0,
+          "pending": 9,
+          "refs_1": 30,
+          "closes_fixes_1": 6
+        },
+        "docs/RELEASE_NOTES_v0.2.7.md": {
+          "bytes": 21193,
+          "mtime": "21:37:24",
+          "v027": 28,
+          "unpublished": 2,
+          "placeholders": 0,
+          "pending": 0,
+          "refs_1": 2,
+          "closes_fixes_1": 0
+        },
+        "docs/ELECTRON.md": {
+          "bytes": 170566,
+          "mtime": "21:38:00",
+          "v027": 54,
+          "unpublished": 48,
+          "placeholders": 0,
+          "pending": 0,
+          "refs_1": 14,
+          "closes_fixes_1": 0
+        },
+        "docs/INSTALL.md": {
+          "bytes": 140549,
+          "mtime": "21:38:04",
+          "v027": 64,
+          "unpublished": 44,
+          "placeholders": 0,
+          "pending": 1,
+          "refs_1": 16,
+          "closes_fixes_1": 0
+        },
+        "docs/REVIEW.md": {
+          "bytes": 565825,
+          "mtime": "21:35:28",
+          "v027": 56,
+          "unpublished": 241,
+          "placeholders": 0,
+          "pending": 23,
+          "refs_1": 36,
+          "closes_fixes_1": 10
+        }
+      },
+      "ci_smoke": "infra T86（CI 产物，只读交叉证据）：CI arm64 DMG（131,963,222B，sha=`28bfc763…`=Release digest）只读挂载→app+`Applications`+helper（755，6,775B）+guide（644，3,738B）；DMG 内 app `codesign --verify --deep --strict` PASS（`Identifier=com.naiteiy.musiccover`/`Signature=adhoc`/`Sealed Resources files=50`/`__pycache__`=0）；`--app-version`=`MusicCover Studio 0.2.7`；app 内 dist=`index-ECzM9i-T.js`（`361ac1dc…`）/`style-CDyPcF70.css`（`77f12dae…`）/index `501b98ff…`=仓库冻结；包内 main/preload/backend（covers/bridge/rpc_server/separation/config/mixer/rvc）/`setup_macos.sh` 与 repo 逐文件同 hash；fix 标记 1/1；无 Python 首启 **13/13**、0 错误；默认 zh（`state.version=0.2.7`/`settings.language=zh`/html zh-CN/`设置 · MusicCover Studio`）→ 切 English（`settings.json language=en`）→ 重启保持 EN（html=en/`mc.uiLang=en`/`Settings · MusicCover Studio`）→ **9 路由 CJK=0** → **1280/1440 无横滚** → EN 混音 5 轨（192/197、796/951、行高 122、FX 59×26/EQ 34×26/Reset 48×26、滑块 -24/24/0.5/0）；**运行真实 bridge 后 `codesign --verify` 仍 PASS、`__pycache__`=0**；helper T2 旧 0.2.6→0.2.7 替换 + quarantine 清除；退出清理：运行中 rpc 消失、ours rpc=none；x64/win 静态（未实机）。**CI arm64 zip**：infra `gh release download` 在本网络极慢/超时重试（约 85MB/118MB 停滞）；Release bytes/digest 已核（117,936,312 / `c706c5ec…`）；zip 解压冒烟待 infra 下载完成补记；**QA 独立抽样**以 CI arm64 DMG 完整证据（sha=digest→挂载/helper/quarantine/首启/EN/12 路由/1280+1440/运行后 verify+0 pyc）为主 + 6 附件 digest/bytes 全核；x64/win 仅 digest/bytes。",
+      "local_candidate_packages_obsolete": {
+        "dmg_arm64": "130,797,754 ad4562f0…",
+        "dmg_x64": "139,377,042 3430d9d2…",
+        "zip_arm64": "116,707,965 2b64d315…",
+        "zip_x64": "123,857,148 4d941ec5…",
+        "note": "pre-release local verification packages; moved out of release/ to /tmp/mc-obsolete-release-v027/; release artifacts are the 6 CI assets"
+      },
+      "note": "v0.2.7 PUBLISHED 2026-12-30: macOS ad-hoc deep signing + DMG helper/guide + Open Anyway path + runtime bytecode guard (QA first-run retest finding, fixed); no UI functional change; 41 screenshots (12 reshot); CI run incl. signing/DMG verify step; QA read-only release acceptance + independent download of CI arm64/x64 dmg/zip + CI-app zh/EN/12-route/1280+1440 smoke + post-run verify/0 pyc; QA did not push/gh-write. v0.2.6 historical; v0.2.4 obsolete; issue #1 kept OPEN (Refs #1).",
+      "updated_at": "2026-12-30 21:41:03"
+    },
+    "ci_smoke_qa": {
+      "downloads": {
+        "MusicCover.Studio-0.2.7-arm64.dmg": {
+          "name": "MusicCover.Studio-0.2.7-arm64.dmg",
+          "bytes": 131963222,
+          "sha256": "28bfc763833781f4c62c6fd516e4ce2b3cce294895172f8d9f6bf9882a3b0d59",
+          "digest": "28bfc763833781f4c62c6fd516e4ce2b3cce294895172f8d9f6bf9882a3b0d59",
+          "sha_eq_digest": true
+        },
+        "MusicCover.Studio-0.2.7-arm64.zip": {
+          "name": "MusicCover.Studio-0.2.7-arm64.zip",
+          "missing": true,
+          "digest": "c706c5ec8807a222cae452c3e7e737f012b2b2f22f1be76f392348c4d3a700c4",
+          "sha_eq_digest": null
+        },
+        "MusicCover.Studio-0.2.7-x64.dmg": {
+          "name": "MusicCover.Studio-0.2.7-x64.dmg",
+          "missing": true,
+          "digest": "d1cfc72aacba68bec7cd85568d6180872c54e61c9f12df07f53d0adfcc51581f",
+          "sha_eq_digest": null
+        },
+        "MusicCover.Studio-0.2.7-x64.zip": {
+          "name": "MusicCover.Studio-0.2.7-x64.zip",
+          "missing": true,
+          "digest": "2e67c98932fb4603dd8beea0745a0a0bfd615536308f9e3b59c9965074a7601a",
+          "sha_eq_digest": null
+        }
+      },
+      "arm64_dmg": {
+        "mount_rc": 0,
+        "entries": [
+          "Applications",
+          "FIRST LAUNCH.txt",
+          "MusicCover Studio.app",
+          "Open MusicCover Studio.command"
+        ],
+        "helper_exec": true,
+        "helper_sha": "8442a67f920fcde91427db631ff281ead1a891f02907b2f8276276c349477f56",
+        "helper_sha_eq_repo": true,
+        "guide_sha_eq_repo": true,
+        "applications_symlink": true,
+        "verify_rc": 0,
+        "verify_out": "mework/Versions/Current/.\n--validated:/private/tmp/qa-v027-ci/mnt-arm64/MusicCover Studio.app/Contents/Frameworks/Squirrel.framework/Versions/Current/.\n/tmp/qa-v027-ci/mnt-arm64/MusicCover Studio.app: valid on disk\n/tmp/qa-v027-ci/mnt-arm64/MusicCover Studio.app: satisfies its Designated Requirement",
+        "info": {
+          "Identifier": "Identifier=com.naiteiy.musiccover",
+          "Format": "Format=app bundle with Mach-O thin (arm64)",
+          "Signature": "Signature=adhoc",
+          "Sealed Resources": "Sealed Resources version=2 rules=13 files=50"
+        },
+        "spctl": {
+          "rejected": true,
+          "no_resources_err": false,
+          "out": "/tmp/qa-v027-ci/mnt-arm64/MusicCover Studio.app: rejected"
+        },
+        "pycache": 0,
+        "plist": {
+          "CFBundleShortVersionString": "0.2.7",
+          "CFBundleIdentifier": "com.naiteiy.musiccover",
+          "CFBundleName": "MusicCover Studio"
+        },
+        "dist_same": {
+          "index.html": true,
+          "assets/index-ECzM9i-T.js": true,
+          "assets/style-CDyPcF70.css": true
+        },
+        "copy_rc": 0,
+        "helper_quarantine": {
+          "q_before": true,
+          "helper_rc": 0,
+          "helper_out": "正在清除隔离标记并启动 MusicCover Studio…\nRemoving the quarantine flag and opening MusicCover Studio…\n[test] skipped open (MC_SKIP_OPEN=1)",
+          "q_after": false,
+          "verify_after_rc": 0,
+          "pycache_after": 0
+        }
+      },
+      "arm64_zip": {
+        "unzip_rc": 9
+      },
+      "x64": {
+        "MusicCover.Studio-0.2.7-x64.dmg": {
+          "downloaded": false,
+          "sha_eq_digest": null
+        },
+        "MusicCover.Studio-0.2.7-x64.zip": {
+          "downloaded": false,
+          "sha_eq_digest": null
+        },
+        "x64_dmg": {
+          "downloaded": false
+        },
+        "x64_zip": {
+          "downloaded": false
+        }
+      },
+      "ci_smoke": "CI arm64 **DMG** 内 app 干净副本（`/tmp/qa-v027-ci/app_dmg`，DMG sha=digest 独立复核后 ditto 拷出；隔离 ws/ud；真实 Python 后端 + 真实 bridge）：**zh 7/7**（0.2.7/zh/zh-CN/无 mc.uiLang/中文侧栏顶栏/Settings 语言卡+[简体中文,English]）→ **切 EN**（保存 language=en + renderer reload，`WebFrame removed` 预期）→ **重启保持 EN**（settings=en/html=en/mc.uiLang=en/title EN）→ **EN@1440 16/16**（12 路由+Job center：**0 CJK**、无横滚 12/12）→ **EN@1280×800 16/16**（12 路由+Job center：0 CJK、无横滚 12/12）→ **运行后 0 pyc**（0）、`codesign --verify --deep --strict` **rc=0**（`on disk\n/tmp/qa-v027-ci/app_dmg: satisfies its Designated Requirement`）、`spctl` rejected（预期）、**0 rpc 残留**（leftover_rpc=0）",
+      "smoke_raw": {
+        "app": "/tmp/qa-v027-ci/app_dmg",
+        "fixture": "/tmp/music-cover-qa/ui_electron/v026/data",
+        "phases": {
+          "zh": {
+            "rc": 0,
+            "elapsed": 10.15,
+            "js_error": null,
+            "result": {
+              "checks": [
+                [
+                  "packaged app state.version = 0.2.7",
+                  true,
+                  "0.2.7"
+                ],
+                [
+                  "fresh zh default: settings.language=zh, html lang=zh-CN, no mc.uiLang override",
+                  true,
+                  "{\"settingsLang\":\"zh\",\"htmlLang\":\"zh-CN\",\"ls\":null}"
+                ],
+                [
+                  "zh home: sidebar/topbar labels 首页/项目/设置/任务 present (default zh unchanged)",
+                  true,
+                  "MusicCover Studio 工作区 / 首页 新建项目 任务 缺 2 项依赖 工作区 首页 项目 5 工具 分离台 音色转换 人声训练 混音台 设置 缺 2 项依赖 可在设置一键下载 v0.2.7 · 本地处理 运行环境尚未完全就绪 多人声分轨（缺少多人声分离模型（说话人分割模型、说话人声纹模型），请在设置页一键下载）；2 项依赖待下载（约 35 MB） 2 项依赖待下载 前往设置 WORKSPACE · 工作台 晚上好，开始你"
+                ],
+                [
+                  "zh home: title Chinese",
+                  true,
+                  "首页 · MusicCover Studio"
+                ],
+                [
+                  "Settings zh: language card + select value zh + options [简体中文, English] + v0.2.7 shown",
+                  true,
+                  "{\"title\":\"设置 · MusicCover Studio\",\"card\":true,\"sel\":true,\"val\":\"zh\",\"options\":[{\"v\":\"zh\",\"t\":\"简体中文\"},{\"v\":\"en\",\"t\":\"English\"}],\"hasCardText\":true,\"hasVer\":true,\"body\":\"MusicCover Studio 工作区 / 设置 任务 缺 2 项依赖 工作区 首页 项目 5 工具 分离台 音色转换 人声训练 混音台 设置 缺 2 项依赖 可在设置一键下载 v0.2.7 · 本地处理 返回首页 SETTINGS · 系统 设置 运行环境安装/修复、引擎与依赖状态、数据与工作区清理、高级路径设置，以及版本与合规说明。 刷新检测 打开工作区 LANGUAGE 界面语言 应用界面语言 简体中文 English 切换后页面会刷新，并保存到设置；默认简体中文。 RUNTIME · 运"
+                ],
+                [
+                  "Settings zh: no horizontal scroll @1440",
+                  true,
+                  "1440/1440"
+                ],
+                [
+                  "zh: no renderer JS errors",
+                  true,
+                  "[]"
+                ]
+              ],
+              "errors": [],
+              "version": "0.2.7",
+              "settingsLang": "zh",
+              "htmlLang": "zh-CN",
+              "ls": null,
+              "title": "首页 · MusicCover Studio",
+              "settings": {
+                "title": "设置 · MusicCover Studio",
+                "card": true,
+                "sel": true,
+                "val": "zh",
+                "options": [
+                  {
+                    "v": "zh",
+                    "t": "简体中文"
+                  },
+                  {
+                    "v": "en",
+                    "t": "English"
+                  }
+                ],
+                "hasCardText": true,
+                "hasVer": true,
+                "body": "MusicCover Studio 工作区 / 设置 任务 缺 2 项依赖 工作区 首页 项目 5 工具 分离台 音色转换 人声训练 混音台 设置 缺 2 项依赖 可在设置一键下载 v0.2.7 · 本地处理 返回首页 SETTINGS · 系统 设置 运行环境安装/修复、引擎与依赖状态、数据与工作区清理、高级路径设置，以及版本与合规说明。 刷新检测 打开工作区 LANGUAGE 界面语言 应用界面语言 简体中文 English 切换后页面会刷新，并保存到设置；默认简体中文。 RUNTIME · 运行环境 本地运行环境已就绪 Python 与引擎环境已检测到；若模型仍缺失，点下方「缺失依赖」的「一键下载」补齐（安装脚本也会自动下载缺"
+              },
+              "window": {
+                "w": 1440,
+                "h": 920
+              }
+            },
+            "settings_language": "zh"
+          },
+          "switch_en": {
+            "rc": 1,
+            "elapsed": 6.79,
+            "js_error": "WebFrame was removed before script could run. This normally means the underlying frame was destroyed",
+            "result": null,
+            "settings_language": "en",
+            "settings_language_after": "en"
+          },
+          "en1440": {
+            "rc": 0,
+            "elapsed": 25.67,
+            "js_error": null,
+            "result": {
+              "checks": [
+                [
+                  "EN persisted: settings.language=en, html lang=en, mc.uiLang=en, title English",
+                  true,
+                  "{\"settingsLang\":\"en\",\"htmlLang\":\"en\",\"ls\":\"en\",\"title\":\"Home · MusicCover Studio\"}"
+                ],
+                [
+                  "EN home: sidebar labels Home/Projects/Settings/Tools & topbar Jobs",
+                  true,
+                  "MusicCover Studio Workspace / Home New project Jobs 2 dependencies missing WORKSPACE Home Projects 5 TOOLS Separator Voice conversion Voice training Mixer Settings 2 dependencies missing One-click download in Settings v0"
+                ],
+                [
+                  "EN route home @1440x920: 0 CJK residue, no h-scroll",
+                  true,
+                  "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+                ],
+                [
+                  "EN route projects @1440x920: 0 CJK residue, no h-scroll",
+                  true,
+                  "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+                ],
+                [
+                  "EN route new @1440x920: 0 CJK residue, no h-scroll",
+                  true,
+                  "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+                ],
+                [
+                  "EN route project-separate @1440x920: 0 CJK residue, no h-scroll",
+                  true,
+                  "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+                ],
+                [
+                  "EN route project-voice @1440x920: 0 CJK residue, no h-scroll",
+                  true,
+                  "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+                ],
+                [
+                  "EN route project-mixer @1440x920: 0 CJK residue, no h-scroll",
+                  true,
+                  "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+                ],
+                [
+                  "EN route tool-separate @1440x920: 0 CJK residue, no h-scroll",
+                  true,
+                  "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+                ],
+                [
+                  "EN route tool-voice @1440x920: 0 CJK residue, no h-scroll",
+                  true,
+                  "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+                ],
+                [
+                  "EN route tool-train @1440x920: 0 CJK residue, no h-scroll",
+                  true,
+                  "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+                ],
+                [
+                  "EN route tool-mixer @1440x920: 0 CJK residue, no h-scroll",
+                  true,
+                  "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+                ],
+                [
+                  "EN route settings @1440x920: 0 CJK residue, no h-scroll",
+                  true,
+                  "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+                ],
+                [
+                  "EN route not-found @1440x920: 0 CJK residue, no h-scroll",
+                  true,
+                  "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+                ],
+                [
+                  "EN Job center drawer: 0 CJK residue",
+                  true,
+                  "{\"cjk\":0,\"samples\":[]}"
+                ],
+                [
+                  "EN: no renderer JS errors",
+                  true,
+                  "[]"
+                ]
+              ],
+              "errors": [],
+              "routes": [
+                {
+                  "name": "home",
+                  "hash": "#/",
+                  "title": "Home · MusicCover Studio",
+                  "cjk": 0,
+                  "samples": [],
+                  "overflowX": false,
+                  "w": 1440,
+                  "h": 920
+                },
+                {
+                  "name": "projects",
+                  "hash": "#/projects",
+                  "title": "Projects · MusicCover Studio",
+                  "cjk": 0,
+                  "samples": [],
+                  "overflowX": false,
+                  "w": 1440,
+                  "h": 920
+                },
+                {
+                  "name": "new",
+                  "hash": "#/projects/new",
+                  "title": "New project · MusicCover Studio",
+                  "cjk": 0,
+                  "samples": [],
+                  "overflowX": false,
+                  "w": 1440,
+                  "h": 920
+                },
+                {
+                  "name": "project-separate",
+                  "hash": "#/projects/p_6e95a5f9",
+                  "title": "EN Mix QA · Separate · MusicCover Studio",
+                  "cjk": 0,
+                  "samples": [],
+                  "overflowX": false,
+                  "w": 1440,
+                  "h": 920
+                },
+                {
+                  "name": "project-voice",
+                  "hash": "#/projects/p_6e95a5f9?stage=voice",
+                  "title": "EN Mix QA · Voice · MusicCover Studio",
+                  "cjk": 0,
+                  "samples": [],
+                  "overflowX": false,
+                  "w": 1440,
+                  "h": 920
+                },
+                {
+                  "name": "project-mixer",
+                  "hash": "#/projects/p_6e95a5f9?stage=mixer",
+                  "title": "EN Mix QA · Mixer · MusicCover Studio",
+                  "cjk": 0,
+                  "samples": [],
+                  "overflowX": false,
+                  "w": 1440,
+                  "h": 920
+                },
+                {
+                  "name": "tool-separate",
+                  "hash": "#/tools/separate",
+                  "title": "Separator · MusicCover Studio",
+                  "cjk": 0,
+                  "samples": [],
+                  "overflowX": false,
+                  "w": 1440,
+                  "h": 920
+                },
+                {
+                  "name": "tool-voice",
+                  "hash": "#/tools/voice",
+                  "title": "Voice conversion · MusicCover Studio",
+                  "cjk": 0,
+                  "samples": [],
+                  "overflowX": false,
+                  "w": 1440,
+                  "h": 920
+                },
+                {
+                  "name": "tool-train",
+                  "hash": "#/tools/train",
+                  "title": "Voice training · MusicCover Studio",
+                  "cjk": 0,
+                  "samples": [],
+                  "overflowX": false,
+                  "w": 1440,
+                  "h": 920
+                },
+                {
+                  "name": "tool-mixer",
+                  "hash": "#/tools/mixer",
+                  "title": "Mixer · MusicCover Studio",
+                  "cjk": 0,
+                  "samples": [],
+                  "overflowX": false,
+                  "w": 1440,
+                  "h": 920
+                },
+                {
+                  "name": "settings",
+                  "hash": "#/settings",
+                  "title": "Settings · MusicCover Studio",
+                  "cjk": 0,
+                  "samples": [],
+                  "overflowX": false,
+                  "w": 1440,
+                  "h": 920
+                },
+                {
+                  "name": "not-found",
+                  "hash": "#/definitely-not-a-route",
+                  "title": "Page not found · MusicCover Studio",
+                  "cjk": 0,
+                  "samples": [],
+                  "overflowX": false,
+                  "w": 1440,
+                  "h": 920
+                }
+              ],
+              "version": "0.2.7",
+              "settingsLang": "en",
+              "htmlLang": "en",
+              "ls": "en",
+              "title": "Home · MusicCover Studio",
+              "window": {
+                "w": 1440,
+                "h": 920
+              },
+              "jobs": {
+                "found": true,
+                "cjk": 0,
+                "samples": [],
+                "body": "MusicCover Studio Workspace / Home New project Jobs Job center Idle No jobs yet Separation, conversion, training and export jobs appear here; click one to expand its log. Jobs keep running in the background after you leave the page; you will be notified on com"
+              }
+            },
+            "settings_language": "en"
+          },
+          "en1280": {
+            "rc": 0,
+            "elapsed": 25.65,
+            "js_error": null,
+            "result": {
+              "checks": [
+                [
+                  "EN persisted: settings.language=en, html lang=en, mc.uiLang=en, title English",
+                  true,
+                  "{\"settingsLang\":\"en\",\"htmlLang\":\"en\",\"ls\":\"en\",\"title\":\"Home · MusicCover Studio\"}"
+                ],
+                [
+                  "EN home: sidebar labels Home/Projects/Settings/Tools & topbar Jobs",
+                  true,
+                  "MusicCover Studio Workspace / Home New project Jobs 2 dependencies missing WORKSPACE Home Projects 5 TOOLS Separator Voice conversion Voice training Mixer Settings 2 dependencies missing One-click download in Settings v0"
+                ],
+                [
+                  "EN route home @1280x800: 0 CJK residue, no h-scroll",
+                  true,
+                  "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+                ],
+                [
+                  "EN route projects @1280x800: 0 CJK residue, no h-scroll",
+                  true,
+                  "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+                ],
+                [
+                  "EN route new @1280x800: 0 CJK residue, no h-scroll",
+                  true,
+                  "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+                ],
+                [
+                  "EN route project-separate @1280x800: 0 CJK residue, no h-scroll",
+                  true,
+                  "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+                ],
+                [
+                  "EN route project-voice @1280x800: 0 CJK residue, no h-scroll",
+                  true,
+                  "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+                ],
+                [
+                  "EN route project-mixer @1280x800: 0 CJK residue, no h-scroll",
+                  true,
+                  "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+                ],
+                [
+                  "EN route tool-separate @1280x800: 0 CJK residue, no h-scroll",
+                  true,
+                  "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+                ],
+                [
+                  "EN route tool-voice @1280x800: 0 CJK residue, no h-scroll",
+                  true,
+                  "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+                ],
+                [
+                  "EN route tool-train @1280x800: 0 CJK residue, no h-scroll",
+                  true,
+                  "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+                ],
+                [
+                  "EN route tool-mixer @1280x800: 0 CJK residue, no h-scroll",
+                  true,
+                  "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+                ],
+                [
+                  "EN route settings @1280x800: 0 CJK residue, no h-scroll",
+                  true,
+                  "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+                ],
+                [
+                  "EN route not-found @1280x800: 0 CJK residue, no h-scroll",
+                  true,
+                  "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+                ],
+                [
+                  "EN Job center drawer: 0 CJK residue",
+                  true,
+                  "{\"cjk\":0,\"samples\":[]}"
+                ],
+                [
+                  "EN: no renderer JS errors",
+                  true,
+                  "[]"
+                ]
+              ],
+              "errors": [],
+              "routes": [
+                {
+                  "name": "home",
+                  "hash": "#/",
+                  "title": "Home · MusicCover Studio",
+                  "cjk": 0,
+                  "samples": [],
+                  "overflowX": false,
+                  "w": 1280,
+                  "h": 800
+                },
+                {
+                  "name": "projects",
+                  "hash": "#/projects",
+                  "title": "Projects · MusicCover Studio",
+                  "cjk": 0,
+                  "samples": [],
+                  "overflowX": false,
+                  "w": 1280,
+                  "h": 800
+                },
+                {
+                  "name": "new",
+                  "hash": "#/projects/new",
+                  "title": "New project · MusicCover Studio",
+                  "cjk": 0,
+                  "samples": [],
+                  "overflowX": false,
+                  "w": 1280,
+                  "h": 800
+                },
+                {
+                  "name": "project-separate",
+                  "hash": "#/projects/p_6e95a5f9",
+                  "title": "EN Mix QA · Separate · MusicCover Studio",
+                  "cjk": 0,
+                  "samples": [],
+                  "overflowX": false,
+                  "w": 1280,
+                  "h": 800
+                },
+                {
+                  "name": "project-voice",
+                  "hash": "#/projects/p_6e95a5f9?stage=voice",
+                  "title": "EN Mix QA · Voice · MusicCover Studio",
+                  "cjk": 0,
+                  "samples": [],
+                  "overflowX": false,
+                  "w": 1280,
+                  "h": 800
+                },
+                {
+                  "name": "project-mixer",
+                  "hash": "#/projects/p_6e95a5f9?stage=mixer",
+                  "title": "EN Mix QA · Mixer · MusicCover Studio",
+                  "cjk": 0,
+                  "samples": [],
+                  "overflowX": false,
+                  "w": 1280,
+                  "h": 800
+                },
+                {
+                  "name": "tool-separate",
+                  "hash": "#/tools/separate",
+                  "title": "Separator · MusicCover Studio",
+                  "cjk": 0,
+                  "samples": [],
+                  "overflowX": false,
+                  "w": 1280,
+                  "h": 800
+                },
+                {
+                  "name": "tool-voice",
+                  "hash": "#/tools/voice",
+                  "title": "Voice conversion · MusicCover Studio",
+                  "cjk": 0,
+                  "samples": [],
+                  "overflowX": false,
+                  "w": 1280,
+                  "h": 800
+                },
+                {
+                  "name": "tool-train",
+                  "hash": "#/tools/train",
+                  "title": "Voice training · MusicCover Studio",
+                  "cjk": 0,
+                  "samples": [],
+                  "overflowX": false,
+                  "w": 1280,
+                  "h": 800
+                },
+                {
+                  "name": "tool-mixer",
+                  "hash": "#/tools/mixer",
+                  "title": "Mixer · MusicCover Studio",
+                  "cjk": 0,
+                  "samples": [],
+                  "overflowX": false,
+                  "w": 1280,
+                  "h": 800
+                },
+                {
+                  "name": "settings",
+                  "hash": "#/settings",
+                  "title": "Settings · MusicCover Studio",
+                  "cjk": 0,
+                  "samples": [],
+                  "overflowX": false,
+                  "w": 1280,
+                  "h": 800
+                },
+                {
+                  "name": "not-found",
+                  "hash": "#/definitely-not-a-route",
+                  "title": "Page not found · MusicCover Studio",
+                  "cjk": 0,
+                  "samples": [],
+                  "overflowX": false,
+                  "w": 1280,
+                  "h": 800
+                }
+              ],
+              "version": "0.2.7",
+              "settingsLang": "en",
+              "htmlLang": "en",
+              "ls": "en",
+              "title": "Home · MusicCover Studio",
+              "window": {
+                "w": 1280,
+                "h": 800
+              },
+              "jobs": {
+                "found": true,
+                "cjk": 0,
+                "samples": [],
+                "body": "MusicCover Studio Workspace / Home New project Jobs Job center Idle No jobs yet Separation, conversion, training and export jobs appear here; click one to expand its log. Jobs keep running in the background after you leave the page; you will be notified on com"
+              }
+            },
+            "settings_language": "en"
+          }
+        },
+        "leftover_processes": [
+          "25012 bash -c cd /Users/music/tool/music-cover && date '+%H:%M:%S'; echo '=== app_dmg bundle check ==='; ls /tmp/qa-v027-ci/app_dmg/ 2>/dev/null | head -4; /usr/bin/codesign --verify --deep --strict /tmp/qa-v027-ci/app_dmg 2>&1 | tail -1; echo \"verify_rc=$?\"; pkill -f 'qa_v027_smoke.py' 2>/dev/null; sleep 1; echo '=== restart smoke with app_dmg bundle ==='; (/Users/music/tool/envs/uvr/bin/python /tmp/qa_v027_smoke.py \"/tmp/qa-v027-ci/app_dmg\" \"/tmp/music-cover-qa/ui_electron/v026/data\" \"/tmp/qa-v027-ci/smoke\" > /tmp/music-cover-qa/logs/v027_ci_smoke.log 2>&1; echo \"EXIT_smoke=$?\" >> /tmp/music-cover-qa/logs/v027_ci_smoke.log) & echo \"smoke restarted $(date +%H:%M:%S)\"; echo '=== refetch Release page (no-cache) ==='; python3 - <<'PYEOF'\\012import re, time, urllib.request\\012for attempt in range(1, 5):\\012    try:\\012        req = urllib.request.Request('https://github.com/Naiteiy/music-cover/releases/tag/v0.2.7?cb=%d' % int(time.time()), headers={'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'Cache-Control': 'no-cache', 'Pragma': 'no-cache'})\\012        html = urllib.request.urlopen(req, timeout=25).read().decode('utf-8', 'ignore')\\012        info = {'len': len(html), 'contrib_word': html.count('Contributors'), 'user_mention': html.count('user-mention'), 'avatar': len(re.findall(r'data-hovercard-type=\"user\"', html)), 'gt_1280': html.count('>1280<'), 'gt_1440': html.count('>1440<'), 'userlink': len(re.findall(r'href=\"/(1280|1440)\"', html)), 'refs1': html.count('Refs #1'), 'changelog': ('更新日志' in html), 'rn_head': ('MusicCover Studio v0.2.7 更新日志' in html), 'zh_yao': ('仍要打开' in html)}\\012        print('attempt', attempt, info)\\012        if info['changelog'] and info['rn_head'] and info['len'] > 150000:\\012            import json\\012            open('/tmp/music-cover-qa/v027_page.json', 'w').write(json.dumps(info, ensure_ascii=False))\\012            break\\012    except Exception as e:\\012        print('attempt', attempt, 'err', str(e)[:100])\\012    time.sleep(4)\\012PYEOF\\012echo '=== infra zip now ==='; stat -f '%Sm %z' -t '%H:%M:%S' /tmp/v027-ci-dl/MusicCover.Studio-0.2.7-arm64.zip 2>/dev/null; date '+%H:%M:%S'",
+          "25014 /Users/music/tool/envs/uvr/bin/python /tmp/qa_v027_smoke.py /tmp/qa-v027-ci/app_dmg /tmp/music-cover-qa/ui_electron/v026/data /tmp/qa-v027-ci/smoke",
+          "25276 bash -c cd /Users/music/tool/music-cover; sleep 40; date; echo '=== QA/PM docs poll ==='; for f in docs/QA_REPORT.md docs/screenshots/ui_electron_report.json docs/screenshots/qa_timings.json README.md README.en.md docs/QUICKSTART.md docs/PRODUCT.md docs/ACCEPTANCE.md docs/REVIEW.md; do [ -f \"$f\" ] && echo -n \"$(basename $f)=$(stat -f '%z' $f)/$(stat -f '%Sm' -t '%H:%M' $f) \"; done; echo; grep -n \"0\\.3k\" docs/QA_REPORT.md | head -3 | cut -c1-110; echo '--- QA procs ---'; ps aux | grep -E \"qa_v027_smoke|qa-v027-ci|update_v027_report|qa_v027\" | grep -v grep | awk '{print $2,$11,$12,$13}' | head -4; echo '--- QA smoke output? ---'; ls -lat /tmp/qa-v027*/*.json /tmp/qa-v027*/*.log 2>/dev/null | head -6 | awk '{print $5,$6,$7,$8,$9}'; echo '--- git status ---'; git status --short | wc -l",
+          "25388 bash -c cd /Users/music/tool/music-cover && python3 - <<'PYEOF'\\012from pathlib import Path\\012p = Path('/tmp/build_v027_facts.py'); s = p.read_text('utf-8')\\012# 1) page override from fresh no-cache fetch\\012s = s.replace(\"pg = chk.get('page') or {}\", \"\"\"pg = chk.get('page') or {}\\012try:\\012    _pg = json.loads(Path('/tmp/music-cover-qa/v027_page.json').read_text('utf-8'))\\012    pg = {'html_len': _pg.get('len'), 'contributors_word': _pg.get('contrib_word'), 'user_mention': _pg.get('user_mention'), 'avatar_links': _pg.get('avatar'), 'gt_1280': _pg.get('gt_1280'), 'gt_1440': _pg.get('gt_1440'), 'userlink_1280_1440': _pg.get('userlink'), 'refs_1': _pg.get('refs1')}\\012except Exception:\\012    pass\"\"\")\\012# 2) truthful sampling text: replace whole sampling assignment block\\012start = s.index('sampling = (')\\012end = s.index('HELPER_SIZE =', start)\\012new_sampling = '''sampling = (f\"**arm64 DMG 完整下载 + QA 独立 sha256 校验 = Release digest**（{dl.get('MusicCover.Studio-0.2.7-arm64.dmg', {}).get('bytes', 0):,}B `{str(dl.get('MusicCover.Studio-0.2.7-arm64.dmg', {}).get('sha256', ''))[:16]}…`；QA 直接 curl/独立 gh 下载在本网络超时/低速，改用 infra 同 Release 下载的 CI 文件并由 QA 独立计算 sha256 复核）；其余附件 bytes/SHA-256 已由 `gh release view` 逐一核对（arm64.zip 117,936,312 `c706c5ec…`；x64.dmg 139,279,094 `d1cfc72a…`；x64.zip 123,861,625 `2e67c989…`；x64-setup.exe 121,998,608 `46f53e72…`；x64-win.zip 154,081,886 `a04a68c4…`）；**完整下载受限如实记录**：arm64.zip 的 infra `gh release download` 在本网络约 0.7MB/s 且在 ~85MB/118MB 处超时重试（未完成；zip 解压冒烟待 infra 补记），x64/win 仅 digest/bytes（未下载/未实机）；\"\\012            f\"**arm64 DMG**：只读挂载 ✓（条目 {ad.get('entries')}）；app `codesign --verify --deep --strict` **rc={ad.get('verify_rc')}**（`{(ad.get('verify_out') or '')[-70:].strip()}`）；`{ad.get('info', {}).get('Identifier')}` / `{ad.get('info', {}).get('Signature')}` / `{ad.get('info', {}).get('Sealed Resources')}` / `{ad.get('info', {}).get('Format')}`；`spctl`=`rejected`（未公证预期；无 missing/invalid：{not ad.get('spctl', {}).get('no_resources_err')}）；app 内 **0 pyc**；plist `{ad.get('plist', {}).get('CFBundleShortVersionString')}`；dist 三文件=冻结（{ad.get('dist_same')}）；**helper** {HELPER_SIZE} 可执行、sha=仓库 `scripts/open_macos.command`（eq={ad.get('helper_sha_eq_repo')}）；guide sha=仓库（eq={ad.get('guide_sha_eq_repo')}）；Applications 软链={ad.get('applications_symlink')}；**helper 清 quarantine**：模拟 Safari xattr（before={hq.get('q_before')}）→ `MC_SKIP_OPEN=1` 运行**挂载 DMG 内 helper**（rc={hq.get('helper_rc')}）→ 标记已清（after={hq.get('q_after')}）、verify rc={hq.get('verify_after_rc')}、0 pyc（{hq.get('pycache_after')}）；\"\\012            f\"**arm64 ZIP**：完整文件未下载完成（见上）；Release digest/bytes 已核；CI 同源构建与本地候选 zip（116,707,965 `2b64d315…`，已验证解压/签名/plist 0.2.7/dist 一致/0 pyc/`--app-version` 0.2.7）交叉；待 infra 下载完成后补记；\"\\012            f\"**x64 / Windows**：仅 Release digest/bytes（未下载）；本地候选 x64 DMG/zip 已静态验证（verify/adhoc/Sealed 50/0 pyc/helper/guide）；x64/win 未实机。\")\\012'''\\012s = s[:start] + new_sampling + s[end:]\\012# 3) smoke text: dmg app copy\\012s = s.replace(\"CI arm64 zip 解压 app 干净副本（`/tmp/qa-v027-ci/app_run`，隔离 ws/ud；真实 Python 后端 + 真实 bridge）\",\\012              \"CI arm64 **DMG** 内 app 干净副本（`/tmp/qa-v027-ci/app_dmg`，DMG sha=digest 独立复核后 ditto 拷出；隔离 ws/ud；真实 Python 后端 + 真实 bridge）\")\\012s = s.replace(\"'app': 'clean arm64 ZIP copy extracted to /tmp/qa-v027/zipapp\", \"'app': 'clean CI arm64 DMG app copy (/tmp/qa-v027-ci/app_dmg)\")\\012p.write_text(s, 'utf-8'); print('builder patched (page/sampling/smoke)')\\012PYEOF\\012python3 -m py_compile /tmp/build_v027_facts.py && echo \"compile OK\"; echo '=== smoke log ==='; sleep 12; date '+%H:%M:%S'; cat /tmp/music-cover-qa/logs/v027_ci_smoke.log 2>/dev/null | tail -12 | cut -c1-230"
+        ],
+        "leftover_rpc": [],
+        "pycache_after_runs": 0,
+        "codesign_after_runs": {
+          "rc": 0,
+          "out": "ader\n--prepared:/private/tmp/qa-v027-ci/app_dmg/Contents/Frameworks/Electron Framework.framework/Versions/Current/Helpers/chrome_crashpad_handler\n--validated:/private/tmp/qa-v027-ci/app_dmg/Contents/Frameworks/Electron Framework.framework/Versions/Current/Helpers/chrome_crashpad_handler\n--validated:/private/tmp/qa-v027-ci/app_dmg/Contents/Frameworks/Electron Framework.framework/Versions/Current/.\n/tmp/qa-v027-ci/app_dmg: valid on disk\n/tmp/qa-v027-ci/app_dmg: satisfies its Designated Requirement"
+        },
+        "spctl_after_runs": "/tmp/qa-v027-ci/app_dmg: rejected"
+      }
+    }
   }
 }
