@@ -19,7 +19,7 @@
 
 **MusicCover Studio** 是一个本地优先的 AI 翻唱桌面应用：上传一首歌，完成人声/伴奏分离、去混响降噪、RVC 换声（或训练自己的音色）、10 段 EQ 混音，最后导出 WAV / MP3。从导入到导出都在你的电脑上完成，**音频不上传云端**。
 
-当前版本 **v0.2.6（2026-12-30）**：应用页面新增**英文界面选项**——默认简体中文；**设置 → 界面语言**切 **English** 后保存并刷新界面、重启保持；全站页面与后端可见消息提供英文；其余沿用 v0.2.5（专辑封面、项目页按钮、混音台左列 192/197、音量 ±24 dB 0 dB 居中、削波提示）。macOS 12+（Apple Silicon 已实机验证）与 Windows 10/11 x64（CI 构建）可用。
+当前版本 **v0.2.6（2026-12-30）**：应用页面英文选项（设置 → 界面语言 English/简体中文；全站英文含后端可见消息）。**v0.2.7 本地候选（安装体验修复，待发布）**：完整 **ad-hoc 深度签名**修复下载后「已损坏」+ 首次放行指引 + DMG 内置 `Open MusicCover Studio.command` / `FIRST LAUNCH.txt`；无 UI 功能变化（i18n/41 图沿用 v0.2.6）。macOS 12+（Apple Silicon 已实机验证）与 Windows 10/11 x64（CI 构建）可用。
 
 ## 快速入口
 
@@ -89,9 +89,9 @@
 | macOS Intel | `MusicCover.Studio-0.2.6-x64.dmg` | CI 构建，未实机验证 |
 | Windows 10/11 x64 | `MusicCover.Studio-0.2.6-x64-setup.exe` | CI 构建，未实机验证；免安装版用 `…-x64-win.zip` |
 
-1. 下载后打开；当前构建**未签名/未公证**，首次需执行xattr -dr com.apple.quarantine "/Applications/MusicCover Studio.app"打开。
-2. 首次启动按引导**安装运行环境**（约 10–40 分钟）。**v0.2.3 起会同时自动下载缺失模型**（约 1.5 GB；RVC 预训练约 780 MB），首次耗时较长。
-3. 若网络原因导致模型未下完：设置页会出现「检测到 N 项需要处理」，点提示框内 **「一键下载缺失依赖」** 重试即可；也可重新运行「安装 / 修复运行环境」。详见 [QUICKSTART](docs/QUICKSTART.md) 与 [INSTALL](docs/INSTALL.md)（含国内镜像说明）。
+1. 下载 DMG 打开 → 把 **MusicCover Studio** 拖入「应用程序」。DMG 内附 **`FIRST LAUNCH.txt`**（首次打开说明）与 **`Open MusicCover Studio.command`**（首次打开脚本）。**当前构建为 ad-hoc 本地签名、未做 Apple 公证**（未签名/未公证；无 Developer ID）。
+2. **首次打开**：v0.2.7 起不再提示「已损坏」。若提示「无法验证开发者 / Apple 无法验证」→ **系统设置 → 隐私与安全性 → 仍要打开**（确认一次即可）；或双击 DMG 内 **`Open MusicCover Studio.command`**（自动安装/升级到 v0.2.7、清除 quarantine 并打开；旧版运行中会提示先退出，数据保留；若脚本被拦截 → 右键 → 打开）；终端备选 `xattr -dr com.apple.quarantine "/Applications/MusicCover Studio.app"`。
+3. 首次启动按引导**安装运行环境**（约 10–40 分钟；**v0.2.3 起会同时自动下载缺失模型**约 1.5 GB）。若模型未下完：设置页「检测到 N 项需要处理」→ 点 **「一键下载缺失依赖」** 或重跑「安装 / 修复运行环境」（详见 [QUICKSTART](docs/QUICKSTART.md) / [INSTALL](docs/INSTALL.md)，含国内镜像）。
 4. 环境与模型就绪后可**离线使用**；项目、模型与导出文件默认保存在 `~/Library/Application Support/MusicCover Studio/`。
 
 <details>
@@ -121,22 +121,19 @@ npm run dist:mac                       # 打包 macOS（输出 release/）
 npm run dist:win                       # 打包 Windows（需在 Windows 或 CI）
 ```
 
-## v0.2.6 更新（2026-12-30）
+## v0.2.7 更新（本地候选 · 待发布）
 
-- **界面语言可选 English / 简体中文**：设置 → 界面语言（`data-testid="settings-language"`）；**默认简体中文**；选 English 后保存 `settings.language` 并立即刷新界面，**重启后保持**，可随时切回中文；`<html lang>` 同步 `zh-CN` / `en`。
-- **全站英文**：首页、项目列表、新建项目、项目详情三阶段、四个工具页、设置、任务中心、弹窗、toast、空态、校验/错误与**后端可见消息**（阶段 / 状态 / 错误提示）均提供英文；`title`/`aria-label`/`placeholder` 同步英文。
-- **不译与限制**：品牌/技术名（MusicCover Studio、UVR、RVC、FFmpeg、`rmvpe`/`fcpe`、WAV/MP3 等）、用户数据（项目/歌曲/模型/文件名/路径）与原始日志原样；原始日志（`job.log` 行、setup 脚本原始输出）与未覆盖的稀有/复合后端消息可保留中文或部分中文；macOS 原生应用菜单保持中文（本次范围为应用页面），系统对话框/文件选择器按系统语言。
-- **其余沿用 v0.2.5**：封面、项目页按钮、混音台左列 4 行 192/197、±24 dB 0 dB 居中、削波提示、10 段 EQ / 去电音 / `de_muffle` / issue #1 修复不变；完整更新日志见 **[RELEASE_NOTES_v0.2.6.md](docs/RELEASE_NOTES_v0.2.6.md)**。
+- **修复 macOS「已损坏，无法移到废纸篓」**：外层 `.app` 现做完整 **ad-hoc 深度签名**（`codesign --verify --deep --strict` 通过；`Identifier=com.naiteiy.musiccover`、`Signature=adhoc`、Sealed Resources）；Gatekeeper 不再误报损坏，改为标准「无法验证开发者 / Apple 无法验证」提示；子进程设 `PYTHONDONTWRITEBYTECODE=1`，首启后不在 app 内写 `__pycache__`，保持封签有效。
+- **首次放行**：**系统设置 → 隐私与安全性 → 仍要打开**（一次即可，无需关闭 Gatekeeper）；DMG 内置 **`Open MusicCover Studio.command`**（复制到 Applications、清除 quarantine、打开；被拦截可右键打开）与 **`FIRST LAUNCH.txt`**（中英步骤，含「已损坏」排查与 v0.2.6 说明）；终端备选 `xattr -dr com.apple.quarantine "/Applications/MusicCover Studio.app"`。系统设置显示「已阻止 MusicCover Studio.app 以保护 Mac」+「仍要打开」。
+- **仍为 ad-hoc 本地签名、未做 Developer ID / 公证**：首次需用户放行一次，**不是静默安装**；后续配置 `CSC_LINK`/`CSC_NAME` 后构建自动改用正式 Developer ID 签名并可在未来接 notarize（构建流程已预留）。
+- **无 UI 功能变化**：界面/英文选项/混音/封面/导出等与 v0.2.6 一致；**41 张截图沿用**（`12-setup-firstrun` 随 0.2.7 包重拍）；CI 增加签名与 DMG 辅助文件校验；完整说明见 `docs/RELEASE_NOTES_v0.2.7.md`（infra 落盘）。
 
-## v0.2.5 更新（2026-12-30，已发布；历史）
-
-- **专辑封面与项目页按钮**：导入读取**内嵌**封面（仅内嵌、不联网；取不到/损坏/不支持 → 不显示、不占位；流程页头部 84×84，列表卡片不显示）；项目卡片移除浮动删除，头部按钮分隔/可换行，长名 1280/1440 不重叠。
-- **混音台左列更窄 + 音量滑块 ±24 dB 0 dB 居中**：左列 **192@1280 / 197@1440**、波形 **786×52 / 941×52**、行高 **122**、Master 同宽同高；响度/主音量 `-24…+24 dB` 步 0.5、默认 0 dB 居中（中点填充 + 中心 0 刻度 + 端点 `-24`/`+24`；+24≈15.85×、-24≈0.063×）；Master/发声轨 **> +12 dB** 显示削波提示；后端硬限幅 ±1 + 日志告警，默认 0 dB 导出逐位一致。
-- **沿用与更早版本**：v0.2.3 的 10 段 EQ、透亮度/干湿度、去电音、`de_muffle`、进度合并、Master 顶置、底栏精简、issue #1 修复保留；更早 v0.2.2（波形拖动、透亮度/干湿度、68px 底栏、横向轨道行）、v0.2.1（去电音、新名与图标）见 [v0.2.3](docs/RELEASE_NOTES_v0.2.3.md) / [v0.2.2](docs/RELEASE_NOTES_v0.2.2.md) / [v0.2.1](docs/RELEASE_NOTES_v0.2.1.md)。
+**更早版本**：**v0.2.6（2026-12-30 发布；应用页面英文选项——设置 → 界面语言 English/简体中文、切换保存+刷新+重启保持、全站英文含后端可见消息、双语 README、41 图）**——**v0.2.6 及更早外层 `.app` 未完整签名，下载后可能提示「已损坏」：先 `xattr -dr com.apple.quarantine "/Applications/MusicCover Studio.app"` 或直接升级 v0.2.7**；v0.2.5（专辑封面、项目页按钮、混音台左列 192/197、±24 dB 0 dB 居中、削波提示）；v0.2.3（10 段 EQ、进度合并、Master 置顶、issue #1 修复）；v0.2.2（波形拖动、透亮度/干湿度、68px 底栏、横向轨道行）；v0.2.1（去电音、新名与图标）。见 [v0.2.6](docs/RELEASE_NOTES_v0.2.6.md) / [v0.2.5](docs/RELEASE_NOTES_v0.2.5.md) / [v0.2.3](docs/RELEASE_NOTES_v0.2.3.md) / [v0.2.2](docs/RELEASE_NOTES_v0.2.2.md) / [v0.2.1](docs/RELEASE_NOTES_v0.2.1.md)。
 
 ## 已知限制
 
-- **平台**：macOS arm64 已实机验证；Windows、Linux、Intel Mac 与空机器完整联网首装未实机验证；安装包未签名/未公证；`≤1120` / `≤900` 视口仅 mock 覆盖。
+- **平台/签名**：macOS arm64 已实机验证；Windows、Linux、Intel Mac 与空机器完整联网首装未实机验证；**ad-hoc 本地签名、未做 Apple Developer ID 签名/公证**；`≤1120` / `≤900` 视口仅 mock 覆盖。
+- **首次打开（v0.2.7）**：发布构件（DMG/zip 内 app，运行前）`codesign --verify --deep --strict` 通过；`electron/main.js` 已设 `PYTHONDONTWRITEBYTECODE=1` 避免首启写 `__pycache__` 破坏封签；ad-hoc 深度签名 ≠ Apple 公证；首次打开需 **系统设置 → 隐私与安全性 → 仍要打开** 或 DMG 内脚本 / `xattr` 放行一次，**不是静默安装**；若仍提示「已损坏」多为下载不完整，请核对 SHA-256 重下；v0.2.6 及更早未完整签名（`xattr` 或升级 v0.2.7）；未来可接 Developer ID + notarize（当前无证书/secrets）。
 - **专辑封面**：仅读取歌曲文件**内嵌**封面；不联网抓取/不补图；取不到、损坏、超过约 8MB 或格式不支持（如 Ogg/WAV 无内嵌）→ 不显示；项目列表卡片不显示；旧项目不显示。
 - **音量滑块 ±24**：+24 dB 对正常电平素材会硬削波失真（后端硬限幅 ±1 + 日志告警，无自动归一化；结果无 `peak`/`clipped` 字段），建议留余量；旧项目低于 -24 dB 的增益按 -24 处理。
 - **音质后处理不是“AI 修复”**：去电音、`de_muffle`、10 段 EQ、透亮度、干湿度均为确定性 DSP，不修跑调/咬字/情感；模型与训练素材仍是第一因素；效果主观、未做盲听。
@@ -153,10 +150,10 @@ npm run dist:win                       # 打包 Windows（需在 Windows 或 CI�
 | [RELEASE_NOTES_v0.2.6.md](docs/RELEASE_NOTES_v0.2.6.md) · [v0.2.5](docs/RELEASE_NOTES_v0.2.5.md) | v0.2.6（当前已发布，2026-12-30）：界面英文选项更新日志、下载校验（CI 6 附件）、CI 与已知限制；v0.2.5（历史，2026-12-30 发布）：更新日志与历史校验 |
 | [PRODUCT.md](docs/PRODUCT.md) · [ACCEPTANCE.md](docs/ACCEPTANCE.md) | 产品规格与完整功能说明；验收清单与发布验收 |
 | [DE_FAKE.md](docs/DE_FAKE.md) · [MIXER_DSP.md](docs/MIXER_DSP.md) | “假/闷”成因与优化；透亮度/干湿度/10 段 EQ 与 ±24 dB 增益链路 |
-| [QA_REPORT.md](docs/QA_REPORT.md) · [REVIEW.md](docs/REVIEW.md) | 测试证据（v0.2.6 发布验收 §0.3i 定稿 344,722B/16:51:54：1352/1352、41 图、Release/更新日志/issue #1 通过；本地候选 §0.3h；v0.2.5 §0.3g）与评审（第十二部分：本地候选 2026-12-30 16:26 + 2026-12-30 16:56 发布通过（签署二）；第十一部分） |
+| [QA_REPORT.md](docs/QA_REPORT.md) · [REVIEW.md](docs/REVIEW.md) | 测试证据（v0.2.7 本地候选 §0.3j 定稿 361,351B/21:17:14：1433/1433、0 failed、41 图、quality 37/41；v0.2.6 发布验收 §0.3i 定稿 344,722B/16:51:54：1352/1352、41 图；v0.2.5 §0.3g）与评审（第十三部分 v0.2.7 本地候选 2026-12-30 21:18 通过；第十二部分 v0.2.6 发布通过；第十一部分） |
 | [ELECTRON.md](docs/ELECTRON.md) · [UI_NOTES.md](docs/UI_NOTES.md) · [COVER_IMPL.md](docs/COVER_IMPL.md) | Electron 架构与打包、界面实现备注、专辑封面技术记录 |
 | [RELEASE_NOTES_v0.2.3.md](docs/RELEASE_NOTES_v0.2.3.md) · [ISSUE1_FIX.md](docs/ISSUE1_FIX.md) | v0.2.3 历史发布说明；Issue #1 技术修复记录 |
-| [docs/screenshots/](docs/screenshots/) | 41 张真实 Electron 截图（v0.2.6：新增 36–41 英文/语言界面；v0.2.5：35 张） |
+| [docs/screenshots/](docs/screenshots/) | 41 张真实 Electron 截图（v0.2.7：`12-setup-firstrun` 随 0.2.7 包重拍，其余沿用 v0.2.6） |
 
 ## 许可与致谢
 

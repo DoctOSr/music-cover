@@ -69,6 +69,26 @@ jobs:
       - name: Create DMG installers (hdiutil)
         run: bash scripts/make_dmg.sh --all
 
+      - name: Verify ad-hoc code signing and DMG first-launch helpers (v0.2.7)
+        run: |
+          set -euo pipefail
+          for app in "release/mac-arm64/MusicCover Studio.app" "release/mac/MusicCover Studio.app"; do
+            echo "== verify $app"
+            /usr/bin/codesign --verify --deep --strict --verbose=2 "$app"
+            /usr/bin/codesign -dv --verbose=2 "$app" 2>&1 | grep -E "Identifier=|Signature=|Sealed Resources"
+          done
+          for dmg in release/*.dmg; do
+            echo "== inspect $dmg"
+            mnt="$(mktemp -d "${TMPDIR:-/tmp}/mc-ci-dmg.XXXXXX")"
+            /usr/bin/hdiutil attach -nobrowse -readonly -mountpoint "$mnt" "$dmg" >/dev/null
+            /usr/bin/codesign --verify --deep --strict "$mnt/MusicCover Studio.app"
+            test -x "$mnt/Open MusicCover Studio.command"
+            test -f "$mnt/FIRST LAUNCH.txt"
+            /usr/bin/hdiutil detach "$mnt" -quiet
+            rmdir "$mnt"
+          done
+          echo "ad-hoc signing + DMG helpers verified"
+
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@v4
         with:

@@ -1,0 +1,51 @@
+MusicCover Studio v0.2.7 · macOS 首次打开说明 / First Launch Guide
+====================================================================
+
+一、安装 / Install
+  1. 打开 DMG 镜像，把 「MusicCover Studio」 拖进 「Applications（应用程序）」。
+  2. 推出 DMG（可选）。
+  Drag MusicCover Studio into Applications, then eject the DMG.
+
+二、首次打开（当前构建为 ad-hoc 本地签名、未做 Apple 公证）/ First launch
+  方式 A（推荐，图形界面）：
+    双击「应用程序」里的 MusicCover Studio。
+    若系统提示「无法验证开发者」或「Apple 无法验证它是否包含恶意软件」：
+      打开 系统设置 → 隐私与安全性 → 找到 MusicCover Studio → 点「仍要打开」→ 输入密码/确认。
+      之后即可正常打开（无需关闭 Gatekeeper，也无需重复操作）。
+    System Settings → Privacy & Security → Open Anyway for MusicCover Studio.
+
+  方式 B（脚本，一步完成）：双击本镜像里的 「Open MusicCover Studio.command」。
+    脚本会把应用复制到「应用程序」（若尚未复制）、清除隔离标记并启动。
+    如果「应用程序」里已有旧版（如 v0.2.6）：请先退出旧版应用（⌘Q），再双击脚本；
+    脚本会提示是否替换为新版（替换不会动 ~/Library/Application Support/MusicCover Studio 里的项目/模型数据）。
+    若脚本本身也被系统拦截：右键点击该脚本 → 打开；或到 系统设置 → 隐私与安全性 → 点「仍要打开」。
+    The script copies the app to Applications if needed, removes the quarantine flag,
+    and opens it. If an older version (e.g. v0.2.6) is installed, quit it first; the script
+    offers to replace it with this DMG's version (project/model data is kept). If macOS blocks
+    the script, right-click → Open (or allow in Settings).
+
+  方式 C（终端）：
+    xattr -dr com.apple.quarantine "/Applications/MusicCover Studio.app"
+    open -a "/Applications/MusicCover Studio.app"
+
+三、如果提示「已损坏，无法打开」/ "is damaged"
+  - v0.2.7 起应用已做完整的 ad-hoc 深度签名，正常情况下不会再出现「已损坏」；
+    首次只会出现「无法验证开发者 / Apple 无法验证」，按方式 A/B/C 允许一次即可。
+    请勿点「移到废纸篓」——文件并未损坏。
+  - 如果仍出现「已损坏」：通常是下载/复制不完整。请重新下载，并核对 Release 页的
+    SHA-256（命令：shasum -a 256 ~/Downloads/MusicCover.Studio-0.2.7-arm64.dmg）。
+  - v0.2.6 及更早版本未完整签名，下载后可能显示「已损坏」；可在终端执行方式 C 后使用，
+    建议升级到 v0.2.7。
+  v0.2.7 is deep ad-hoc signed, so the misleading "damaged" dialog should no longer appear.
+  If it does, the download is likely incomplete — verify SHA-256 on the Release page and
+  download again. Never click "Move to Trash" for a verified download.
+
+四、说明 / Notes
+  - 本次没有使用 Apple Developer ID，因此未做正式签名与公证（notarization）；首次放行是
+    未公证应用的正常现象。构建流程已为将来接入 Developer ID 预留（配置 CSC_LINK/CSC_NAME 后
+    electron-builder 会改用正式签名，本辅助脚本仍可使用）。
+  - 首次启动后按应用内引导安装运行环境；应用不会上传你的音频。
+  - SHA-256 校验值与下载见：https://github.com/Naiteiy/music-cover/releases
+  This build is ad-hoc signed (not notarized). Allow it once via System Settings → Privacy &
+  Security → Open Anyway, or run "Open MusicCover Studio.command". The app processes audio
+  locally and never uploads it.

@@ -5,7 +5,11 @@
 # 可能长时间卡住（本机实测卡在下载 dmgbuild）。因此 dist:mac 采用：
 #   1) electron-builder 打包 .app + zip（`--mac zip --arm64`）；
 #   2) 本脚本用 macOS 自带 hdiutil 把 release/mac-arm64/MusicCover Studio.app 打成标准拖拽 DMG
-#      （含 /Applications 快捷方式），结果与 electron-builder DMG 等效：拖入「应用程序」即可。
+#      （含 /Applications 快捷方式、Open MusicCover Studio.command 首次打开脚本与 FIRST LAUNCH.txt
+#      说明），结果与 electron-builder DMG 等效：拖入「应用程序」即可。
+#   v0.2.7 起：打包后的 .app 由 electron-builder afterPack 钩子（scripts/after_pack_macos_sign.cjs）
+#   做完整 ad-hoc 深度签名；本脚本在打 DMG 前用 codesign --verify --deep --strict 校验，避免把
+#   签名不完整的包发给用户（否则浏览器下载后 macOS 会误报「已损坏」）。
 # electron-builder 的 dmg 配置仍保留（可用 npm run dist:mac:eb-dmg 走原生 DMG 路径；CI 默认走本脚本）。
 #
 # 用法:
@@ -75,12 +79,34 @@ make_one() {
         echo "      请先运行：npm run dist:mac:zip（arm64）或 node scripts/run_electron_builder.mjs --mac zip --$arch --publish never" >&2
         return 1
     fi
+    if [ ! -x /usr/bin/codesign ]; then
+        echo "[dmg] 找不到 codesign（macOS 系统自带）；无法校验签名。" >&2
+        return 1
+    fi
+    if ! /usr/bin/codesign --verify --deep --strict "$app" >/dev/null 2>&1; then
+        echo "[dmg] 错误：$app 未通过 codesign --verify --deep --strict 校验。" >&2
+        echo "      v0.2.7 起要求先由 afterPack 钩子完成 ad-hoc 深度签名（见 scripts/after_pack_macos_sign.cjs）；" >&2
+        echo "      否则浏览器下载后 macOS 会误报「已损坏」。请检查 package.json build.afterPack 与构建日志。" >&2
+        return 1
+    fi
+    echo "[dmg] 签名校验通过：$(/usr/bin/codesign -dv "$app" 2>&1 | awk -F= '/^Identifier=/{id=$2} /adhoc/{a=1} END{printf "Identifier=%s%s", id, (a?" (ad-hoc)":"")}')"
+    for helper in "$ROOT/scripts/open_macos.command" "$ROOT/scripts/FIRST_LAUNCH.txt"; do
+        if [ ! -f "$helper" ]; then
+            echo "[dmg] 找不到 DMG 首次打开辅助文件：$helper" >&2
+            return 1
+        fi
+    done
     out="$ROOT/release/MusicCover Studio-${VERSION}-${arch}.dmg"
     stage="$(mktemp -d "${TMPDIR:-/tmp}/mc-dmg-stage.XXXXXX")"
     mkdir -p "$stage"
-    # ditto 保留 app bundle 的符号链接、权限与扩展属性
+    # ditto 保留 app bundle 的符号链接、权限、签名与扩展属性
     ditto "$app" "$stage/MusicCover Studio.app"
     ln -s /Applications "$stage/Applications"
+    # v0.2.7: 首次打开辅助脚本 + 说明（ad-hoc 签名/未公证 → 系统设置允许或脚本清 quarantine）
+    cp "$ROOT/scripts/open_macos.command" "$stage/Open MusicCover Studio.command"
+    chmod 755 "$stage/Open MusicCover Studio.command"
+    cp "$ROOT/scripts/FIRST_LAUNCH.txt" "$stage/FIRST LAUNCH.txt"
+    chmod 644 "$stage/FIRST LAUNCH.txt"
     rm -f "$out"
     echo "[dmg] 生成 ${out}（约 265MB app → 压缩镜像，需几十秒）..."
     hdiutil create \

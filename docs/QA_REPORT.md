@@ -1,8 +1,9 @@
-# MusicCover Studio · QA 测试报告（v0.2.6 已发布（2026-12-30；tag `v0.2.6` → `e72fb89`；CI run `52712337146`；Release 6 附件；Latest）· 英文界面选项（默认简体中文；设置可切 English）· 混音台左列再收窄 + 音量滑块 ±24 dB（0 dB 居中） + 专辑封面）
+# MusicCover Studio · QA 测试报告（v0.2.7 本地候选·未发布（macOS ad-hoc 深度签名 + 首次打开帮助 + 运行时不再破坏签名；无 UI 功能变化；41 图不变，12 重拍）· 当前已发布 v0.2.6（`§0.3i`））
 
-- **版本**：**v0.2.6 已发布（2026-12-30）**（main/tag `v0.2.6` → `e72fb89`（annotated `6e642d5d…`）；CI run `52712337146` success；Release `MusicCover Studio v0.2.6` id `503646577`、`2026-12-30T08:42:16Z`/本地 16:42:16、**Latest**、非 draft/pre、6 附件；**Release body = 更新日志**；**issue #1 保持 OPEN / `Refs #1`，未关闭**）——**发布验收见 §0.3i**；英文界面选项：默认简体中文不变；设置页「界面语言」可切 English（保存 `settings.language`→刷新→重启保持）；macOS 原生应用菜单保持中文（范围=应用页面）；**v0.2.6 本地候选阶段记录保留（§0.3h；本地包已作废/历史，发布产物以 CI 6 附件为准）**；v0.2.5 已发布记录保留（§0.3g/§0.2）；v0.2.4 本地候选作废/历史（§0.3e）；v0.2.3 发布记录保留（§0.3d）
+- **版本**：**v0.2.7 本地候选（未发布；当前已发布仍 v0.2.6，§0.3i）**——修复用户反馈的 v0.2.6 下载后「已损坏，无法移到废纸篓」：**ad-hoc 深度签名**（afterPack 钩子 `codesign --force --deep --sign -` + `--verify --deep --strict`；`make_dmg.sh` 打包前校验；CI 校验步骤）+ **首次打开帮助**（DMG 内 `Open MusicCover Studio.command`（升级替换/清 quarantine/打开）+ `FIRST LAUNCH.txt`；系统设置→隐私与安全性→「仍要打开」路径）+ **运行时不再破坏签名**（`PYTHONDONTWRITEBYTECODE=1` + `sys.dont_write_bytecode=True`，QA 首启复测发现并已修）+ 版本 0.2.7；**无 UI 功能变化**；**41 截图不变**（仅 `12-setup-firstrun.png` 重拍 214,986B/21:14:29）；**未公证**（首次需放行一次）；**v0.2.7 未 push/tag/CI/Release**（§0.3k 待发布）；v0.2.6 已发布记录保留（§0.3i）；v0.2.5（§0.3g）；v0.2.4 作废/历史（§0.3e）；v0.2.3（§0.3d）
 - **测试经理**：QA（v0.2 T14 / task-14；v0.2.1 T21 / task-21；v0.2.2 T27 / task-27）
-- **完成时间**：2026-12-30 16:51（Asia/Shanghai；v0.2.6 发布验收 16:51；v0.2.6 本地候选 15:46–16:23；v0.2.5 发布验收/本地候选 09:02–10:25；v0.2.4 本地候选 12-29 23:20–23:42（作废/历史）；v0.2.3 发布/CI/Release 记录 12-29 10:09）
+- **完成时间**：2026-12-30 21:17（Asia/Shanghai；v0.2.7 本地候选验收 20:40–21:17；v0.2.6 发布验收 16:51；v0.2.6 本地候选 15:46–16:23；v0.2.5 发布验收/本地候选 09:02–10:25；v0.2.4 本地候选 12-29 23:20–23:42（作废/历史）；v0.2.3 发布/CI/Release 记录 12-29 10:09）
+- **最终交付（v0.2.7 本地候选·未发布；macOS 签名/首次打开修复；2026-12-30 21:17 验收）**：dist `index-ECzM9i-T.js`（671,069B，`361ac1dc3983bf078ecf3298…`）+ `style-CDyPcF70.css`（151,419B，`77f12dae…`）+ `index.html`（927B，`501b98ff…`）；**最终本地候选包（不发布/不提交；验收后移出 release/）**：arm64.dmg 130,797,754B `ad4562f0…` / arm64.zip 116,707,965B `2b64d315…` / x64.dmg 139,377,042B `3430d9d2…` / x64.zip 123,857,148B `4d941ec5…`（中间重建 `ff5836de…/fd0ab9c9…/ecf1c4e7…/cf46a136…` 作废/历史）；**签名修复 + helper/guide + 运行时 0 pyc/verify 仍 PASS + zh/EN 12 路由 1280+1440 + 测试 18/18·13/13 全 PASS**；截图 41（仅 12 重拍 214,986B/21:14:29）；**当前已发布仍 v0.2.6（§0.3i）**；**v0.2.7 未发布**；详见 **§0.3j**。
 - **最终交付（v0.2.6 已发布；2026-12-30；main/tag `v0.2.6` → `e72fb89`）**：GitHub Release **`MusicCover Studio v0.2.6`**（id `503646577`；6 附件；**Latest**；publishedAt `2026-12-30T08:42:16Z` = 16:42:16 CST；**Release body = 更新日志**）：<https://github.com/Naiteiy/music-cover/releases/tag/v0.2.6>；CI run `52712337146` 全绿（Windows (x64) 08:30:57–08:33:16（2m19s） + macOS (arm64 + x64) 08:35:58–08:41:18（5m20s） + Publish GitHub Release 08:41:26–08:42:17（0m51s））；6 附件 bytes/SHA-256、独立抽样/下载校验、CI 冒烟、README/QS/PRODUCT/ACC 发布版、更新日志/Contributors/issue #1 见 **§0.3i**；**issue #1 保持 OPEN（`Refs #1`，未关闭）**；v0.2.5 历史保留（§0.3g）；v0.2.4 本地候选作废/历史。以下为发布前本地候选阶段产物（保留作历史；本地验证包已作废，发布产物以 §0.3i CI 6 附件为准）。
 - **最终交付（v0.2.6 本地候选；**发布前阶段历史**；已随 v0.2.6 发布；旧本地验证包已作废）**：dist `index-DdwVSkUr.js`（671,069B，sha256 `0b3c43247dc331b86a406db52d59c73856593405b01aa75168b6a9dd47fc0352`）+ `style-CUjGkHIW.css`（151,419B，`0839c34200f041cb0f501efa6a9194f0c21852e42e90be45335257f6657faebd`）+ `index.html`（927B，`ef538eb4a742f086d2aca1da99e79d9b2e8a463d11161e127342520f45666258`）；本地包（仅本地）dmg 131,912,344B `675a95b4…` / zip 117,897,519B `8a25f041…`；i18n UI 1604 键/backend 215 键+282 rules；EN E2E 7 阶段 + 静态 12/12 + 中文全套回归；截图 41（+36–41）；**v0.2.6 未发布**（发布验收发布后回填）；**当前已发布仍 v0.2.5（§0.3g）**；详见 **§0.3h**。
 - **最终交付（v0.2.5 已发布；2026-12-30；main/tag `v0.2.5` → `709bd58`）**：GitHub Release **`MusicCover Studio v0.2.5`**（id `503315231`；6 附件；**Latest**；publishedAt `2026-12-30T02:18:47Z` = 10:18:47 CST；**Release body = 更新日志**）：<https://github.com/Naiteiy/music-cover/releases/tag/v0.2.5>；CI run `52660737328` 全绿（Windows 2m52s / macOS 5m48s / Publish 1m12s）；6 附件 bytes/SHA-256、独立抽样/下载校验、CI 冒烟、README 精简验收、更新日志/Contributors/issue #1 见 **§0.3g**；**issue #1 保持 OPEN（`Refs #1`，未关闭）**；v0.2.3 历史保留（§0.3d）；v0.2.4 本地候选作废/历史。以下为发布前本地候选阶段产物（保留作历史；本地验证包已作废，发布产物以 §0.3g CI 6 附件为准）。
@@ -888,6 +889,8 @@
 
 ## 0.3i v0.2.6 发布验收（已发布；2026-12-30 16:42:16 CST）
 
+> **后续（v0.2.7 本地候选，未发布）**：v0.2.6 发布记录保留（本节）；**v0.2.7（macOS 签名/首次打开修复）本地候选验收见 §0.3j**（当前已发布仍 v0.2.6；v0.2.7 未 push/tag/CI/Release）。
+>
 > **发布授权与状态**：用户已明确授权「改完测完后发布 0.2.6」；QA 本地候选验收通过（§0.3h：1352/1352、0 failed、0 errors、41 图）后，lead 执行 `git push main`（**`e72fb89`**）+ annotated tag **`v0.2.6`**（tag 对象 `6e642d5d…` → **`e72fb89`**）；CI run **`52712337146`** 全绿；Release **`MusicCover Studio v0.2.6`**（id `503646577`；publishedAt **`2026-12-30T08:42:16Z`** = 16:42:16 CST；**Latest**、非 draft、非 prerelease；6 附件）；**Release body = 更新日志**（`RELEASE_NOTES_v0.2.6.md`）；**issue #1 保持 OPEN（`Refs #1`，未关闭；comments 2 不变）**。**v0.2.6 已发布**；v0.2.5 历史保留（§0.3g/§0.3h 本地候选阶段记录保留）；v0.2.4 本地候选作废/历史（§0.3e）；v0.2.3 历史保留（§0.3d）。**QA 未执行 push/tag/Release/gh 写；发布操作由 lead/infra 执行；QA 仅只读核验 + 独立抽样。**
 
 ### 0.3i.1 CI / Release / 6 附件（bytes / SHA-256）
@@ -933,6 +936,77 @@
 2. **残余/未验证（如实）**：x64 macOS/Windows 仅 CI 构建未实机（Windows/Linux/Intel Mac 实机、空机器完整联网首装未验证）；安装包**未签名/未公证**；无自动更新；真实完整 `run_setup`/弱网未验；原始 `job.log` 行/setup 输出保留中文（仅日志容器/文件；strict 89.2%）；用户数据不译；`临时 · ` 数据前缀；**macOS 原生应用菜单保持中文**（范围=应用页面；系统对话框/文件选择器按系统语言）；EN 长标签省略（`Accompani…`/`Vocals (de…`/`Vocals (de-reverb + denoi…`，title/aria 全称；`master-summary` 完整；EN EQ 浮层 880×406）；`31` 旧图沿用；`v023c`/`test_v023_demuffle`/`run_setup` 沿用；issue #1 待用户反馈后由维护者关闭（`Refs #1`，不自动关闭）。
 3. **发布收尾（非阻塞；各 owner 回填）**：PM T79 以本节终值替换 QS/PRODUCT/ACC 内 QA §0.3i 占位并报 4 文档终值；devmgr REVIEW 第十二部分发布通过（签署二）；infra 发布记录已落盘（`RELEASE_NOTES_v0.2.6.md` 20,889B/16:46:28、`ELECTRON.md` 155,773B、`INSTALL.md` 132,110B @16:47:01；V026 花括号占位=0）；lead 统一 commit/push 发布文档（QA 不 push）；旧 0.2.5/0.2.4/0.2.3 本地包仅历史。
 
+
+
+## 0.3j v0.2.7 本地候选验收（macOS 签名 / 首次打开修复；**本地候选·未发布**；2026-12-30 20:40–21:17）
+
+> **背景与阶段**：用户反馈 **v0.2.6 下载后报「已损坏，无法移到废纸篓」**（根因：外层 `.app` 仅 linker-signed、未完整签名，`codesign --verify` 失败；浏览器附加 quarantine 后 Gatekeeper 误判；且只有「移到废纸篓」、无「仍要打开」路径）。lead 实现 v0.2.7 修复，QA 按用户授权做本地候选验收（**无 UI 功能变化；41 张截图不变，仅 `12-setup-firstrun.png` 重拍**）；**当前已发布仍 v0.2.6**（§0.3i）；**v0.2.7 未 push/tag/CI/Release**（发布验收见后续 §0.3k）；**QA 未 push/gh 写；未触碰 `/Applications` 里用户正在运行的 v0.2.6**（全部用 `release/`、`/tmp` 副本与独立 user-data/workspace）。
+> **QA 首启复测额外发现并已修复**：初版 v0.2.7 包首次真实运行（real bridge）时，Python 后端在 `Contents/Resources/app/backend/` 写 **17 个 `__pycache__/*.pyc`** → 已签名 app 的 Sealed Resources 失效（`a sealed resource is missing or invalid`）。最小复现：clean zip 副本运行前 `codesign --verify --deep --strict` **PASS** → real-bridge 启动一次 → **17 pyc** → **FAIL**；`rm -rf __pycache__` → **PASS**；启动 env 加 `PYTHONDONTWRITEBYTECODE=1` → **0 pyc + PASS**。lead 已修（见 0.3j.1 ④）并重打 arm64+x64；复测：**运行后 0 pyc、verify 仍 PASS**（§0.3j.4）。**若未修：用户首次运行后签名即失效，若再被 Gatekeeper 评估（先在 Downloads 运行再拖 Applications 等）可能再现「已损坏」**——本版已消除该路径。
+
+### 0.3j.1 修复内容（实现）
+
+1. **afterPack 深 ad-hoc 签名**：`package.json` `build.afterPack` → `scripts/after_pack_macos_sign.cjs`：`codesign --force --deep --sign - --timestamp=none <app>` + `codesign --verify --deep --strict --verbose=2`；打印 `Identifier/flags/Sealed Resources`；非 darwin 跳过；检测到 `CSC_LINK/CSC_NAME/CSC_IDENTITY` 时让位 electron-builder 正式签名；`MC_ADHOC_SIGN=0` 可实验跳过（DMG 步骤会校验）。
+2. **`scripts/make_dmg.sh`**：打 DMG 前强制 `codesign --verify --deep --strict`（失败即报错并提示 afterPack）；DMG 内加 **`Open MusicCover Studio.command`**（755）+ **`FIRST LAUNCH.txt`**（644）+ `/Applications` 软链；`ditto` 保留签名/权限。
+3. **CI**（`.github/workflows/build.yml`）：新增「Verify ad-hoc code signing and DMG first-launch helpers (v0.2.7)」——对 `release/mac-arm64`、`release/mac` 两 app `codesign --verify --deep --strict` + `-dv`；对每个 `release/*.dmg` 只读挂载→校验 DMG 内 app 签名→`test -x "Open MusicCover Studio.command"`→`test -f "FIRST LAUNCH.txt"`→detach；在 **Upload 之前**执行（CI 不跑会启动 app 的测试，产物干净）。
+4. **运行时不再破坏签名（QA 首启复测发现）**：`electron/main.js` `childEnv()` 加 `env.PYTHONDONTWRITEBYTECODE = '1'`；`backend/rpc_server.py` 顶部 `sys.dont_write_bytecode = True`（双保险）；`package.json build.files` 已排除 `!**/__pycache__/**`、`!**/*.pyc`。
+5. **helper 升级语义（第三轮增强）**：`scripts/open_macos.command`（**6,775B**；143 行）——未安装→从 DMG 复制到 `/Applications`；已安装旧版 vs DMG 新版→提示替换（`MC_ASSUME_YES=1` 自动确认；**旧版运行中→提示先 ⌘Q、不替换、本次打开旧版**；不降级/同版本不替换；项目/模型数据保留在 `~/Library/Application Support/MusicCover Studio`）；清除 `com.apple.quarantine`；`open -a`；失败给出系统设置指引。`FIRST LAUNCH.txt`（**3,738B**；47 行）同步：安装/方式 A（系统设置→隐私与安全性→仍要打开）/B（helper）/C（xattr+open）/已损坏排查/未公证说明。
+6. **版本 0.2.7**：`package.json`/`web/package.json`/`backend/config.py` + 5 个 `web/src` 文件仅版本 fallback/无桥接提示/EN 词典 6 行（`App.vue`、`SidebarNav.vue`、`store.ts`、`SettingsPage.vue`、`locales/en/common.ts`）；**无 UI 功能变化**；dist 重建为 `index-ECzM9i-T.js`（**671,069B** `361ac1dc…`）/`style-CDyPcF70.css`（**151,419B** `77f12dae…`）/`index.html`（**927B** `501b98ff…`）。
+7. **测试**：新 `tests/test_macos_signing.py`（**18 tests**：静态 01–06/06b、helper 10–15（含旧版替换/同版本不替换/运行中不替换 dry-run）、产物 20/20b/21/22/23）；`tests/test_v021_assets.py` 版本断言 0.2.6→0.2.7；`tests/test_packaging.py` 未改（沿用 13 项，动态项运行打包 app）。
+8. **文档（本地候选稿，发布后回填）**：`docs/RELEASE_NOTES_v0.2.7.md`（infra；含 helper 升级/运行时签名保持/未公证限制）、`docs/ELECTRON.md`、`docs/INSTALL.md`；PM T83：`README.md`/`README.en.md`/`QS`/`PRODUCT`/`ACCEPTANCE` 本地候选稿；devmgr REVIEW 第十三部分（待）。
+
+### 0.3j.2 本地包 / 签名 / 标识 / Sealed Resources（独立校验）
+
+- **最终本地候选包**（lead 第三轮仅重打 DMG=helper 升级；zip 未变；**旧 `ff5836de…/fd0ab9c9…/ecf1c4e7…/cf46a136…` 为中间重建作废/历史**；`release/` 本地包不提交，验收后移出）：
+
+| 包（本地候选，非发布物） | bytes | SHA-256 | mtime |
+|---|---|---|---|
+| `MusicCover Studio-0.2.7-arm64.dmg` | 130,797,754 | `ad4562f04f1e4684b8adaa961c6060ca4ba90ad3d8c1e6da4e21a7f64a1746cf` | 21:09:58 |
+| `MusicCover Studio-0.2.7-arm64.zip` | 116,707,965 | `2b64d3158383952eadf92c0c9b2a6fd0a87fee9c46f8c34d562ba94f3cbf369c` | 21:07:00 |
+| `MusicCover Studio-0.2.7-x64.dmg` | 139,377,042 | `3430d9d2e6ab2f113ff0a6ebcdbc1d62a35b8a55198bcb6d9c92a11d3eab44b7` | 21:10:10 |
+| `MusicCover Studio-0.2.7-x64.zip` | 123,857,148 | `4d941ec57503a1bb7db515d4fc83a07ad736cdb8d5e0dc2bad919b5285dcc209` | 21:08:51 |
+
+- **DMG（arm64 + x64，QA 独立）**：`hdiutil verify` **VALID**；只读挂载 ✓；条目 = `Applications`（软链）、`FIRST LAUNCH.txt`、`MusicCover Studio.app`、`Open MusicCover Studio.command`；helper **可执行 755** 且 sha=`scripts/open_macos.command`（`8442a67f920f…`），guide sha=脚本（3,738B，五要点 `仍要打开/Open Anyway/Open MusicCover Studio.command/xattr/已损坏/SHA-256` 齐）；DMG 内 app `codesign --verify --deep --strict` **rc=0**（`valid on disk` / `satisfies its Designated Requirement`）；`Identifier=com.naiteiy.musiccover`；`Signature=adhoc`；`TeamIdentifier=not set`；**`Sealed Resources version=2 rules=13 files=50`**；`Format=app bundle with Mach-O thin (arm64)` / `(x86_64)`；`spctl -a -vvv -t execute` = **rejected**（未公证 ad-hoc 预期；**无** `code has no resources`/`invalid API object reference`/`sealed resource is missing or invalid`）；app 内 **0 pyc/0 `__pycache__`**。
+- **ZIP（arm64 + x64）**：解压 rc=0；`__pycache__`/`.pyc` 计数 **0**；app verify rc=0、Identifier/adhoc/Sealed 50；plist `0.2.7`；app 内 dist 三文件 sha 与仓库冻结 dist **逐一相同**；arm64 `--app-version` = **`MusicCover Studio 0.2.7`**；`--print-runtime --no-python` → `python_found:false` 正常 JSON；x64（`x86_64`）仅静态校验（本机 arm64 不可原生运行；`test_packaging` 以 Rosetta 运行 x64 app 13/13）。
+- **release/mac-arm64 & release/mac**：重建后 0 pyc、fix 标记=1/1（main.js/rpc_server）、verify rc=0；**QA 独占 `test_packaging` 运行后仍 0 pyc + verify rc=0**。
+
+### 0.3j.3 helper / quarantine / Gatekeeper 放行路径
+
+- **helper 行为（QA 独立 + `test_macos_signing` 10–15）**：dry-run 已存在目标 → 打印 `xattr -dr com.apple.quarantine` + `open -a`、不复制（rc=0）；目标缺失+源存在 → `[dry-run] would run: ditto`（rc=0）；两者均缺 → rc=1 + 中英文可操作指引（未找到/not found）；**模拟 Safari quarantine**（`xattr -w com.apple.quarantine 0083;…;Safari;…`）→ `MC_SKIP_OPEN=1` → **标记已清除、verify 仍 rc=0、0 pyc**；**旧版替换**：已装 v0.2.6 + DMG v0.2.7 → 提示「已安装旧版 v0.2.6…」→替换（`MC_ASSUME_YES=1` 自动 / 交互 [Y/n]）；同版本/更旧源不替换；旧版运行中→提示先退出、不替换；数据保留（test_14/15 通过）。
+- **系统设置「仍要打开」路径（lead 实机 + 用户确认；QA 未重复管理员认证交互以免干扰用户会话）**：lead 用签名后副本模拟 Safari quarantine → `open` → **不再「已损坏」**；先「正在验证…」，随后自动打开 **系统设置 → 隐私与安全性**，显示「已阻止“MusicCover Studio.app”以保护 Mac」+ **「仍要打开」** → 管理员认证后打开；**用户实测反馈「收到了安全与隐私的打开请求并手动允许了打开」**（即该路径在真实用户环境生效）；`Open MusicCover Studio.command` 实测可清 quarantine + 打开（`MC_SKIP_OPEN=1` 测试路径）；`spctl` 仍 rejected（未公证，预期；**不是 damaged**）。
+- **结论**：v0.2.6 的「已损坏/只能移到废纸篓」→ v0.2.7 变为未公证应用的正常「首次放行一次」路径（系统设置「仍要打开」或 DMG helper），且**首次运行后签名仍保持有效**。完全静默首启仍需 Developer ID + 公证（不在本版范围；构建已预留 `CSC_LINK/CSC_NAME`）。
+
+### 0.3j.4 运行后签名保持 + packaged smoke（clean arm64 zip 副本 + 隔离 ws/ud；独立 fixture）
+
+- **smoke 流程**（`/tmp/qa-v027/zipapp`=本地 arm64 zip 解压；`/tmp/qa-v027/smoke`；真实 Python 后端 + 真实 bridge；窗口 1440×920 / 1280×800）：
+  - **zh 默认**：7/7 ✓（`state.version=0.2.7`；`settings.language=zh`；`html lang=zh-CN`；无 `mc.uiLang`；侧栏/顶栏 `首页/项目/设置/任务`；Settings 语言卡 + 选项 `[简体中文, English]` + 显示 `v0.2.7`；无横滚）；
+  - **切 English**（真实 Settings `settings-language` select→change）：保存 `settings.json language=en` + **renderer reload**（`WebFrame was removed…` 预期）→ `language_after=en`；
+  - **重启保持 EN**：settings=en、`html lang=en`、`mc.uiLang=en`、title EN；**EN @1440 16/16**：12 路由（`/`、`/projects`、`/projects/new`、project separate/voice/mixer、tools×4、`/settings`、404）+ **Job center 抽屉** 全部 **CJK 残留 0**、无横滚；
+  - **EN @1280×800 16/16**：同样 12 路由 + Job center：**0 CJK**、无横滚；
+  - **运行后**：app 内 **0 pyc**；`codesign --verify --deep --strict` **rc=0**（`valid on disk` / `satisfies its Designated Requirement`）；`spctl` rejected（预期）；**无 app/rpc 残留进程**（快照仅 QA/lead 的 shell；`rpc=0`）。
+- **对照（修复前，已复现）**：旧首版包 clean zip 副本运行前 verify PASS → real-bridge 启动一次 → 17 pyc → `a sealed resource is missing or invalid`（FAIL）；清 pycache → PASS；`PYTHONDONTWRITEBYTECODE=1` → 0 pyc + PASS。**修复后（本终值包）运行后 0 pyc + PASS**。
+
+### 0.3j.5 测试与回归
+
+- **`test_macos_signing.py`：Ran 18 tests in 7.708s — OK**（18/18；QA 独立；含 01–06/06b、10–15、20/20b/21/22/23；日志 `v027_sign_final.log`）。
+- **`test_packaging.py`：Ran 13 tests in 56.414s — OK**（13/13；QA **独占**重跑；动态项实际运行打包 app：`app=MusicCover Studio.app`（mtime 较新的 x64 app，Rosetta）、DMG 证据 `x64.dmg`、首启 no-python 13 项检查、真实 bridge、退出清理 0 残留）。**说明**：QA 首次（21:12）与另一并发 `test_packaging`（PID 15047，共享硬编码 `/tmp/music-cover-qa/packaging`）重叠 → `test_04` 无 `TEST_JS_RESULT` FAIL（其余 12 过）——**测试环境并发竞态，非产品**；独占重跑 13/13 OK，lead 独占 run 亦 13/13（48.7s）。**提醒：`test_packaging` 不可并发运行**。
+- **静态/回归**：`test_v026_i18n_static` **12/12 OK**（0.607s；UI 1604/backend 215/282 rules 不变、0 unwrapped、0 冲突）；`test_v026_language_qa` **5/5 OK**（3.510s）；`test_v021_assets` **5/5 OK**（0.060s；版本断言=0.2.7）。
+- **沿用**：v0.2.6 全量回归证据（§0.3h/§0.3i：`v0.2.6-*` 167/167、v022/v023/v024/v025/desktop/packaged、report 1352/1352、41 图/quality 37/41）保留；v0.2.7 **无 UI 功能变化**（web/src 仅版本 fallback/无桥接文案/EN 词典 6 行；dist 仅对应重建），**未重跑整套 EN E2E/zh 回归**；打包 app 的 zh/EN/12 路由/1280+1440 由 0.3j.4 独立覆盖（默认 zh + 切 EN + 重启保持 + 12 路由 0 CJK + 无横滚）。
+- **合并报告口径**：checks 1352（v0.2.6 已发布基线）− 2（旧 12 图质量项）→ 1350 + 新 12 图质量 2 + **v0.2.7 增量 83** → 见 report 终值；截图 41；quality 37/41（12 重拍质量重算：1440×920、var 1905.4 ≥ 12.0）。
+
+### 0.3j.6 截图 / 文档
+
+- **截图 41 张不变**：仅 **`12-setup-firstrun.png` 重拍 = 214,986B / 21:14:29**（1440×920；sha256 `83e4b23b514ff07e4bacf34ed6e240824fb60f8ecf2ac4a365ead198e82ce270`；Laplacian var **1905.35** ≥ 12.0；v0.2.6 旧图 216,957B/16:19 作废）；其余 **40 张沿用**（含 36–41 语言/EN 图、13/21、31 等终值）；README 20 缩略图/41 图不变。
+- **文档（本地候选稿；发布后回填）**：`docs/RELEASE_NOTES_v0.2.7.md`（infra；本地候选草稿 20,078B/21:14:49，helper 升级/T1–T6/运行时签名保持/未公证限制；`{V027_SHOTS}`/`{V027_QA_EVIDENCE}` 待回填）、`ELECTRON.md` 167,083B、`INSTALL.md` 141,907B；PM T83：`README.md`/`README.en.md`/`QS`/`PRODUCT`/`ACCEPTANCE` 本地候选稿（V49）；devmgr REVIEW 第十三部分（待）。
+
+### 0.3j.7 已知残留 / 限制（如实）
+
+1. **未公证（ad-hoc 本地签名）**：`spctl` 仍 rejected；首次打开需在 系统设置→隐私与安全性→「仍要打开」（管理员认证）**或** DMG helper 清 quarantine；**不是**静默安装/静默首启；完全静默需 Developer ID + 公证（未在范围；已预留 `CSC_LINK/CSC_NAME`）。
+2. **v0.2.6 及更早**未完整签名，下载后仍可能显示「已损坏」：升级 v0.2.7 或按 `FIRST LAUNCH.txt` 方式 C（xattr+open）处理；v0.2.7 起正常不再出现「已损坏」。
+3. **x64/Windows 未实机**：x64 app 经 `test_packaging`（Rosetta）运行 13/13 且 DMG/zip 静态签名/dist/helper 校验通过；Windows 仅 CI 构建（沿用）；arm64 实机（本机）。
+4. **helper 旧版替换**：若旧版 v0.2.6 正在运行，helper 会提示先退出（⌘Q）后重跑、本次打开旧版；不自动强杀；交互确认（`MC_ASSUME_YES=1` 可自动）；数据保留在 Application Support。
+5. `release/` 本地验证包（最终 hashes 见 0.3j.2）不提交/不发布；验收后移出（`/tmp/mc-obsolete-release-v027/`）；发布产物以 CI 6 附件为准；旧本地包/中间重建包作废。
+6. **测试环境**：`test_packaging` 不可并发（ROOT 硬编码共享）；本报告 13/13 为独占结果。
+7. 沿用：原始 `job.log`/setup 输出中文仅日志容器/文件；用户数据不译；`临时 · ` 数据前缀；macOS 原生菜单保持中文；EN 长标签省略；`v023c`/`test_v023_demuffle`/完整 `run_setup`/弱网未重跑；v0.2.4 本地候选作废/历史；**v0.2.7 未发布**（§0.3k 发布验收待发布后）。
 
 ## 1. 环境、数据与测试方法
 

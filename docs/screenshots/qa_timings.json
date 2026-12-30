@@ -1,6 +1,6 @@
 {
-  "at": "2026-12-30 16:51:41",
-  "note": "v0.2 QA timings (M4/16GB, isolated workspaces, serialized heavy tasks). Values vary with machine load. | v0.2.3 PUBLISHED 2026-12-29 (tag v0.2.3 -> 34dd1f1; CI run 52429843988; Release v0.2.3, 6 assets, Latest; issue #1 open / Refs #1). | v0.2.4 LOCAL CANDIDATE (unpublished) 23:42: covers + card/header buttons + mixer 4-row left column; report 1123/1123, 0 failed, 34 shots; current published remains v0.2.3. | v0.2.5 LOCAL CANDIDATE (unpublished) 09:23: narrower left column 192/197 + waveform 786/941 + -24..+24 dB faders 0-centered; report 1189/1189, 0 failed, 35 shots; current published remains v0.2.3; v0.2.4 obsolete. | v0.2.5 PUBLISHED 2026-12-30 10:18:47 CST (tag 709bd58; CI run 52660737328; Release 6 assets, Latest; Release body=changelog; issue #1 OPEN/Refs #1). QA §0.3g release acceptance. | v0.2.6 LOCAL CANDIDATE (unpublished): English UI option; default zh; EN E2E + static + zh regression PASS; 41 screenshots. | v0.2.6 PUBLISHED 2026-12-30 (tag e72fb89; CI run 52712337146; Release 6 assets, Latest; Release body=changelog; issue #1 OPEN/Refs #1); QA §0.3i release acceptance.",
+  "at": "2026-12-30 21:17:14",
+  "note": "v0.2 QA timings (M4/16GB, isolated workspaces, serialized heavy tasks). Values vary with machine load. | v0.2.3 PUBLISHED 2026-12-29 (tag v0.2.3 -> 34dd1f1; CI run 52429843988; Release v0.2.3, 6 assets, Latest; issue #1 open / Refs #1). | v0.2.4 LOCAL CANDIDATE (unpublished) 23:42: covers + card/header buttons + mixer 4-row left column; report 1123/1123, 0 failed, 34 shots; current published remains v0.2.3. | v0.2.5 LOCAL CANDIDATE (unpublished) 09:23: narrower left column 192/197 + waveform 786/941 + -24..+24 dB faders 0-centered; report 1189/1189, 0 failed, 35 shots; current published remains v0.2.3; v0.2.4 obsolete. | v0.2.5 PUBLISHED 2026-12-30 10:18:47 CST (tag 709bd58; CI run 52660737328; Release 6 assets, Latest; Release body=changelog; issue #1 OPEN/Refs #1). QA §0.3g release acceptance. | v0.2.6 LOCAL CANDIDATE (unpublished): English UI option; default zh; EN E2E + static + zh regression PASS; 41 screenshots. | v0.2.6 PUBLISHED 2026-12-30 (tag e72fb89; CI run 52712337146; Release 6 assets, Latest; Release body=changelog; issue #1 OPEN/Refs #1); QA §0.3i release acceptance. | v0.2.7 LOCAL CANDIDATE (unpublished): macOS signing/first-open fix + runtime guard; local acceptance PASS; §0.3k pending release.",
   "v02_backend": {
     "module_elapsed_s": 164.9,
     "tests": 7,
@@ -1416,5 +1416,165 @@
       "note": "v0.2.6 PUBLISHED 2026-12-30: English UI option (default zh; Settings switch; persists); user-authorized release; lead/infra executed push/tag/CI/Release; QA read-only release acceptance + independent sampling of arm64 dmg/zip; QA did not push. v0.2.5 historical; v0.2.4 local candidate obsolete. issue #1 kept OPEN (Refs #1).",
       "updated_at": "2026-12-30 16:51:21"
     }
+  },
+  "v0_2_7": {
+    "version": "0.2.7",
+    "status": "LOCAL CANDIDATE (unpublished; release pending; QA did not push)",
+    "at": "2026-12-30 21:17:14",
+    "dist": {
+      "index_js": {
+        "name": "index-ECzM9i-T.js",
+        "bytes": 671069,
+        "sha256": "361ac1dc3983bf078ecf3298"
+      },
+      "css": {
+        "name": "style-CDyPcF70.css",
+        "bytes": 151419,
+        "sha256": "77f12daeb2a16118d744fba6"
+      },
+      "index_html": {
+        "bytes": 927,
+        "sha256": "501b98ff47f8fc2eb7066cfc"
+      },
+      "note": "full hashes in QA_REPORT §0.3j / qa_timings v0_2_7; only version fallbacks/splash/no-bridge text/EN locale 6 lines changed in web/src; no UI functional change"
+    },
+    "local_packages_final": {
+      "arm64_dmg": {
+        "bytes": 130797754,
+        "sha256": "ad4562f04f1e4684b8adaa961c6060ca4ba90ad3d8c1e6da4e21a7f64a1746cf",
+        "mtime": "21:09:58"
+      },
+      "arm64_zip": {
+        "bytes": 116707965,
+        "sha256": "2b64d3158383952eadf92c0c9b2a6fd0a87fee9c46f8c34d562ba94f3cbf369c",
+        "mtime": "21:07:00"
+      },
+      "x64_dmg": {
+        "bytes": 139377042,
+        "sha256": "3430d9d2e6ab2f113ff0a6ebcdbc1d62a35b8a55198bcb6d9c92a11d3eab44b7",
+        "mtime": "21:10:10"
+      },
+      "x64_zip": {
+        "bytes": 123857148,
+        "sha256": "4d941ec57503a1bb7db515d4fc83a07ad736cdb8d5e0dc2bad919b5285dcc209",
+        "mtime": "21:08:51"
+      },
+      "note": "pre-release local verification packages (NOT release artifacts; not committed; moved out of release/ after acceptance); third rebuild only re-made DMGs (helper upgrade logic); zips unchanged; intermediate rebuild ff5836de/fd0ab9c9/ecf1c4e7/cf46a136 obsolete/historical"
+    },
+    "fix": {
+      "root_cause": "v0.2.6 outer .app was only linker-signed (codesign --verify failed: \"code has no resources but signature indicates they must be present\"); browser quarantine -> Gatekeeper showed \"damaged / 已损坏\" with only Move to Trash; plus first real run of initial v0.2.7 wrote 17 __pycache__/*.pyc into Contents/Resources/app/backend and invalidated the seal (\"a sealed resource is missing or invalid\") — found by QA first-run retest and fixed before release.",
+      "afterpack_deep_adhoc_sign": "scripts/after_pack_macos_sign.cjs (package.json build.afterPack): codesign --force --deep --sign - --timestamp=none + --verify --deep --strict; skips with real CSC creds; MC_ADHOC_SIGN=0 escape hatch",
+      "make_dmg_verify_and_helpers": "scripts/make_dmg.sh: pre-DMG codesign --verify --deep --strict; DMG bundles Open MusicCover Studio.command (755, 6,775B) + FIRST LAUNCH.txt (644, 3,738B) + /Applications symlink",
+      "ci_verify": ".github/workflows/build.yml: verify both apps + all DMGs (app signature, helper executable, guide) before upload; CI runs no app-launching tests, so artifacts stay clean",
+      "runtime_bytecode_guard": "electron/main.js childEnv() env.PYTHONDONTWRITEBYTECODE='1' + backend/rpc_server.py sys.dont_write_bytecode=True (double guard); build.files already excludes !**/__pycache__/** and !**/*.pyc",
+      "helper_upgrade": "Open MusicCover Studio.command detects older installed app vs newer DMG -> prompt replace (MC_ASSUME_YES=1 auto; if old app running -> ask to quit first, no replace; same/older no replace; data in Application Support preserved); clear quarantine; open; bilingual guidance",
+      "version_bump": "0.2.7 in package.json/web package/backend config + web/src fallbacks (no-bridge text, sidebar, splash, store, SettingsPage, EN locale) 6 lines; dist rebuilt",
+      "tests_added": "tests/test_macos_signing.py (18 tests incl 06b/20b/14/15); test_v021_assets version assertion 0.2.7"
+    },
+    "signing": {
+      "arm64_dmg": {
+        "codesign_verify_rc": 0,
+        "identifier": "com.naiteiy.musiccover",
+        "signature": "adhoc",
+        "sealed_resources": "version=2 rules=13 files=50",
+        "format": "app bundle with Mach-O thin (arm64)",
+        "spctl": "rejected (unnotarized, expected; not damaged/no-resources)",
+        "pycache": 0,
+        "entries": [
+          "Applications",
+          "FIRST LAUNCH.txt",
+          "MusicCover Studio.app",
+          "Open MusicCover Studio.command"
+        ],
+        "helper_exec": true,
+        "helper_sha_eq_repo": true,
+        "guide_sha_eq_repo": true
+      },
+      "x64_dmg": {
+        "codesign_verify_rc": 0,
+        "identifier": "com.naiteiy.musiccover",
+        "signature": "adhoc",
+        "sealed_resources": "version=2 rules=13 files=50",
+        "format": "app bundle with Mach-O thin (x86_64)",
+        "spctl": "rejected (expected)",
+        "pycache": 0,
+        "helper_sha_eq_repo": true
+      },
+      "arm64_zip": {
+        "verify_rc": 0,
+        "plist": "0.2.7",
+        "dist_same_as_repo": true,
+        "pycache_in_zip": 0,
+        "pycache": 0,
+        "app_version": "MusicCover Studio 0.2.7",
+        "print_runtime_nopy_python_found": false
+      },
+      "x64_zip": {
+        "verify_rc": 0,
+        "plist": "0.2.7",
+        "dist_same_as_repo": true,
+        "pycache_in_zip": 0,
+        "pycache": 0,
+        "note": "static only on arm64 host; run via Rosetta in test_packaging 13/13"
+      },
+      "helper_quarantine": {
+        "simulated_safari_quarantine": true,
+        "helper_rc": 0,
+        "quarantine_after": false,
+        "verify_after_rc": 0,
+        "pycache_after": 0
+      }
+    },
+    "gatekeeper": {
+      "open_anyway_path": "lead real-copy Safari-quarantine -> open -> not \"damaged\"; \"正在验证…\" -> System Settings -> Privacy & Security -> \"已阻止 MusicCover Studio.app 以保护 Mac\" + \"仍要打开\" -> admin auth -> app opens; user confirmed manually allowing the security & privacy open request (real user environment)",
+      "helper_path": "Open MusicCover Studio.command clears quarantine + opens (MC_SKIP_OPEN=1 tested); upgrade logic tested (T1–T6 / test_14/15)",
+      "spctl": "rejected (ad-hoc, not notarized — expected; NOT damaged)",
+      "qa_scope_note": "QA did not repeat the admin-auth \"Open Anyway\" click to avoid disturbing the user session; independent QA evidence = quarantine/helper/verify-after-run + unit tests; lead real-machine trigger + user confirmation recorded"
+    },
+    "first_run_signature_guard": {
+      "before_fix_repro": "clean arm64 zip copy: verify PASS -> real-bridge launch once -> 17 __pycache__/*.pyc -> codesign verify FAIL (\"a sealed resource is missing or invalid\", spctl same); rm -rf __pycache__ -> PASS; launch with PYTHONDONTWRITEBYTECODE=1 -> 0 pyc + PASS",
+      "after_fix": "clean arm64 zip copy: zh -> switch EN -> restart EN -> EN@1440/1280 (12 routes + Job center) -> runs complete with 0 pyc inside app and codesign --verify --deep --strict rc=0 (valid on disk / satisfies Designated Requirement); spctl rejected expected; 0 rpc/app leftovers"
+    },
+    "packaged_smoke": {
+      "app": "clean arm64 ZIP copy extracted to /tmp/qa-v027/zipapp (deliverable, not a local build dir); isolated ws/ud/eng from v0.2.6 EN fixture; real python backend + real bridge",
+      "phases": {
+        "zh": "7/7 (version 0.2.7, settings=zh, html zh-CN, no mc.uiLang, zh sidebar/topbar, Settings language card + [简体中文, English] + v0.2.7, no h-scroll)",
+        "switch_en": "save settings.language=en + renderer reload (WebFrame removed expected)",
+        "en1440": "16/16 (EN persisted; 12 routes + Job center 0 CJK; no h-scroll)",
+        "en1280": "16/16 @1280x800 (12 routes + Job center 0 CJK; no h-scroll)"
+      },
+      "after_runs": {
+        "pycache": 0,
+        "codesign_verify_rc": 0,
+        "spctl": "rejected (expected)",
+        "leftover_rpc": 0
+      }
+    },
+    "tests": {
+      "test_macos_signing": "18/18 OK (7.708s; includes 01-06/06b, 10-15, 20/20b/21/22/23)",
+      "test_packaging": "13/13 OK (56.414s; exclusive QA rerun; x64 app via Rosetta; lead exclusive run 13/13 48.7s)",
+      "test_packaging_concurrency_note": "first QA attempt FAIL test_04 (no TEST_JS_RESULT) was a concurrent-run race on shared /tmp/music-cover-qa/packaging (another test_packaging PID 15047); not product; do not run test_packaging concurrently",
+      "test_v026_i18n_static": "12/12 OK (0.607s)",
+      "test_v026_language_qa": "5/5 OK (3.510s)",
+      "test_v021_assets": "5/5 OK (0.060s; version 0.2.7)",
+      "v0_2_6_regression": "retained from §0.3h/§0.3i (no UI functional change; not re-run in full); packaged app zh/EN/12 routes/1280+1440 covered by smoke"
+    },
+    "screenshots": {
+      "total": 41,
+      "reshot": [
+        "12-setup-firstrun.png 214,986B/21:14:29 (1440x920, laplacian var 1905.35, sha 83e4b23b…; v0.2.6 216,957B/16:19 obsolete)"
+      ],
+      "reused": "other 40 screenshots unchanged (36-41 EN/language, 13/21 desktop, 31 etc.)"
+    },
+    "residual_limits": [
+      "not notarized: spctl rejected; first open requires System Settings -> Privacy & Security -> Open Anyway (admin auth) OR DMG helper; not silent install/first launch; Developer ID + notarization out of scope (CSC_LINK/CSC_NAME hook reserved)",
+      "v0.2.6 and earlier remain unsigned/linker-signed: may still show \"damaged\" if downloaded; upgrade to v0.2.7 or use xattr fallback",
+      "x64/Windows not run on real hardware (x64 via Rosetta 13/13; Windows CI-built only)",
+      "helper upgrade: if old app is running, asks to quit first (no forced kill); interactive confirm (MC_ASSUME_YES=1 auto); data preserved in Application Support",
+      "local validation packages are not release artifacts; moved out of release/; release assets will be CI 6 assets",
+      "test_packaging must not be run concurrently (hardcoded shared ROOT)",
+      "unchanged from §0.3i.5: raw job.log/setup output Chinese in log containers only; user data untranslated; 临时 · prefix; macOS native menu Chinese; EN long labels ellipsized; v023c/test_v023_demuffle/full run_setup/weak network not re-run; v0.2.7 not yet released (§0.3k pending)"
+    ],
+    "note": "v0.2.7 local candidate (unpublished): macOS ad-hoc deep signing + DMG helper/guide + Open Anyway path + runtime PYTHONDONTWRITEBYTECODE guard (QA first-run retest finding, fixed); no UI functional change; 41 screenshots (12 reshot); 18/18 signing tests + 13/13 packaging + static/language/assets + packaged zh/EN smoke; current published remains v0.2.6; §0.3k release acceptance pending."
   }
 }

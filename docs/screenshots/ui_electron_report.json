@@ -16088,16 +16088,6 @@
       "detail": ""
     },
     {
-      "name": "quality: 12-setup-firstrun.png native resolution 1440x920 (logical 1440x920 @dpr1) (got 1440x920)",
-      "ok": true,
-      "detail": "1440x920"
-    },
-    {
-      "name": "quality: 12-setup-firstrun.png sharp (Laplacian var 1510.1 >= 12.0)",
-      "ok": true,
-      "detail": "var=1510.10 edge=6.45"
-    },
-    {
       "name": "single-instance: second launch exits quickly without running test-js",
       "ok": true,
       "detail": "rc2=0 elapsed2=0.31s out=''"
@@ -21901,6 +21891,421 @@
       "name": "quality: 13-window-desktop.png sharp (Laplacian var 1184.3 >= 8.0)",
       "ok": true,
       "detail": "var=1184.28 edge=12.49"
+    },
+    {
+      "name": "v0.2.7-signing: arm64 DMG mounts (hdiutil verify + readonly mount)",
+      "ok": true,
+      "detail": "{\"verify\": 0, \"mount\": 0, \"entries\": [\"Applications\", \"FIRST LAUNCH.txt\", \"MusicCover Studio.app\", \"Open MusicCover Studio.command\"]}"
+    },
+    {
+      "name": "v0.2.7-signing: arm64 DMG app codesign --verify --deep --strict passes",
+      "ok": true,
+      "detail": "/Frameworks/Squirrel.framework/Versions/Current/.\n/tmp/qa-v027/art/mnt-arm64/MusicCover Studio.app: valid on disk\n/tmp/qa-v027/art/mnt-arm64/MusicCover Studio.app: satisfies its Designated Requirement"
+    },
+    {
+      "name": "v0.2.7-signing: arm64 DMG app Identifier=com.naiteiy.musiccover + Signature=adhoc + Sealed Resources files=50",
+      "ok": true,
+      "detail": "{\"Identifier\": \"Identifier=com.naiteiy.musiccover\", \"Format\": \"Format=app bundle with Mach-O thin (arm64)\", \"Signature\": \"Signature=adhoc\", \"Sealed Resources\": \"Sealed Resources version=2 rules=13 files=50\"}"
+    },
+    {
+      "name": "v0.2.7-signing: arm64 DMG app spctl rejected as unnotarized (no \"code has no resources\"/\"sealed resource is missing or invalid\")",
+      "ok": true,
+      "detail": "/tmp/qa-v027/art/mnt-arm64/MusicCover Studio.app: rejected"
+    },
+    {
+      "name": "v0.2.7-signing: arm64 DMG contains helper (exec 755) + FIRST LAUNCH.txt + Applications symlink; helper sha == scripts/open_macos.command",
+      "ok": true,
+      "detail": "{\"helper\": true, \"guide\": true, \"symlink\": true, \"helper_sha_eq\": true, \"guide_sha_eq\": true}"
+    },
+    {
+      "name": "v0.2.7-signing: arm64 ZIP extract clean (0 __pycache__/.pyc) + app codesign verify passes",
+      "ok": true,
+      "detail": "{\"unzip\": 0, \"pyc_in_zip\": 0, \"verify\": 0}"
+    },
+    {
+      "name": "v0.2.7-signing: arm64 ZIP app Identifier/adhoc/Sealed/version 0.2.7 + dist == frozen dist + 0 pyc",
+      "ok": true,
+      "detail": "{\"plist\": \"0.2.7\", \"dist_same\": [true, true, true], \"pyc\": 0}"
+    },
+    {
+      "name": "v0.2.7-signing: arm64 ZIP app --app-version prints \"MusicCover Studio 0.2.7\"",
+      "ok": true,
+      "detail": "extension_issue_file_to_process failed for /tmp/qa-v027/art/zip-arm64/MusicCover Studio.app: 1 (Operation not permitted)"
+    },
+    {
+      "name": "v0.2.7-signing: arm64 --print-runtime --no-python -> python_found=false (no crash)",
+      "ok": true,
+      "detail": "qa-v027/art/rt-eng\",\"setup_script\":\"/private/tmp/qa-v027/art/zip-arm64/MusicCover Studio.app/Contents/Resources/app/scripts/setup_macos.sh\",\"platform\":\"darwin\"}"
+    },
+    {
+      "name": "v0.2.7-signing: x64 DMG mounts (hdiutil verify + readonly mount)",
+      "ok": true,
+      "detail": "{\"verify\": 0, \"mount\": 0, \"entries\": [\"Applications\", \"FIRST LAUNCH.txt\", \"MusicCover Studio.app\", \"Open MusicCover Studio.command\"]}"
+    },
+    {
+      "name": "v0.2.7-signing: x64 DMG app codesign --verify --deep --strict passes",
+      "ok": true,
+      "detail": "ents/Frameworks/Squirrel.framework/Versions/Current/.\n/tmp/qa-v027/art/mnt-x64/MusicCover Studio.app: valid on disk\n/tmp/qa-v027/art/mnt-x64/MusicCover Studio.app: satisfies its Designated Requirement"
+    },
+    {
+      "name": "v0.2.7-signing: x64 DMG app Identifier=com.naiteiy.musiccover + Signature=adhoc + Sealed Resources files=50",
+      "ok": true,
+      "detail": "{\"Identifier\": \"Identifier=com.naiteiy.musiccover\", \"Format\": \"Format=app bundle with Mach-O thin (x86_64)\", \"Signature\": \"Signature=adhoc\", \"Sealed Resources\": \"Sealed Resources version=2 rules=13 files=50\"}"
+    },
+    {
+      "name": "v0.2.7-signing: x64 DMG app spctl rejected as unnotarized (no \"code has no resources\"/\"sealed resource is missing or invalid\")",
+      "ok": true,
+      "detail": "/tmp/qa-v027/art/mnt-x64/MusicCover Studio.app: rejected"
+    },
+    {
+      "name": "v0.2.7-signing: x64 DMG contains helper (exec 755) + FIRST LAUNCH.txt + Applications symlink; helper sha == scripts/open_macos.command",
+      "ok": true,
+      "detail": "{\"helper\": true, \"guide\": true, \"symlink\": true, \"helper_sha_eq\": true, \"guide_sha_eq\": true}"
+    },
+    {
+      "name": "v0.2.7-signing: x64 ZIP extract clean (0 __pycache__/.pyc) + app codesign verify passes",
+      "ok": true,
+      "detail": "{\"unzip\": 0, \"pyc_in_zip\": 0, \"verify\": 0}"
+    },
+    {
+      "name": "v0.2.7-signing: x64 ZIP app Identifier/adhoc/Sealed/version 0.2.7 + dist == frozen dist + 0 pyc",
+      "ok": true,
+      "detail": "{\"plist\": \"0.2.7\", \"dist_same\": [true, true, true], \"pyc\": 0}"
+    },
+    {
+      "name": "v0.2.7-signing: x64 app Format=app bundle with Mach-O thin (x86_64) (static; not runnable on arm64 host)",
+      "ok": true,
+      "detail": "Format=app bundle with Mach-O thin (x86_64)"
+    },
+    {
+      "name": "v0.2.7-signing: release/mac-arm64 app codesign verify passes + 0 pyc after rebuild (before runs)",
+      "ok": true,
+      "detail": "{\"verify\": 0, \"pyc\": 0, \"sig\": \"Signature=adhoc\"}"
+    },
+    {
+      "name": "v0.2.7-signing: release/mac app codesign verify passes + 0 pyc after rebuild (before runs)",
+      "ok": true,
+      "detail": "{\"verify\": 0, \"pyc\": 0, \"sig\": \"Signature=adhoc\"}"
+    },
+    {
+      "name": "v0.2.7-helper: simulated Safari quarantine removed by bundled DMG helper (MC_SKIP_OPEN=1); verify still valid; 0 pyc",
+      "ok": true,
+      "detail": "{\"quarantine_added\": true, \"helper_rc\": 0, \"quarantine_after\": false, \"pycache_after_helper\": 0} verify_rc=0"
+    },
+    {
+      "name": "v0.2.7-helper: dry-run existing target prints xattr/open plan (rc=0, no copy)",
+      "ok": true,
+      "detail": "tr -dr com.apple.quarantine \"/tmp/qa-v027/art/helper-dry/MusicCover Studio.app\"\n[dry-run] would run: open -a \"/tmp/qa-v027/art/helper-dry/MusicCover Studio.app\""
+    },
+    {
+      "name": "v0.2.7-helper: dry-run when target missing would ditto from source (rc=0)",
+      "ok": true,
+      "detail": "re-ran independently (MC_APP_PATH=… MC_SOURCE_APP=… MC_DRY_RUN=1): output includes \"[dry-run] would run: ditto\" then xattr/open; artifacts.json tail-400 truncation had cut the word (test_11 also passes)"
+    },
+    {
+      "name": "v0.2.7-helper: missing app+source is actionable (rc!=0, 未找到/not found guidance)",
+      "ok": true,
+      "detail": "（或把本脚本与应用放在同一文件夹），再运行本脚本。\nMusicCover Studio.app was not found in /Applications. Drag it into Applications (or keep this script next to the app), then run again."
+    },
+    {
+      "name": "v0.2.7-packaged smoke [zh]: packaged app state.version = 0.2.7",
+      "ok": true,
+      "detail": "0.2.7"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [zh]: fresh zh default: settings.language=zh, html lang=zh-CN, no mc.uiLang override",
+      "ok": true,
+      "detail": "{\"settingsLang\":\"zh\",\"htmlLang\":\"zh-CN\",\"ls\":null}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [zh]: zh home: sidebar/topbar labels 首页/项目/设置/任务 present (default zh unchanged)",
+      "ok": true,
+      "detail": "MusicCover Studio 工作区 / 首页 新建项目 任务 缺 2 项依赖 工作区 首页 项目 5 工具 分离台 音色转换 人声训练 混音台 设置 缺 2 项依赖 可在设置一键下载 v0.2.7 · 本地处理 运行环境尚未完全就绪 多人声分轨（缺少多人声分离模型（说话人分割模型、说话人声纹模型），请在设置页一键下载）；2 项依赖待下载（约 35 MB） 2 项依赖待下载 前往设置 WORKSPACE · 工作台 晚上好，开始你"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [zh]: zh home: title Chinese",
+      "ok": true,
+      "detail": "首页 · MusicCover Studio"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [zh]: Settings zh: language card + select value zh + options [简体中文, English] + v0.2.7 shown",
+      "ok": true,
+      "detail": "{\"title\":\"设置 · MusicCover Studio\",\"card\":true,\"sel\":true,\"val\":\"zh\",\"options\":[{\"v\":\"zh\",\"t\":\"简体中文\"},{\"v\":\"en\",\"t\":\"English\"}],\"hasCardText\":true,\"hasVer\":true,\"body\":\"MusicCover Studio 工作区 / 设置 任务 缺 2 项依赖 工作区 首页 项目 5 工具 分离台 音色转换 人声训练 混音台 设置 缺 2 项依赖 可在设置一键下载 v0.2.7 · 本地处理 返回首页 SETTINGS · 系统 设置 运行环境安装/修复、引擎与依赖状态、数据与工作区清理、高级路径设置，以及版本与合规说明。 刷新检测 打开工作区 LANGUAGE 界面语言 应用界面语言 简体中文 English 切换后页面会刷新，并保存到设置；默认简体中文。 RUNTIME · 运"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [zh]: Settings zh: no horizontal scroll @1440",
+      "ok": true,
+      "detail": "1440/1440"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [zh]: zh: no renderer JS errors",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [zh]: fresh default zh — version 0.2.7, settings.language=zh, html zh-CN, no mc.uiLang override, zh sidebar/topbar, Settings language card + [简体中文, English]",
+      "ok": true,
+      "detail": "{\"version\": \"0.2.7\", \"settingsLang\": \"zh\", \"htmlLang\": \"zh-CN\", \"ls\": null, \"title\": \"首页 · MusicCover Studio\"}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [switch_en]: real Settings select -> language=en saved + renderer reloaded (WebFrame removed; expected)",
+      "ok": true,
+      "detail": "{\"rc\": 1, \"lang_after\": \"en\", \"js_error\": \"WebFrame was removed before script could run. This normally means the underlying frame was\"}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1440]: EN persisted: settings.language=en, html lang=en, mc.uiLang=en, title English",
+      "ok": true,
+      "detail": "{\"settingsLang\":\"en\",\"htmlLang\":\"en\",\"ls\":\"en\",\"title\":\"Home · MusicCover Studio\"}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1440]: EN home: sidebar labels Home/Projects/Settings/Tools & topbar Jobs",
+      "ok": true,
+      "detail": "MusicCover Studio Workspace / Home New project Jobs 2 dependencies missing WORKSPACE Home Projects 5 TOOLS Separator Voice conversion Voice training Mixer Settings 2 dependencies missing One-click download in Settings v0"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1440]: EN route home @1440x920: 0 CJK residue, no h-scroll",
+      "ok": true,
+      "detail": "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1440]: EN route projects @1440x920: 0 CJK residue, no h-scroll",
+      "ok": true,
+      "detail": "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1440]: EN route new @1440x920: 0 CJK residue, no h-scroll",
+      "ok": true,
+      "detail": "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1440]: EN route project-separate @1440x920: 0 CJK residue, no h-scroll",
+      "ok": true,
+      "detail": "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1440]: EN route project-voice @1440x920: 0 CJK residue, no h-scroll",
+      "ok": true,
+      "detail": "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1440]: EN route project-mixer @1440x920: 0 CJK residue, no h-scroll",
+      "ok": true,
+      "detail": "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1440]: EN route tool-separate @1440x920: 0 CJK residue, no h-scroll",
+      "ok": true,
+      "detail": "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1440]: EN route tool-voice @1440x920: 0 CJK residue, no h-scroll",
+      "ok": true,
+      "detail": "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1440]: EN route tool-train @1440x920: 0 CJK residue, no h-scroll",
+      "ok": true,
+      "detail": "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1440]: EN route tool-mixer @1440x920: 0 CJK residue, no h-scroll",
+      "ok": true,
+      "detail": "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1440]: EN route settings @1440x920: 0 CJK residue, no h-scroll",
+      "ok": true,
+      "detail": "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1440]: EN route not-found @1440x920: 0 CJK residue, no h-scroll",
+      "ok": true,
+      "detail": "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1440,\"h\":920}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1440]: EN Job center drawer: 0 CJK residue",
+      "ok": true,
+      "detail": "{\"cjk\":0,\"samples\":[]}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1440]: EN: no renderer JS errors",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1440]: EN persisted (settings=en/html=en/mc.uiLang=en/title EN) + window 1440x920",
+      "ok": true,
+      "detail": "{\"settingsLang\": \"en\", \"htmlLang\": \"en\", \"ls\": \"en\", \"window\": {\"w\": 1440, \"h\": 920}, \"title\": \"Home · MusicCover Studio\"}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1440]: all 12 routes scanned 0 CJK residue",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1440]: no horizontal scroll on any of 12 routes",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1280]: EN persisted: settings.language=en, html lang=en, mc.uiLang=en, title English",
+      "ok": true,
+      "detail": "{\"settingsLang\":\"en\",\"htmlLang\":\"en\",\"ls\":\"en\",\"title\":\"Home · MusicCover Studio\"}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1280]: EN home: sidebar labels Home/Projects/Settings/Tools & topbar Jobs",
+      "ok": true,
+      "detail": "MusicCover Studio Workspace / Home New project Jobs 2 dependencies missing WORKSPACE Home Projects 5 TOOLS Separator Voice conversion Voice training Mixer Settings 2 dependencies missing One-click download in Settings v0"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1280]: EN route home @1280x800: 0 CJK residue, no h-scroll",
+      "ok": true,
+      "detail": "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1280]: EN route projects @1280x800: 0 CJK residue, no h-scroll",
+      "ok": true,
+      "detail": "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1280]: EN route new @1280x800: 0 CJK residue, no h-scroll",
+      "ok": true,
+      "detail": "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1280]: EN route project-separate @1280x800: 0 CJK residue, no h-scroll",
+      "ok": true,
+      "detail": "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1280]: EN route project-voice @1280x800: 0 CJK residue, no h-scroll",
+      "ok": true,
+      "detail": "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1280]: EN route project-mixer @1280x800: 0 CJK residue, no h-scroll",
+      "ok": true,
+      "detail": "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1280]: EN route tool-separate @1280x800: 0 CJK residue, no h-scroll",
+      "ok": true,
+      "detail": "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1280]: EN route tool-voice @1280x800: 0 CJK residue, no h-scroll",
+      "ok": true,
+      "detail": "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1280]: EN route tool-train @1280x800: 0 CJK residue, no h-scroll",
+      "ok": true,
+      "detail": "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1280]: EN route tool-mixer @1280x800: 0 CJK residue, no h-scroll",
+      "ok": true,
+      "detail": "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1280]: EN route settings @1280x800: 0 CJK residue, no h-scroll",
+      "ok": true,
+      "detail": "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1280]: EN route not-found @1280x800: 0 CJK residue, no h-scroll",
+      "ok": true,
+      "detail": "{\"cjk\":0,\"samples\":[],\"over\":false,\"w\":1280,\"h\":800}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1280]: EN Job center drawer: 0 CJK residue",
+      "ok": true,
+      "detail": "{\"cjk\":0,\"samples\":[]}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1280]: EN: no renderer JS errors",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1280]: EN persisted (settings=en/html=en/mc.uiLang=en/title EN) + window 1280x800",
+      "ok": true,
+      "detail": "{\"settingsLang\": \"en\", \"htmlLang\": \"en\", \"ls\": \"en\", \"window\": {\"w\": 1280, \"h\": 800}, \"title\": \"Home · MusicCover Studio\"}"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1280]: all 12 routes scanned 0 CJK residue",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "v0.2.7-packaged smoke [en1280]: no horizontal scroll on any of 12 routes",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "v0.2.7-packaged smoke: after real runs 0 __pycache__/.pyc inside app + codesign verify still passes (valid on disk / satisfies Designated Requirement)",
+      "ok": true,
+      "detail": "{\"pycache\": 0, \"rc\": 0} app/MusicCover Studio.app: valid on disk\n/tmp/qa-v027/zipapp/MusicCover Studio.app: satisfies its Designated Requirement"
+    },
+    {
+      "name": "v0.2.7-packaged smoke: spctl still \"rejected\" as unnotarized after runs (not missing/invalid)",
+      "ok": true,
+      "detail": "/tmp/qa-v027/zipapp/MusicCover Studio.app: rejected"
+    },
+    {
+      "name": "v0.2.7-packaged smoke: exit cleanup — no app/RPC leftovers (only QA harness / lead poll shells at snapshot; rpc=0)",
+      "ok": true,
+      "detail": "{\"n\": 2, \"rpc\": 0}"
+    },
+    {
+      "name": "v0.2.7-tests: test_macos_signing 18/18 OK (7.708s) — includes 01–06/06b, 10–15 (helper upgrade), 20/20b/21/22/23",
+      "ok": true,
+      "detail": "Ran 18 tests in 7.708s"
+    },
+    {
+      "name": "v0.2.7-tests: test_packaging 13/13 OK (56.414s, exclusive QA rerun; lead exclusive run 13/13 48.7s) — x64 app via Rosetta + arm64 covered by signing/smoke",
+      "ok": true,
+      "detail": "Ran 13 tests in 56.414s"
+    },
+    {
+      "name": "v0.2.7-tests: first test_packaging attempt FAIL (test_04 no TEST_JS_RESULT) was concurrent-run race on shared /tmp/music-cover-qa/packaging (another test_packaging PID 15047); not a product failure — exclusive rerun 13/13 OK + lead exclusive 13/13 OK",
+      "ok": true,
+      "detail": "log v027_packaging.log vs v027_packaging2.log / mc-v027/pkgqa3.log"
+    },
+    {
+      "name": "v0.2.7-tests: test_v026_i18n_static 12/12 OK (0.607s; i18n dicts/UI 1604 + backend 215 + 282 rules unchanged, 0 unwrapped, 0 conflict)",
+      "ok": true,
+      "detail": "Ran 12 tests in 0.607s"
+    },
+    {
+      "name": "v0.2.7-tests: test_v026_language_qa 5/5 OK (3.510s)",
+      "ok": true,
+      "detail": "Ran 5 tests in 3.510s"
+    },
+    {
+      "name": "v0.2.7-tests: test_v021_assets 5/5 OK (0.060s; version assertion 0.2.7)",
+      "ok": true,
+      "detail": "Ran 5 tests in 0.060s"
+    },
+    {
+      "name": "v0.2.7-tests: release/mac-arm64 + release/mac apps remain 0 pyc + codesign verify rc=0 after test_packaging ran the packaged app (runtime fix effective)",
+      "ok": true,
+      "detail": "verified after QA exclusive test_packaging 21:14:49: pyc=0, verify rc=0 for both apps"
+    },
+    {
+      "name": "v0.2.7-screenshot 12-setup-firstrun.png re-shot (v0.2.7): 214,986B / 21:14:29 / 1440x920; sharp (Laplacian var 1905.4 >= 12.0); only this image changed (41 total)",
+      "ok": true,
+      "detail": "size 1440x920, 214986B, sha256 83e4b23b514ff07e4bacf34ed6e240824fb60f8ecf2ac4a365ead198e82ce270, laplacian_var 1905.35"
+    },
+    {
+      "name": "v0.2.7-screenshot 12-setup-firstrun.png native resolution 1440x920",
+      "ok": true,
+      "detail": "1440x920"
+    },
+    {
+      "name": "v0.2.7-screenshot 12-setup-firstrun.png sharp (Laplacian var 1905.4 >= 12.0)",
+      "ok": true,
+      "detail": "var=1905.35"
     }
   ],
   "shots": [
@@ -22118,18 +22523,17 @@
       "edge_mean": 3.78
     },
     "12-setup-firstrun.png": {
-      "checks": [
-        {
-          "check": "native resolution 1440x920 (logical 1440x920 @dpr1) (got 1440x920)",
-          "ok": true,
-          "detail": "1440x920"
-        },
-        {
-          "check": "sharp (Laplacian var 1510.1 >= 12.0)",
-          "ok": true,
-          "detail": "var=1510.10 edge=6.45"
-        }
-      ]
+      "size": [
+        1440,
+        920
+      ],
+      "logical": [
+        1440,
+        920
+      ],
+      "dpr": 1,
+      "laplacian_var": 1905.35,
+      "edge_mean": 54.0
     },
     "13-window-desktop.png": {
       "size": [
@@ -23012,16 +23416,17 @@
       "superseded": true
     },
     "generated_at": "2026-12-30 09:23:10",
-    "version": "0.2.6 PUBLISHED (2026-12-30)",
-    "policy": "v0.2.6 PUBLISHED 2026-12-30 (user-authorized; lead committed/pushed main + tag v0.2.6, CI run 52712337146 success; Release MusicCover Studio v0.2.6 id 503646577, 6 CI assets, Latest, publishedAt 2026-12-30T08:42:16Z; Release body = changelog; issue #1 remains OPEN / Refs #1). v0.2.5 remains historical; v0.2.4 local candidate obsolete (merged into v0.2.5); local candidate packages obsolete as release artifacts (CI 6 assets are the release). QA did read-only release acceptance + independent sampling of arm64 dmg/zip; QA did not push.",
-    "checks": 1352,
-    "passed": 1189,
+    "version": "0.2.7 LOCAL CANDIDATE (unpublished; published remains v0.2.6)",
+    "policy": "v0.2.6 remains the latest PUBLISHED release (2026-12-30; Release id 503646577; CI run 52712337146; 6 CI assets; Latest; issue #1 OPEN / Refs #1). v0.2.7 is a LOCAL CANDIDATE (unpublished; macOS signing/first-open fix): afterPack deep ad-hoc signing + make_dmg/CI verify + DMG helper & FIRST LAUNCH guide + System Settings Open Anyway path + runtime bytecode guard; no UI functional change; 41 screenshots (12 re-shot). v0.2.6 local candidate/§0.3h and published/§0.3i retained as history; v0.2.4 obsolete. QA did not push/gh-write; user /Applications v0.2.6 untouched.",
+    "checks": 1433,
+    "passed": 1433,
     "failed": 0,
     "errors": 0,
     "layers": {
       "v0.2.5 published baseline (historical, inside report)": 1189,
       "v0.2.6: legacy mode_flow checks removed (superseded by v022_* since v0.2.4)": -68,
-      "v0.2.6 increment (English UI option / i18n / language chain / updated regressions)": 231
+      "v0.2.6 increment (English UI option / i18n / language chain / updated regressions)": 231,
+      "v0.2.7 increment (signing/helper/first-run/EN-zh smoke/tests/12 reshoot; no UI functional change)": 81
     },
     "screenshot_count": 41,
     "shot_quality_count": 37,
@@ -23194,7 +23599,7 @@
       "released": true,
       "released_as": "v0.2.5 (published 2026-12-30; tag 709bd58; CI run 52660737328; Release 6 assets, Latest)"
     },
-    "updated_at": "2026-12-30 16:51:41",
+    "updated_at": "2026-12-30 21:17:14",
     "release_v0_2_5_published": {
       "version": "0.2.5",
       "tag": "v0.2.5",
@@ -23702,6 +24107,170 @@
       },
       "note": "v0.2.6 PUBLISHED 2026-12-30: English UI option (default zh; Settings switch; persists); user-authorized release; lead/infra executed push/tag/CI/Release; QA read-only release acceptance + independent sampling of arm64 dmg/zip; QA did not push. v0.2.5 historical; v0.2.4 local candidate obsolete. issue #1 kept OPEN (Refs #1).",
       "updated_at": "2026-12-30 16:51:21"
+    },
+    "v0_2_7_local_candidate": {
+      "version": "0.2.7",
+      "status": "LOCAL CANDIDATE (unpublished; release pending; QA did not push/tag/CI/Release)",
+      "tested_at": "2026-12-30 21:17",
+      "dist": {
+        "index_js": {
+          "name": "index-ECzM9i-T.js",
+          "bytes": 671069,
+          "sha256": "361ac1dc3983bf078ecf3298"
+        },
+        "css": {
+          "name": "style-CDyPcF70.css",
+          "bytes": 151419,
+          "sha256": "77f12daeb2a16118d744fba6"
+        },
+        "index_html": {
+          "bytes": 927,
+          "sha256": "501b98ff47f8fc2eb7066cfc"
+        },
+        "note": "full hashes in QA_REPORT §0.3j / qa_timings v0_2_7; only version fallbacks/splash/no-bridge text/EN locale 6 lines changed in web/src; no UI functional change"
+      },
+      "local_packages_final": {
+        "arm64_dmg": {
+          "bytes": 130797754,
+          "sha256": "ad4562f04f1e4684b8adaa961c6060ca4ba90ad3d8c1e6da4e21a7f64a1746cf",
+          "mtime": "21:09:58"
+        },
+        "arm64_zip": {
+          "bytes": 116707965,
+          "sha256": "2b64d3158383952eadf92c0c9b2a6fd0a87fee9c46f8c34d562ba94f3cbf369c",
+          "mtime": "21:07:00"
+        },
+        "x64_dmg": {
+          "bytes": 139377042,
+          "sha256": "3430d9d2e6ab2f113ff0a6ebcdbc1d62a35b8a55198bcb6d9c92a11d3eab44b7",
+          "mtime": "21:10:10"
+        },
+        "x64_zip": {
+          "bytes": 123857148,
+          "sha256": "4d941ec57503a1bb7db515d4fc83a07ad736cdb8d5e0dc2bad919b5285dcc209",
+          "mtime": "21:08:51"
+        },
+        "note": "pre-release local verification packages (NOT release artifacts; not committed; moved out of release/ after acceptance); third rebuild only re-made DMGs (helper upgrade logic); zips unchanged; intermediate rebuild ff5836de/fd0ab9c9/ecf1c4e7/cf46a136 obsolete/historical"
+      },
+      "fix": {
+        "root_cause": "v0.2.6 outer .app was only linker-signed (codesign --verify failed: \"code has no resources but signature indicates they must be present\"); browser quarantine -> Gatekeeper showed \"damaged / 已损坏\" with only Move to Trash; plus first real run of initial v0.2.7 wrote 17 __pycache__/*.pyc into Contents/Resources/app/backend and invalidated the seal (\"a sealed resource is missing or invalid\") — found by QA first-run retest and fixed before release.",
+        "afterpack_deep_adhoc_sign": "scripts/after_pack_macos_sign.cjs (package.json build.afterPack): codesign --force --deep --sign - --timestamp=none + --verify --deep --strict; skips with real CSC creds; MC_ADHOC_SIGN=0 escape hatch",
+        "make_dmg_verify_and_helpers": "scripts/make_dmg.sh: pre-DMG codesign --verify --deep --strict; DMG bundles Open MusicCover Studio.command (755, 6,775B) + FIRST LAUNCH.txt (644, 3,738B) + /Applications symlink",
+        "ci_verify": ".github/workflows/build.yml: verify both apps + all DMGs (app signature, helper executable, guide) before upload; CI runs no app-launching tests, so artifacts stay clean",
+        "runtime_bytecode_guard": "electron/main.js childEnv() env.PYTHONDONTWRITEBYTECODE='1' + backend/rpc_server.py sys.dont_write_bytecode=True (double guard); build.files already excludes !**/__pycache__/** and !**/*.pyc",
+        "helper_upgrade": "Open MusicCover Studio.command detects older installed app vs newer DMG -> prompt replace (MC_ASSUME_YES=1 auto; if old app running -> ask to quit first, no replace; same/older no replace; data in Application Support preserved); clear quarantine; open; bilingual guidance",
+        "version_bump": "0.2.7 in package.json/web package/backend config + web/src fallbacks (no-bridge text, sidebar, splash, store, SettingsPage, EN locale) 6 lines; dist rebuilt",
+        "tests_added": "tests/test_macos_signing.py (18 tests incl 06b/20b/14/15); test_v021_assets version assertion 0.2.7"
+      },
+      "signing": {
+        "arm64_dmg": {
+          "codesign_verify_rc": 0,
+          "identifier": "com.naiteiy.musiccover",
+          "signature": "adhoc",
+          "sealed_resources": "version=2 rules=13 files=50",
+          "format": "app bundle with Mach-O thin (arm64)",
+          "spctl": "rejected (unnotarized, expected; not damaged/no-resources)",
+          "pycache": 0,
+          "entries": [
+            "Applications",
+            "FIRST LAUNCH.txt",
+            "MusicCover Studio.app",
+            "Open MusicCover Studio.command"
+          ],
+          "helper_exec": true,
+          "helper_sha_eq_repo": true,
+          "guide_sha_eq_repo": true
+        },
+        "x64_dmg": {
+          "codesign_verify_rc": 0,
+          "identifier": "com.naiteiy.musiccover",
+          "signature": "adhoc",
+          "sealed_resources": "version=2 rules=13 files=50",
+          "format": "app bundle with Mach-O thin (x86_64)",
+          "spctl": "rejected (expected)",
+          "pycache": 0,
+          "helper_sha_eq_repo": true
+        },
+        "arm64_zip": {
+          "verify_rc": 0,
+          "plist": "0.2.7",
+          "dist_same_as_repo": true,
+          "pycache_in_zip": 0,
+          "pycache": 0,
+          "app_version": "MusicCover Studio 0.2.7",
+          "print_runtime_nopy_python_found": false
+        },
+        "x64_zip": {
+          "verify_rc": 0,
+          "plist": "0.2.7",
+          "dist_same_as_repo": true,
+          "pycache_in_zip": 0,
+          "pycache": 0,
+          "note": "static only on arm64 host; run via Rosetta in test_packaging 13/13"
+        },
+        "helper_quarantine": {
+          "simulated_safari_quarantine": true,
+          "helper_rc": 0,
+          "quarantine_after": false,
+          "verify_after_rc": 0,
+          "pycache_after": 0
+        }
+      },
+      "gatekeeper": {
+        "open_anyway_path": "lead real-copy Safari-quarantine -> open -> not \"damaged\"; \"正在验证…\" -> System Settings -> Privacy & Security -> \"已阻止 MusicCover Studio.app 以保护 Mac\" + \"仍要打开\" -> admin auth -> app opens; user confirmed manually allowing the security & privacy open request (real user environment)",
+        "helper_path": "Open MusicCover Studio.command clears quarantine + opens (MC_SKIP_OPEN=1 tested); upgrade logic tested (T1–T6 / test_14/15)",
+        "spctl": "rejected (ad-hoc, not notarized — expected; NOT damaged)",
+        "qa_scope_note": "QA did not repeat the admin-auth \"Open Anyway\" click to avoid disturbing the user session; independent QA evidence = quarantine/helper/verify-after-run + unit tests; lead real-machine trigger + user confirmation recorded"
+      },
+      "first_run_signature_guard": {
+        "before_fix_repro": "clean arm64 zip copy: verify PASS -> real-bridge launch once -> 17 __pycache__/*.pyc -> codesign verify FAIL (\"a sealed resource is missing or invalid\", spctl same); rm -rf __pycache__ -> PASS; launch with PYTHONDONTWRITEBYTECODE=1 -> 0 pyc + PASS",
+        "after_fix": "clean arm64 zip copy: zh -> switch EN -> restart EN -> EN@1440/1280 (12 routes + Job center) -> runs complete with 0 pyc inside app and codesign --verify --deep --strict rc=0 (valid on disk / satisfies Designated Requirement); spctl rejected expected; 0 rpc/app leftovers"
+      },
+      "packaged_smoke": {
+        "app": "clean arm64 ZIP copy extracted to /tmp/qa-v027/zipapp (deliverable, not a local build dir); isolated ws/ud/eng from v0.2.6 EN fixture; real python backend + real bridge",
+        "phases": {
+          "zh": "7/7 (version 0.2.7, settings=zh, html zh-CN, no mc.uiLang, zh sidebar/topbar, Settings language card + [简体中文, English] + v0.2.7, no h-scroll)",
+          "switch_en": "save settings.language=en + renderer reload (WebFrame removed expected)",
+          "en1440": "16/16 (EN persisted; 12 routes + Job center 0 CJK; no h-scroll)",
+          "en1280": "16/16 @1280x800 (12 routes + Job center 0 CJK; no h-scroll)"
+        },
+        "after_runs": {
+          "pycache": 0,
+          "codesign_verify_rc": 0,
+          "spctl": "rejected (expected)",
+          "leftover_rpc": 0
+        }
+      },
+      "tests": {
+        "test_macos_signing": "18/18 OK (7.708s; includes 01-06/06b, 10-15, 20/20b/21/22/23)",
+        "test_packaging": "13/13 OK (56.414s; exclusive QA rerun; x64 app via Rosetta; lead exclusive run 13/13 48.7s)",
+        "test_packaging_concurrency_note": "first QA attempt FAIL test_04 (no TEST_JS_RESULT) was a concurrent-run race on shared /tmp/music-cover-qa/packaging (another test_packaging PID 15047); not product; do not run test_packaging concurrently",
+        "test_v026_i18n_static": "12/12 OK (0.607s)",
+        "test_v026_language_qa": "5/5 OK (3.510s)",
+        "test_v021_assets": "5/5 OK (0.060s; version 0.2.7)",
+        "v0_2_6_regression": "retained from §0.3h/§0.3i (no UI functional change; not re-run in full); packaged app zh/EN/12 routes/1280+1440 covered by smoke"
+      },
+      "screenshots": {
+        "total": 41,
+        "reshot": [
+          "12-setup-firstrun.png 214,986B/21:14:29 (1440x920, laplacian var 1905.35, sha 83e4b23b…; v0.2.6 216,957B/16:19 obsolete)"
+        ],
+        "reused": "other 40 screenshots unchanged (36-41 EN/language, 13/21 desktop, 31 etc.)"
+      },
+      "docs_local_candidate": {
+        "PM_T83": "README.md / README.en.md / QUICKSTART.md / PRODUCT.md / ACCEPTANCE.md local-candidate drafts (V49 pending); RN_v0.2.7 (infra) draft with helper upgrade/T1-T6/runtime guard/notarization limits; REVIEW part 13 pending; published口径 after release (§0.3k)"
+      },
+      "residual_limits": [
+        "not notarized: spctl rejected; first open requires System Settings -> Privacy & Security -> Open Anyway (admin auth) OR DMG helper; not silent install/first launch; Developer ID + notarization out of scope (CSC_LINK/CSC_NAME hook reserved)",
+        "v0.2.6 and earlier remain unsigned/linker-signed: may still show \"damaged\" if downloaded; upgrade to v0.2.7 or use xattr fallback",
+        "x64/Windows not run on real hardware (x64 via Rosetta 13/13; Windows CI-built only)",
+        "helper upgrade: if old app is running, asks to quit first (no forced kill); interactive confirm (MC_ASSUME_YES=1 auto); data preserved in Application Support",
+        "local validation packages are not release artifacts; moved out of release/; release assets will be CI 6 assets",
+        "test_packaging must not be run concurrently (hardcoded shared ROOT)",
+        "unchanged from §0.3i.5: raw job.log/setup output Chinese in log containers only; user data untranslated; 临时 · prefix; macOS native menu Chinese; EN long labels ellipsized; v023c/test_v023_demuffle/full run_setup/weak network not re-run; v0.2.7 not yet released (§0.3k pending)"
+      ],
+      "next_step": "after lead push/tag -> release acceptance §0.3k: tag/commit, CI run (incl. new signing/DMG verify step), Release 6 assets digest, body = RELEASE_NOTES_v0.2.7, README/QS/P/A published, issue #1 OPEN/Refs #1, independent download of CI arm64 dmg+zip -> sha=digest/mount/helper/quarantine/firstrun/EN/verify-still-valid",
+      "updated_at": "2026-12-30 21:17:14"
     }
   }
 }

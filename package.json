@@ -1,7 +1,7 @@
 {
   "name": "music-cover-studio",
   "productName": "MusicCover Studio",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "private": true,
   "description": "MusicCover Studio · 本地一站式 AI 翻唱工作台（Electron 外壳 + Python RPC 后端）",
   "author": "Naiteiy",
@@ -120,6 +120,7 @@
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
       "artifactName": "MusicCover Studio-${version}-${arch}-setup.${ext}"
-    }
+    },
+    "afterPack": "scripts/after_pack_macos_sign.cjs"
   }
 }

@@ -15,11 +15,16 @@ Guarantees:
 """
 from __future__ import annotations
 
+import sys
+
+# v0.2.7: never create backend/__pycache__ inside the signed app bundle (see electron/main.js
+# childEnv PYTHONDONTWRITEBYTECODE); keep the .app seal valid after first launch.
+sys.dont_write_bytecode = True
+
 import json
 import os
 import signal
 import subprocess
-import sys
 import threading
 import traceback
 from concurrent.futures import ThreadPoolExecutor

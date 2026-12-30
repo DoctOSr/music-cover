@@ -414,6 +414,10 @@ function childEnv() {
   env.PYTHONUNBUFFERED = '1'
   env.PYTHONUTF8 = '1'
   env.PYTHONIOENCODING = 'utf-8'
+  // v0.2.7: never write __pycache__/*.pyc into the app bundle — it is inside the sealed
+  // .app signature (Contents/Resources/app/backend), so a first real-bridge launch would
+  // invalidate `codesign --verify` and could re-trigger Gatekeeper's "damaged" verdict.
+  env.PYTHONDONTWRITEBYTECODE = '1'
   env.PYTORCH_ENABLE_MPS_FALLBACK = env.PYTORCH_ENABLE_MPS_FALLBACK || '1'
   env.OMP_NUM_THREADS = env.OMP_NUM_THREADS || '1'
   env.KMP_DUPLICATE_LIB_OK = env.KMP_DUPLICATE_LIB_OK || 'TRUE'
