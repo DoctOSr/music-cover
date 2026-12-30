@@ -27,6 +27,7 @@ import {
   toggleStemAudition,
 } from '@/lib/audition'
 import { call } from '@/lib/bridge'
+import { t, tm } from '@/lib/i18n'
 import { routePath } from '@/lib/router'
 import { confirmDialog } from '@/lib/confirm'
 import {
@@ -198,7 +199,10 @@ function applyNaturalPreset(): void {
   params.f0_method = 'rmvpe'
   deElectric.value = true
   deMuffle.value = false
-  toast.success('已应用「自然（少电音）」预设', 'protect 0.33（默认；0.5=关闭保护、越低保护越强）· index_rate 0.5 · rmvpe · 原调 · 去电音开 · 清晰人声关；可继续手动微调')
+  toast.success(
+    t('已应用「自然（少电音）」预设'),
+    t('protect 0.33（默认；0.5=关闭保护、越低保护越强）· index_rate 0.5 · rmvpe · 原调 · 去电音开 · 清晰人声关；可继续手动微调'),
+  )
 }
 
 function applyClarityPreset(): void {
@@ -209,7 +213,10 @@ function applyClarityPreset(): void {
   params.f0_method = 'rmvpe'
   deElectric.value = true
   deMuffle.value = true
-  toast.success('已应用「清晰（去闷）」预设', 'protect 0.33（0.5=关闭保护、越低保护越强）· index_rate 0.6 · rmvpe · 原调 · 去电音开 · 清晰人声开；可继续手动微调')
+  toast.success(
+    t('已应用「清晰（去闷）」预设'),
+    t('protect 0.33（0.5=关闭保护、越低保护越强）· index_rate 0.6 · rmvpe · 原调 · 去电音开 · 清晰人声开；可继续手动微调'),
+  )
 }
 
 function resetParams(): void {
@@ -246,57 +253,57 @@ function parseDeResult(res: Record<string, unknown>): {
 }
 
 function muffleDetailText(info: { muffle: boolean; muffleError: string; muffleReported: boolean }): string {
-  if (info.muffleError) return `清晰人声（去闷/提亮）失败，已保留转换结果：${info.muffleError}`
+  if (info.muffleError) return t('清晰人声（去闷/提亮）失败，已保留转换结果：{error}', { error: tm(info.muffleError) })
   if (!info.muffleReported) return ''
-  if (info.muffle) return '清晰人声（去闷/提亮）：已应用（70Hz 高通 → 250Hz 去浑浊 -2.5dB → 3.5kHz 临场 +3.0dB → 9kHz 空气感 +2.5dB）'
-  return '清晰人声（去闷/提亮）：已关闭（A/B 对比）'
+  if (info.muffle) return t('清晰人声（去闷/提亮）：已应用（70Hz 高通 → 250Hz 去浑浊 -2.5dB → 3.5kHz 临场 +3.0dB → 9kHz 空气感 +2.5dB）')
+  return t('清晰人声（去闷/提亮）：已关闭（A/B 对比）')
 }
 
 function deDetailText(info: { enabled: boolean; segments: number; error: string; muffle?: boolean; muffleError?: string; muffleReported?: boolean }): string {
   let text: string
-  if (info.error) text = `去电音修复失败，已保留转换结果：${info.error}`
-  else if (!info.enabled) text = '去电音修复已关闭（A/B 对比）'
-  else if (info.segments > 0) text = `去电音修复：已修复 ${info.segments} 个 S/SH 电音片段`
-  else text = '去电音修复：未检测到长 S/SH 片段（模型与素材质量仍是第一因素）'
+  if (info.error) text = t('去电音修复失败，已保留转换结果：{error}', { error: tm(info.error) })
+  else if (!info.enabled) text = t('去电音修复已关闭（A/B 对比）')
+  else if (info.segments > 0) text = t('去电音修复：已修复 {n} 个 S/SH 电音片段', { n: info.segments })
+  else text = t('去电音修复：未检测到长 S/SH 片段（模型与素材质量仍是第一因素）')
   const mu = muffleDetailText({
     muffle: !!info.muffle,
     muffleError: info.muffleError || '',
     muffleReported: info.muffleReported !== false && (info.muffle !== undefined || !!info.muffleError),
   })
-  return mu ? `${text}；${mu}` : text
+  return mu ? `${text}; ${mu}` : text
 }
 
 /** Display title for convert_file results: backend label is the tone name; old "源 → 音色" labels are stripped. */
 function resultTitle(r: { label?: string; model_label?: string } | null | undefined): string {
-  if (!r) return '转换结果'
-  return convertedToneName({ kind: 'converted', label: r.label || '', model_label: r.model_label || '' }) || '转换结果'
+  if (!r) return t('转换结果')
+  return convertedToneName({ kind: 'converted', label: r.label || '', model_label: r.model_label || '' }) || t('转换结果')
 }
 
 function resultDeText(r: ConvertFileResult | null | undefined): string {
   if (!r) return ''
-  if (r.de_electric_error) return `去电音修复失败，已保留转换结果：${r.de_electric_error}`
-  if (r.de_electric === false) return '去电音修复：已关闭（A/B 对比）'
+  if (r.de_electric_error) return t('去电音修复失败，已保留转换结果：{error}', { error: tm(r.de_electric_error) })
+  if (r.de_electric === false) return t('去电音修复：已关闭（A/B 对比）')
   if (r.de_electric === true) {
     return (r.de_electric_segments || 0) > 0
-      ? `去电音修复：已修复 ${r.de_electric_segments} 个 S/SH 电音片段`
-      : '去电音修复：未检测到长 S/SH 片段（模型/素材仍是第一因素）'
+      ? t('去电音修复：已修复 {n} 个 S/SH 电音片段', { n: r.de_electric_segments || 0 })
+      : t('去电音修复：未检测到长 S/SH 片段（模型/素材仍是第一因素）')
   }
   return ''
 }
 
 function resultMuffleText(r: ConvertFileResult | null | undefined): string {
   if (!r) return ''
-  if (r.de_muffle_error) return `清晰人声失败，已保留转换结果：${r.de_muffle_error}`
-  if (r.de_muffle === true) return '清晰人声（去闷/提亮）：已应用（70Hz 高通 → 250Hz 去浑浊 -2.5dB → 3.5kHz 临场 +3.0dB → 9kHz 空气感 +2.5dB）'
-  if (r.de_muffle === false) return '清晰人声（去闷/提亮）：已关闭（A/B 对比）'
+  if (r.de_muffle_error) return t('清晰人声失败，已保留转换结果：{error}', { error: tm(r.de_muffle_error) })
+  if (r.de_muffle === true) return t('清晰人声（去闷/提亮）：已应用（70Hz 高通 → 250Hz 去浑浊 -2.5dB → 3.5kHz 临场 +3.0dB → 9kHz 空气感 +2.5dB）')
+  if (r.de_muffle === false) return t('清晰人声（去闷/提亮）：已关闭（A/B 对比）')
   return ''
 }
 
 function resultSourceText(r: ConvertFileResult | null | undefined): string {
   if (!r) return ''
-  const src = r.source_name || sourceName.value || '上传人声'
-  const parts = [r.checkpoint_label || ''].filter(Boolean)
-  return `由「${src}」转换${parts.length ? ' · ' + parts.join(' · ') : ''}`
+  const src = r.source_name || sourceName.value || t('上传人声')
+  const parts = [tm(r.checkpoint_label || '')].filter(Boolean)
+  return t('由「{name}」转换', { name: src }) + (parts.length ? ' · ' + parts.join(' · ') : '')
 }
 
 /* ------------------------------------------------------------ project mode: sources */
@@ -363,7 +370,7 @@ function convertedWithSelection(stem: Stem): Stem | null {
 function relationOf(stem: Stem): string {
   const src = findStem(props.project, stem.source_stem_id)
   const cp = convertedCheckpointName(stem, state.value)
-  return `由「${src?.label || '源人声已删除'}」转换${cp ? ' · ' + cp : ''}`
+  return t('由「{name}」转换', { name: src?.label || t('源人声已删除') }) + (cp ? ' · ' + cp : '')
 }
 
 function sourceKey(stem: Stem): string {
@@ -471,7 +478,7 @@ const audioInput = ref<HTMLInputElement | null>(null)
 function setSource(path: string): void {
   if (!path) return
   sourcePath.value = path
-  sourceName.value = baseNameOf(path) || fileNameOf(path) || '人声文件'
+  sourceName.value = baseNameOf(path) || fileNameOf(path) || t('人声文件')
   currentResult.value = null
   highlightFile.value = ''
   deResult.value = null
@@ -502,7 +509,7 @@ function clearSource(): void {
 
 function playSourceFile(): void {
   if (!sourcePath.value) return
-  void toggleFileAudition(sourcePath.value, sourceName.value || '原人声')
+  void toggleFileAudition(sourcePath.value, sourceName.value || t('原人声'))
 }
 
 const sourceFilePlaying = computed(() => isAuditionPlaying(fileSourceKey.value))
@@ -514,24 +521,24 @@ const sourceFilePaused = computed(() => isAuditionPaused(fileSourceKey.value))
 const activeTab = ref<'convert' | 'models' | 'results'>('convert')
 const resultsCount = computed(() => (isProject.value ? converted.value.length : results.value.length))
 const tabs = computed(() => [
-  { key: 'convert', label: '转换', icon: 'wand' },
-  { key: 'models', label: '模型库', count: state.value.models.length, icon: 'disc' },
-  { key: 'results', label: '转换结果', count: resultsCount.value, icon: 'waveform' },
+  { key: 'convert', label: t('转换'), icon: 'wand' },
+  { key: 'models', label: t('模型库'), count: state.value.models.length, icon: 'disc' },
+  { key: 'results', label: t('转换结果'), count: resultsCount.value, icon: 'waveform' },
 ])
 const sourceSummary = computed(() => {
   if (isProject.value) {
     const names = selectedSources.value.map((s) => s.label)
-    return names.length ? names.join('、') : '未选择'
+    return names.length ? names.join(', ') : t('未选择')
   }
-  return sourceName.value || '未选择'
+  return sourceName.value || t('未选择')
 })
 /* v0.2.3 slim summary (≤3 key items): 源 N 条 / 音色 model · 保存点 / 去电音 开 · 清晰人声 开 */
 const sourceSummaryShort = computed(() => {
-  if (isProject.value) return `${selectedSources.value.length} 条`
-  return sourceName.value || '未选择'
+  if (isProject.value) return t('{n} 条', { n: selectedSources.value.length })
+  return sourceName.value || t('未选择')
 })
 const modelChip = computed(() => {
-  const m = selectedModel.value?.name || '未选择'
+  const m = selectedModel.value?.name || t('未选择')
   const cp = selectedCheckpoint.value?.label || ''
   return cp ? `${m} · ${cp}` : m
 })
@@ -539,7 +546,7 @@ const modelChip = computed(() => {
 /* v0.2.2b: second summary row — params + result count + output location + de-electric hint. */
 const pitchSummary = computed(() => {
   const p = Number(params.pitch) || 0
-  return p > 0 ? `+${p} 半音` : `${p} 半音`
+  return p > 0 ? t('+{n} 半音', { n: p }) : t('{n} 半音', { n: p })
 })
 const pitchShort = computed(() => {
   const p = Number(params.pitch) || 0
@@ -547,22 +554,24 @@ const pitchShort = computed(() => {
 })
 const indexSummary = computed(() => Number(params.index_rate).toFixed(2))
 const protectSummary = computed(() => Number(params.protect).toFixed(2))
-const resultCountLabel = computed(() => (isProject.value ? `${converted.value.length} 条` : `${results.value.length} 个`))
-const outputSummary = computed(() => (isProject.value ? '当前项目' : 'tools/convert/'))
+const resultCountLabel = computed(() => (isProject.value ? t('{n} 条', { n: converted.value.length }) : t('{n} 个文件', { n: results.value.length })))
+const outputSummary = computed(() => (isProject.value ? t('当前项目') : 'tools/convert/'))
 const deHint = computed(() => {
-  if (!deElectric.value) return 'A/B 关闭（不修复）'
+  if (!deElectric.value) return t('A/B 关闭（不修复）')
   const dr = deResult.value
   if (dr) {
-    if (dr.error) return '失败已回退（保留原转换）'
-    if (!dr.enabled) return 'A/B 关闭（不修复）'
-    if (dr.segments > 0) return `已修复 ${dr.segments} 段 S/SH`
-    return '未检出长 S/SH 片段'
+    if (dr.error) return t('失败已回退（保留原转换）')
+    if (!dr.enabled) return t('A/B 关闭（不修复）')
+    if (dr.segments > 0) return t('已修复 {n} 段 S/SH', { n: dr.segments })
+    return t('未检出长 S/SH 片段')
   }
-  return '只修长 S/SH 高频（模型/素材第一）'
+  return t('只修长 S/SH 高频（模型/素材第一）')
 })
 const deHintTitle = computed(() => {
-  const base = '去电音修复（S/SH 电音，实验性）：只修复长 S/SH 擦音的高频电音；模型与训练素材质量仍是第一因素（docs/DE_ELECTRIC.md）'
-  return deResult.value && deResult.value.error ? `${base}；本次修复失败：${deResult.value.error}` : base
+  const base = t('去电音修复（S/SH 电音，实验性）：只修复长 S/SH 擦音的高频电音；模型与训练素材质量仍是第一因素（docs/DE_ELECTRIC.md）')
+  return deResult.value && deResult.value.error
+    ? t('{base}；本次修复失败：{error}', { base, error: tm(deResult.value.error) })
+    : base
 })
 watch(activeTab, () => {
   scrollMainToTop()
@@ -582,15 +591,21 @@ const convertRunner = useTaskRunner({
     const n = ids.length || selectedStems.value.length
     const deWarn = de.error || de.muffleError
     if (deWarn) {
-      toast.warning(`转换完成，已生成 ${n} 个转换版本，但后处理未能全部完成`, `已保留原始转换结果：${deWarn}`)
+      toast.warning(
+        t('转换完成，已生成 {n} 个转换版本，但后处理未能全部完成', { n }),
+        t('已保留原始转换结果：{error}', { error: tm(deWarn) }),
+      )
     } else {
       const parts: string[] = []
-      if (de.muffleReported) parts.push(de.muffle ? '清晰人声已应用' : '清晰人声已关闭')
-      if (de.error) parts.push(`去电音失败：${de.error}`)
-      else if (!de.enabled) parts.push('去电音已关闭')
-      else if (de.segments > 0) parts.push(`去电音已修复 ${de.segments} 段`)
-      else parts.push('去电音未检出长 S/SH')
-      toast.success(`转换完成，已生成 ${n} 个转换版本`, `${parts.join(' · ')}；可试听或去混音台导出`)
+      if (de.muffleReported) parts.push(de.muffle ? t('清晰人声已应用') : t('清晰人声已关闭'))
+      if (de.error) parts.push(t('去电音失败：{error}', { error: tm(de.error) }))
+      else if (!de.enabled) parts.push(t('去电音已关闭'))
+      else if (de.segments > 0) parts.push(t('去电音已修复 {n} 段', { n: de.segments }))
+      else parts.push(t('去电音未检出长 S/SH'))
+      toast.success(
+        t('转换完成，已生成 {n} 个转换版本', { n }),
+        t('{parts}；可试听或去混音台导出', { parts: parts.join(' · ') }),
+      )
     }
     void nextTick(() => resultsRef.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
   },
@@ -601,14 +616,14 @@ const fileRunner = useTaskRunner({
   onDone(job) {
     const res = (job.result || {}) as Record<string, unknown> & { path?: string; rel?: string; duration?: number; label?: string }
     if (!res.path) {
-      toast.info('转换任务完成，但未返回结果路径', '请展开任务中心日志查看')
+      toast.info(t('转换任务完成，但未返回结果路径'), t('请展开任务中心日志查看'))
       return
     }
     const de = parseDeResult(res)
     const modelName = pendingFileMeta.model || selectedModel.value?.name || ''
     const cpLabel = pendingFileMeta.cp || selectedCheckpoint.value?.label || ''
     const sourceNameSnap = pendingFileMeta.source || sourceName.value || ''
-    const rawLabel = typeof res.label === 'string' && res.label ? res.label : modelName || '转换结果'
+    const rawLabel = typeof res.label === 'string' && res.label ? res.label : modelName || t('转换结果')
     const item: ConvertFileResult = {
       path: res.path,
       rel: res.rel,
@@ -630,8 +645,12 @@ const fileRunner = useTaskRunner({
     // Move to front / dedupe by path.
     results.value = [item, ...results.value.filter((r) => r.path !== item.path)].slice(0, 10)
     saveVoiceResults(results.value)
-    if (de.error || de.muffleError) toast.warning('音色转换完成，但后处理未能全部完成', `已保留原始转换结果：${de.error || de.muffleError}`)
-    else toast.success(`音色转换完成：${resultTitle(item)}`, deDetailText(de))
+    if (de.error || de.muffleError)
+      toast.warning(
+        t('音色转换完成，但后处理未能全部完成'),
+        t('已保留原始转换结果：{error}', { error: tm(de.error || de.muffleError) }),
+      )
+    else toast.success(t('音色转换完成：{name}', { name: resultTitle(item) }), deDetailText(de))
     void nextTick(() => resultsRef.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
   },
 })
@@ -642,33 +661,33 @@ const busy = computed(() => activeRunner.value.isBusy.value)
 const hasBackendOk = computed(() => hasBackend.value)
 
 const blockReason = computed(() => {
-  if (!hasBackendOk.value) return '本地后端未就绪，请先到设置页安装/修复运行环境'
+  if (!hasBackendOk.value) return t('本地后端未就绪，请先到设置页安装/修复运行环境')
   if (isProject.value) {
-    if (!props.project) return '项目不存在'
-    if (!vocals.value.length) return '当前项目还没有可转换的人声，请先完成分离'
+    if (!props.project) return t('项目不存在')
+    if (!vocals.value.length) return t('当前项目还没有可转换的人声，请先完成分离')
   } else if (!sourcePath.value) {
-    return '请先上传或选择一段人声文件'
+    return t('请先上传或选择一段人声文件')
   }
-  if (!hasUsableModels.value) return '还没有可用的 RVC 音色模型，请先训练或导入模型'
-  if (busy.value) return '音色转换任务进行中…'
+  if (!hasUsableModels.value) return t('还没有可用的 RVC 音色模型，请先训练或导入模型')
+  if (busy.value) return t('音色转换任务进行中…')
   if (blockers.value.length) return blockers.value[0]
-  if (!selection.value) return '请选择模型与保存点'
-  if (isProject.value && !selectedStems.value.length) return '请至少选择一条源人声'
+  if (!selection.value) return t('请选择模型与保存点')
+  if (isProject.value && !selectedStems.value.length) return t('请至少选择一条源人声')
   return ''
 })
 const canConvert = computed(() => !blockReason.value)
 const convertLabel = computed(() => {
-  if (busy.value) return '正在转换…'
+  if (busy.value) return t('正在转换…')
   if (isProject.value) {
     const n = selectedStems.value.length
-    return n ? `转换为所选音色（${n} 条）` : '转换为所选音色'
+    return n ? t('转换为所选音色（{n} 条）', { n }) : t('转换为所选音色')
   }
-  return '转换为新文件'
+  return t('转换为新文件')
 })
 
 async function onSubmit(): Promise<void> {
   if (blockReason.value) {
-    toast.warning(blockReason.value, blockers.value.length ? '可在设置页一键下载缺失资源' : undefined)
+    toast.warning(blockReason.value, blockers.value.length ? t('可在设置页一键下载缺失资源') : undefined)
     return
   }
   stopAudition()
@@ -715,14 +734,14 @@ async function onSubmit(): Promise<void> {
 
 async function deleteConverted(stem: Stem): Promise<void> {
   if (!props.project || busy.value) {
-    toast.warning('任务运行中，暂不能删除转换版本')
+    toast.warning(t('任务运行中，暂不能删除转换版本'))
     return
   }
   const titleName = convertedToneName(stem)
   const ok = await confirmDialog({
-    title: `删除转换版本「${titleName}」？`,
-    message: '该转换版本会从项目中移除，且无法恢复；源人声不受影响。',
-    confirmText: '删除版本',
+    title: t('删除转换版本「{name}」？', { name: titleName }),
+    message: t('该转换版本会从项目中移除，且无法恢复；源人声不受影响。'),
+    confirmText: t('删除版本'),
     danger: true,
   })
   if (!ok) return
@@ -731,7 +750,7 @@ async function deleteConverted(stem: Stem): Promise<void> {
     await call('delete_stem', props.project.id, stem.id)
     await refreshState({ silent: true, force: true })
     highlightIds.value = highlightIds.value.filter((id) => id !== stem.id)
-    toast.success(`已删除「${titleName}」`)
+    toast.success(t('已删除「{name}」', { name: titleName }))
   } catch {
     /* call() already toasted */
   }
@@ -771,8 +790,8 @@ async function revealPath(path: string): Promise<void> {
   if (!path) return
   try {
     const ok = await call<boolean>('reveal', path)
-    if (ok === false) toast.warning('无法在文件夹中显示', '文件可能已被移动或清理，路径：' + path)
-    else toast.success('已在文件夹中显示', path)
+    if (ok === false) toast.warning(t('无法在文件夹中显示'), t('文件可能已被移动或清理，路径：{path}', { path }))
+    else toast.success(t('已在文件夹中显示'), path)
   } catch {
     /* call() already toasted */
   }
@@ -781,9 +800,9 @@ async function revealPath(path: string): Promise<void> {
 async function copyResultPath(path: string): Promise<void> {
   try {
     await navigator.clipboard.writeText(path)
-    toast.success('已复制路径')
+    toast.success(t('已复制路径'))
   } catch {
-    toast.warning('复制失败，请手动选择路径文本复制')
+    toast.warning(t('复制失败，请手动选择路径文本复制'))
   }
 }
 
@@ -798,14 +817,14 @@ function clearResults(): void {
   currentResult.value = null
   highlightFile.value = ''
   saveVoiceResults([])
-  toast.success('已清空转换结果列表', '工作区 tools/convert 中的历史文件仍保留，可在设置中打开工作区查看')
+  toast.success(t('已清空转换结果列表'), t('工作区 tools/convert 中的历史文件仍保留，可在设置中打开工作区查看'))
 }
 
 /* ------------------------------------------------------------ display helpers */
 
 function pitchLabel(v: number): string {
   const n = Math.round(v)
-  return `${n > 0 ? '+' : ''}${n} 半音`
+  return n > 0 ? t('+{n} 半音', { n }) : t('{n} 半音', { n })
 }
 function rangeFill(value: number, min: number, max: number): string {
   const pct = max > min ? ((value - min) / (max - min)) * 100 : 0
@@ -846,9 +865,9 @@ onMounted(() => {
 
 <template>
   <div class="voice-wb">
-    <JobProgress v-if="job" :job="job" title="音色转换任务" />
+    <JobProgress v-if="job" :job="job" :title="t('音色转换任务')" />
 
-    <SubTabs v-model="activeTab" :tabs="tabs" testid-prefix="voice" aria-label="音色子页签" />
+    <SubTabs v-model="activeTab" :tabs="tabs" testid-prefix="voice" :aria-label="t('音色子页签')" />
 
     <!-- ============================== CONVERT PANEL ============================== -->
     <section v-if="activeTab === 'convert'" id="subtab-panel-convert" class="subtab-panel" role="tabpanel" aria-labelledby="subtab-convert" data-testid="subtab-panel-convert">
@@ -857,22 +876,22 @@ onMounted(() => {
         <section v-if="isProject" class="card card-pad">
           <div class="page-section-head">
             <div>
-              <div class="eyebrow">STEP 1 · 源人声</div>
-              <div class="page-section-title"><AppIcon name="waveform" :size="16" /> 选择本次要转换的人声</div>
+              <div class="eyebrow">{{ t('STEP 1 · 源人声') }}</div>
+              <div class="page-section-title"><AppIcon name="waveform" :size="16" /> {{ t('选择本次要转换的人声') }}</div>
             </div>
             <div class="row-wrap">
-              <button type="button" class="btn btn-sm btn-ghost" :disabled="busy" @click="selectAllSources">全选</button>
-              <button type="button" class="btn btn-sm btn-ghost" :disabled="busy" @click="clearSources">清空</button>
+              <button type="button" class="btn btn-sm btn-ghost" :disabled="busy" @click="selectAllSources">{{ t('全选') }}</button>
+              <button type="button" class="btn btn-sm btn-ghost" :disabled="busy" @click="clearSources">{{ t('清空') }}</button>
             </div>
           </div>
 
           <div v-if="!vocals.length" class="callout warn" style="margin-bottom: 8px">
             <AppIcon name="alert" :size="15" class="callout-icon" />
             <div class="callout-body">
-              当前项目还没有可转换的人声轨道。请先到「分离」阶段完成人声与伴奏分离。
+              {{ t('当前项目还没有可转换的人声轨道。请先到「分离」阶段完成人声与伴奏分离。') }}
               <div style="margin-top: 6px">
                 <button type="button" class="btn btn-sm btn-primary" @click="goMixer">
-                  <AppIcon name="separate" :size="13" /> 去分离
+                  <AppIcon name="separate" :size="13" /> {{ t('去分离') }}
                 </button>
               </div>
             </div>
@@ -896,7 +915,7 @@ onMounted(() => {
                   class="src-check"
                   :checked="selectedSet.has(s.id)"
                   :disabled="busy"
-                  :aria-label="`选择 ${s.label}`"
+                  :aria-label="t('选择 {label}', { label: s.label })"
                   @click.stop
                   @change="toggleSource(s)"
                 />
@@ -911,14 +930,14 @@ onMounted(() => {
                   <span class="kd-dot" />{{ kindMeta(s.kind).label }}
                 </span>
                 <span class="src-label" :title="s.label">{{ s.label }}</span>
-                <span class="src-dur num" data-testid="audition-time" :title="`当前播放位置 / 总时长（可拖动波形定位）`"><AppIcon name="clock" :size="11" /> {{ formatTime(stemShownProgress(s) * (s.duration || 0)) }} / {{ formatDuration(s.duration) }}</span>
+                <span class="src-dur num" data-testid="audition-time" :title="t('当前播放位置 / 总时长（可拖动波形定位）')"><AppIcon name="clock" :size="11" /> {{ formatTime(stemShownProgress(s) * (s.duration || 0)) }} / {{ formatDuration(s.duration) }}</span>
                 <button
                   type="button"
                   class="icon-btn btn-sm play-btn"
                   :class="{ accent: stemPlaying(s) || stemPaused(s) }"
                   :disabled="entries[s.id]?.status !== 'ok'"
-                  :aria-label="`${stemPlaying(s) ? '暂停' : '试听'} ${s.label}`"
-                  title="试听源人声"
+                  :aria-label="t('{action} {label}', { action: stemPlaying(s) ? t('暂停') : t('试听'), label: s.label })"
+                  :title="t('试听源人声')"
                   @click.stop="playStem(s)"
                 >
                   <span v-if="stemLoading(s)" class="spinner" style="width: 11px; height: 11px" />
@@ -938,7 +957,7 @@ onMounted(() => {
                   :duration="s.duration || 0"
                   :stem-id="s.id"
                   :kind="s.kind"
-                  :aria-label="`${s.label} 波形（可拖动定位）`"
+                  :aria-label="t('{name} 波形（可拖动定位）', { name: s.label })"
                   @scrub-start="(r: number) => onStemScrubStart(s, r)"
                   @scrub="(r: number) => onStemScrub(s, r)"
                   @scrub-end="(r: number) => onStemScrubEnd(s, r)"
@@ -946,22 +965,22 @@ onMounted(() => {
                   @seek="(r: number) => onStemSeek(s, r)"
                 />
                 <div v-else-if="entries[s.id]?.status === 'error'" class="src-wave-err">
-                  <AppIcon name="alert" :size="13" /> 波形/试听加载失败
-                  <button type="button" class="link-text" @click.stop="retry(s)">重试</button>
+                  <AppIcon name="alert" :size="13" /> {{ t('波形/试听加载失败') }}
+                  <button type="button" class="link-text" @click.stop="retry(s)">{{ t('重试') }}</button>
                 </div>
                 <div v-else class="skeleton" style="height: 30px; width: 100%" />
               </div>
               <div v-if="convertedFromSource(s).length" class="src-converted">
                 <AppIcon name="sparkles" :size="12" />
-                <span>已转换：</span>
+                <span>{{ t('已转换：') }}</span>
                 <span v-for="c in convertedFromSource(s)" :key="c.id" class="conv-chip" :title="convertedToneName(c)">→ {{ convertedToneName(c) }}</span>
-                <span v-if="convertedWithSelection(s)" class="badge badge-warn">当前选择已转换，重复转换将替换</span>
+                <span v-if="convertedWithSelection(s)" class="badge badge-warn">{{ t('当前选择已转换，重复转换将替换') }}</span>
               </div>
             </div>
           </div>
           <div v-if="vocals.length" class="wb-foot-note">
-            <AppIcon name="info" :size="12" /> 已选 {{ selectedStems.length }} / {{ vocals.length }} 条；
-            同一源人声 + 同一模型重复转换会替换旧版本，不同模型的结果可并存。
+            <AppIcon name="info" :size="12" /> {{ t('已选 {n} / {total} 条；', { n: selectedStems.length, total: vocals.length }) }}
+            {{ t('同一源人声 + 同一模型重复转换会替换旧版本，不同模型的结果可并存。') }}
           </div>
         </section>
 
@@ -969,19 +988,19 @@ onMounted(() => {
         <section v-else class="card card-pad">
           <div class="page-section-head">
             <div>
-              <div class="eyebrow">STEP 1 · 人声文件</div>
-              <div class="page-section-title"><AppIcon name="fileAudio" :size="16" /> 上传一段要换声的人声</div>
+              <div class="eyebrow">{{ t('STEP 1 · 人声文件') }}</div>
+              <div class="page-section-title"><AppIcon name="fileAudio" :size="16" /> {{ t('上传一段要换声的人声') }}</div>
             </div>
           </div>
 
           <DropZone
             v-if="!sourcePath"
-            title="把人声文件拖到这里，或点击选择"
-            desc="建议使用干净、无伴奏的人声（可由分离台得到，或直接选择人声文件）。文件会复制到工作区，不会修改原文件。"
-            hint="支持 .wav / .mp3 / .flac / .m4a / .aac / .ogg 等；大文件请耐心等待上传"
-            button-text="选择人声文件"
+            :title="t('把人声文件拖到这里，或点击选择')"
+            :desc="t('建议使用干净、无伴奏的人声（可由分离台得到，或直接选择人声文件）。文件会复制到工作区，不会修改原文件。')"
+            :hint="t('支持 .wav / .mp3 / .flac / .m4a / .aac / .ogg 等；大文件请耐心等待上传')"
+            :button-text="t('选择人声文件')"
             :busy="intake.uploading.value"
-            :progress-text="`正在上传 ${intake.upload.done + 1} / ${intake.upload.total} · ${intake.upload.current}`"
+            :progress-text="t('正在上传 {done} / {total} · {name}', { done: intake.upload.done + 1, total: intake.upload.total, name: intake.upload.current })"
             :progress-pct="intake.upload.total ? Math.round((intake.upload.done / intake.upload.total) * 100) : -1"
             :formats="['WAV', 'MP3', 'FLAC', 'M4A', 'AAC', 'OGG']"
             @pick="onPickSource"
@@ -1000,20 +1019,20 @@ onMounted(() => {
                 class="btn btn-sm"
                 :class="{ 'btn-primary': sourceFilePlaying }"
                 :disabled="busy"
-                :aria-label="`${sourceFilePlaying ? '暂停' : '试听'}原人声`"
+                :aria-label="t('{action}原人声', { action: sourceFilePlaying ? t('暂停') : t('试听') })"
                 @click="playSourceFile"
               >
                 <span v-if="sourceFileLoading" class="spinner" />
                 <AppIcon v-else :name="sourceFilePlaying ? 'pause' : 'play'" :size="12" />
-                {{ sourceFileLoading ? '加载中' : sourceFilePlaying ? '暂停' : sourceFilePaused ? '继续' : '试听原声' }}
+                {{ sourceFileLoading ? t('加载中') : sourceFilePlaying ? t('暂停') : sourceFilePaused ? t('继续') : t('试听原声') }}
               </button>
-              <button type="button" class="icon-btn danger btn-sm" :disabled="busy" aria-label="移除已选人声" title="移除" @click="clearSource">
+              <button type="button" class="icon-btn danger btn-sm" :disabled="busy" :aria-label="t('移除已选人声')" :title="t('移除')" @click="clearSource">
                 <AppIcon name="trash" :size="14" />
               </button>
             </div>
           </div>
           <div class="wb-foot-note">
-            <AppIcon name="info" :size="12" /> 转换只改变音色，不改歌词、旋律与时长；结果保存为工作区 `tools/convert/` 下的新 WAV 文件，不会进入项目列表。
+            <AppIcon name="info" :size="12" /> {{ t('转换只改变音色，不改歌词、旋律与时长；结果保存为工作区') }} <code class="inline-code">tools/convert/</code>{{ t('下的新 WAV 文件，不会进入项目列表。') }}
           </div>
         </section>
 
@@ -1021,8 +1040,8 @@ onMounted(() => {
         <section class="card card-pad">
           <div class="page-section-head">
             <div>
-              <div class="eyebrow">STEP 3 · 参数与转换</div>
-              <div class="page-section-title"><AppIcon name="sliders" :size="16" /> 调整参数并转换</div>
+              <div class="eyebrow">{{ t('STEP 3 · 参数与转换') }}</div>
+              <div class="page-section-title"><AppIcon name="sliders" :size="16" /> {{ t('调整参数并转换') }}</div>
             </div>
             <div class="row-wrap" style="gap: 5px">
               <button
@@ -1030,40 +1049,40 @@ onMounted(() => {
                 class="btn btn-sm"
                 :class="{ 'btn-primary': naturalActive }"
                 :disabled="busy"
-                title="自然（少电音）预设：protect 0.33（0.5=关闭保护、越低保护越强）· index_rate 0.5 · rmvpe · 原调 · 去电音开 · 清晰人声关（应用后仍可手动微调）"
+                :title="t('自然（少电音）预设：protect 0.33（0.5=关闭保护、越低保护越强）· index_rate 0.5 · rmvpe · 原调 · 去电音开 · 清晰人声关（应用后仍可手动微调）')"
                 @click="applyNaturalPreset"
               >
-                <AppIcon name="leaf" :size="13" /> 自然（少电音）
+                <AppIcon name="leaf" :size="13" /> {{ t('自然（少电音）') }}
               </button>
               <button
                 type="button"
                 class="btn btn-sm"
                 :class="{ 'btn-primary': clarityActive }"
                 :disabled="busy"
-                title="清晰（去闷）预设：protect 0.33（0.5=关闭保护、越低保护越强）· index_rate 0.6 · rmvpe · 原调 · 去电音开 · 清晰人声开（应用后仍可手动微调）"
+                :title="t('清晰（去闷）预设：protect 0.33（0.5=关闭保护、越低保护越强）· index_rate 0.6 · rmvpe · 原调 · 去电音开 · 清晰人声开（应用后仍可手动微调）')"
                 @click="applyClarityPreset"
               >
-                <AppIcon name="sparkles" :size="13" /> 清晰（去闷）
+                <AppIcon name="sparkles" :size="13" /> {{ t('清晰（去闷）') }}
               </button>
               <button type="button" class="btn btn-sm btn-ghost" :disabled="busy" @click="resetParams">
-                <AppIcon name="refresh" :size="12" /> 恢复默认
+                <AppIcon name="refresh" :size="12" /> {{ t('恢复默认') }}
               </button>
             </div>
           </div>
 
           <div v-if="naturalActive" class="preset-note">
             <AppIcon name="leaf" :size="13" />
-            <span>已应用「自然（少电音）」预设：<b>protect 0.33（默认；0.5=关闭保护、越低保护越强）· index_rate 0.5 · rmvpe · 原调 · 去电音开 · 清晰人声关</b>。可继续手动微调；若仍觉金属感，可关闭下方去电音修复做 A/B 对比，或降低 index_rate / 把 protect 降到 0.3–0.45（0.5=关闭保护，越低越保原声清辅音）做 A/B（见 docs/DE_ELECTRIC.md、docs/DE_FAKE.md）；若人声发闷可用「清晰（去闷）」预设。</span>
+            <span>{{ t('已应用「自然（少电音）」预设：') }}<b>{{ t('protect 0.33（默认；0.5=关闭保护、越低保护越强）· index_rate 0.5 · rmvpe · 原调 · 去电音开 · 清晰人声关') }}</b>{{ t('。可继续手动微调；若仍觉金属感，可关闭下方去电音修复做 A/B 对比，或降低 index_rate / 把 protect 降到 0.3–0.45（0.5=关闭保护，越低越保原声清辅音）做 A/B（见 docs/DE_ELECTRIC.md、docs/DE_FAKE.md）；若人声发闷可用「清晰（去闷）」预设。') }}</span>
           </div>
           <div v-else-if="clarityActive" class="preset-note clarity">
             <AppIcon name="sparkles" :size="13" />
-            <span>已应用「清晰（去闷）」预设：<b>protect 0.33（0.5=关闭保护、越低保护越强）· index_rate 0.6 · rmvpe · 原调 · 去电音开 · 清晰人声开</b>。可继续手动微调；若人声仍发闷，可再配合混音台「清晰去闷」EQ；模型与素材仍是第一因素（见 docs/DE_FAKE.md）。</span>
+            <span>{{ t('已应用「清晰（去闷）」预设：') }}<b>{{ t('protect 0.33（0.5=关闭保护、越低保护越强）· index_rate 0.6 · rmvpe · 原调 · 去电音开 · 清晰人声开') }}</b>{{ t('。可继续手动微调；若人声仍发闷，可再配合混音台「清晰去闷」EQ；模型与素材仍是第一因素（见 docs/DE_FAKE.md）。') }}</span>
           </div>
 
           <div class="params-grid">
             <div class="param-row">
               <div class="param-head">
-                <label class="field-label" for="vw-pitch">变调 <span class="opt">Pitch</span></label>
+                <label class="field-label" for="vw-pitch">{{ t('变调') }} <span class="opt">± Semitones</span></label>
                 <span class="param-value num">{{ pitchLabel(params.pitch) }}</span>
               </div>
               <input
@@ -1078,16 +1097,16 @@ onMounted(() => {
                 :disabled="busy"
               />
               <div class="param-quick">
-                <button type="button" class="chip-btn" :disabled="busy" @click="params.pitch = -12">-12 女→男</button>
-                <button type="button" class="chip-btn" :disabled="busy" @click="params.pitch = 0">0 原调</button>
-                <button type="button" class="chip-btn" :disabled="busy" @click="params.pitch = 12">+12 男→女</button>
+                <button type="button" class="chip-btn" :disabled="busy" @click="params.pitch = -12">{{ t('-12 女→男') }}</button>
+                <button type="button" class="chip-btn" :disabled="busy" @click="params.pitch = 0">{{ t('0 原调') }}</button>
+                <button type="button" class="chip-btn" :disabled="busy" @click="params.pitch = 12">{{ t('+12 男→女') }}</button>
               </div>
-              <div class="field-hint">默认 0；男声转女声可试 +12，女声转男声可试 -12，调整过大可能失真。</div>
+              <div class="field-hint">{{ t('默认 0；男声转女声可试 +12，女声转男声可试 -12，调整过大可能失真。') }}</div>
             </div>
 
             <div class="param-row">
               <div class="param-head">
-                <label class="field-label" for="vw-index">索引相似度 <span class="opt">Index Rate</span></label>
+                <label class="field-label" for="vw-index">{{ t('索引相似度') }} <span class="opt">0–1</span></label>
                 <span class="param-value num">{{ params.index_rate.toFixed(2) }}</span>
               </div>
               <input
@@ -1102,14 +1121,14 @@ onMounted(() => {
                 :disabled="busy || !indexAvailable"
               />
               <div class="field-hint">
-                <template v-if="selectedModel && !indexAvailable">当前模型没有索引文件，索引相似度不会生效（保持默认即可）。</template>
-                <template v-else>越高越接近目标音色，过高可能带杂音或咬字不清；默认 0.75。</template>
+                <template v-if="selectedModel && !indexAvailable">{{ t('当前模型没有索引文件，索引相似度不会生效（保持默认即可）。') }}</template>
+                <template v-else>{{ t('越高越接近目标音色，过高可能带杂音或咬字不清；默认 0.75。') }}</template>
               </div>
             </div>
 
             <div class="param-row">
               <div class="param-head">
-                <label class="field-label" for="vw-protect">清辅音保护 <span class="opt">Protect</span></label>
+                <label class="field-label" for="vw-protect">{{ t('清辅音保护') }} <span class="opt">0–0.5</span></label>
                 <span class="param-value num">{{ params.protect.toFixed(2) }}</span>
               </div>
               <input
@@ -1123,19 +1142,19 @@ onMounted(() => {
                 :style="{ '--fill': rangeFill(params.protect, 0, 0.5) }"
                 :disabled="busy"
               />
-              <div class="field-hint">0.5 = 关闭保护；越低越保留原声的呼吸/齿音等清辅音（默认 0.33，可试 0.3–0.45）；过低可能不够像目标音色。若仍觉金属感可配合去电音 A/B。</div>
+              <div class="field-hint">{{ t('0.5 = 关闭保护；越低越保留原声的呼吸/齿音等清辅音（默认 0.33，可试 0.3–0.45）；过低可能不够像目标音色。若仍觉金属感可配合去电音 A/B。') }}</div>
             </div>
 
             <div class="param-row">
               <div class="param-head">
-                <label class="field-label" for="vw-f0">音高提取算法 <span class="opt">F0 Method</span></label>
+                <label class="field-label" for="vw-f0">{{ t('音高提取算法') }} <span class="opt">F0 method</span></label>
               </div>
               <select id="vw-f0" v-model="params.f0_method" class="select" :disabled="busy">
                 <option v-for="o in F0_OPTIONS" :key="o.value" :value="o.value" :disabled="!f0Ready(state, o.value)">
-                  {{ f0Label(o.value) }}{{ f0Ready(state, o.value) ? '' : '（未下载）' }}
+                  {{ f0Label(o.value) }}{{ f0Ready(state, o.value) ? '' : t('（未下载）') }}
                 </option>
               </select>
-              <div class="field-hint">rmvpe 最稳、推荐；fcpe 更快、占用低。当前版本仅支持 rmvpe / fcpe。</div>
+              <div class="field-hint">{{ t('rmvpe 最稳、推荐；fcpe 更快、占用低。当前版本仅支持 rmvpe / fcpe。') }}</div>
             </div>
           </div>
 
@@ -1144,17 +1163,17 @@ onMounted(() => {
               type="checkbox"
               :checked="deElectric"
               :disabled="busy"
-              aria-label="去电音修复（S/SH 电音，实验性）"
+              :aria-label="t('去电音修复（S/SH 电音，实验性）')"
               @change="deElectric = ($event.target as HTMLInputElement).checked"
             />
             <span class="de-body">
               <span class="de-title-row">
-                <span class="de-title"><AppIcon name="sparkles" :size="13" /> 去电音修复 <span class="de-sub">S/SH 电音 · 实验性</span></span>
-                <span class="badge" :class="deElectric ? 'badge-accent' : 'badge-neutral'">{{ deElectric ? '已开启 · 默认' : '已关闭（A/B 对比）' }}</span>
+                <span class="de-title"><AppIcon name="sparkles" :size="13" /> {{ t('去电音修复') }} <span class="de-sub">{{ t('S/SH 电音 · 实验性') }}</span></span>
+                <span class="badge" :class="deElectric ? 'badge-accent' : 'badge-neutral'">{{ deElectric ? t('已开启 · 默认') : t('已关闭（A/B 对比）') }}</span>
               </span>
               <span class="de-desc">
-                只修复长 <b>S/SH</b> 擦音的高频“电音”：在这些片段用<strong>原始输入的真实气声</strong>替换转换输出的高频，其余保持 RVC 输出、时长不变。
-                模型与训练素材质量仍是第一因素（详见 <code class="inline-code">docs/DE_ELECTRIC.md</code>）；可取消勾选做 A/B 对比；失败时会保留转换结果并提示。
+                {{ t('只修复长') }} <b>S/SH</b> {{ t('擦音的高频“电音”：在这些片段用') }}<strong>{{ t('原始输入的真实气声') }}</strong>{{ t('替换转换输出的高频，其余保持 RVC 输出、时长不变。') }}
+                {{ t('模型与训练素材质量仍是第一因素（详见') }} <code class="inline-code">docs/DE_ELECTRIC.md</code>{{ t('）；可取消勾选做 A/B 对比；失败时会保留转换结果并提示。') }}
               </span>
             </span>
           </label>
@@ -1164,39 +1183,39 @@ onMounted(() => {
               type="checkbox"
               :checked="deMuffle"
               :disabled="busy"
-              aria-label="清晰人声（去闷/提亮，实验性）"
+              :aria-label="t('清晰人声（去闷/提亮，实验性）')"
               @change="deMuffle = ($event.target as HTMLInputElement).checked"
             />
             <span class="de-body">
               <span class="de-title-row">
-                <span class="de-title"><AppIcon name="sliders" :size="13" /> 清晰人声 <span class="de-sub">去闷 / 提亮 · 实验性</span></span>
-                <span class="badge" :class="deMuffle ? 'badge-accent' : 'badge-neutral'">{{ deMuffle ? '已开启 · 默认' : '已关闭（A/B 对比）' }}</span>
+                <span class="de-title"><AppIcon name="sliders" :size="13" /> {{ t('清晰人声') }} <span class="de-sub">{{ t('去闷 / 提亮 · 实验性') }}</span></span>
+                <span class="badge" :class="deMuffle ? 'badge-accent' : 'badge-neutral'">{{ deMuffle ? t('已开启 · 默认') : t('已关闭（A/B 对比）') }}</span>
               </span>
               <span class="de-desc">
-                只对转换后的<b>干声</b>做确定性 EQ 后处理：<b>70 Hz 高通</b> → <b>250 Hz 去浑浊 -2.5 dB</b> → <b>3.5 kHz 临场感 +3.0 dB</b> → <b>9 kHz 空气感 +2.5 dB</b>；不改语速 / 音高 / 时长（时长、采样率、声道保持）。
-                与去电音可独立开关；模型与素材仍是第一因素，不改变音色身份、不是 AI 音质修复（详见 <code class="inline-code">docs/DE_FAKE.md</code>）；失败时保留转换结果并提示。
+                {{ t('只对转换后的') }}<b>{{ t('干声') }}</b>{{ t('做确定性 EQ 后处理：') }}<b>{{ t('70 Hz 高通') }}</b> → <b>{{ t('250 Hz 去浑浊 -2.5 dB') }}</b> → <b>{{ t('3.5 kHz 临场感 +3.0 dB') }}</b> → <b>{{ t('9 kHz 空气感 +2.5 dB') }}</b>{{ t('；不改语速 / 音高 / 时长（时长、采样率、声道保持）。') }}
+                {{ t('与去电音可独立开关；模型与素材仍是第一因素，不改变音色身份、不是 AI 音质修复（详见') }} <code class="inline-code">docs/DE_FAKE.md</code>{{ t('）；失败时保留转换结果并提示。') }}
               </span>
             </span>
           </label>
 
           <div v-if="selection && selectedModel && selectedCheckpoint" class="wb-selection">
             <AppIcon name="check" :size="13" />
-            <span>本次使用：<b>{{ selectedModel.name }}</b> · {{ selectedCheckpoint.label }}</span>
-            <span v-if="selectedCheckpoint.id === selectedModel.active_checkpoint_id" class="badge badge-accent">当前保存点</span>
-            <span class="faint">· 可在右侧切换模型 / 保存点并试听</span>
+            <span>{{ t('本次使用：') }}<b>{{ selectedModel.name }}</b> · {{ selectedCheckpoint.label }}</span>
+            <span v-if="selectedCheckpoint.id === selectedModel.active_checkpoint_id" class="badge badge-accent">{{ t('当前保存点') }}</span>
+            <span class="faint">· {{ t('可在右侧切换模型 / 保存点并试听') }}</span>
           </div>
           <div v-else-if="hasUsableModels" class="wb-selection warn">
-            <AppIcon name="info" :size="13" /> 请在右侧「模型库」中选择要使用的模型与保存点。
+            <AppIcon name="info" :size="13" /> {{ t('请在右侧「模型库」中选择要使用的模型与保存点。') }}
           </div>
 
           <div v-if="blockers.length" class="callout warn">
             <AppIcon name="alert" :size="16" class="callout-icon" />
             <div class="callout-body">
-              <div class="callout-title">RVC 运行环境未就绪，暂时无法转换</div>
+              <div class="callout-title">{{ t('RVC 运行环境未就绪，暂时无法转换') }}</div>
               <div v-for="b in blockers" :key="b" class="blocker-line">· {{ b }}</div>
               <div class="blocker-actions">
                 <button type="button" class="btn btn-sm" @click="navigateTo('settings')">
-                  <AppIcon name="download" :size="13" /> 前往设置下载
+                  <AppIcon name="download" :size="13" /> {{ t('前往设置下载') }}
                 </button>
               </div>
             </div>
@@ -1205,13 +1224,13 @@ onMounted(() => {
           <div class="start-area">
             <div class="start-hint">
               <template v-if="busy">
-                <span class="spinner" style="width: 11px; height: 11px" /> 正在转换，可切换页面，任务会在后台继续
+                <span class="spinner" style="width: 11px; height: 11px" /> {{ t('正在转换，可切换页面，任务会在后台继续') }}
               </template>
               <template v-else-if="blockReason">
                 <AppIcon name="alert" :size="12" /> {{ blockReason }}
               </template>
               <template v-else>
-                <AppIcon name="info" :size="12" /> 转换只改音色，不改歌词、旋律与时长
+                <AppIcon name="info" :size="12" /> {{ t('转换只改音色，不改歌词、旋律与时长') }}
               </template>
             </div>
           </div>
@@ -1224,11 +1243,11 @@ onMounted(() => {
         <section class="card card-pad voice-models-panel">
           <div class="page-section-head">
             <div>
-              <div class="eyebrow">STEP 2 · 音色与保存点</div>
-              <div class="page-section-title"><AppIcon name="disc" :size="16" /> 选择目标音色与保存点</div>
+              <div class="eyebrow">{{ t('STEP 2 · 音色与保存点') }}</div>
+              <div class="page-section-title"><AppIcon name="disc" :size="16" /> {{ t('选择目标音色与保存点') }}</div>
             </div>
-            <button type="button" class="btn btn-sm btn-ghost" title="去人声训练" @click="goTrain">
-              <AppIcon name="train" :size="13" /> 训练新音色
+            <button type="button" class="btn btn-sm btn-ghost" :title="t('去人声训练')" @click="goTrain">
+              <AppIcon name="train" :size="13" /> {{ t('训练新音色') }}
             </button>
           </div>
 
@@ -1239,24 +1258,24 @@ onMounted(() => {
             :busy="busy"
             allow-import
             :allow-delete="true"
-            title="模型与保存点"
+            :title="t('模型与保存点')"
             :show-toolbar="true"
           >
             <template #empty="{ openImport }">
               <div class="ml-empty-icon"><AppIcon name="rvc" :size="22" /></div>
-              <div class="ml-empty-title">{{ hasUsableModels ? '还没有可用的保存点' : '还没有可用的 RVC 音色模型' }}</div>
+              <div class="ml-empty-title">{{ hasUsableModels ? t('还没有可用的保存点') : t('还没有可用的 RVC 音色模型') }}</div>
               <div class="ml-empty-desc">
-                RVC 音色需要先用干净人声训练（约 10–30 分钟），或导入你已有的 RVC 模型（.pth）。训练/导入完成后，每个保存点都可以在这里试听并设为当前。
+                {{ t('RVC 音色需要先用干净人声训练（约 10–30 分钟），或导入你已有的 RVC 模型（.pth）。训练/导入完成后，每个保存点都可以在这里试听并设为当前。') }}
               </div>
               <div class="ml-empty-actions">
                 <button type="button" class="btn btn-primary" @click="goTrain">
-                  <AppIcon name="train" :size="15" /> 去人声训练
+                  <AppIcon name="train" :size="15" /> {{ t('去人声训练') }}
                 </button>
                 <button type="button" class="btn" @click="openImport">
-                  <AppIcon name="upload" :size="14" /> 导入已有模型
+                  <AppIcon name="upload" :size="14" /> {{ t('导入已有模型') }}
                 </button>
                 <button type="button" class="btn btn-ghost" @click="navigateTo('settings')">
-                  <AppIcon name="folderOpen" :size="14" /> 查看模型目录
+                  <AppIcon name="folderOpen" :size="14" /> {{ t('查看模型目录') }}
                 </button>
               </div>
             </template>
@@ -1270,31 +1289,31 @@ onMounted(() => {
         <section v-if="isProject && converted.length" ref="resultsRef" class="results-section results-block">
       <div class="page-section-head">
         <div class="page-section-title">
-          <AppIcon name="wand" :size="17" /> 转换结果
-          <span class="badge badge-neutral">{{ converted.length }} 条</span>
+          <AppIcon name="wand" :size="17" /> {{ t('转换结果') }}
+          <span class="badge badge-neutral">{{ t('{n} 条', { n: converted.length }) }}</span>
         </div>
         <div class="row-wrap">
-          <span class="page-section-sub"><AppIcon name="info" :size="12" /> 转换轨已加入当前项目，混音时默认静音对应源人声</span>
+          <span class="page-section-sub"><AppIcon name="info" :size="12" /> {{ t('转换轨已加入当前项目，混音时默认静音对应源人声') }}</span>
           <button type="button" class="btn btn-sm btn-primary" @click="goMixer">
-            <AppIcon name="mixer" :size="13" /> 去混音台试听 / 导出
+            <AppIcon name="mixer" :size="13" /> {{ t('去混音台试听 / 导出') }}
           </button>
         </div>
       </div>
       <div v-if="deResult && deResult.mode === 'project'" class="de-result" :class="{ warn: !!(deResult.error || deResult.muffleError), off: !deResult.enabled && !deResult.muffle }">
         <AppIcon :name="deResult.error || deResult.muffleError ? 'alert' : deResult.enabled || deResult.muffle ? 'sparkles' : 'info'" :size="14" />
         <div class="de-result-body">
-          <b>本次去电音修复</b>
-          <template v-if="deResult.error">：未能完成，已保留原始转换结果（{{ deResult.error }}）</template>
-          <template v-else-if="!deResult.enabled">：已关闭（A/B 对比）</template>
-          <template v-else-if="deResult.segments > 0">：已修复 {{ deResult.segments }} 个 S/SH 电音片段</template>
-          <template v-else>：未检测到需要修复的长 S/SH 片段（模型与素材质量仍是第一因素）</template>
-          <span class="faint"> · 仅修复 S/SH 高频电音；模型/素材仍是第一因素</span>
+          <b>{{ t('本次去电音修复') }}</b>
+          <template v-if="deResult.error">{{ t('：未能完成，已保留原始转换结果（{error}）', { error: tm(deResult.error) }) }}</template>
+          <template v-else-if="!deResult.enabled">{{ t('：已关闭（A/B 对比）') }}</template>
+          <template v-else-if="deResult.segments > 0">{{ t('：已修复 {n} 个 S/SH 电音片段', { n: deResult.segments }) }}</template>
+          <template v-else>{{ t('：未检测到需要修复的长 S/SH 片段（模型与素材质量仍是第一因素）') }}</template>
+          <span class="faint"> · {{ t('仅修复 S/SH 高频电音；模型/素材仍是第一因素') }}</span>
           <div v-if="deResult.muffleReported || deResult.muffleError" class="mu-result-line" :class="{ warn: !!deResult.muffleError, off: deResult.muffleReported && !deResult.muffle && !deResult.muffleError }" data-testid="muffle-result">
-            <b>清晰人声（去闷/提亮）</b>
-            <template v-if="deResult.muffleError">：未能完成，已保留原始转换结果（{{ deResult.muffleError }}）</template>
-            <template v-else-if="!deResult.muffle">：已关闭（A/B 对比）</template>
-            <template v-else>：已应用（70Hz 高通 → 250Hz 去浑浊 -2.5dB → 3.5kHz 临场 +3.0dB → 9kHz 空气感 +2.5dB）</template>
-            <span class="faint"> · 不改语速/音高/时长；模型与素材仍是第一因素</span>
+            <b>{{ t('清晰人声（去闷/提亮）') }}</b>
+            <template v-if="deResult.muffleError">{{ t('：未能完成，已保留原始转换结果（{error}）', { error: tm(deResult.muffleError) }) }}</template>
+            <template v-else-if="!deResult.muffle">{{ t('：已关闭（A/B 对比）') }}</template>
+            <template v-else>{{ t('：已应用（70Hz 高通 → 250Hz 去浑浊 -2.5dB → 3.5kHz 临场 +3.0dB → 9kHz 空气感 +2.5dB）') }}</template>
+            <span class="faint"> · {{ t('不改语速/音高/时长；模型与素材仍是第一因素') }}</span>
           </div>
         </div>
       </div>
@@ -1315,23 +1334,23 @@ onMounted(() => {
                 class="kind-badge"
                 :style="{ color: kindMeta('converted').color, background: `${kindMeta('converted').color}1f`, borderColor: `${kindMeta('converted').color}45` }"
               >
-                <span class="kd-dot" />转换轨
+                <span class="kd-dot" />{{ t('转换轨') }}
               </span>
-              <span v-if="highlightIds.includes(c.id)" class="badge badge-ok"><AppIcon name="sparkles" :size="11" /> 本次生成</span>
+              <span v-if="highlightIds.includes(c.id)" class="badge badge-ok"><AppIcon name="sparkles" :size="11" /> {{ t('本次生成') }}</span>
             </div>
             <div class="row" style="gap: 5px">
               <button
                 type="button"
                 class="btn btn-sm"
                 :class="{ 'btn-primary': stemPlaying(c) }"
-                :aria-label="`${stemPlaying(c) ? '暂停' : '试听'} ${convertedToneName(c)}`"
+                :aria-label="t('{action} {name}', { action: stemPlaying(c) ? t('暂停') : t('试听'), name: convertedToneName(c) })"
                 @click="playConverted(c)"
               >
                 <span v-if="stemLoading(c)" class="spinner" />
                 <AppIcon v-else :name="stemPlaying(c) ? 'pause' : 'play'" :size="12" />
-                {{ stemLoading(c) ? '加载中' : stemPlaying(c) ? '暂停' : stemPaused(c) ? '继续' : '试听' }}
+                {{ stemLoading(c) ? t('加载中') : stemPlaying(c) ? t('暂停') : stemPaused(c) ? t('继续') : t('试听') }}
               </button>
-              <button type="button" class="icon-btn danger btn-sm" :disabled="busy" :aria-label="`删除 ${convertedToneName(c)}`" title="删除此转换版本" @click="deleteConverted(c)">
+              <button type="button" class="icon-btn danger btn-sm" :disabled="busy" :aria-label="t('删除 {name}', { name: convertedToneName(c) })" :title="t('删除此转换版本')" @click="deleteConverted(c)">
                 <AppIcon name="trash" :size="14" />
               </button>
             </div>
@@ -1350,7 +1369,7 @@ onMounted(() => {
             :duration="c.duration || 0"
             :stem-id="c.id"
             :kind="c.kind"
-            :aria-label="`${convertedToneName(c)} 波形（可拖动定位）`"
+            :aria-label="t('{name} 波形（可拖动定位）', { name: convertedToneName(c) })"
             @scrub-start="(r: number) => onStemScrubStart(c, r)"
             @scrub="(r: number) => onStemScrub(c, r)"
             @scrub-end="(r: number) => onStemScrubEnd(c, r)"
@@ -1359,7 +1378,7 @@ onMounted(() => {
           />
           <div class="conv-meta">
             <span class="conv-rel"><AppIcon name="link" :size="12" /> {{ relationOf(c) }}</span>
-            <span class="conv-dur num" data-testid="audition-time" :title="`当前播放位置 / 总时长（可拖动波形定位）`"><AppIcon name="clock" :size="12" /> {{ formatTime(stemShownProgress(c) * (c.duration || 0)) }} / {{ formatDuration(c.duration) }}</span>
+            <span class="conv-dur num" data-testid="audition-time" :title="t('当前播放位置 / 总时长（可拖动波形定位）')"><AppIcon name="clock" :size="12" /> {{ formatTime(stemShownProgress(c) * (c.duration || 0)) }} / {{ formatDuration(c.duration) }}</span>
           </div>
         </article>
       </div>
@@ -1368,10 +1387,10 @@ onMounted(() => {
         <div v-if="isProject && !converted.length" class="card results-empty">
           <div class="empty">
             <div class="empty-icon"><AppIcon name="wand" :size="24" /></div>
-            <div class="empty-title">还没有转换结果</div>
-            <div class="empty-desc">在「转换」页签选择源人声、模型与保存点，然后点击底部「转换为所选音色」；生成的结果会显示在这里，可试听、去混音或删除。</div>
+            <div class="empty-title">{{ t('还没有转换结果') }}</div>
+            <div class="empty-desc">{{ t('在「转换」页签选择源人声、模型与保存点，然后点击底部「转换为所选音色」；生成的结果会显示在这里，可试听、去混音或删除。') }}</div>
             <div class="empty-actions">
-              <button type="button" class="btn btn-primary" @click="activeTab = 'convert'"><AppIcon name="wand" :size="14" /> 去转换</button>
+              <button type="button" class="btn btn-primary" @click="activeTab = 'convert'"><AppIcon name="wand" :size="14" /> {{ t('去转换') }}</button>
             </div>
           </div>
         </div>
@@ -1380,12 +1399,12 @@ onMounted(() => {
         <section v-if="!isProject" ref="resultsRef" class="results-section">
       <div class="page-section-head">
         <div class="page-section-title">
-          <AppIcon name="wand" :size="17" /> 转换结果
-          <span v-if="results.length" class="badge badge-neutral">{{ results.length }} 个文件</span>
+          <AppIcon name="wand" :size="17" /> {{ t('转换结果') }}
+          <span v-if="results.length" class="badge badge-neutral">{{ t('{n} 个文件', { n: results.length }) }}</span>
         </div>
         <div v-if="results.length" class="row-wrap">
           <button type="button" class="btn btn-sm btn-ghost" @click="clearResults">
-            <AppIcon name="eraser" :size="13" /> 清空结果列表
+            <AppIcon name="eraser" :size="13" /> {{ t('清空结果列表') }}
           </button>
         </div>
       </div>
@@ -1395,14 +1414,14 @@ onMounted(() => {
           <div class="rc-icon"><AppIcon name="check" :size="17" :stroke-width="2.4" /></div>
           <div class="rc-info">
             <div class="rc-title-row">
-              <span class="rc-title">本次转换完成</span>
-              <span class="badge badge-ok">新文件</span>
+              <span class="rc-title">{{ t('本次转换完成') }}</span>
+              <span class="badge badge-ok">{{ t('新文件') }}</span>
               <span v-if="currentResult.duration" class="badge badge-neutral">{{ formatDuration(currentResult.duration) }}</span>
             </div>
             <div class="rc-label" :title="resultTitle(currentResult)">{{ resultTitle(currentResult) }}</div>
             <div class="rc-source">
               <AppIcon name="link" :size="11" /> {{ resultSourceText(currentResult) }}
-              <span v-if="currentResult.model_label" class="rc-model">· 模型 {{ currentResult.model_label }}</span>
+              <span v-if="currentResult.model_label" class="rc-model">{{ t('· 模型 {name}', { name: currentResult.model_label }) }}</span>
             </div>
           </div>
           <div class="rc-actions">
@@ -1410,37 +1429,37 @@ onMounted(() => {
               type="button"
               class="btn btn-sm"
               :class="{ 'btn-primary': filePlaying(currentResult.path) }"
-              :aria-label="`${filePlaying(currentResult.path) ? '暂停' : '试听'}转换结果`"
+              :aria-label="t('{action}转换结果', { action: filePlaying(currentResult.path) ? t('暂停') : t('试听') })"
               @click="playFileResult(currentResult.path, currentResult.label)"
             >
               <span v-if="fileLoading(currentResult.path)" class="spinner" />
               <AppIcon v-else :name="filePlaying(currentResult.path) ? 'pause' : 'play'" :size="12" />
-              {{ fileLoading(currentResult.path) ? '加载中' : filePlaying(currentResult.path) ? '暂停' : filePaused(currentResult.path) ? '继续' : '试听' }}
+              {{ fileLoading(currentResult.path) ? t('加载中') : filePlaying(currentResult.path) ? t('暂停') : filePaused(currentResult.path) ? t('继续') : t('试听') }}
             </button>
             <button type="button" class="btn btn-sm btn-primary" @click="revealPath(currentResult.path)">
-              <AppIcon name="folderOpen" :size="13" /> 在 Finder 显示
+              <AppIcon name="folderOpen" :size="13" /> {{ t('在 Finder 显示') }}
             </button>
           </div>
         </div>
         <div v-if="resultDeText(currentResult)" class="de-line" :class="{ warn: !!currentResult.de_electric_error, off: currentResult.de_electric === false && !currentResult.de_electric_error }">
           <AppIcon :name="currentResult.de_electric_error ? 'alert' : currentResult.de_electric ? 'sparkles' : 'info'" :size="13" />
-          <span>{{ resultDeText(currentResult) }}<span v-if="currentResult.de_electric && !currentResult.de_electric_error" class="faint"> · 仅修复 S/SH 高频电音；模型/素材仍是第一因素</span></span>
+          <span>{{ resultDeText(currentResult) }}<span v-if="currentResult.de_electric && !currentResult.de_electric_error" class="faint"> · {{ t('仅修复 S/SH 高频电音；模型/素材仍是第一因素') }}</span></span>
         </div>
         <div v-if="resultMuffleText(currentResult)" class="de-line mu-line" :class="{ warn: !!currentResult.de_muffle_error, off: currentResult.de_muffle === false && !currentResult.de_muffle_error }" data-testid="muffle-line">
           <AppIcon :name="currentResult.de_muffle_error ? 'alert' : currentResult.de_muffle ? 'sparkles' : 'info'" :size="13" />
-          <span>{{ resultMuffleText(currentResult) }}<span v-if="currentResult.de_muffle && !currentResult.de_muffle_error" class="faint"> · 不改语速/音高/时长；模型与素材仍是第一因素</span></span>
+          <span>{{ resultMuffleText(currentResult) }}<span v-if="currentResult.de_muffle && !currentResult.de_muffle_error" class="faint"> · {{ t('不改语速/音高/时长；模型与素材仍是第一因素') }}</span></span>
         </div>
         <div class="path-box">
           <div class="path-text">{{ currentResult.path }}</div>
-          <button type="button" class="icon-btn btn-sm" aria-label="复制结果路径" title="复制路径" @click="copyResultPath(currentResult.path)">
+          <button type="button" class="icon-btn btn-sm" :aria-label="t('复制结果路径')" :title="t('复制路径')" @click="copyResultPath(currentResult.path)">
             <AppIcon name="copy" :size="12" />
           </button>
         </div>
         <div class="rc-actions" style="margin-top: 6px">
           <button type="button" class="btn btn-sm" @click="onSubmit">
-            <AppIcon name="refresh" :size="12" /> 再转换一份（覆盖同路径）
+            <AppIcon name="refresh" :size="12" /> {{ t('再转换一份（覆盖同路径）') }}
           </button>
-          <button type="button" class="btn btn-sm btn-ghost" @click="currentResult = null">收起</button>
+          <button type="button" class="btn btn-sm btn-ghost" @click="currentResult = null">{{ t('收起') }}</button>
         </div>
       </div>
 
@@ -1452,13 +1471,13 @@ onMounted(() => {
               <div class="rc-row-title">
                 <span class="rc-row-name" :title="resultTitle(r)">{{ resultTitle(r) }}</span>
                 <span v-if="r.duration" class="badge badge-neutral">{{ formatDuration(r.duration) }}</span>
-                <span v-if="r.de_electric_error" class="badge badge-warn">去电音失败 · 已回退</span>
-                <span v-else-if="r.de_electric === true && (r.de_electric_segments || 0) > 0" class="badge badge-accent">去电音 {{ r.de_electric_segments }} 段</span>
-                <span v-else-if="r.de_electric === false" class="badge badge-neutral">去电音关</span>
-                <span v-if="r.de_muffle_error" class="badge badge-warn">清晰人声失败 · 已回退</span>
-                <span v-else-if="r.de_muffle === true" class="badge badge-accent">清晰人声</span>
-                <span v-else-if="r.de_muffle === false" class="badge badge-neutral">清晰人声关</span>
-                <span v-if="currentResult?.path === r.path" class="badge badge-ok">最新</span>
+                <span v-if="r.de_electric_error" class="badge badge-warn">{{ t('去电音失败 · 已回退') }}</span>
+                <span v-else-if="r.de_electric === true && (r.de_electric_segments || 0) > 0" class="badge badge-accent">{{ t('去电音 {n} 段', { n: r.de_electric_segments ?? 0 }) }}</span>
+                <span v-else-if="r.de_electric === false" class="badge badge-neutral">{{ t('去电音关') }}</span>
+                <span v-if="r.de_muffle_error" class="badge badge-warn">{{ t('清晰人声失败 · 已回退') }}</span>
+                <span v-else-if="r.de_muffle === true" class="badge badge-accent">{{ t('清晰人声') }}</span>
+                <span v-else-if="r.de_muffle === false" class="badge badge-neutral">{{ t('清晰人声关') }}</span>
+                <span v-if="currentResult?.path === r.path" class="badge badge-ok">{{ t('最新') }}</span>
               </div>
               <div class="rc-row-sub">
                 <span v-if="r.source_name || r.checkpoint_label">{{ resultSourceText(r) }}</span>
@@ -1472,17 +1491,17 @@ onMounted(() => {
                 type="button"
                 class="icon-btn btn-sm"
                 :class="{ accent: filePlaying(r.path) }"
-                :aria-label="`${filePlaying(r.path) ? '暂停' : '试听'} ${resultTitle(r)}`"
-                :title="filePlaying(r.path) ? '暂停' : '试听'"
+                :aria-label="t('{action} {name}', { action: filePlaying(r.path) ? t('暂停') : t('试听'), name: resultTitle(r) })"
+                :title="filePlaying(r.path) ? t('暂停') : t('试听')"
                 @click="playFileResult(r.path, resultTitle(r))"
               >
                 <span v-if="fileLoading(r.path)" class="spinner" style="width: 11px; height: 11px" />
                 <AppIcon v-else :name="filePlaying(r.path) ? 'pause' : 'play'" :size="12" />
               </button>
-              <button type="button" class="icon-btn btn-sm" aria-label="在 Finder 显示" title="在 Finder 显示" @click="revealPath(r.path)">
+              <button type="button" class="icon-btn btn-sm" :aria-label="t('在 Finder 显示')" :title="t('在 Finder 显示')" @click="revealPath(r.path)">
                 <AppIcon name="folderOpen" :size="13" />
               </button>
-              <button type="button" class="icon-btn danger btn-sm" aria-label="从列表移除" title="从列表移除（不删除文件）" @click="removeResult(r.path)">
+              <button type="button" class="icon-btn danger btn-sm" :aria-label="t('从列表移除')" :title="t('从列表移除（不删除文件）')" @click="removeResult(r.path)">
                 <AppIcon name="x" :size="12" />
               </button>
             </div>
@@ -1492,15 +1511,15 @@ onMounted(() => {
       <div v-else-if="!currentResult" class="card">
         <div class="empty">
           <div class="empty-icon"><AppIcon name="wand" :size="24" /></div>
-          <div class="empty-title">转换结果会出现在这里</div>
+          <div class="empty-title">{{ t('转换结果会出现在这里') }}</div>
           <div class="empty-desc">
-            上传人声、选择模型与保存点后点击「转换为新文件」，结果会保存为新的 WAV 文件，可在此试听、在 Finder 显示。
-            历史结果保存在本机，切换页面后返回仍可看到。
+            {{ t('上传人声、选择模型与保存点后点击「转换为新文件」，结果会保存为新的 WAV 文件，可在此试听、在 Finder 显示。') }}
+            {{ t('历史结果保存在本机，切换页面后返回仍可看到。') }}
           </div>
         </div>
       </div>
       <div v-if="results.length" class="wb-foot-note">
-        <AppIcon name="info" :size="12" /> 结果文件位于工作区 <code class="inline-code">tools/convert/</code>；清理请到设置页打开工作区手动管理（不会自动删除）。
+        <AppIcon name="info" :size="12" /> {{ t('结果文件位于工作区') }} <code class="inline-code">tools/convert/</code>{{ t('；清理请到设置页打开工作区手动管理（不会自动删除）。') }}
       </div>
     </section>
       </section>
@@ -1508,23 +1527,23 @@ onMounted(() => {
       <BottomActionBar
         :primary-label="convertLabel"
         :primary-loading="busy"
-        primary-loading-label="正在转换…"
+        :primary-loading-label="t('正在转换…')"
         :primary-disabled="!canConvert"
         :primary-title="blockReason || convertLabel"
         primary-icon="wand"
         @primary="onSubmit"
       >
         <template #summary>
-          <span class="ab-text" title="当前源人声"><b>源</b> <span class="ab-ell">{{ sourceSummaryShort }}</span></span>
+          <span class="ab-text" :title="t('当前源人声')"><b>{{ t('源') }}</b> <span class="ab-ell">{{ sourceSummaryShort }}</span></span>
           <span class="ab-dot" aria-hidden="true">·</span>
-          <span class="ab-text" title="目标音色与保存点"><b>音色</b> <span class="ab-ell">{{ modelChip }}</span></span>
+          <span class="ab-text" :title="t('目标音色与保存点')"><b>{{ t('音色') }}</b> <span class="ab-ell">{{ modelChip }}</span></span>
           <span class="ab-dot" aria-hidden="true">·</span>
-          <span class="ab-text" title="去电音修复（S/SH 电音，实验性）/ 清晰人声（去闷/提亮，实验性）状态"><b>去电音</b> {{ deElectric ? '开' : '关' }} · <b>清晰人声</b> {{ deMuffle ? '开' : '关' }}</span>
-          <span v-if="blockReason" class="ab-chip warn" :title="blockReason"><b>提示</b> <span class="ab-ell">{{ blockReason }}</span></span>
+          <span class="ab-text" :title="t('去电音修复（S/SH 电音，实验性）/ 清晰人声（去闷/提亮，实验性）状态')"><b>{{ t('去电音') }}</b> <span class="ab-ell">{{ deElectric ? t('开') : t('关') }}</span> · <b>{{ t('清晰人声') }}</b> <span class="ab-ell">{{ deMuffle ? t('开') : t('关') }}</span></span>
+          <span v-if="blockReason" class="ab-chip warn" :title="blockReason"><b>{{ t('提示') }}</b> <span class="ab-ell">{{ blockReason }}</span></span>
         </template>
         <template #actions>
-          <button type="button" class="btn btn-sm btn-ghost" title="查看转换结果" @click="activeTab = 'results'">
-            <AppIcon name="waveform" :size="13" /> 结果
+          <button type="button" class="btn btn-sm btn-ghost" :title="t('查看转换结果')" @click="activeTab = 'results'">
+            <AppIcon name="waveform" :size="13" /> {{ t('结果') }}
             <span v-if="resultsCount" class="badge badge-neutral" style="margin-left: 2px">{{ resultsCount }}</span>
           </button>
         </template>

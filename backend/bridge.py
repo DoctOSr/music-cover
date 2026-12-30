@@ -322,6 +322,8 @@ class Api:
             return False
 
     def save_settings(self, patch: dict) -> dict:
+        if not isinstance(patch, dict):
+            raise RuntimeError("设置格式错误")
         config.save_settings(patch or {})
         config.invalidate_settings_cache()
         downloads.invalidate_cache()

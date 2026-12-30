@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { t, tm } from './i18n'
 import type { ToastItem, ToastKind } from './types'
 
 export const toasts = ref<ToastItem[]>([])
@@ -28,8 +29,8 @@ export function pushToast(
   opts: { detail?: string; duration?: number } = {},
 ): number {
   const id = ++seq
-  const text = String(message ?? '').trim() || '操作完成'
-  toasts.value = [...toasts.value.slice(-4), { id, kind, message: text, detail: opts.detail }]
+  const text = tm(String(message ?? '').trim() || t('操作完成'))
+  toasts.value = [...toasts.value.slice(-4), { id, kind, message: text, detail: opts.detail ? tm(opts.detail) : undefined }]
   const ms = opts.duration ?? DURATIONS[kind]
   if (ms > 0) {
     const timer = window.setTimeout(() => dismissToast(id), ms)

@@ -12,6 +12,8 @@
  * Python/Electron side for a sub-path.
  */
 
+import { t } from './i18n'
+
 export type RouteName =
   | 'home'
   | 'projects'
@@ -43,11 +45,11 @@ export function isStageKey(v: unknown): v is StageKey {
 export function stageLabel(stage: StageKey | undefined): string {
   switch (stage) {
     case 'voice':
-      return '音色'
+      return t('音色')
     case 'mixer':
-      return '混音'
+      return t('混音')
     default:
-      return '分离'
+      return t('分离')
   }
 }
 

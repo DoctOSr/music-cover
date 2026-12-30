@@ -1,3 +1,4 @@
+import { t, tm } from './i18n'
 import type {
   AppState,
   Checkpoint,
@@ -55,14 +56,14 @@ export function convertedStems(project: Project | null | undefined): Stem[] {
 export function convertedToneName(
   stem: { kind?: string | null; label?: string | null; model_label?: string | null; model_id?: string | null } | null | undefined,
 ): string {
-  if (!stem) return '转换轨'
+  if (!stem) return t('转换轨')
   const clean = (v: string | null | undefined): string => {
     let t = String(v || '').trim()
     const arrow = t.lastIndexOf('→')
     if (arrow >= 0) t = t.slice(arrow + 1).trim()
     return t
   }
-  return clean(stem.model_label) || clean(stem.label) || clean(stem.model_id) || '转换轨'
+  return clean(stem.model_label) || clean(stem.label) || clean(stem.model_id) || t('转换轨')
 }
 
 /** Checkpoint label for a stem (from model/checkpoint lookup; falls back to nothing for deleted models). */
@@ -106,15 +107,15 @@ export function projectStageInfo(project: Project, exported = false): ProjectSta
   const stems = project.stems || []
   const conv = stems.filter((s) => s.kind === 'converted').length
   if (exported) {
-    return { key: 'exported', label: '已导出', cls: 'badge-info', desc: '已导出混音成品' }
+    return { key: 'exported', label: t('已导出'), cls: 'badge-info', desc: t('已导出混音成品') }
   }
   if (conv > 0) {
-    return { key: 'converted', label: '已转换', cls: 'badge-accent', desc: `已生成 ${conv} 条转换轨` }
+    return { key: 'converted', label: t('已转换'), cls: 'badge-accent', desc: t('已生成 {n} 条转换轨', { n: conv }) }
   }
   if (stems.length > 0 || project.state === 'separated') {
-    return { key: 'separated', label: '已分离', cls: 'badge-ok', desc: '已分离出伴奏与人声' }
+    return { key: 'separated', label: t('已分离'), cls: 'badge-ok', desc: t('已分离出伴奏与人声') }
   }
-  return { key: 'imported', label: '待分离', cls: 'badge-warn', desc: '已导入，等待分离' }
+  return { key: 'imported', label: t('待分离'), cls: 'badge-warn', desc: t('已导入，等待分离') }
 }
 
 export interface ProjectProgress {
@@ -138,7 +139,7 @@ export function projectProgress(project: Project, exported = false): ProjectProg
     voiced,
     mixed: exported,
     nextStage: !separated ? 'separate' : !voiced ? 'voice' : 'mixer',
-    nextLabel: !separated ? '开始分离' : !voiced ? '去转换音色' : exported ? '继续混音' : '去混音导出',
+    nextLabel: !separated ? t('开始分离') : !voiced ? t('去转换音色') : exported ? t('继续混音') : t('去混音导出'),
   }
 }
 
@@ -162,7 +163,7 @@ export function activeCheckpoint(model: Model | null | undefined): Checkpoint | 
 export function checkpointLabel(model: Model | null | undefined, checkpointId: string | null | undefined): string {
   const cp = findCheckpoint(model, checkpointId)
   if (cp) return cp.label
-  return checkpointId || '未知保存点'
+  return checkpointId || t('未知保存点')
 }
 
 export function modelHasUsableCheckpoint(model: Model | null | undefined): boolean {
@@ -214,29 +215,29 @@ export const UVR_MODEL_OPTIONS: Array<{
     value: 'hq3',
     name: 'HQ3',
     title: 'MDX HQ3',
-    desc: '通用均衡，速度快、稳定，大多数歌曲的稳妥选择。',
-    badge: '推荐',
+    desc: t('通用均衡，速度快、稳定，大多数歌曲的稳妥选择。'),
+    badge: t('推荐'),
   },
   {
     value: 'kim',
     name: 'Kim',
     title: 'Kim Vocal 2',
-    desc: '人声更干净，流行/欧美曲目常更好；伴奏可能略逊。',
+    desc: t('人声更干净，流行/欧美曲目常更好；伴奏可能略逊。'),
   },
   {
     value: 'karaoke',
     name: 'Karaoke',
     title: 'HP-Karaoke',
-    desc: '偏卡拉 OK / 伴奏优先，适合想要更完整伴奏时。',
+    desc: t('偏卡拉 OK / 伴奏优先，适合想要更完整伴奏时。'),
   },
 ]
 
 export const UVR_MODEL_LABELS: Record<string, string> = {
-  hq3: 'MDX HQ3 人声模型',
-  kim: 'Kim Vocal 2 人声模型',
-  karaoke: 'HP-Karaoke 人声模型',
-  dereverb: '去混响模型（UVR-DeEcho-DeReverb）',
-  denoise: '降噪模型（UVR-DeNoise）',
+  hq3: t('MDX HQ3 人声模型'),
+  kim: t('Kim Vocal 2 人声模型'),
+  karaoke: t('HP-Karaoke 人声模型'),
+  dereverb: t('去混响模型（UVR-DeEcho-DeReverb）'),
+  denoise: t('降噪模型（UVR-DeNoise）'),
 }
 
 export function uvrModelReady(state: AppState | null | undefined, key: string): boolean {
@@ -252,19 +253,19 @@ export function uvrAuxReady(state: AppState | null | undefined): boolean {
 
 /** Reasons the selected separation options cannot run. Empty array = ready. */
 export function uvrBlockers(state: AppState | null | undefined, options: SeparationOptions): string[] {
-  if (!state) return ['尚未读取到工作区状态，请点击右上角刷新']
+  if (!state) return [t('尚未读取到工作区状态，请点击右上角刷新')]
   const out: string[] = []
   const uvr = state.engines?.uvr
   if (!uvr || uvr.ok === false || !uvr.ok) {
-    out.push(`UVR 引擎未就绪${uvr?.message ? `：${uvr.message}` : ''}`)
+    out.push(uvr?.message ? t('UVR 引擎未就绪：{msg}', { msg: tm(uvr.message) }) : t('UVR 引擎未就绪'))
   }
-  if (!uvrAuxReady(state)) out.push('UVR 模型索引文件缺失')
+  if (!uvrAuxReady(state)) out.push(t('UVR 模型索引文件缺失'))
   const modelKey = options.vocal_model
   if (!uvrModelReady(state, modelKey)) {
-    out.push(`缺少${UVR_MODEL_LABELS[modelKey] || '人声/伴奏模型'}`)
+    out.push(t('缺少{model}', { model: UVR_MODEL_LABELS[modelKey] || t('人声/伴奏模型') }))
   }
-  if (options.dereverb && !uvrModelReady(state, 'dereverb')) out.push(`缺少${UVR_MODEL_LABELS.dereverb}`)
-  if (options.denoise && !uvrModelReady(state, 'denoise')) out.push(`缺少${UVR_MODEL_LABELS.denoise}`)
+  if (options.dereverb && !uvrModelReady(state, 'dereverb')) out.push(t('缺少{model}', { model: UVR_MODEL_LABELS.dereverb }))
+  if (options.denoise && !uvrModelReady(state, 'denoise')) out.push(t('缺少{model}', { model: UVR_MODEL_LABELS.denoise }))
   return out
 }
 
@@ -280,19 +281,19 @@ export function diarizationStatus(state: AppState | null | undefined): Diarizati
   if (!d || d.ok === false || !d.ok) {
     return {
       ready: false,
-      reason: d?.message || '未安装 sherpa-onnx 或缺少离线多人声模型',
+      reason: d?.message ? tm(d.message) : t('未安装 sherpa-onnx 或缺少离线多人声模型'),
       deps: diarDeps,
     }
   }
   if (diarDeps.length > 0) {
-    return { ready: false, reason: '缺少离线多人声模型', deps: diarDeps }
+    return { ready: false, reason: t('缺少离线多人声模型'), deps: diarDeps }
   }
   return { ready: true, reason: '', deps: [] }
 }
 
 export const F0_OPTIONS: Array<{ value: string; label: string; desc: string; key: string }> = [
-  { value: 'rmvpe', label: 'rmvpe', desc: '稳、准（推荐）', key: 'rmvpe' },
-  { value: 'fcpe', label: 'fcpe', desc: '更快，占用低', key: 'fcpe' },
+  { value: 'rmvpe', label: 'rmvpe', desc: t('稳、准（推荐）'), key: 'rmvpe' },
+  { value: 'fcpe', label: 'fcpe', desc: t('更快，占用低'), key: 'fcpe' },
 ]
 
 export function f0Ready(state: AppState | null | undefined, f0: string): boolean {
@@ -321,25 +322,25 @@ export function rvcStatus(
   opts: { purpose: 'convert' | 'train'; f0?: string },
 ): RvcStatus {
   const blockers: string[] = []
-  if (!state) return { blockers: ['尚未读取到工作区状态，请点击右上角刷新'], f0Available: [] }
+  if (!state) return { blockers: [t('尚未读取到工作区状态，请点击右上角刷新')], f0Available: [] }
   const rvc = state.engines?.rvc
   const pre = rvc?.pretraineds || {}
   const f0Available = F0_OPTIONS.map((o) => o.value).filter((v) => f0Ready(state, v))
   if (!rvc || rvc.ok === false || !rvc.ok) {
-    blockers.push(`RVC 引擎（Applio）未就绪${rvc?.message ? `：${rvc.message}` : ''}`)
+    blockers.push(rvc?.message ? t('RVC 引擎（Applio）未就绪：{msg}', { msg: tm(rvc.message) }) : t('RVC 引擎（Applio）未就绪'))
     return { blockers, f0Available }
   }
   if (!flagReady(state, pre, 'contentvec', ['rvc.contentvec'])) {
-    blockers.push('缺少 ContentVec 编码器（RVC 预训练资源）')
+    blockers.push(t('缺少 ContentVec 编码器（RVC 预训练资源）'))
   }
   const f0 = opts.f0 || 'rmvpe'
   if (!f0Ready(state, f0)) {
     const meta = F0_OPTIONS.find((o) => o.value === f0)
-    blockers.push(`缺少 F0 提取模型：${meta?.label || f0}`)
+    blockers.push(t('缺少 F0 提取模型：{model}', { model: meta?.label || f0 }))
   }
   if (opts.purpose === 'train') {
-    if (!flagReady(state, pre, 'f0G40k', ['rvc.f0G40k'])) blockers.push('缺少训练用预训练模型：f0G40k')
-    if (!flagReady(state, pre, 'f0D40k', ['rvc.f0D40k'])) blockers.push('缺少训练用预训练模型：f0D40k')
+    if (!flagReady(state, pre, 'f0G40k', ['rvc.f0G40k'])) blockers.push(t('缺少训练用预训练模型：f0G40k'))
+    if (!flagReady(state, pre, 'f0D40k', ['rvc.f0D40k'])) blockers.push(t('缺少训练用预训练模型：f0D40k'))
   }
   return { blockers, f0Available }
 }
@@ -356,48 +357,48 @@ export function engineIssues(state: AppState | null | undefined): EngineIssue[] 
   const out: EngineIssue[] = []
   const enginesAny = state.engines as { error?: string } | undefined
   if (enginesAny?.error) {
-    out.push({ key: 'engines', label: '引擎检测', detail: enginesAny.error })
+    out.push({ key: 'engines', label: t('引擎检测'), detail: tm(enginesAny.error) })
   }
   const uvr = state.engines?.uvr
   const rvc = state.engines?.rvc
   const diar = state.engines?.diarization
   if (!uvr || !uvr.ok) {
-    out.push({ key: 'uvr', label: 'UVR 人声分离', detail: uvr?.message || '环境未就绪' })
+    out.push({ key: 'uvr', label: t('UVR 人声分离'), detail: uvr?.message ? tm(uvr.message) : t('环境未就绪') })
   } else {
     const flags = uvr.models || {}
     const listed = Object.keys(flags).filter((k) => flags[k] === false)
-    if (listed.length) out.push({ key: 'uvr-models', label: 'UVR 模型', detail: `缺少 ${listed.join(' / ')}` })
+    if (listed.length) out.push({ key: 'uvr-models', label: t('UVR 模型'), detail: t('缺少 {list}', { list: listed.join(' / ') }) })
   }
   if (!rvc || !rvc.ok) {
-    out.push({ key: 'rvc', label: 'RVC 音色转换 / 训练', detail: rvc?.message || '环境未就绪' })
+    out.push({ key: 'rvc', label: t('RVC 音色转换 / 训练'), detail: rvc?.message ? tm(rvc.message) : t('环境未就绪') })
   } else {
     const pre = rvc.pretraineds || {}
     const listed = Object.keys(pre).filter((k) => pre[k] === false && k !== 'swift')
-    if (listed.length) out.push({ key: 'rvc-pretraineds', label: 'RVC 预训练资源', detail: `缺少 ${listed.join(' / ')}（设置页可一键下载）` })
+    if (listed.length) out.push({ key: 'rvc-pretraineds', label: t('RVC 预训练资源'), detail: t('缺少 {list}（设置页可一键下载）', { list: listed.join(' / ') }) })
   }
   if (!diar || !diar.ok) {
-    out.push({ key: 'diarization', label: '多人声分轨', detail: diar?.message || '未安装 sherpa-onnx' })
+    out.push({ key: 'diarization', label: t('多人声分轨'), detail: diar?.message ? tm(diar.message) : t('未安装 sherpa-onnx') })
   } else {
     const diarDeps = depsForModule(state, 'diarization')
     if (diarDeps.length) {
-      out.push({ key: 'diarization-models', label: '多人声离线模型', detail: '模型缺失，可一键下载' })
+      out.push({ key: 'diarization-models', label: t('多人声离线模型'), detail: t('模型缺失，可一键下载') })
     }
   }
   const ffmpeg = state.settings?.ffmpeg
   if (ffmpeg === '') {
-    out.push({ key: 'ffmpeg', label: 'FFmpeg', detail: '未检测到 ffmpeg，MP3 导出与部分音频处理可能不可用' })
+    out.push({ key: 'ffmpeg', label: 'FFmpeg', detail: t('未检测到 ffmpeg，MP3 导出与部分音频处理可能不可用') })
   }
   const taskErrors = state.task_errors || {}
   for (const [mod, err] of Object.entries(taskErrors)) {
     if (!err) continue
     const names: Record<string, string> = {
-      separation: '音频流水线（separation）',
-      mixer: '混音导出（mixer）',
-      rvc: 'RVC 音色（rvc）',
-      training: '人声训练（training）',
-      downloads: '依赖下载（downloads）',
+      separation: t('音频流水线（separation）'),
+      mixer: t('混音导出（mixer）'),
+      rvc: t('RVC 音色（rvc）'),
+      training: t('人声训练（training）'),
+      downloads: t('依赖下载（downloads）'),
     }
-    out.push({ key: `task-${mod}`, label: names[mod] || `后端模块 ${mod}`, detail: err })
+    out.push({ key: `task-${mod}`, label: names[mod] || t('后端模块 {mod}', { mod }), detail: tm(err) })
   }
   return out
 }
@@ -415,14 +416,14 @@ export function missingDepTotalMB(deps: DepItem[] | null | undefined): number {
 
 export function taskLabel(task: string): string {
   const map: Record<string, string> = {
-    import: '导入音频',
-    separate: '分离人声',
-    convert: '音色转换',
-    convert_file: '音色转换',
-    train: '训练音色',
-    preview_checkpoints: '生成试听',
-    export_mix: '导出混音',
-    download_deps: '下载依赖',
+    import: t('导入音频'),
+    separate: t('分离人声'),
+    convert: t('音色转换'),
+    convert_file: t('音色转换'),
+    train: t('训练音色'),
+    preview_checkpoints: t('生成试听'),
+    export_mix: t('导出混音'),
+    download_deps: t('下载依赖'),
   }
   return map[task] || task
 }
@@ -430,15 +431,15 @@ export function taskLabel(task: string): string {
 export function jobStatusLabel(status: string): string {
   switch (status) {
     case 'queued':
-      return '排队中'
+      return t('排队中')
     case 'running':
-      return '进行中'
+      return t('进行中')
     case 'done':
-      return '已完成'
+      return t('已完成')
     case 'error':
-      return '失败'
+      return t('失败')
     default:
-      return status || '未知'
+      return status || t('未知')
   }
 }
 

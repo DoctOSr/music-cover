@@ -4,6 +4,7 @@
  * `drop(files)` (parent uploads via save_upload). Supports single/multiple and compact variants.
  */
 import { ref } from 'vue'
+import { t } from '@/lib/i18n'
 import AppIcon from './AppIcon.vue'
 
 const props = withDefaults(
@@ -22,11 +23,11 @@ const props = withDefaults(
     formats?: string[]
   }>(),
   {
-    title: '把文件拖到这里，或点击选择',
+    title: t('把文件拖到这里，或点击选择'),
     desc: '',
     hint: '',
     icon: 'upload',
-    buttonText: '选择文件',
+    buttonText: t('选择文件'),
     multiple: false,
     disabled: false,
     busy: false,
@@ -107,7 +108,7 @@ function onPick(): void {
       <AppIcon v-else :name="icon" :size="compact ? 20 : 26" :stroke-width="1.7" />
     </div>
     <div class="dz-body">
-      <div class="dz-title">{{ busy ? progressText || '正在处理…' : title }}</div>
+      <div class="dz-title">{{ busy ? progressText || t('正在处理…') : title }}</div>
       <div v-if="desc && !compact" class="dz-desc">{{ desc }}</div>
       <div v-if="busy && progressPct >= 0" class="dz-progress">
         <div class="progress thin"><div class="progress-bar running" :style="{ width: `${Math.max(4, progressPct)}%` }" /></div>

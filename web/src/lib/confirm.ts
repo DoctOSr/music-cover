@@ -1,4 +1,5 @@
 import { reactive } from 'vue'
+import { t } from './i18n'
 
 export interface ConfirmOptions {
   title: string
@@ -24,8 +25,8 @@ export const confirmState = reactive<ConfirmState>({
   open: false,
   title: '',
   message: '',
-  confirmText: '确认',
-  cancelText: '取消',
+  confirmText: t('确认'),
+  cancelText: t('取消'),
   danger: false,
   icon: 'info',
   resolve: null,
@@ -41,8 +42,8 @@ export function confirmDialog(opts: ConfirmOptions): Promise<boolean> {
     confirmState.open = true
     confirmState.title = opts.title
     confirmState.message = opts.message
-    confirmState.confirmText = opts.confirmText ?? '确认'
-    confirmState.cancelText = opts.cancelText ?? '取消'
+    confirmState.confirmText = opts.confirmText ?? t('确认')
+    confirmState.cancelText = opts.cancelText ?? t('取消')
     confirmState.danger = !!opts.danger
     confirmState.icon = opts.icon ?? (opts.danger ? 'alert' : 'info')
     confirmState.resolve = resolve

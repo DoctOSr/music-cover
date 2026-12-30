@@ -3,6 +3,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import Waveform from './Waveform.vue'
+import { t, tm } from '@/lib/i18n'
 import {
   auditionProgress,
   isAuditionLoading,
@@ -63,10 +64,10 @@ const waveOk = computed(() => props.entry?.status === 'ok')
 const waveErr = computed(() => props.entry?.status === 'error')
 const duration = computed(() => props.entry?.payload?.duration ?? props.stem.duration)
 const isVocalKind = computed(() => ['vocals', 'speaker', 'chorus'].includes(props.stem.kind))
-const sourceText = computed(() => props.sourceLabel || '源人声已删除')
+const sourceText = computed(() => props.sourceLabel || t('源人声已删除'))
 /** v0.2.1: converted tracks show the tone name as the main title (old "源 → 音色" labels are stripped). */
 const displayName = computed(() => (props.stem.kind === 'converted' ? convertedToneName(props.stem) : props.stem.label))
-const childNames = computed(() => props.convertedChildren.map((c) => convertedToneName(c)).join('、'))
+const childNames = computed(() => props.convertedChildren.map((c) => convertedToneName(c)).join(t('、')))
 
 /* v0.2.2 waveform scrubbing: pause on press → pointer follows → release plays from drop position. */
 const pendingRatio = ref<number | null>(null)
@@ -155,20 +156,20 @@ function onPlay(): void {
           class="btn btn-sm"
           :class="{ 'btn-primary': playing }"
           :disabled="!waveOk"
-          :aria-label="`${playing ? '暂停' : '试听'} ${displayName}`"
-          :title="waveOk ? '试听此音轨' : '音频尚未加载'"
+          :aria-label="t('{action} {name}', { action: playing ? t('暂停') : t('试听'), name: displayName })"
+          :title="waveOk ? t('试听此音轨') : t('音频尚未加载')"
           @click="onPlay"
         >
           <span v-if="decoding" class="spinner" />
           <AppIcon v-else :name="playing ? 'pause' : 'play'" :size="12" />
-          {{ decoding ? '解码中' : playing ? '暂停' : paused ? '继续' : '试听' }}
+          {{ decoding ? t('解码中') : playing ? t('暂停') : paused ? t('继续') : t('试听') }}
         </button>
         <button
           v-if="revealable"
           type="button"
           class="icon-btn btn-sm"
-          :aria-label="`在文件夹中显示 ${displayName}`"
-          title="在文件夹中显示"
+          :aria-label="t('在文件夹中显示 {name}', { name: displayName })"
+          :title="t('在文件夹中显示')"
           @click="emit('reveal', stem)"
         >
           <AppIcon name="folderOpen" :size="14" />
@@ -177,8 +178,8 @@ function onPlay(): void {
           type="button"
           class="icon-btn danger btn-sm"
           :disabled="busy"
-          :aria-label="`删除 ${displayName}`"
-          :title="busy ? '任务运行中，暂不能删除' : '删除此音频片段'"
+          :aria-label="t('删除 {name}', { name: displayName })"
+          :title="busy ? t('任务运行中，暂不能删除') : t('删除此音频片段')"
           @click="emit('delete', stem)"
         >
           <AppIcon name="trash" :size="14" />
@@ -199,7 +200,7 @@ function onPlay(): void {
         :duration="duration || 0"
         :stem-id="stem.id"
         :kind="stem.kind"
-        :aria-label="`${displayName} 波形（可拖动定位）`"
+        :aria-label="t('{name} 波形（可拖动定位）', { name: displayName })"
         @scrub-start="onScrubStart"
         @scrub="onScrub"
         @scrub-end="onScrubEnd"
@@ -208,8 +209,8 @@ function onPlay(): void {
       />
       <div v-else-if="waveErr" class="sc-wave-err">
         <AppIcon name="alert" :size="14" />
-        <span>波形与试听不可用：{{ entry?.error || '加载失败' }}</span>
-        <button type="button" class="link-text" @click="emit('retry', stem)">重试</button>
+        <span>{{ t('波形与试听不可用：{err}', { err: entry?.error ? tm(entry.error) : t('加载失败') }) }}</span>
+        <button type="button" class="link-text" @click="emit('retry', stem)">{{ t('重试') }}</button>
       </div>
       <div v-else class="sc-wave-loading">
         <div class="skeleton" style="height: 42px; width: 100%" />
@@ -217,27 +218,27 @@ function onPlay(): void {
     </div>
 
     <div class="sc-meta">
-      <span class="sc-meta-item sc-time num" data-testid="audition-time" :title="`当前播放位置 / 总时长（可拖动波形定位）`">
+      <span class="sc-meta-item sc-time num" data-testid="audition-time" :title="t('当前播放位置 / 总时长（可拖动波形定位）')">
         <AppIcon name="clock" :size="12" /> {{ formatTime(shownProgress * (duration || 0)) }} / {{ formatDuration(duration) }}
       </span>
       <span v-if="stem.sample_rate" class="sc-meta-item">{{ (stem.sample_rate / 1000).toFixed(1) }} kHz</span>
-      <span v-if="stem.channels" class="sc-meta-item">{{ stem.channels === 1 ? '单声道' : '立体声' }}</span>
-      <span v-if="stem.kind === 'speaker'" class="sc-meta-item faint">非本人片段已静音，时间轴与原曲对齐</span>
+      <span v-if="stem.channels" class="sc-meta-item">{{ stem.channels === 1 ? t('单声道') : t('立体声') }}</span>
+      <span v-if="stem.kind === 'speaker'" class="sc-meta-item faint">{{ t('非本人片段已静音，时间轴与原曲对齐') }}</span>
       <span v-if="stem.kind === 'converted'" class="sc-rel">
         <AppIcon name="wand" :size="12" />
-        由「{{ sourceText }}」转换<span v-if="modelLabel"> · {{ modelLabel }}</span>
+        {{ t('由「{src}」转换', { src: sourceText }) }}<span v-if="modelLabel"> · {{ modelLabel }}</span>
       </span>
       <span v-else-if="convertedChildren.length" class="sc-rel">
         <AppIcon name="sparkles" :size="12" />
-        已生成 {{ convertedChildren.length }} 个转换版本：{{ childNames }}
+        {{ t('已生成 {n} 个转换版本：{names}', { n: convertedChildren.length, names: childNames }) }}
       </span>
     </div>
 
     <div v-if="showConvertLink && isVocalKind" class="sc-foot">
       <button type="button" class="link-text" @click="emit('go-voice', stem)">
-        <AppIcon name="rvc" :size="13" /> 用这个声音去转换音色
+        <AppIcon name="rvc" :size="13" /> {{ t('用这个声音去转换音色') }}
       </button>
-      <span v-if="stem.kind === 'vocals' && convertedChildren.length" class="sc-foot-note">可重新转换为其他音色</span>
+      <span v-if="stem.kind === 'vocals' && convertedChildren.length" class="sc-foot-note">{{ t('可重新转换为其他音色') }}</span>
     </div>
   </article>
 </template>

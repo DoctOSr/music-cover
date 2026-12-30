@@ -13,6 +13,7 @@ import JobProgress from '@/components/JobProgress.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import SeparateOptions from '@/components/SeparateOptions.vue'
 import { call, callSilent } from '@/lib/bridge'
+import { t, tm } from '@/lib/i18n'
 import { routePath } from '@/lib/router'
 import { uvrBlockers, UVR_MODEL_OPTIONS, diarizationStatus } from '@/lib/derived'
 import { baseNameOf, fileNameOf, formatBytes, isSupportedAudioFile } from '@/lib/format'
@@ -52,15 +53,15 @@ const diarReady = computed(() => diarizationStatus(state.value).ready)
 
 const defaultName = computed(() => {
   if (!source.value) return ''
-  return baseNameOf(source.value.name) || '未命名歌曲'
+  return baseNameOf(source.value.name) || t('未命名歌曲')
 })
 
 const optionsSummary = computed(() => {
   const m = UVR_MODEL_OPTIONS.find((o) => o.value === options.value.vocal_model)
   const parts = [m?.name || options.value.vocal_model]
-  if (options.value.dereverb) parts.push('去混响')
-  if (options.value.denoise) parts.push('降噪')
-  parts.push(options.value.multi_singer && diarReady.value ? '多人声分轨' : '单人声')
+  if (options.value.dereverb) parts.push(t('去混响'))
+  if (options.value.denoise) parts.push(t('降噪'))
+  parts.push(options.value.multi_singer && diarReady.value ? t('多人声分轨') : t('单人声'))
   return parts.join(' · ')
 })
 
@@ -76,7 +77,7 @@ const importRunner = useTaskRunner({
     const res = (job.result || {}) as { project_ids?: string[]; active_project_id?: string }
     const ids = Array.isArray(res.project_ids) ? res.project_ids.filter((x) => typeof x === 'string') : []
     if (!ids.length) {
-      toast.error('导入完成但没有生成项目', '请展开任务日志查看失败原因')
+      toast.error(t('导入完成但没有生成项目'), t('请展开任务日志查看失败原因'))
       return
     }
     const pid = ids[ids.length - 1]
@@ -93,11 +94,11 @@ const importRunner = useTaskRunner({
         autoStarted = !!r
       } catch {
         autoStarted = false
-        toast.warning('项目已创建，但自动分离未能启动', '可在项目页的「分离」阶段手动开始分离')
+        toast.warning(t('项目已创建，但自动分离未能启动'), t('可在项目页的「分离」阶段手动开始分离'))
       }
     }
-    if (autoStarted) toast.success('项目已创建，正在自动分离…', '已进入项目页，分离进度会在页面中显示')
-    else toast.success('项目已创建', '可进入项目页继续分离、转换音色与混音')
+    if (autoStarted) toast.success(t('项目已创建，正在自动分离…'), t('已进入项目页，分离进度会在页面中显示'))
+    else toast.success(t('项目已创建'), t('可进入项目页继续分离、转换音色与混音'))
     navigate(routePath('project-detail', { id: pid }))
   },
   onError() {
@@ -134,7 +135,7 @@ async function onDrop(files: File[]): Promise<void> {
   const file = files[0]
   if (!file) return
   if (!isSupportedAudioFile(file.name)) {
-    toast.warning('不支持的文件格式', '支持 .ncm / mp3 / wav / flac / m4a / aac / ogg 等音频，以及常见视频文件')
+    toast.warning(t('不支持的文件格式'), t('支持 .ncm / mp3 / wav / flac / m4a / aac / ogg 等音频，以及常见视频文件'))
     return
   }
   revokeSource()
@@ -152,42 +153,42 @@ function clearSource(): void {
 
 const sourceError = computed(() => {
   if (!attempted.value) return ''
-  if (!source.value) return '请先上传或选择原唱文件（必填）'
+  if (!source.value) return t('请先上传或选择原唱文件（必填）')
   return ''
 })
 
 const submitBlockReason = computed(() => {
-  if (needsSetup.value) return '运行环境尚未就绪，请先到设置页安装/修复'
-  if (!hasBackend.value) return '本地后端未就绪，请先到设置 / 首页重试连接'
-  if (!source.value) return '请先上传或选择原唱文件'
-  if (importing.value) return '正在创建项目…'
+  if (needsSetup.value) return t('运行环境尚未就绪，请先到设置页安装/修复')
+  if (!hasBackend.value) return t('本地后端未就绪，请先到设置 / 首页重试连接')
+  if (!source.value) return t('请先上传或选择原唱文件')
+  if (importing.value) return t('正在创建项目…')
   return ''
 })
 const canSubmit = computed(() => !submitBlockReason.value)
 
 const primaryLabel = computed(() => {
-  if (intake.upload.active) return `正在上传原唱（${intake.upload.done + 1}/${intake.upload.total}）…`
-  if (importRunner.isBusy.value) return '正在导入原唱…'
-  return effectiveAuto.value ? '创建项目并开始分离' : '创建项目'
+  if (intake.upload.active) return t('正在上传原唱（{done}/{total}）…', { done: intake.upload.done + 1, total: intake.upload.total })
+  if (importRunner.isBusy.value) return t('正在导入原唱…')
+  return effectiveAuto.value ? t('创建项目并开始分离') : t('创建项目')
 })
 
 /* bottom bar (68px single row): target project name + compact option summary */
-const displayName = computed(() => projectName.value.trim() || defaultName.value || '未命名歌曲')
+const displayName = computed(() => projectName.value.trim() || defaultName.value || t('未命名歌曲'))
 const barOptionsSummary = computed(() => {
   const m = UVR_MODEL_OPTIONS.find((o) => o.value === options.value.vocal_model)
   const parts = [m?.name || options.value.vocal_model]
-  if (options.value.dereverb) parts.push('去混响')
-  if (options.value.denoise) parts.push('降噪')
-  if (options.value.multi_singer && diarReady.value) parts.push('多人声分轨')
+  if (options.value.dereverb) parts.push(t('去混响'))
+  if (options.value.denoise) parts.push(t('降噪'))
+  if (options.value.multi_singer && diarReady.value) parts.push(t('多人声分轨'))
   return parts.join(' · ')
 })
 
 /* v0.2.3 slim bar: `自动分离 开/关` keeps full meaning + default options in its title */
 const autoTitle = computed(() => {
   const base = effectiveAuto.value
-    ? '创建后自动分离：开（创建后立即执行分离 → 去混响 → 降噪，并跳转项目页查看进度）'
-    : '创建后自动分离：关（仅导入原唱）'
-  return `${base}；默认选项：${barOptionsSummary.value}`
+    ? t('创建后自动分离：开（创建后立即执行分离 → 去混响 → 降噪，并跳转项目页查看进度）')
+    : t('创建后自动分离：关（仅导入原唱）')
+  return t('{base}；默认选项：{opts}', { base, opts: barOptionsSummary.value })
 })
 
 async function onSubmit(): Promise<void> {
@@ -201,7 +202,7 @@ async function onSubmit(): Promise<void> {
   if (source.value.kind === 'file') {
     const paths = await intake.uploadFiles([source.value.file])
     if (!paths.length) {
-      toast.error('原唱文件上传失败，未创建项目', '可检查文件权限或改用「选择文件」')
+      toast.error(t('原唱文件上传失败，未创建项目'), t('可检查文件权限或改用「选择文件」'))
       return
     }
     path = paths[0]
@@ -233,53 +234,53 @@ onBeforeUnmount(() => {
 <template>
   <div class="page-stack new-project-page">
     <PageHeader
-      eyebrow="PROJECT · 新建"
-      title="新建项目"
-      desc="上传原唱（必填），可选填项目名称与默认分离选项。创建后自动进入项目页，按「分离 → 音色 → 混音」一步步完成翻唱。"
-      back-label="返回项目列表"
+      :eyebrow="t('PROJECT · 新建')"
+      :title="t('新建项目')"
+      :desc="t('上传原唱（必填），可选填项目名称与默认分离选项。创建后自动进入项目页，按「分离 → 音色 → 混音」一步步完成翻唱。')"
+      :back-label="t('返回项目列表')"
       @back="goBack"
     />
 
     <div v-if="needsSetup" class="callout warn">
       <AppIcon name="zap" :size="16" class="callout-icon" />
       <div class="callout-body">
-        <div class="callout-title">运行环境尚未就绪，暂时无法创建项目</div>
-        <div>需要先安装 Python / UVR / Applio / FFmpeg 运行环境。安装完成后回到本页即可上传原唱并创建项目。</div>
+        <div class="callout-title">{{ t('运行环境尚未就绪，暂时无法创建项目') }}</div>
+        <div>{{ t('需要先安装 Python / UVR / Applio / FFmpeg 运行环境。安装完成后回到本页即可上传原唱并创建项目。') }}</div>
         <div style="margin-top: 7px">
           <button type="button" class="btn btn-sm btn-primary" @click="navigateTo('settings')">
-            <AppIcon name="settings" :size="13" /> 前往设置安装
+            <AppIcon name="settings" :size="13" /> {{ t('前往设置安装') }}
           </button>
         </div>
       </div>
     </div>
     <div v-else-if="!hasBackend" class="callout danger">
       <AppIcon name="alert" :size="16" class="callout-icon" />
-      <div class="callout-body">本地后端尚未就绪，无法导入原唱。请先到设置页查看运行环境，或回首页重试连接。</div>
+      <div class="callout-body">{{ t('本地后端尚未就绪，无法导入原唱。请先到设置页查看运行环境，或回首页重试连接。') }}</div>
     </div>
 
     <!-- single-column groups: upload original → project settings (no side-by-side unequal columns) -->
     <section class="card card-pad upload-card" data-testid="new-upload">
       <div class="page-section-head">
         <div>
-          <div class="eyebrow">STEP 1 · 原唱文件</div>
+          <div class="eyebrow">{{ t('STEP 1 · 原唱文件') }}</div>
           <div class="page-section-title">
-            <AppIcon name="upload" :size="17" /> 上传原唱
-            <span class="badge badge-danger">必填</span>
+            <AppIcon name="upload" :size="17" /> {{ t('上传原唱') }}
+            <span class="badge badge-danger">{{ t('必填') }}</span>
           </div>
         </div>
-        <span class="page-section-sub">支持 .ncm 自动解密</span>
+        <span class="page-section-sub">{{ t('支持 .ncm 自动解密') }}</span>
       </div>
 
       <DropZone
         v-if="!source"
-        title="把原唱音频拖到这里，或点击选择文件"
-        desc="支持网易云 .ncm 加密文件（自动解密为 mp3），也支持 mp3 / wav / flac / m4a / aac / ogg 等常见格式；视频文件（mp4 / mkv / mov）会自动提取音轨。"
-        hint="拖拽上传经浏览器 base64 传输，超大无损文件建议用「选择文件」直接读取本地路径"
+        :title="t('把原唱音频拖到这里，或点击选择文件')"
+        :desc="t('支持网易云 .ncm 加密文件（自动解密为 mp3），也支持 mp3 / wav / flac / m4a / aac / ogg 等常见格式；视频文件（mp4 / mkv / mov）会自动提取音轨。')"
+        :hint="t('拖拽上传经浏览器 base64 传输，超大无损文件建议用「选择文件」直接读取本地路径')"
         icon="fileAudio"
-        button-text="选择原唱文件"
+        :button-text="t('选择原唱文件')"
         :busy="intake.uploading.value || importRunner.isBusy.value"
         :disabled="!backendOk || importing"
-        :progress-text="`正在上传 ${intake.upload.done + 1} / ${intake.upload.total} · ${intake.upload.current}`"
+        :progress-text="t('正在上传 {done} / {total} · {current}', { done: intake.upload.done + 1, total: intake.upload.total, current: intake.upload.current })"
         :progress-pct="intake.upload.total ? Math.round((intake.upload.done / intake.upload.total) * 100) : -1"
         :formats="['NCM', 'MP3', 'WAV', 'FLAC', 'M4A', 'AAC', 'OGG', 'MP4', 'MKV']"
         @pick="onPick"
@@ -293,30 +294,30 @@ onBeforeUnmount(() => {
         <div class="picked-body">
           <div class="picked-title-row">
             <span class="picked-name" :title="source.name">{{ source.name }}</span>
-            <span class="badge badge-ok"><AppIcon name="check" :size="11" /> 已选择</span>
+            <span class="badge badge-ok"><AppIcon name="check" :size="11" /> {{ t('已选择') }}</span>
             <span v-if="source.kind === 'file'" class="badge badge-neutral">{{ formatBytes(source.size) }}</span>
-            <span v-else class="badge badge-neutral">本地路径</span>
+            <span v-else class="badge badge-neutral">{{ t('本地路径') }}</span>
           </div>
           <div class="picked-sub">
-            <template v-if="source.kind === 'file'">拖拽文件将在创建项目时上传到工作区（原始文件不会被修改）。</template>
+            <template v-if="source.kind === 'file'">{{ t('拖拽文件将在创建项目时上传到工作区（原始文件不会被修改）。') }}</template>
             <template v-else>
               <span class="mono picked-path" :title="source.path">{{ source.path }}</span>
-              <span class="faint">· 已复制到工作区 uploads</span>
+              <span class="faint">{{ t('· 已复制到工作区 uploads') }}</span>
             </template>
           </div>
           <div v-if="source.kind === 'file'" class="picked-preview">
             <AppIcon name="headphones" :size="13" />
-            <audio :src="source.url" controls preload="metadata" class="audio-preview" aria-label="试听原唱预览"></audio>
+            <audio :src="source.url" controls preload="metadata" class="audio-preview" :aria-label="t('试听原唱预览')"></audio>
           </div>
           <div v-else class="picked-preview hint">
-            <AppIcon name="info" :size="12" /> 创建项目后可在项目页试听原曲；如需先试听，可将文件直接拖入本页。
+            <AppIcon name="info" :size="12" /> {{ t('创建项目后可在项目页试听原曲；如需先试听，可将文件直接拖入本页。') }}
           </div>
         </div>
         <div class="picked-actions">
           <button type="button" class="btn btn-sm" :disabled="importing || !backendOk" @click="onPick">
-            <AppIcon name="refresh" :size="13" /> 更换原唱
+            <AppIcon name="refresh" :size="13" /> {{ t('更换原唱') }}
           </button>
-          <button type="button" class="icon-btn danger btn-sm" :disabled="importing" aria-label="移除已选原唱" title="移除" @click="clearSource">
+          <button type="button" class="icon-btn danger btn-sm" :disabled="importing" :aria-label="t('移除已选原唱')" :title="t('移除')" @click="clearSource">
             <AppIcon name="trash" :size="14" />
           </button>
         </div>
@@ -328,49 +329,49 @@ onBeforeUnmount(() => {
       <div v-if="intake.failed.value.length" class="callout danger" style="margin-top: 2px">
         <AppIcon name="alert" :size="15" class="callout-icon" />
         <div class="callout-body">
-          <div class="callout-title">原唱上传失败</div>
-          <div v-for="f in intake.failed.value" :key="f.name" style="font-size: 11.5px">· {{ f.name }}：{{ f.error }}</div>
+          <div class="callout-title">{{ t('原唱上传失败') }}</div>
+          <div v-for="f in intake.failed.value" :key="f.name" style="font-size: 11.5px">· {{ t('{name}：{err}', { name: f.name, err: tm(f.error) }) }}</div>
         </div>
       </div>
 
-      <JobProgress v-if="job" :job="job" title="导入原唱" />
+      <JobProgress v-if="job" :job="job" :title="t('导入原唱')" />
 
       <div class="np-tips">
-        <div class="np-tip"><AppIcon name="shield" :size="14" /><span>请仅导入你合法拥有的音频；.ncm 解密仅限个人合法获得的文件。</span></div>
-        <div class="np-tip"><AppIcon name="info" :size="14" /><span>导入只做解密、复制与读取元数据，不做音质转换；原曲保留在项目内，方便随时重新分离。</span></div>
+        <div class="np-tip"><AppIcon name="shield" :size="14" /><span>{{ t('请仅导入你合法拥有的音频；.ncm 解密仅限个人合法获得的文件。') }}</span></div>
+        <div class="np-tip"><AppIcon name="info" :size="14" /><span>{{ t('导入只做解密、复制与读取元数据，不做音质转换；原曲保留在项目内，方便随时重新分离。') }}</span></div>
       </div>
     </section>
 
     <section class="card card-pad settings-card" data-testid="new-settings">
       <div class="page-section-head">
         <div>
-          <div class="eyebrow">STEP 2 · 项目设置</div>
-          <div class="page-section-title"><AppIcon name="edit" :size="17" /> 名称与分离选项</div>
+          <div class="eyebrow">{{ t('STEP 2 · 项目设置') }}</div>
+          <div class="page-section-title"><AppIcon name="edit" :size="17" /> {{ t('名称与分离选项') }}</div>
         </div>
-        <span class="badge badge-accent"><AppIcon name="sparkles" :size="11" /> 默认值即可开始</span>
+        <span class="badge badge-accent"><AppIcon name="sparkles" :size="11" /> {{ t('默认值即可开始') }}</span>
       </div>
 
       <div class="field">
-        <label class="field-label" for="np-name">项目名称 <span class="opt">可选</span></label>
+        <label class="field-label" for="np-name">{{ t('项目名称') }} <span class="opt">{{ t('可选') }}</span></label>
         <input
           id="np-name"
           v-model.trim="projectName"
           class="input"
           type="text"
           maxlength="60"
-          :placeholder="defaultName ? `默认使用：${defaultName}` : '默认使用原唱文件名'"
+          :placeholder="defaultName ? t('默认使用：{name}', { name: defaultName }) : t('默认使用原唱文件名')"
           :disabled="importing"
           autocomplete="off"
           spellcheck="false"
         />
         <div class="field-hint">
-          留空则使用原唱文件名；<code class="inline-code">.ncm</code> 导入后会自动使用歌曲元数据（歌名/歌手）回填项目名；填写自定义名称时优先使用你填写的名称（最多 60 字）。
+          {{ t('留空则使用原唱文件名；') }}<code class="inline-code">.ncm</code>{{ t(' 导入后会自动使用歌曲元数据（歌名/歌手）回填项目名；填写自定义名称时优先使用你填写的名称（最多 60 字）。') }}
         </div>
       </div>
 
       <div class="np-block">
         <button type="button" class="np-collapse-head" :aria-expanded="optionsOpen" @click="optionsOpen = !optionsOpen">
-          <span class="np-collapse-title"><AppIcon name="separate" :size="15" /> 默认分离选项</span>
+          <span class="np-collapse-title"><AppIcon name="separate" :size="15" /> {{ t('默认分离选项') }}</span>
           <span class="np-collapse-summary">{{ optionsSummary }}</span>
           <AppIcon :name="optionsOpen ? 'chevronDown' : 'chevronRight'" :size="14" class="np-chevron" />
         </button>
@@ -378,7 +379,7 @@ onBeforeUnmount(() => {
           <SeparateOptions v-model="options" :disabled="importing" :show-blockers="true" compact />
         </div>
         <div v-else class="field-hint" style="padding: 0 2px">
-          默认使用 <b class="text-accent">HQ3 + 去混响 + 降噪</b>（单人声），可直接开始；展开可切换 Kim / Karaoke、多人声分轨等选项。
+          {{ t('默认使用 ') }}<b class="text-accent">HQ3 + {{ t('去混响') }} + {{ t('降噪') }}</b>{{ t('（单人声），可直接开始；展开可切换 Kim / Karaoke、多人声分轨等选项。') }}
         </div>
       </div>
 
@@ -386,37 +387,36 @@ onBeforeUnmount(() => {
         <label class="auto-sep" :class="{ disabled: !canAutoSeparate || importing }">
           <input v-model="autoSeparate" type="checkbox" :disabled="!canAutoSeparate || importing" />
           <span class="auto-sep-body">
-            <span class="auto-sep-title">创建后自动开始分离</span>
-            <span class="auto-sep-desc">创建项目后立即执行「分离 → 去混响 → 降噪（→ 多人声分轨）」，并自动跳到项目页查看进度。</span>
+            <span class="auto-sep-title">{{ t('创建后自动开始分离') }}</span>
+            <span class="auto-sep-desc">{{ t('创建项目后立即执行「分离 → 去混响 → 降噪（→ 多人声分轨）」，并自动跳到项目页查看进度。') }}</span>
           </span>
         </label>
         <div v-if="!canAutoSeparate" class="callout warn" style="margin-top: 7px">
           <AppIcon name="alert" :size="15" class="callout-icon" />
           <div class="callout-body">
-            <div class="callout-title">当前缺少分离所需资源，将只导入不自动分离</div>
+            <div class="callout-title">{{ t('当前缺少分离所需资源，将只导入不自动分离') }}</div>
             <div v-for="b in blockers" :key="b" style="font-size: 11.5px; line-height: 1.6">· {{ b }}</div>
             <div style="margin-top: 5px; font-size: 11.5px">
-              可展开上方选项关闭缺少模型的开关（如去混响 / 降噪），或
-              <button type="button" class="text-link" @click="navigateTo('settings')">前往设置下载</button>
-              后再开始分离。
+              {{ t('可展开上方选项关闭缺少模型的开关（如去混响 / 降噪），或') }}
+              <button type="button" class="text-link" @click="navigateTo('settings')">{{ t('前往设置下载') }}</button>{{ t('后再开始分离。') }}
             </div>
           </div>
         </div>
         <div v-else-if="effectiveAuto" class="auto-sep-note">
-          <AppIcon name="info" :size="12" /> 将使用当前选项：{{ optionsSummary }}；分离期间可随时离开，任务在后台继续。
+          <AppIcon name="info" :size="12" /> {{ t('将使用当前选项：{opts}；分离期间可随时离开，任务在后台继续。', { opts: optionsSummary }) }}
         </div>
       </div>
 
       <div class="np-flow">
-        <div class="np-flow-title">创建后会发生什么</div>
+        <div class="np-flow-title">{{ t('创建后会发生什么') }}</div>
         <div class="np-flow-steps">
-          <span class="nf-step"><b>1</b> 导入原唱<span v-if="effectiveAuto" class="nf-auto">自动</span></span>
+          <span class="nf-step"><b>1</b> {{ t('导入原唱') }}<span v-if="effectiveAuto" class="nf-auto">{{ t('自动') }}</span></span>
           <AppIcon name="chevronRight" :size="12" />
-          <span class="nf-step" :class="{ muted: !effectiveAuto }"><b>2</b> 分离人声与伴奏<span v-if="effectiveAuto" class="nf-auto">自动</span></span>
+          <span class="nf-step" :class="{ muted: !effectiveAuto }"><b>2</b> {{ t('分离人声与伴奏') }}<span v-if="effectiveAuto" class="nf-auto">{{ t('自动') }}</span></span>
           <AppIcon name="chevronRight" :size="12" />
-          <span class="nf-step muted"><b>3</b> 音色转换（可选）</span>
+          <span class="nf-step muted"><b>3</b> {{ t('音色转换（可选）') }}</span>
           <AppIcon name="chevronRight" :size="12" />
-          <span class="nf-step muted"><b>4</b> 混音导出</span>
+          <span class="nf-step muted"><b>4</b> {{ t('混音导出') }}</span>
         </div>
       </div>
     </section>
@@ -428,28 +428,28 @@ onBeforeUnmount(() => {
       :primary-loading="importing"
       :primary-loading-label="primaryLabel"
       :primary-disabled="!canSubmit"
-      :primary-title="submitBlockReason || '创建项目'"
-      aria-label="新建项目操作栏"
+      :primary-title="submitBlockReason || t('创建项目')"
+      :aria-label="t('新建项目操作栏')"
       @primary="onSubmit"
     >
       <template #summary>
-        <span class="ab-text" :title="source ? `原唱：${source.name}` : '原唱：未选择'"><b>原唱</b> <span class="ab-ell" :title="source ? source.name : '未选择'">{{ source ? source.name : '未选择' }}</span></span>
+        <span class="ab-text" :title="source ? t('原唱：{name}', { name: source.name }) : t('原唱：未选择')"><b>{{ t('原唱') }}</b> <span class="ab-ell" :title="source ? source.name : t('未选择')">{{ source ? source.name : t('未选择') }}</span></span>
         <span class="ab-dot" aria-hidden="true">·</span>
-        <span class="ab-text" :title="`项目名称：${displayName}`"><b>项目</b> <span class="ab-ell" :title="projectName.trim() || defaultName || '默认名称'">{{ projectName.trim() || defaultName || '默认名称' }}</span></span>
+        <span class="ab-text" :title="t('项目名称：{name}', { name: displayName })"><b>{{ t('项目名') }}</b> <span class="ab-ell" :title="projectName.trim() || defaultName || t('默认名称')">{{ projectName.trim() || defaultName || t('默认名称') }}</span></span>
         <span class="ab-dot" aria-hidden="true">·</span>
-        <span class="ab-text" :title="autoTitle"><b>自动分离</b> <span class="ab-ell">{{ effectiveAuto ? '开' : '关' }}</span></span>
+        <span class="ab-text" :title="autoTitle"><b>{{ t('自动分离') }}</b> <span class="ab-ell">{{ effectiveAuto ? t('开') : t('关') }}</span></span>
         <template v-if="submitBlockReason">
           <span class="ab-dot" aria-hidden="true">·</span>
           <span class="ab-chip warn" :title="submitBlockReason"><AppIcon name="alert" :size="12" /> <b>{{ submitBlockReason }}</b></span>
         </template>
         <template v-else-if="!canAutoSeparate">
           <span class="ab-dot" aria-hidden="true">·</span>
-          <span class="ab-chip warn" title="缺少分离所需资源，仅导入不自动分离（可展开默认分离选项调整）"><AppIcon name="alert" :size="12" /> <b>缺少分离所需资源，仅导入不自动分离</b></span>
+          <span class="ab-chip warn" :title="t('缺少分离所需资源，仅导入不自动分离（可展开默认分离选项调整）')"><AppIcon name="alert" :size="12" /> <b>{{ t('缺少分离所需资源，仅导入不自动分离') }}</b></span>
         </template>
       </template>
 
       <template #actions>
-        <button type="button" class="btn" :disabled="importing" @click="goBack">取消</button>
+        <button type="button" class="btn" :disabled="importing" @click="goBack">{{ t('取消') }}</button>
       </template>
     </BottomActionBar>
   </div>

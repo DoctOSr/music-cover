@@ -3,6 +3,7 @@
  * project detail "分离" stage and standalone separation tool. Includes readiness blockers. */
 import { computed } from 'vue'
 import AppIcon from './AppIcon.vue'
+import { t } from '@/lib/i18n'
 import { diarizationStatus, UVR_MODEL_LABELS, UVR_MODEL_OPTIONS, uvrBlockers, uvrModelReady } from '@/lib/derived'
 import { navigateTo, state } from '@/lib/store'
 import type { SeparationOptions } from '@/lib/types'
@@ -42,8 +43,8 @@ function modelReady(key: string): boolean {
 <template>
   <div class="sep-options" :class="{ compact }">
     <div class="field-block">
-      <div class="field-label">人声 / 伴奏模型</div>
-      <div class="model-list" role="radiogroup" aria-label="人声/伴奏模型">
+      <div class="field-label">{{ t('人声 / 伴奏模型') }}</div>
+      <div class="model-list" :role="'radiogroup'" :aria-label="t('人声/伴奏模型')">
         <label
           v-for="m in UVR_MODEL_OPTIONS"
           :key="m.value"
@@ -64,7 +65,7 @@ function modelReady(key: string): boolean {
             <span class="mo-title-row">
               <span class="mo-title">{{ m.title }}</span>
               <span v-if="m.badge" class="badge badge-accent">{{ m.badge }}</span>
-              <span v-if="!modelReady(m.value)" class="badge badge-danger">模型待下载</span>
+              <span v-if="!modelReady(m.value)" class="badge badge-danger">{{ t('模型待下载') }}</span>
             </span>
             <span class="mo-desc">{{ m.desc }}</span>
           </span>
@@ -73,7 +74,7 @@ function modelReady(key: string): boolean {
     </div>
 
     <div class="field-block">
-      <div class="field-label">人声后处理</div>
+      <div class="field-label">{{ t('人声后处理') }}</div>
       <div class="toggle-list">
         <label class="toggle-row" :class="{ active: opts.dereverb, warn: opts.dereverb && !modelReady('dereverb'), disabled }">
           <input
@@ -84,10 +85,10 @@ function modelReady(key: string): boolean {
           />
           <span class="tr-body">
             <span class="tr-title-row">
-              <span class="tr-title">去混响 <span class="tr-en">Dereverb</span></span>
-              <span v-if="!modelReady('dereverb')" class="badge badge-danger">模型待下载</span>
+              <span class="tr-title">{{ t('去混响') }} <span class="tr-en">Dereverb</span></span>
+              <span v-if="!modelReady('dereverb')" class="badge badge-danger">{{ t('模型待下载') }}</span>
             </span>
-            <span class="tr-desc">去除人声里的房间混响与回声，让声音更「干」，RVC 转换与训练更干净。</span>
+            <span class="tr-desc">{{ t('去除人声里的房间混响与回声，让声音更「干」，RVC 转换与训练更干净。') }}</span>
           </span>
         </label>
         <label class="toggle-row" :class="{ active: opts.denoise, warn: opts.denoise && !modelReady('denoise'), disabled }">
@@ -99,27 +100,27 @@ function modelReady(key: string): boolean {
           />
           <span class="tr-body">
             <span class="tr-title-row">
-              <span class="tr-title">降噪 <span class="tr-en">Denoise</span></span>
-              <span v-if="!modelReady('denoise')" class="badge badge-danger">模型待下载</span>
+              <span class="tr-title">{{ t('降噪') }} <span class="tr-en">Denoise</span></span>
+              <span v-if="!modelReady('denoise')" class="badge badge-danger">{{ t('模型待下载') }}</span>
             </span>
-            <span class="tr-desc">压低人声轨里的底噪与电流声；如果原曲本身很干净，也可以关闭。</span>
+            <span class="tr-desc">{{ t('压低人声轨里的底噪与电流声；如果原曲本身很干净，也可以关闭。') }}</span>
           </span>
         </label>
         <label class="toggle-row" :class="{ active: opts.multi_singer, disabled: disabled || !diarReady }">
           <input type="checkbox" :checked="opts.multi_singer" :disabled="disabled || !diarReady" @change="onMultiSinger" />
           <span class="tr-body">
             <span class="tr-title-row">
-              <span class="tr-title">多人声分轨 <span class="tr-en">Multi-singer</span></span>
-              <span v-if="!diarReady" class="badge badge-warn">模型未就绪</span>
-              <span v-else class="badge badge-ok">可用</span>
+              <span class="tr-title">{{ t('多人声分轨') }} <span class="tr-en">Multi-singer</span></span>
+              <span v-if="!diarReady" class="badge badge-warn">{{ t('模型未就绪') }}</span>
+              <span v-else class="badge badge-ok">{{ t('可用') }}</span>
             </span>
             <span class="tr-desc">
-              按「谁在唱」把对唱/多人歌拆成 人声 A / 人声 B…，同时发声的重叠段落到「合唱/重叠」轨。
+              {{ t('按「谁在唱」把对唱/多人歌拆成 人声 A / 人声 B…，同时发声的重叠段落到「合唱/重叠」轨。') }}
               <template v-if="!diarReady">
-                当前不可用（{{ diar.reason }}）。可先按单人声分离，或
-                <button type="button" class="inline-link" @click="navigateTo('settings')">去设置下载模型</button>。
+                {{ t('当前不可用（{reason}）。可先按单人声分离，或', { reason: diar.reason }) }}
+                <button type="button" class="inline-link" @click="navigateTo('settings')">{{ t('去设置下载模型') }}</button>{{ t('。') }}
               </template>
-              <template v-else>只检测到 1 人时会自动退回单人声；同时发声的合唱无法完全拆成独立声部。</template>
+              <template v-else>{{ t('只检测到 1 人时会自动退回单人声；同时发声的合唱无法完全拆成独立声部。') }}</template>
             </span>
           </span>
         </label>
@@ -129,13 +130,13 @@ function modelReady(key: string): boolean {
     <div v-if="showBlockers && blockers.length" class="callout warn blockers">
       <AppIcon name="alert" :size="16" class="callout-icon" />
       <div class="callout-body">
-        <div class="callout-title">当前选项缺少必要资源，暂时无法开始分离</div>
-        <div v-for="b in blockers" :key="b" class="blocker-line">· {{ b }}（{{ UVR_MODEL_LABELS[b] || b }}）</div>
+        <div class="callout-title">{{ t('当前选项缺少必要资源，暂时无法开始分离') }}</div>
+        <div v-for="b in blockers" :key="b" class="blocker-line">· {{ t('{b}（{label}）', { b, label: UVR_MODEL_LABELS[b] || b }) }}</div>
         <div class="blocker-actions">
           <button type="button" class="btn btn-sm" @click="navigateTo('settings')">
-            <AppIcon name="download" :size="13" /> 前往设置下载
+            <AppIcon name="download" :size="13" /> {{ t('前往设置下载') }}
           </button>
-          <span class="faint tiny">也可先关闭缺少模型的选项（如去混响 / 降噪）</span>
+          <span class="faint tiny">{{ t('也可先关闭缺少模型的选项（如去混响 / 降噪）') }}</span>
         </div>
       </div>
     </div>

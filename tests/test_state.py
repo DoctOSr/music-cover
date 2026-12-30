@@ -146,6 +146,78 @@ class StateTest(H.QATestCase):
         self.assertEqual({k: self.state()["settings"][k] for k in SETTINGS_KEYS},
                          {k: before[k] for k in SETTINGS_KEYS})
 
+    # ------------------------------------------------------------------ A4b
+    def test_04b_settings_language_persisted_and_patch_safe(self):
+        """v0.2.6: settings.language defaults to zh, persists zh|en, survives other patches, invalid -> zh."""
+        from backend import downloads
+
+        sf = H.WORKSPACE / "settings.json"
+        raw_before = sf.read_text("utf-8") if sf.is_file() else None
+
+        def _reload():
+            config.invalidate_settings_cache()
+            downloads.invalidate_cache()
+            return config.resolved_settings()
+
+        try:
+            # default: zh (set explicitly first in case a previous run left en)
+            self.api.save_settings({"language": "zh"})
+            st = self.state()
+            self.assertEqual(st["settings"].get("language"), "zh", "default settings.language must be zh")
+            self.assertEqual(config.load_settings()["language"], "zh")
+            self.assertEqual(_reload()["language"], "zh")
+            # save en -> persisted on disk + visible via load/resolved/get_state (and a fresh Api instance)
+            after = self.api.save_settings({"language": "en"})
+            self.assertEqual(after["language"], "en")
+            on_disk = json.loads(sf.read_text("utf-8"))
+            self.assertEqual(on_disk["language"], "en")
+            self.assertEqual(config.load_settings()["language"], "en")
+            self.assertEqual(_reload()["language"], "en")
+            self.assertEqual(self.state()["settings"]["language"], "en")
+            self.assertEqual(Api().get_state()["settings"]["language"], "en",
+                             "a new Api instance must see persisted language=en")
+            # patching other settings must NOT clear language
+            self.api.save_settings({"ffmpeg": H.FFMPEG})
+            self.assertEqual(self.state()["settings"]["language"], "en", "saving ffmpeg must keep language=en")
+            self.assertEqual(json.loads(sf.read_text("utf-8"))["language"], "en")
+            self.api.save_settings({"uvr_models_dir": str(H.UVR_MODELS_SRC)})
+            self.assertEqual(self.state()["settings"]["language"], "en")
+            # switching back to zh persists too
+            after = self.api.save_settings({"language": "zh"})
+            self.assertEqual(after["language"], "zh")
+            self.assertEqual(self.state()["settings"]["language"], "zh")
+            self.assertEqual(json.loads(sf.read_text("utf-8"))["language"], "zh")
+            # invalid / unexpected values normalise to zh (documented behaviour)
+            for raw in ("fr", "", None, 1, True, "english", ["en"]):
+                after = self.api.save_settings({"language": raw})
+                self.assertEqual(after["language"], "zh", f"language={raw!r} should normalise to zh")
+                self.assertEqual(json.loads(sf.read_text("utf-8"))["language"], "zh")
+            # case-insensitive 'EN' is accepted as en
+            self.api.save_settings({"language": "EN"})
+            self.assertEqual(self.state()["settings"]["language"], "en")
+            # legacy settings.json without a language key -> default zh, other keys preserved
+            sf.write_text(json.dumps({"ffmpeg": H.FFMPEG, "uvr_models_dir": str(H.UVR_MODELS_SRC)}, ensure_ascii=False), "utf-8")
+            self.assertEqual(config.load_settings()["language"], "zh")
+            self.assertEqual(_reload()["language"], "zh")
+            self.assertEqual(Api().get_state()["settings"]["language"], "zh")
+            self.assertEqual(config.load_settings()["ffmpeg"], H.FFMPEG)
+            # unknown stored value in an old/hand-edited file -> zh (no crash)
+            sf.write_text(json.dumps({"language": "klingon", "ffmpeg": H.FFMPEG}, ensure_ascii=False), "utf-8")
+            self.assertEqual(config.load_settings()["language"], "zh")
+            self.assertEqual(_reload()["language"], "zh")
+            print("\n[evidence] settings.language: default zh; en persisted+reloaded; other patches keep en; "
+                  "invalid->zh; legacy file w/o language->zh", flush=True)
+        finally:
+            if raw_before is not None:
+                sf.write_text(raw_before, "utf-8")
+            elif sf.exists():
+                sf.unlink()
+            config.invalidate_settings_cache()
+            try:
+                downloads.invalidate_cache()
+            except Exception:
+                pass
+
     # ------------------------------------------------------------------ A5
     def test_05_empty_workspace_autodetect(self):
         """A brand-new workspace with no settings.json: auto-detect engines, empty lists."""

@@ -1,6 +1,6 @@
 {
-  "at": "2026-12-30 10:26:44",
-  "note": "v0.2 QA timings (M4/16GB, isolated workspaces, serialized heavy tasks). Values vary with machine load. | v0.2.3 PUBLISHED 2026-12-29 (tag v0.2.3 -> 34dd1f1; CI run 52429843988; Release v0.2.3, 6 assets, Latest; issue #1 open / Refs #1). | v0.2.4 LOCAL CANDIDATE (unpublished) 23:42: covers + card/header buttons + mixer 4-row left column; report 1123/1123, 0 failed, 34 shots; current published remains v0.2.3. | v0.2.5 LOCAL CANDIDATE (unpublished) 09:23: narrower left column 192/197 + waveform 786/941 + -24..+24 dB faders 0-centered; report 1189/1189, 0 failed, 35 shots; current published remains v0.2.3; v0.2.4 obsolete. | v0.2.5 PUBLISHED 2026-12-30 10:18:47 CST (tag 709bd58; CI run 52660737328; Release 6 assets, Latest; Release body=changelog; issue #1 OPEN/Refs #1). QA §0.3g release acceptance.",
+  "at": "2026-12-30 16:23:04",
+  "note": "v0.2 QA timings (M4/16GB, isolated workspaces, serialized heavy tasks). Values vary with machine load. | v0.2.3 PUBLISHED 2026-12-29 (tag v0.2.3 -> 34dd1f1; CI run 52429843988; Release v0.2.3, 6 assets, Latest; issue #1 open / Refs #1). | v0.2.4 LOCAL CANDIDATE (unpublished) 23:42: covers + card/header buttons + mixer 4-row left column; report 1123/1123, 0 failed, 34 shots; current published remains v0.2.3. | v0.2.5 LOCAL CANDIDATE (unpublished) 09:23: narrower left column 192/197 + waveform 786/941 + -24..+24 dB faders 0-centered; report 1189/1189, 0 failed, 35 shots; current published remains v0.2.3; v0.2.4 obsolete. | v0.2.5 PUBLISHED 2026-12-30 10:18:47 CST (tag 709bd58; CI run 52660737328; Release 6 assets, Latest; Release body=changelog; issue #1 OPEN/Refs #1). QA §0.3g release acceptance. | v0.2.6 LOCAL CANDIDATE (unpublished): English UI option; default zh; EN E2E + static + zh regression PASS; 41 screenshots.",
   "v02_backend": {
     "module_elapsed_s": 164.9,
     "tests": 7,
@@ -1094,5 +1094,131 @@
         "note": "PM T71 calibrated 4 docs to QA §0.3g final bytes; QA re-verified (markers 0, links 0 missing, ACC V44 ☑)."
       }
     }
+  },
+  "v0_2_6": {
+    "version": "0.2.6",
+    "status": "LOCAL CANDIDATE (unpublished; release pending; user authorized publish after tests)",
+    "at": "2026-12-30 16:23:04",
+    "dist": {
+      "index": "index-DdwVSkUr.js",
+      "index_bytes": 671069,
+      "index_sha256": "0b3c43247dc331b86a406db52d59c73856593405b01aa75168b6a9dd47fc0352",
+      "css": "style-CUjGkHIW.css",
+      "css_bytes": 151419,
+      "css_sha256": "0839c34200f041cb0f501efa6a9194f0c21852e42e90be45335257f6657faebd",
+      "index_html_bytes": 927,
+      "index_html_sha256": "ef538eb4a742f086d2aca1da99e79d9b2e8a463d11161e127342520f45666258",
+      "frozen_at": "2026-12-30 16:01:35"
+    },
+    "local_packages": {
+      "dmg": {
+        "name": "MusicCover Studio-0.2.6-arm64.dmg",
+        "bytes": 131912344,
+        "sha256": "675a95b4d2bc031be96230d859aacd94e21c0c49eb0953d5ea988675453764d4"
+      },
+      "zip": {
+        "name": "MusicCover Studio-0.2.6-arm64.zip",
+        "bytes": 117897519,
+        "sha256": "8a25f0410171596be58a1f789ef0a5aacb2b03780698dadc840d7c53eaba3cb6"
+      }
+    },
+    "i18n": {
+      "ui_dicts": {
+        "common": 535,
+        "projects": 354,
+        "voice": 337,
+        "mixer": 253,
+        "tools": 258
+      },
+      "ui_keys_merged": 1604,
+      "backend_keys": 215,
+      "backend_rules": 282,
+      "check_i18n_unwrapped": 0,
+      "static_test": "12/12 OK",
+      "t_literal_keys": 1548,
+      "t_missing": 0,
+      "tm_literal_keys": 0,
+      "dynamic_template_keys": 0,
+      "ui_conflicts": 0,
+      "placeholder_mismatches": 0,
+      "backend_strict_coverage": "288/323 (89.2%)",
+      "backend_all_coverage": "288/622 (46.3%)",
+      "raw_log_coverage": "64/95 (allowed to stay Chinese)",
+      "allowlist": [
+        "简体中文 (native language name)",
+        "\"临时 · \" (actual temporary-project name prefix; data literal)",
+        "brands/technical names (ASCII)",
+        "English fixtures (user data)",
+        "raw job.log lines inside log containers"
+      ]
+    },
+    "static_tests": {
+      "test_v026_i18n_static": "12/12 OK 0.34s",
+      "test_v026_language_qa": "5/5 OK 1.70s"
+    },
+    "e2e": {
+      "mode": "v026",
+      "phases": {
+        "zh_default": "7.62s",
+        "switch_en": "6.01s (rc=1, reload)",
+        "en_main": "118.11s",
+        "switch_zh": "6.03s (rc=1, reload)",
+        "zh_after": "6.99s",
+        "empty_en": "12.62s",
+        "setup_en": "13.88s"
+      },
+      "note": "switch_en/switch_zh end with renderer reload (executeJavaScript context ends on navigation); persistent reload markers verified in en_main/zh_after"
+    },
+    "zh_regression": {
+      "v022_flow": "PASS 79.7s",
+      "v022_layout": "PASS 90.5s",
+      "v022_interact": "PASS 52.5s",
+      "v023": "PASS 95.5s",
+      "v024": "PASS 86.2s",
+      "v025": "PASS 79.9s",
+      "desktop": "PASS (retry; dpr=1 host)",
+      "packaged": "PASS (firstrun_nopy 4.33s + real_env 10.31s)",
+      "test_packaging": "13/13 OK 19.64s"
+    },
+    "backend": {
+      "test_mixer": "23/23 71.6s",
+      "test_v023_eq": "7/7 22.4s",
+      "test_covers_v024": "11/11 4.2s",
+      "v02_rpc": "6/6 22.1s",
+      "v02_import_model": "4/4 43.8s",
+      "test_scripts": "9/9",
+      "test_state": "6/6 1.2s",
+      "test_downloads_v023": "14/14 4.2s",
+      "test_v02_visual": "7/7 0.3s",
+      "test_v021_assets": "5/5 (version 0.2.6 test-side update)",
+      "test_v02_backend": "7/7 135.7s",
+      "test_pipeline --skip-uvr": "191 passed / 7 skipped"
+    },
+    "screenshots": {
+      "total": 41,
+      "new": [
+        "36-settings-language.png",
+        "37-settings-en.png",
+        "38-home-en.png",
+        "39-project-en.png",
+        "40-mixer-en.png",
+        "41-tools-en.png"
+      ],
+      "reshot_key": [
+        "11-settings.png",
+        "12-setup-firstrun.png",
+        "13-window-desktop.png",
+        "21-menubar-dev-electron.png",
+        "35-mixer-volume-center.png"
+      ],
+      "reused": [
+        "19-new-icon.png",
+        "20-menubar-appname.png",
+        "29-tool-voice-demuffle.png",
+        "31-settings-warning-download.png",
+        "32-home-banner-rvc-missing.png"
+      ]
+    },
+    "note": "v0.2.6 local candidate (unpublished): English UI option; default zh unchanged; EN E2E 7 phases; static 12/12; zh regression suite (v022_flow/v022_layout/v022_interact/v023/v024/v025/desktop/packaged/test_packaging) PASS; legacy mode_flow checks removed from merged report (superseded by v022_* since v0.2.4); current published remains v0.2.5; v0.2.6 release acceptance pending release."
   }
 }

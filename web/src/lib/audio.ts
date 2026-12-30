@@ -7,6 +7,7 @@
  *   unmount / project switch; the audition player holds at most the currently playing buffer.
  */
 import { callSilent } from './bridge'
+import { t } from './i18n'
 import type { AudioPayload } from './types'
 
 const MAX_PAYLOAD_ENTRIES = 16
@@ -17,7 +18,7 @@ let audioCtx: AudioContext | null = null
 export function getAudioContext(): AudioContext {
   if (!audioCtx) {
     const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-    if (!Ctor) throw new Error('当前环境不支持 Web Audio API，无法试听或混音预览')
+    if (!Ctor) throw new Error(t('当前环境不支持 Web Audio API，无法试听或混音预览'))
     audioCtx = new Ctor()
   }
   return audioCtx
@@ -78,12 +79,12 @@ function normalizePeaks(raw: unknown): number[] {
 
 export function normalizePayload(raw: unknown): AudioPayload {
   if (!raw || typeof raw !== 'object') {
-    throw new Error('后端返回的音频数据为空')
+    throw new Error(t('后端返回的音频数据为空'))
   }
   const obj = raw as Record<string, unknown>
   const b64raw = typeof obj.b64 === 'string' ? obj.b64 : ''
   const b64 = b64raw.includes(',') ? b64raw.slice(b64raw.indexOf(',') + 1) : b64raw
-  if (!b64) throw new Error('后端返回的音频数据缺少音频内容')
+  if (!b64) throw new Error(t('后端返回的音频数据缺少音频内容'))
   const duration = Number(obj.duration)
   return {
     b64,
@@ -105,9 +106,9 @@ export async function loadStemPayload(pid: string, sid: string, opts: { force?: 
     raw = await callSilent<unknown>('audio', [pid, sid], { timeoutMs: 120_000 })
   } catch (err) {
     // callSilent rejects with a humanized BridgeError; enrich with context.
-    throw new Error(err instanceof Error ? err.message : '音频加载失败')
+    throw new Error(err instanceof Error ? err.message : t('音频加载失败'))
   }
-  if (!raw) throw new Error('音频数据为空，文件可能已丢失')
+  if (!raw) throw new Error(t('音频数据为空，文件可能已丢失'))
   const payload = normalizePayload(raw)
   remember(key, payload)
   return payload
@@ -124,7 +125,7 @@ export async function loadCheckpointPayload(mid: string, cid: string, opts: { fo
   try {
     raw = await callSilent<unknown>('checkpoint_audio', [mid, cid], { timeoutMs: 120_000 })
   } catch (err) {
-    throw new Error(err instanceof Error ? err.message : '试听音频加载失败')
+    throw new Error(err instanceof Error ? err.message : t('试听音频加载失败'))
   }
   if (raw == null) return null
   const payload = normalizePayload(raw)
@@ -149,7 +150,7 @@ export function dropCheckpointPayload(mid: string, cid: string): void {
  * Rejects with a readable message when the path is outside the workspace or the file is gone.
  */
 export async function loadFilePayload(path: string, opts: { force?: boolean } = {}): Promise<AudioPayload> {
-  if (!path) throw new Error('缺少音频文件路径')
+  if (!path) throw new Error(t('缺少音频文件路径'))
   const key = fileKey(path)
   if (!opts.force) {
     const hit = peek(key)
@@ -159,9 +160,9 @@ export async function loadFilePayload(path: string, opts: { force?: boolean } = 
   try {
     raw = await callSilent<unknown>('audio_file', [path], { timeoutMs: 120_000 })
   } catch (err) {
-    throw new Error(err instanceof Error ? err.message : '音频加载失败')
+    throw new Error(err instanceof Error ? err.message : t('音频加载失败'))
   }
-  if (!raw) throw new Error('音频文件不存在或已被清理，请重新选择')
+  if (!raw) throw new Error(t('音频文件不存在或已被清理，请重新选择'))
   const payload = normalizePayload(raw)
   remember(key, payload)
   return payload
@@ -205,7 +206,7 @@ function base64ToArrayBuffer(b64: string): ArrayBuffer {
   try {
     bin = atob(b64)
   } catch {
-    throw new Error('音频数据损坏（base64 解码失败）')
+    throw new Error(t('音频数据损坏（base64 解码失败）'))
   }
   const bytes = new Uint8Array(bin.length)
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
@@ -245,10 +246,10 @@ export async function decodePayload(payload: AudioPayload): Promise<AudioBuffer>
   try {
     buffer = await decodeWithCallback(ctx, data)
   } catch {
-    throw new Error('音频解码失败，文件可能已损坏或格式不受支持')
+    throw new Error(t('音频解码失败，文件可能已损坏或格式不受支持'))
   }
   if (!buffer || !Number.isFinite(buffer.duration) || buffer.duration <= 0) {
-    throw new Error('音频内容为空或时长无效')
+    throw new Error(t('音频内容为空或时长无效'))
   }
   return buffer
 }

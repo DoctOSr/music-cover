@@ -13,6 +13,7 @@ import {
   loadStemPayload,
 } from './audio'
 import { humanizeError } from './errors'
+import { t } from './i18n'
 import { clamp } from './format'
 import { toast } from './toast'
 
@@ -98,7 +99,7 @@ function tick(): void {
 }
 
 async function startPlayback(offset: number): Promise<void> {
-  if (!currentBuffer) throw new Error('没有可播放的音频')
+  if (!currentBuffer) throw new Error(t('没有可播放的音频'))
   const ctx = await ensureAudioContextRunning()
   clearSource()
   clearRaf()
@@ -161,7 +162,7 @@ export async function toggleAudition(
         await startPlayback(audition.position)
       } catch (err) {
         resetState()
-        toast.error(`播放失败：${humanizeError(err)}`)
+        toast.error(t('播放失败：{err}', { err: humanizeError(err) }))
       }
       return
     }
@@ -181,7 +182,7 @@ export async function toggleAudition(
   } catch (err) {
     if (myToken !== token) return
     resetState()
-    toast.error(`试听失败：${humanizeError(err)}`)
+    toast.error(t('试听失败：{err}', { err: humanizeError(err) }))
     return
   }
   if (myToken !== token) return
@@ -192,7 +193,7 @@ export async function toggleAudition(
   } catch (err) {
     if (myToken !== token) return
     resetState()
-    toast.error(`播放失败：${humanizeError(err)}`)
+    toast.error(t('播放失败：{err}', { err: humanizeError(err) }))
   }
 }
 
@@ -222,7 +223,7 @@ export async function startAuditionAt(
   } catch (err) {
     if (myToken !== token) return
     resetState()
-    toast.error(`试听失败：${humanizeError(err)}`)
+    toast.error(t('试听失败：{err}', { err: humanizeError(err) }))
     return
   }
   if (myToken !== token) return
@@ -235,7 +236,7 @@ export async function startAuditionAt(
   } catch (err) {
     if (myToken !== token) return
     resetState()
-    toast.error(`播放失败：${humanizeError(err)}`)
+    toast.error(t('播放失败：{err}', { err: humanizeError(err) }))
   }
 }
 
@@ -295,7 +296,7 @@ export function toggleCheckpointAudition(mid: string, cid: string, label?: strin
     key,
     async () => {
       const payload = await loadCheckpointPayload(mid, cid)
-      if (!payload) throw new Error('该保存点还没有试听音频，请先点击「生成试听」')
+      if (!payload) throw new Error(t('该保存点还没有试听音频，请先点击「生成试听」'))
       return decodePayload(payload)
     },
     { label },

@@ -5,6 +5,7 @@
  */
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
+import { t, tm } from '@/lib/i18n'
 import {
   app,
   loadRuntime,
@@ -30,13 +31,13 @@ const logEl = ref<HTMLPreElement | null>(null)
 const stateText = computed(() => {
   switch (setup.state) {
     case 'running':
-      return '正在安装…'
+      return t('正在安装…')
     case 'done':
-      return '安装完成'
+      return t('安装完成')
     case 'error':
-      return '安装失败'
+      return t('安装失败')
     default:
-      return setup.active ? '准备中…' : '未开始'
+      return setup.active ? t('准备中…') : t('未开始')
   }
 })
 const stateClass = computed(() => {
@@ -50,11 +51,11 @@ const setupFacts = computed(() => {
   const r = rt.value
   if (!r) return []
   return [
-    { label: 'Python 解释器', value: r.python || '', empty: '未检测到可用的 Python 环境' },
-    { label: '应用目录', value: r.app_dir || '', empty: '—' },
-    { label: '数据目录（workspace）', value: r.data_dir || app.state?.workspace || '', empty: '—' },
-    { label: '引擎目录（engines）', value: r.engines_dir || '', empty: '—' },
-    { label: '安装脚本', value: r.setup_script || '', empty: '—' },
+    { label: t('Python 解释器'), value: r.python || '', empty: t('未检测到可用的 Python 环境') },
+    { label: t('应用目录'), value: r.app_dir || '', empty: '—' },
+    { label: t('数据目录（workspace）'), value: r.data_dir || app.state?.workspace || '', empty: '—' },
+    { label: t('引擎目录（engines）'), value: r.engines_dir || '', empty: '—' },
+    { label: t('安装脚本'), value: r.setup_script || '', empty: '—' },
   ]
 })
 
@@ -63,8 +64,8 @@ async function onRecheck(): Promise<void> {
   checking.value = true
   try {
     const ok = await reloadBackend({ silent: true })
-    if (ok) toast.success('已检测到运行环境与本地后端')
-    else toast.info('仍未检测到可用的运行环境', '可运行安装/修复，或按手动命令在终端执行')
+    if (ok) toast.success(t('已检测到运行环境与本地后端'))
+    else toast.info(t('仍未检测到可用的运行环境'), t('可运行安装/修复，或按手动命令在终端执行'))
   } finally {
     checking.value = false
   }
@@ -73,9 +74,9 @@ async function onRecheck(): Promise<void> {
 async function copyPath(text: string): Promise<void> {
   try {
     await navigator.clipboard.writeText(text)
-    toast.success('已复制路径')
+    toast.success(t('已复制路径'))
   } catch {
-    toast.warning('复制失败，请手动选择路径文本复制')
+    toast.warning(t('复制失败，请手动选择路径文本复制'))
   }
 }
 
@@ -83,10 +84,10 @@ async function onCopy(): Promise<void> {
   try {
     await navigator.clipboard.writeText(setupManualCommand.value)
     copied.value = true
-    toast.success('已复制安装命令')
+    toast.success(t('已复制安装命令'))
     window.setTimeout(() => (copied.value = false), 1800)
   } catch {
-    toast.warning('复制失败，请手动选择命令文本复制')
+    toast.warning(t('复制失败，请手动选择命令文本复制'))
   }
 }
 
@@ -117,23 +118,23 @@ onMounted(() => {
         <AppIcon v-else :name="pythonOk ? 'check' : 'terminal'" :size="19" :stroke-width="2.2" />
       </div>
       <div class="rt-head-main">
-        <div class="eyebrow">{{ variant === 'onboarding' ? 'FIRST RUN · 首次启动' : 'RUNTIME · 运行环境' }}</div>
-        <h2 class="rt-title">{{ pythonOk ? '本地运行环境已就绪' : '安装 / 修复本地运行环境' }}</h2>
+        <div class="eyebrow">{{ variant === 'onboarding' ? t('FIRST RUN · 首次启动') : t('RUNTIME · 运行环境') }}</div>
+        <h2 class="rt-title">{{ pythonOk ? t('本地运行环境已就绪') : t('安装 / 修复本地运行环境') }}</h2>
         <p class="rt-desc">
           <template v-if="pythonOk">
-            Python 与引擎环境已检测到；若模型仍缺失，点下方「缺失依赖」的「一键下载」补齐（安装脚本也会自动下载缺失模型）。
+            {{ t('Python 与引擎环境已检测到；若模型仍缺失，点下方「缺失依赖」的「一键下载」补齐（安装脚本也会自动下载缺失模型）。') }}
           </template>
           <template v-else>
-            MusicCover Studio 的分离、音色转换、训练与导出依赖本机 Python、UVR、Applio 与 FFmpeg。
-            点击「安装 / 修复运行环境」会调用安装脚本（需要网络），自动安装上述运行环境<b>并下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB）</b>，首次较久，完成后自动重新检测。
-            模型下载失败不影响运行环境，可在设置页「缺失依赖」重试；也可以按下方命令在终端手动执行。
+            {{ t('MusicCover Studio 的分离、音色转换、训练与导出依赖本机 Python、UVR、Applio 与 FFmpeg。') }}
+            {{ t('点击「安装 / 修复运行环境」会调用安装脚本（需要网络），自动安装上述运行环境') }}<b>{{ t('并下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB）') }}</b>{{ t('，首次较久，完成后自动重新检测。') }}
+            {{ t('模型下载失败不影响运行环境，可在设置页「缺失依赖」重试；也可以按下方命令在终端手动执行。') }}
           </template>
         </p>
       </div>
       <div class="rt-badges">
         <span class="badge" :class="pythonOk ? 'badge-ok' : 'badge-danger'">
           <span class="dot" :class="pythonOk ? 'dot-ok' : 'dot-danger'" />
-          {{ pythonOk ? 'Python 已就绪' : '未检测到 Python' }}
+          {{ pythonOk ? t('Python 已就绪') : t('未检测到 Python') }}
         </span>
         <span v-if="!pythonOk || setup.state !== 'idle'" class="badge" :class="stateClass">
           <span v-if="setup.active" class="spinner" style="width: 10px; height: 10px" />
@@ -145,15 +146,15 @@ onMounted(() => {
     <div v-if="needsSetup && variant === 'onboarding'" class="rt-steps">
       <div class="rt-step">
         <span class="rts-num">1</span>
-        <div><b>安装运行环境并下载模型</b><span>Python + UVR 人声分离 + Applio (RVC) + FFmpeg + 自动下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB），由安装脚本自动完成；模型下载失败不影响运行环境完成。</span></div>
+        <div><b>{{ t('安装运行环境并下载模型') }}</b><span>{{ t('Python + UVR 人声分离 + Applio (RVC) + FFmpeg + 自动下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB），由安装脚本自动完成；模型下载失败不影响运行环境完成。') }}</span></div>
       </div>
       <div class="rt-step">
         <span class="rts-num">2</span>
-        <div><b>补齐模型资源（如仍有缺失）</b><span>安装脚本会自动下载；若仍有缺失或网络中断，可在「设置 → 缺失依赖」或提示框内「一键下载」补齐（支持重试与断点续传）。</span></div>
+        <div><b>{{ t('补齐模型资源（如仍有缺失）') }}</b><span>{{ t('安装脚本会自动下载；若仍有缺失或网络中断，可在「设置 → 缺失依赖」或提示框内「一键下载」补齐（支持重试与断点续传）。') }}</span></div>
       </div>
       <div class="rt-step">
         <span class="rts-num">3</span>
-        <div><b>开始制作</b><span>新建项目上传原唱，即可分离 → 换声 → 混音导出。</span></div>
+        <div><b>{{ t('开始制作') }}</b><span>{{ t('新建项目上传原唱，即可分离 → 换声 → 混音导出。') }}</span></div>
       </div>
     </div>
 
@@ -166,8 +167,8 @@ onMounted(() => {
             v-if="f.value"
             type="button"
             class="icon-btn btn-sm"
-            :aria-label="`复制 ${f.label}`"
-            title="复制路径"
+            :aria-label="t('复制 {label}', { label: f.label })"
+            :title="t('复制路径')"
             @click="copyPath(f.value)"
           >
             <AppIcon name="copy" :size="12" />
@@ -177,57 +178,57 @@ onMounted(() => {
     </div>
     <div v-else-if="app.runtimeError" class="callout warn" style="margin-top: 4px">
       <AppIcon name="alert" :size="15" class="callout-icon" />
-      <div class="callout-body">读取运行环境信息失败：{{ app.runtimeError }}。可重试检测，或按手动命令检查安装。</div>
+      <div class="callout-body">{{ t('读取运行环境信息失败：{err}。可重试检测，或按手动命令检查安装。', { err: tm(app.runtimeError) }) }}</div>
     </div>
 
     <div class="rt-actions">
-      <button type="button" class="btn btn-primary" :disabled="setup.active || runtimeLoading || checking" title="安装 Python / UVR / Applio / FFmpeg 并自动下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB）" data-testid="runtime-setup-run" @click="onRun">
+      <button type="button" class="btn btn-primary" :disabled="setup.active || runtimeLoading || checking" :title="t('安装 Python / UVR / Applio / FFmpeg 并自动下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB）')" data-testid="runtime-setup-run" @click="onRun">
         <span v-if="setup.active" class="spinner" />
         <AppIcon v-else name="zap" :size="15" />
-        {{ setup.active ? '正在安装 / 修复…' : '安装 / 修复运行环境' }}
+        {{ setup.active ? t('正在安装 / 修复…') : t('安装 / 修复运行环境') }}
       </button>
       <button type="button" class="btn" :disabled="checking || setup.active || runtimeLoading" @click="onRecheck">
         <span v-if="checking || runtimeLoading" class="spinner" />
         <AppIcon v-else name="refresh" :size="14" />
-        重新检测
+        {{ t('重新检测') }}
       </button>
       <button type="button" class="btn btn-ghost" :disabled="!pythonOk || checking" @click="() => { reloadBackend({ silent: false }) }">
-        <AppIcon name="plug" :size="14" /> 重试连接后端
+        <AppIcon name="plug" :size="14" /> {{ t('重试连接后端') }}
       </button>
-      <span class="rt-note"><AppIcon name="info" :size="12" /> 含自动下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB）；模型下载失败不影响运行环境，可稍后一键重试；脚本日志见下方</span>
+      <span class="rt-note"><AppIcon name="info" :size="12" /> {{ t('含自动下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB）；模型下载失败不影响运行环境，可稍后一键重试；脚本日志见下方') }}</span>
     </div>
 
     <div v-if="setup.active || setup.state !== 'idle' || tail" class="rt-setup">
       <div class="rt-setup-head">
         <div class="row" style="gap: 7px">
           <span v-if="setup.active" class="spinner" style="width: 12px; height: 12px" />
-          <span class="rt-setup-title">安装进度</span>
+          <span class="rt-setup-title">{{ t('安装进度') }}</span>
           <span class="badge" :class="stateClass">{{ stateText }}</span>
         </div>
-        <span v-if="setup.startedAt" class="faint tiny">开始于 {{ formatTimeAgo(new Date(setup.startedAt).toISOString()) }}</span>
+        <span v-if="setup.startedAt" class="faint tiny">{{ t('开始于 {time}', { time: formatTimeAgo(new Date(setup.startedAt).toISOString()) }) }}</span>
       </div>
       <div v-if="setup.state === 'error'" class="callout danger" style="margin-top: 0">
         <AppIcon name="alert" :size="15" class="callout-icon" />
         <div class="callout-body">
-          <div class="callout-title">安装脚本执行失败</div>
-          <div>{{ setup.error || '请查看下方日志；常见原因是网络受限、缺少 uv 或磁盘空间不足。也可在终端手动执行安装命令。' }}</div>
+          <div class="callout-title">{{ t('安装脚本执行失败') }}</div>
+          <div>{{ setup.error ? tm(setup.error) : t('请查看下方日志；常见原因是网络受限、缺少 uv 或磁盘空间不足。也可在终端手动执行安装命令。') }}</div>
         </div>
       </div>
-      <pre ref="logEl" class="setup-log" tabindex="0" aria-label="安装日志">{{ tail || '等待安装脚本输出…' }}</pre>
+      <pre ref="logEl" class="setup-log" tabindex="0" :aria-label="t('安装日志')">{{ tail || t('等待安装脚本输出…') }}</pre>
     </div>
 
     <div class="rt-manual">
       <div class="rt-manual-head">
-        <span class="rt-manual-title"><AppIcon name="terminal" :size="13" /> 手动安装命令</span>
+        <span class="rt-manual-title"><AppIcon name="terminal" :size="13" /> {{ t('手动安装命令') }}</span>
         <button type="button" class="btn btn-sm btn-ghost" @click="onCopy">
-          <AppIcon :name="copied ? 'check' : 'copy'" :size="13" /> {{ copied ? '已复制' : '复制命令' }}
+          <AppIcon :name="copied ? 'check' : 'copy'" :size="13" /> {{ copied ? t('已复制') : t('复制命令') }}
         </button>
       </div>
       <code class="manual-cmd" data-testid="setup-manual-command">{{ setupManualCommand }}</code>
       <div class="field-hint">
-        命令已含 <code class="inline-code">--with-models</code>（Windows 为 <code class="inline-code">-WithModels</code>），会自动下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB）；模型下载失败不影响运行环境，可稍后在设置页一键重试。
-        自动安装不可用或网络受限时，在仓库根目录（或打包应用的资源目录）执行上述命令；Windows 使用 PowerShell 脚本。
-        详细说明见 <code class="inline-code">docs/INSTALL.md</code> 与 <code class="inline-code">docs/ELECTRON.md</code>。
+        {{ t('命令已含') }} <code class="inline-code">--with-models</code>{{ t('（Windows 为') }} <code class="inline-code">-WithModels</code>{{ t('），会自动下载缺失模型（约 1.5 GB；RVC 预训练约 780 MB）；模型下载失败不影响运行环境，可稍后在设置页一键重试。') }}
+        {{ t('自动安装不可用或网络受限时，在仓库根目录（或打包应用的资源目录）执行上述命令；Windows 使用 PowerShell 脚本。') }}
+        {{ t('详细说明见') }} <code class="inline-code">docs/INSTALL.md</code> {{ t('与') }} <code class="inline-code">docs/ELECTRON.md</code>{{ t('。') }}
       </div>
     </div>
   </section>

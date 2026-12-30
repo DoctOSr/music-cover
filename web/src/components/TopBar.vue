@@ -14,6 +14,7 @@ import TaskList from './TaskList.vue'
 import { callSilent, isMac as bridgeIsMac } from '@/lib/bridge'
 import { routePath } from '@/lib/router'
 import { depsForModule, engineIssues } from '@/lib/derived'
+import { t } from '@/lib/i18n'
 import {
   app,
   deps,
@@ -51,10 +52,10 @@ interface Crumb {
 }
 
 const TOOL_LABELS: Record<string, string> = {
-  'tool-separate': '分离台',
-  'tool-voice': '音色转换',
-  'tool-train': '人声训练',
-  'tool-mixer': '混音台',
+  'tool-separate': t('分离台'),
+  'tool-voice': t('音色转换'),
+  'tool-train': t('人声训练'),
+  'tool-mixer': t('混音台'),
 }
 
 const crumbs = computed<Crumb[]>(() => {
@@ -62,16 +63,16 @@ const crumbs = computed<Crumb[]>(() => {
   const go = (name: RouteName) => () => navigateTo(name)
   switch (r.name) {
     case 'home':
-      return [{ label: '工作区', to: routePath('home') }, { label: '首页' }]
+      return [{ label: t('工作区'), to: routePath('home') }, { label: t('首页') }]
     case 'projects':
-      return [{ label: '工作区', to: routePath('home') }, { label: '项目' }]
+      return [{ label: t('工作区'), to: routePath('home') }, { label: t('项目') }]
     case 'project-new':
-      return [{ label: '项目', to: routePath('projects') }, { label: '新建项目' }]
+      return [{ label: t('项目'), to: routePath('projects') }, { label: t('新建项目') }]
     case 'project-detail': {
       const p = projectById(r.projectId)
       return [
-        { label: '项目', to: routePath('projects') },
-        { label: p?.name || '项目详情', to: routePath('project-detail', { id: r.projectId }) },
+        { label: t('项目'), to: routePath('projects') },
+        { label: p?.name || t('项目详情'), to: routePath('project-detail', { id: r.projectId }) },
         { label: stageLabel(r.stage) },
       ]
     }
@@ -79,11 +80,11 @@ const crumbs = computed<Crumb[]>(() => {
     case 'tool-voice':
     case 'tool-train':
     case 'tool-mixer':
-      return [{ label: '工具', to: routePath('home') }, { label: TOOL_LABELS[r.name] || '工具' }]
+      return [{ label: t('工具'), to: routePath('home') }, { label: TOOL_LABELS[r.name] || t('工具') }]
     case 'settings':
-      return [{ label: '工作区', to: routePath('home') }, { label: '设置' }]
+      return [{ label: t('工作区'), to: routePath('home') }, { label: t('设置') }]
     default:
-      return [{ label: '工作区', to: routePath('home') }, { label: '页面不存在' }]
+      return [{ label: t('工作区'), to: routePath('home') }, { label: t('页面不存在') }]
   }
 })
 
@@ -100,23 +101,23 @@ const showNewProject = computed(() => app.route.name === 'home' || app.route.nam
 
 const capsule = computed<{ cls: 'ok' | 'warn' | 'danger'; text: string; title: string }>(() => {
   if (needsSetup.value) {
-    return { cls: 'danger', text: '环境未就绪', title: '未检测到 Python 运行环境，点击前往设置安装/修复' }
+    return { cls: 'danger', text: t('环境未就绪'), title: t('未检测到 Python 运行环境，点击前往设置安装/修复') }
   }
   if (!hasBackend.value) {
-    return { cls: 'danger', text: '后端未连接', title: '本地后端未就绪，点击前往设置查看' }
+    return { cls: 'danger', text: t('后端未连接'), title: t('本地后端未就绪，点击前往设置查看') }
   }
   const issues = engineIssues(state.value)
   const depCount = deps.value.length
   const diarMissing = depsForModule(state.value, 'diarization').length
   if (!issues.length && !depCount) {
-    return { cls: 'ok', text: '引擎就绪', title: 'UVR / RVC / 多人声 / FFmpeg 均已就绪' }
+    return { cls: 'ok', text: t('引擎就绪'), title: t('UVR / RVC / 多人声 / FFmpeg 均已就绪') }
   }
-  if (depCount) return { cls: 'warn', text: `缺 ${depCount} 项依赖`, title: `有 ${depCount} 项模型/资源待下载，点击前往设置一键下载` }
-  if (diarMissing) return { cls: 'warn', text: '多人声未就绪', title: '缺少多人声离线模型，点击前往设置下载' }
+  if (depCount) return { cls: 'warn', text: t('缺 {n} 项依赖', { n: depCount }), title: t('有 {n} 项模型/资源待下载，点击前往设置一键下载', { n: depCount }) }
+  if (diarMissing) return { cls: 'warn', text: t('多人声未就绪'), title: t('缺少多人声离线模型，点击前往设置下载') }
   if (issues.length === 1 && issues[0].key === 'diarization') {
-    return { cls: 'warn', text: '多人声不可用', title: `${issues[0].detail}；仍可正常单人声分离，点击前往设置` }
+    return { cls: 'warn', text: t('多人声不可用'), title: t('{detail}；仍可正常单人声分离，点击前往设置', { detail: issues[0].detail }) }
   }
-  return { cls: 'warn', text: `${issues.length} 项待处理`, title: issues.map((i) => `${i.label}：${i.detail}`).join('；') }
+  return { cls: 'warn', text: t('{n} 项待处理', { n: issues.length }), title: issues.map((i) => t('{label}：{detail}', { label: i.label, detail: i.detail })).join(t('；')) }
 })
 
 /* ------------------------------------------------------------ task popover */
@@ -232,7 +233,7 @@ void toast
     </div>
 
     <!-- brand -->
-    <a class="tb-brand no-drag" href="#/" aria-label="MusicCover Studio 首页" @click.prevent="navigateTo('home')">
+    <a class="tb-brand no-drag" href="#/" :aria-label="`MusicCover Studio ${t('首页')}`" @click.prevent="navigateTo('home')">
       <BrandMark :size="28" />
       <span class="tb-brand-text">
         <span class="tb-brand-name">MusicCover</span>
@@ -243,7 +244,7 @@ void toast
     <span class="tb-sep" aria-hidden="true" />
 
     <!-- breadcrumbs -->
-    <nav class="tb-crumbs no-drag" aria-label="面包屑">
+    <nav class="tb-crumbs no-drag" :aria-label="t('面包屑')">
       <template v-for="(c, i) in crumbs" :key="i">
         <span v-if="i > 0" class="crumb-sep" aria-hidden="true">/</span>
         <button
@@ -266,11 +267,11 @@ void toast
         v-if="showNewProject"
         type="button"
         class="btn btn-primary btn-sm tb-new no-drag"
-        title="新建项目（上传原唱）"
+        :title="t('新建项目（上传原唱）')"
         @click="navigateTo('project-new')"
       >
         <AppIcon name="plus" :size="15" />
-        <span class="tb-new-label">新建项目</span>
+        <span class="tb-new-label">{{ t('新建项目') }}</span>
       </button>
 
       <!-- task center -->
@@ -281,28 +282,28 @@ void toast
           :class="{ active: jobCenter.open, 'has-running': runningCount > 0 }"
           :aria-expanded="jobCenter.open"
           aria-haspopup="dialog"
-          :aria-label="runningCount ? `任务中心，${runningCount} 个任务运行中` : '任务中心'"
-          :title="runningCount ? `${runningCount} 个任务运行中 · 点击查看任务中心` : '任务中心：最近任务、进度与日志'"
+          :aria-label="runningCount ? t('任务中心，{n} 个任务运行中', { n: runningCount }) : t('任务中心')"
+          :title="runningCount ? t('{n} 个任务运行中 · 点击查看任务中心', { n: runningCount }) : t('任务中心：最近任务、进度与日志')"
           @click="onTaskButton"
         >
           <AppIcon name="list" :size="17" />
-          <span class="tb-tool-label">任务</span>
+          <span class="tb-tool-label">{{ t('任务') }}</span>
           <span v-if="runningCount > 0" class="tc-badge"><span class="tc-badge-dot" />{{ jobsBadge }}</span>
           <span v-else-if="hasAnyJobs" class="tc-idle-dot" aria-hidden="true" />
         </button>
 
-        <div v-if="jobCenter.open" class="tc-popover" role="dialog" aria-label="任务中心">
+        <div v-if="jobCenter.open" class="tc-popover" role="dialog" :aria-label="t('任务中心')">
           <div class="tc-pop-head">
             <div class="tc-pop-title">
-              <AppIcon name="list" :size="15" /> 任务中心
-              <span v-if="runningCount" class="badge badge-info"><span class="spinner" style="width: 10px; height: 10px" /> {{ runningCount }} 个运行中</span>
-              <span v-else class="badge badge-neutral">空闲</span>
+              <AppIcon name="list" :size="15" /> {{ t('任务中心') }}
+              <span v-if="runningCount" class="badge badge-info"><span class="spinner" style="width: 10px; height: 10px" /> {{ t('{n} 个运行中', { n: runningCount }) }}</span>
+              <span v-else class="badge badge-neutral">{{ t('空闲') }}</span>
             </div>
             <div class="tc-pop-actions">
-              <button type="button" class="icon-btn btn-sm" title="刷新任务列表" aria-label="刷新任务列表" @click="refreshJobs">
+              <button type="button" class="icon-btn btn-sm" :title="t('刷新任务列表')" :aria-label="t('刷新任务列表')" @click="refreshJobs">
                 <AppIcon name="refresh" :size="13" />
               </button>
-              <button type="button" class="icon-btn btn-sm" title="关闭" aria-label="关闭任务中心" @click="closePanel">
+              <button type="button" class="icon-btn btn-sm" :title="t('关闭')" :aria-label="t('关闭任务中心')" @click="closePanel">
                 <AppIcon name="x" :size="13" />
               </button>
             </div>
@@ -312,7 +313,7 @@ void toast
           </div>
           <div class="tc-pop-foot">
             <AppIcon name="info" :size="12" />
-            <span>离开页面后任务仍在后台运行；完成后会提示并自动刷新状态。点击任务可展开日志。</span>
+            <span>{{ t('离开页面后任务仍在后台运行；完成后会提示并自动刷新状态。点击任务可展开日志。') }}</span>
           </div>
         </div>
       </div>
@@ -323,7 +324,7 @@ void toast
         class="engine-capsule no-drag"
         :class="capsule.cls"
         :title="capsule.title"
-        :aria-label="`引擎状态：${capsule.text}，点击前往设置`"
+        :aria-label="t('引擎状态：{text}，点击前往设置', { text: capsule.text })"
         @click="navigateTo('settings')"
       >
         <span class="ec-dot" />
@@ -331,21 +332,21 @@ void toast
       </button>
 
       <!-- windows / linux self-drawn window controls -->
-      <div v-if="!isMac" class="win-controls no-drag" role="group" aria-label="窗口控制">
-        <button type="button" class="win-btn" aria-label="最小化" title="最小化" :disabled="winBusy" @click="onMinimize">
+      <div v-if="!isMac" class="win-controls no-drag" role="group" :aria-label="t('窗口控制')">
+        <button type="button" class="win-btn" :aria-label="t('最小化')" :title="t('最小化')" :disabled="winBusy" @click="onMinimize">
           <AppIcon name="minimize" :size="15" />
         </button>
         <button
           type="button"
           class="win-btn"
-          :aria-label="maximized ? '还原窗口' : '最大化'"
-          :title="maximized ? '还原窗口' : '最大化'"
+          :aria-label="maximized ? t('还原窗口') : t('最大化')"
+          :title="maximized ? t('还原窗口') : t('最大化')"
           :disabled="winBusy"
           @click="onToggleMaximize"
         >
           <AppIcon :name="maximized ? 'restore' : 'maximize'" :size="13" />
         </button>
-        <button type="button" class="win-btn win-close" aria-label="关闭窗口" title="关闭" :disabled="winBusy" @click="onClose">
+        <button type="button" class="win-btn win-close" :aria-label="t('关闭窗口')" :title="t('关闭')" :disabled="winBusy" @click="onClose">
           <AppIcon name="x" :size="15" />
         </button>
       </div>

@@ -5,6 +5,7 @@
 import { onBeforeUnmount, reactive, watch, type Ref } from 'vue'
 import { clearProjectAudio, loadStemPayload } from './audio'
 import { humanizeError } from './errors'
+import { t } from './i18n'
 import { toast } from './toast'
 import type { AudioPayload, Stem } from './types'
 
@@ -74,8 +75,8 @@ export function useStemPayloads(projectId: Ref<string | null>, stems: Ref<Stem[]
     const failed = list.filter((s) => entries[s.id]?.status === 'error')
     if (failed.length) {
       toast.warning(
-        `${failed.length} 条音轨的波形/试听加载失败`,
-        failed.map((s) => `「${s.label}」：${entries[s.id]?.error || '加载失败'}`).join('；'),
+        t('{n} 条音轨的波形/试听加载失败', { n: failed.length }),
+        failed.map((s) => t('「{label}」：{err}', { label: s.label, err: entries[s.id]?.error || t('加载失败') })).join(t('；')),
       )
     }
   }

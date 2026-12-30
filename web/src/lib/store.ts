@@ -12,6 +12,7 @@ import {
   waitForBridge,
 } from './bridge'
 import { humanizeError } from './errors'
+import { syncLanguageFromSettings, t, tm, uiLang } from './i18n'
 import {
   hashOf,
   parseHash,
@@ -28,32 +29,32 @@ import type { AppState, Model, Project, RuntimeInfo, SetupStatus } from './types
 /* ------------------------------------------------------------ navigation metadata */
 
 export const NAV_ITEMS: Array<{ key: string; label: string; icon: string; route: RouteName; desc: string }> = [
-  { key: 'home', label: '首页', icon: 'home', route: 'home', desc: '工作台概览与最近动态' },
-  { key: 'projects', label: '项目', icon: 'projects', route: 'projects', desc: '歌曲项目与制作进度' },
+  { key: 'home', label: t('首页'), icon: 'home', route: 'home', desc: t('工作台概览与最近动态') },
+  { key: 'projects', label: t('项目'), icon: 'projects', route: 'projects', desc: t('歌曲项目与制作进度') },
 ]
 
 export const TOOL_NAV: Array<{ key: string; label: string; icon: string; route: RouteName; desc: string }> = [
-  { key: 'separate', label: '分离台', icon: 'separate', route: 'tool-separate', desc: '快速分离任意歌曲的人声与伴奏' },
-  { key: 'voice', label: '音色转换', icon: 'wand', route: 'tool-voice', desc: '用任意人声文件直接转换音色' },
-  { key: 'train', label: '人声训练', icon: 'train', route: 'tool-train', desc: '训练专属 RVC 音色模型' },
-  { key: 'mixer', label: '混音台', icon: 'mixer', route: 'tool-mixer', desc: '多轨混音预览与导出' },
+  { key: 'separate', label: t('分离台'), icon: 'separate', route: 'tool-separate', desc: t('快速分离任意歌曲的人声与伴奏') },
+  { key: 'voice', label: t('音色转换'), icon: 'wand', route: 'tool-voice', desc: t('用任意人声文件直接转换音色') },
+  { key: 'train', label: t('人声训练'), icon: 'train', route: 'tool-train', desc: t('训练专属 RVC 音色模型') },
+  { key: 'mixer', label: t('混音台'), icon: 'mixer', route: 'tool-mixer', desc: t('多轨混音预览与导出') },
 ]
 
 export const TOOL_TITLES: Record<string, string> = {
-  'tool-separate': '分离台',
-  'tool-voice': '音色转换',
-  'tool-train': '人声训练',
-  'tool-mixer': '混音台',
+  'tool-separate': t('分离台'),
+  'tool-voice': t('音色转换'),
+  'tool-train': t('人声训练'),
+  'tool-mixer': t('混音台'),
 }
 
 const EMPTY_STATE: AppState = {
-  version: '0.2.5',
+  version: '0.2.6',
   platform: bridgePlatform(),
   workspace: '',
   engines: {
-    uvr: { ok: false, message: '后端未就绪' },
-    rvc: { ok: false, message: '后端未就绪' },
-    diarization: { ok: false, message: '后端未就绪' },
+    uvr: { ok: false, message: t('后端未就绪') },
+    rvc: { ok: false, message: t('后端未就绪') },
+    diarization: { ok: false, message: t('后端未就绪') },
   },
   deps: [],
   models: [],
@@ -103,9 +104,9 @@ const fallbackState = (): AppState => ({
   ...EMPTY_STATE,
   platform: app.platform,
   engines: {
-    uvr: { ok: false, message: app.runtime ? '运行环境未就绪' : '后端未就绪' },
-    rvc: { ok: false, message: app.runtime ? '运行环境未就绪' : '后端未就绪' },
-    diarization: { ok: false, message: app.runtime ? '运行环境未就绪' : '后端未就绪' },
+    uvr: { ok: false, message: app.runtime ? t('运行环境未就绪') : t('后端未就绪') },
+    rvc: { ok: false, message: app.runtime ? t('运行环境未就绪') : t('后端未就绪') },
+    diarization: { ok: false, message: app.runtime ? t('运行环境未就绪') : t('后端未就绪') },
   },
 })
 
@@ -181,24 +182,24 @@ export const routeTitle = computed(() => {
   const r = app.route
   switch (r.name) {
     case 'home':
-      return '首页'
+      return t('首页')
     case 'projects':
-      return '项目'
+      return t('项目')
     case 'project-new':
-      return '新建项目'
+      return t('新建项目')
     case 'project-detail': {
       const p = projectById(r.projectId)
-      return `${p?.name || '项目'} · ${stageLabel(r.stage)}`
+      return `${p?.name || t('项目')} · ${stageLabel(r.stage)}`
     }
     case 'tool-separate':
     case 'tool-voice':
     case 'tool-train':
     case 'tool-mixer':
-      return TOOL_TITLES[r.name] || '工具'
+      return TOOL_TITLES[r.name] || t('工具')
     case 'settings':
-      return '设置'
+      return t('设置')
     default:
-      return '页面不存在'
+      return t('页面不存在')
   }
 })
 
@@ -219,17 +220,39 @@ export function scrollMainToTop(): void {
 
 /* ------------------------------------------------------------ state refresh */
 
+/**
+ * v0.2.6: backend-generated labels (stem names such as 伴奏 / 人声（已去混响/降噪）, checkpoint
+ * labels such as 第 2 轮 · step 12) are localized once in the hydrated state for the English UI.
+ * Converted stems keep their model/tone names (user data); all other labels pass through tm().
+ */
+function localizeStemLabel(stem: { label?: string; kind?: string }): string {
+  const raw = String(stem.label || '')
+  if (!raw || uiLang.value !== 'en' || stem.kind === 'converted') return raw
+  return tm(raw)
+}
+
+function localizeCheckpointLabel(label: string | undefined): string {
+  const raw = String(label || '')
+  if (!raw || uiLang.value !== 'en') return raw
+  return tm(raw)
+}
+
 function normalizeState(raw: AppState): AppState {
   const s: AppState = { ...raw }
   s.engines = s.engines && typeof s.engines === 'object' ? s.engines : ({} as AppState['engines'])
-  if (!s.engines.uvr) s.engines.uvr = { ok: false, message: '未返回 UVR 状态' }
-  if (!s.engines.rvc) s.engines.rvc = { ok: false, message: '未返回 RVC 状态' }
-  if (!s.engines.diarization) s.engines.diarization = { ok: false, message: '未返回多人声状态' }
+  if (!s.engines.uvr) s.engines.uvr = { ok: false, message: t('未返回 UVR 状态') }
+  if (!s.engines.rvc) s.engines.rvc = { ok: false, message: t('未返回 RVC 状态') }
+  if (!s.engines.diarization) s.engines.diarization = { ok: false, message: t('未返回多人声状态') }
   s.deps = Array.isArray(s.deps) ? s.deps : []
-  s.models = Array.isArray(s.models) ? s.models : []
+  s.models = (Array.isArray(s.models) ? s.models : []).map((m) => ({
+    ...m,
+    checkpoints: Array.isArray(m.checkpoints)
+      ? m.checkpoints.map((c) => ({ ...c, label: localizeCheckpointLabel(c.label) }))
+      : [],
+  }))
   s.projects = (Array.isArray(s.projects) ? s.projects : []).map((p) => ({
     ...p,
-    stems: Array.isArray(p.stems) ? p.stems : [],
+    stems: (Array.isArray(p.stems) ? p.stems : []).map((st) => ({ ...st, label: localizeStemLabel(st) })),
   }))
   s.recent_jobs = Array.isArray(s.recent_jobs) ? s.recent_jobs : []
   s.settings = s.settings && typeof s.settings === 'object' ? s.settings : {}
@@ -257,9 +280,10 @@ export async function refreshState(
     try {
       const raw = await callSilent<AppState>('get_state', [], { timeoutMs: 120_000 })
       if (!raw || typeof raw !== 'object' || !Array.isArray(raw.projects)) {
-        throw new Error('工作区状态数据格式异常')
+        throw new Error(t('工作区状态数据格式异常'))
       }
       app.state = normalizeState(raw)
+      syncLanguageFromSettings(app.state.settings)
       app.refreshError = ''
       app.backendError = ''
       app.bootError = ''
@@ -269,7 +293,7 @@ export async function refreshState(
       const msg = humanizeError(err)
       app.refreshError = msg
       if (!app.state) app.bootError = msg
-      if (!opts.silent && opts.toastOnError !== false) toast.error(`读取工作区状态失败：${msg}`)
+      if (!opts.silent && opts.toastOnError !== false) toast.error(t('读取工作区状态失败：{msg}', { msg }))
       return null
     } finally {
       app.refreshing = false
@@ -323,8 +347,8 @@ export async function reloadBackend(opts: { silent?: boolean } = {}): Promise<bo
   }
   const s = await refreshState({ silent: true, force: true })
   if (!s) {
-    app.backendError = app.refreshError || '后端未启动或未返回状态'
-    if (!opts.silent) toast.error(`后端未就绪：${app.backendError}`)
+    app.backendError = app.refreshError || t('后端未启动或未返回状态')
+    if (!opts.silent) toast.error(t('后端未就绪：{msg}', { msg: app.backendError }))
     return false
   }
   app.backendError = ''
@@ -362,7 +386,7 @@ export async function bootApp(): Promise<void> {
   }
   const s = await refreshState({ silent: true, force: true })
   if (!s) {
-    app.backendError = app.refreshError || '后端未启动或未返回状态'
+    app.backendError = app.refreshError || t('后端未启动或未返回状态')
   }
   app.phase = 'ready'
   app.booting = false
@@ -376,8 +400,8 @@ export async function retryConnect(): Promise<void> {
 /** Retry from backend-error / setup states. */
 export async function retryBackend(): Promise<void> {
   const ok = await reloadBackend({ silent: true })
-  if (ok) toast.success('已连接本地后端')
-  else toast.error(`后端仍未就绪：${app.backendError || app.runtimeError || '请检查运行环境'}`)
+  if (ok) toast.success(t('已连接本地后端'))
+  else toast.error(t('后端仍未就绪：{msg}', { msg: app.backendError || app.runtimeError || t('请检查运行环境') }))
 }
 
 export const setupManualCommand = computed(() => {
@@ -408,7 +432,7 @@ export async function runSetup(): Promise<void> {
       setup.error = res.message
       setup.state = 'error'
       setup.active = false
-      toast.error(`无法启动运行环境安装：${res.message}`)
+      toast.error(t('无法启动运行环境安装：{msg}', { msg: tm(res.message) }))
       return
     }
   } catch (err) {
@@ -438,27 +462,27 @@ export async function runSetup(): Promise<void> {
             const n = leftDeps.length
             const mb = Math.round(leftDeps.reduce((sum, d) => sum + (Number(d.size_mb) || 0), 0))
             toast.warning(
-              `运行环境已就绪，仍有 ${n} 项模型未下载`,
-              `点「一键下载全部缺失依赖」重试（约 ${mb} MB）；也可重新运行安装/修复`,
+              t('运行环境已就绪，仍有 {n} 项模型未下载', { n }),
+              t('点「一键下载全部缺失依赖」重试（约 {mb} MB）；也可重新运行安装/修复', { mb }),
             )
           } else {
-            toast.success('运行环境安装完成', '已重新检测 Python 与引擎状态；缺失模型已全部就绪')
+            toast.success(t('运行环境安装完成'), t('已重新检测 Python 与引擎状态；缺失模型已全部就绪'))
           }
           return
         }
         if (st.state === 'error') {
           setup.active = false
-          setup.error = '安装脚本执行失败，请查看日志并重试，或按手动命令在终端运行'
+          setup.error = t('安装脚本执行失败，请查看日志并重试，或按手动命令在终端运行')
           window.clearTimeout(setupPollTimer)
-          toast.error('运行环境安装失败', '可展开日志查看原因，或按下方手动命令在终端执行')
+          toast.error(t('运行环境安装失败'), t('可展开日志查看原因，或按下方手动命令在终端执行'))
           return
         }
       }
       const elapsed = Date.now() - setup.startedAt
       if (elapsed > 45 * 60 * 1000) {
         setup.active = false
-        setup.error = '安装超时（45 分钟），请查看日志或手动执行安装脚本'
-        toast.error('运行环境安装超时')
+        setup.error = t('安装超时（45 分钟），请查看日志或手动执行安装脚本')
+        toast.error(t('运行环境安装超时'))
         return
       }
       setupPollTimer = window.setTimeout(() => void poll(), 1200)
@@ -482,7 +506,7 @@ export async function setActiveProject(projectId: string, opts: { silent?: boole
     await refreshState({ silent: true, force: true })
     return true
   } catch {
-    if (!opts.silent) toast.error('切换当前项目失败')
+    if (!opts.silent) toast.error(t('切换当前项目失败'))
     return false
   }
 }

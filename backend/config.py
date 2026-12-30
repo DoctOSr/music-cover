@@ -27,6 +27,19 @@ LOGS_DIR = WORKSPACE / "logs"
 EXPORTS_DIR = WORKSPACE / "exports"
 SETTINGS_FILE = WORKSPACE / "settings.json"
 
+#: UI languages supported by the app (v0.2.6): zh = 简体中文 (default), en = English.
+#: Stored in workspace/settings.json as ``language``; unknown/legacy/invalid values
+#: normalise to ``zh`` so the renderer always gets a supported value.
+VALID_LANGUAGES = ("zh", "en")
+DEFAULT_LANGUAGE = "zh"
+
+
+def normalize_language(value: object) -> str:
+    """Return a supported UI language: ``'en'`` when asked for (case-insensitive), else ``'zh'``."""
+    if isinstance(value, str) and value.strip().lower() == "en":
+        return "en"
+    return DEFAULT_LANGUAGE
+
 KIND_LABELS = {
     "instrumental": "伴奏",
     "vocals": "人声",
@@ -141,6 +154,7 @@ def load_settings() -> dict:
         "uvr_models_dir": "",
         "rvc_models_dir": "",
         "ffmpeg": "",
+        "language": "zh",
     }
     data = dict(defaults)
     try:
@@ -150,6 +164,9 @@ def load_settings() -> dict:
                 data.update({k: v for k, v in disk.items() if k in defaults})
     except Exception:
         pass
+    # Legacy settings.json files have no ``language`` key -> default zh; invalid values
+    # (hand-edited files, older builds) also fall back to zh.
+    data["language"] = normalize_language(data.get("language"))
     return data
 
 
@@ -158,7 +175,8 @@ def save_settings(patch: dict) -> dict:
     current = load_settings()
     for k, v in (patch or {}).items():
         if k in current:
-            current[k] = v
+            # ``language`` is validated/normalised ('zh' | 'en'); other keys are stored as given.
+            current[k] = normalize_language(v) if k == "language" else v
     SETTINGS_FILE.write_text(json.dumps(current, indent=2, ensure_ascii=False), "utf-8")
     return current
 
@@ -207,6 +225,7 @@ def resolve_settings(settings: dict | None = None) -> dict:
     if not resolved.get("ffmpeg"):
         resolved["ffmpeg"] = shutil.which("ffmpeg") or ""
 
+    resolved["language"] = normalize_language(resolved.get("language"))
     return resolved
 
 
@@ -264,4 +283,4 @@ def platform_name() -> str:
 
 
 def app_version() -> str:
-    return "0.2.5"
+    return "0.2.6"

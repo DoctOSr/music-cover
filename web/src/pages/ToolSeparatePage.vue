@@ -23,6 +23,7 @@ import {
   toggleFileAudition,
 } from '@/lib/audition'
 import { call, callSilent } from '@/lib/bridge'
+import { t, tm } from '@/lib/i18n'
 import { confirmDialog } from '@/lib/confirm'
 import { convertedChildrenOf, diarizationStatus, uvrBlockers } from '@/lib/derived'
 import { cleanDisplayName, fileNameOf, formatDuration, formatTimeAgo, sortStems, stemAbsPath } from '@/lib/format'
@@ -74,8 +75,8 @@ type TabKey = 'settings' | 'results'
 // Restored session with stems → open results; otherwise start from settings (upload / options).
 const tab = ref<TabKey>(currentId.value && (projectById(currentId.value)?.stems || []).length ? 'results' : 'settings')
 const tabs = computed(() => [
-  { key: 'settings', label: '分离设置', icon: 'sliders' },
-  { key: 'results', label: '分离结果', icon: 'waveform', count: stems.value.length },
+  { key: 'settings', label: t('分离设置'), icon: 'sliders' },
+  { key: 'results', label: t('分离结果'), icon: 'waveform', count: stems.value.length },
 ])
 
 function scrollMainTop(): void {
@@ -114,9 +115,9 @@ const blockers = computed(() => uvrBlockers(state.value, options.value))
 const optionsSummary = computed(() => {
   const modelLabel = options.value.vocal_model === 'kim' ? 'Kim' : options.value.vocal_model === 'karaoke' ? 'Karaoke' : 'HQ3'
   const parts = [modelLabel]
-  if (options.value.dereverb) parts.push('去混响')
-  if (options.value.denoise) parts.push('降噪')
-  parts.push(options.value.multi_singer && diarReady.value ? '多人声分轨' : '单人声')
+  if (options.value.dereverb) parts.push(t('去混响'))
+  if (options.value.denoise) parts.push(t('降噪'))
+  parts.push(options.value.multi_singer && diarReady.value ? t('多人声分轨') : t('单人声'))
   return parts.join(' · ')
 })
 
@@ -124,9 +125,9 @@ const optionsSummary = computed(() => {
 const barOptionsSummary = computed(() => {
   const modelLabel = options.value.vocal_model === 'kim' ? 'Kim' : options.value.vocal_model === 'karaoke' ? 'Karaoke' : 'HQ3'
   const parts = [modelLabel]
-  if (options.value.dereverb) parts.push('去混响')
-  if (options.value.denoise) parts.push('降噪')
-  if (options.value.multi_singer && diarReady.value) parts.push('多人声分轨')
+  if (options.value.dereverb) parts.push(t('去混响'))
+  if (options.value.denoise) parts.push(t('降噪'))
+  if (options.value.multi_singer && diarReady.value) parts.push(t('多人声分轨'))
   return parts.join(' · ')
 })
 
@@ -161,7 +162,7 @@ const separateRunner = useTaskRunner({
   onDone(job) {
     const res = (job.result || {}) as { stem_ids?: string[] }
     const n = Array.isArray(res.stem_ids) ? res.stem_ids.length : stems.value.length
-    toast.success(`临时分离完成，已生成 ${n} 个分轨`, '结果保存在临时项目；可试听、在 Finder 显示，或清理临时结果')
+    toast.success(t('临时分离完成，已生成 {n} 个分轨', { n }), t('结果保存在临时项目；可试听、在 Finder 显示，或清理临时结果'))
     setTab('results')
     void refreshResults()
   },
@@ -256,24 +257,24 @@ function clearCurrentRefs(): void {
 
 const sourceError = computed(() => {
   if (!attempted.value) return ''
-  if (!selectedSource.value) return '请先上传或选择原曲文件'
+  if (!selectedSource.value) return t('请先上传或选择原曲文件')
   return ''
 })
 
 const startBlockReason = computed(() => {
-  if (!backendOk.value) return '本地后端未就绪，请先到设置页安装/修复运行环境'
-  if (uploading.value || anyJob.value) return '任务进行中…'
-  if (blockers.value.length) return blockers.value[0]
-  if (!selectedSource.value) return '请先上传或选择原曲文件'
+  if (!backendOk.value) return t('本地后端未就绪，请先到设置页安装/修复运行环境')
+  if (uploading.value || anyJob.value) return t('任务进行中…')
+  if (blockers.value.length) return tm(blockers.value[0])
+  if (!selectedSource.value) return t('请先上传或选择原曲文件')
   return ''
 })
 const canStart = computed(() => !startBlockReason.value)
 const startLabel = computed(() => {
-  if (uploading.value) return '正在上传原曲…'
-  if (importRunner.isBusy.value) return '正在导入原曲…'
-  if (separateRunner.isBusy.value) return '正在分离…'
-  if (project.value && hasStems.value && !newSourcePath.value) return '重新分离'
-  return '开始分离'
+  if (uploading.value) return t('正在上传原曲…')
+  if (importRunner.isBusy.value) return t('正在导入原曲…')
+  if (separateRunner.isBusy.value) return t('正在分离…')
+  if (project.value && hasStems.value && !newSourcePath.value) return t('重新分离')
+  return t('开始分离')
 })
 
 const chaining = ref(false)
@@ -297,7 +298,7 @@ async function chainImportResult(job: Job): Promise<void> {
     const res = (job.result || {}) as { project_ids?: string[] }
     const ids = Array.isArray(res.project_ids) ? res.project_ids.filter((x) => typeof x === 'string') : []
     if (!ids.length) {
-      toast.error('导入完成但未生成临时项目', '请展开任务日志查看原因')
+      toast.error(t('导入完成但未生成临时项目'), t('请展开任务日志查看原因'))
       pendingImportJobId.value = null
       persist()
       return
@@ -314,7 +315,7 @@ async function chainImportResult(job: Job): Promise<void> {
       project_id: pid,
       options: { ...options.value, multi_singer: options.value.multi_singer && diarReady.value },
     })
-    if (!ok) toast.warning('临时项目已创建，但自动分离未能启动', '可点击「重新分离」再次尝试')
+    if (!ok) toast.warning(t('临时项目已创建，但自动分离未能启动'), t('可点击「重新分离」再次尝试'))
   } finally {
     chaining.value = false
     chainBusy.value = false
@@ -340,7 +341,7 @@ async function recoverPending(): Promise<void> {
   if (pj.status === 'error') {
     pendingImportJobId.value = null
     persist()
-    toast.error(`原曲导入失败：${pj.error || pj.message || '未知错误'}`)
+    toast.error(t('原曲导入失败：{err}', { err: tm(String(pj.error || pj.message || t('未知错误'))) }))
     return
   }
   recoverTimer = window.setTimeout(() => void recoverPending(), 800)
@@ -349,7 +350,7 @@ async function recoverPending(): Promise<void> {
 async function onStart(): Promise<void> {
   attempted.value = true
   if (startBlockReason.value) {
-    toast.warning(startBlockReason.value, blockers.value.length ? '可在设置页一键下载缺失模型，或关闭缺少模型的选项' : undefined)
+    toast.warning(startBlockReason.value, blockers.value.length ? t('可在设置页一键下载缺失模型，或关闭缺少模型的选项') : undefined)
     // No source yet → guide the user to the upload/options tab instead of failing silently from the results tab.
     if (!selectedSource.value) setTab('settings')
     return
@@ -361,9 +362,9 @@ async function onStart(): Promise<void> {
   if (currentId.value && !newSourcePath.value) {
     if (hasStems.value) {
       const ok = await confirmDialog({
-        title: '重新分离会清空当前临时结果',
-        message: `将删除当前临时项目里的 ${stems.value.length} 个分轨并按新选项重新分离。\n临时项目的原曲会保留；当前分离结果无法恢复。\n\n确定继续？`,
-        confirmText: '重新分离',
+        title: t('重新分离会清空当前临时结果'),
+        message: t('将删除当前临时项目里的 {n} 个分轨并按新选项重新分离。\n临时项目的原曲会保留；当前分离结果无法恢复。\n\n确定继续？', { n: stems.value.length }),
+        confirmText: t('重新分离'),
         danger: true,
       })
       if (!ok) return
@@ -405,14 +406,14 @@ function childrenOf(stem: Stem): Stem[] {
 
 async function onDeleteStem(stem: Stem): Promise<void> {
   if (!project.value || busy.value) {
-    toast.warning('任务运行中，暂不能删除分轨')
+    toast.warning(t('任务运行中，暂不能删除分轨'))
     return
   }
   const kids = childrenOf(stem)
   const ok = await confirmDialog({
-    title: `删除分轨「${stem.label}」？`,
-    message: kids.length ? `该操作会一并删除由它转换出的 ${kids.length} 个版本。` : '该分轨会从临时项目中移除，且无法恢复（临时项目不会进入项目列表）。',
-    confirmText: '删除分轨',
+    title: t('删除分轨「{name}」？', { name: stem.label }),
+    message: kids.length ? t('该操作会一并删除由它转换出的 {n} 个版本。', { n: kids.length }) : t('该分轨会从临时项目中移除，且无法恢复（临时项目不会进入项目列表）。'),
+    confirmText: t('删除分轨'),
     danger: true,
   })
   if (!ok) return
@@ -420,7 +421,7 @@ async function onDeleteStem(stem: Stem): Promise<void> {
   try {
     await call('delete_stem', project.value.id, stem.id)
     await refreshState({ silent: true, force: true })
-    toast.success(`已删除「${stem.label}」`)
+    toast.success(t('已删除「{name}」', { name: stem.label }))
   } catch {
     /* call() already toasted */
   }
@@ -431,8 +432,8 @@ async function onRevealStem(stem: Stem): Promise<void> {
   const abs = stemAbsPath(state.value.workspace, project.value.id, stem)
   try {
     const ok = await call<boolean>('reveal', abs)
-    if (ok === false) toast.warning('无法在文件夹中显示', '文件可能已被移动：' + abs)
-    else toast.success('已在文件夹中显示', abs)
+    if (ok === false) toast.warning(t('无法在文件夹中显示'), t('文件可能已被移动：{path}', { path: abs }))
+    else toast.success(t('已在文件夹中显示'), abs)
   } catch {
     /* call() already toasted */
   }
@@ -443,8 +444,8 @@ async function revealProjectDir(): Promise<void> {
   const dir = `${String(state.value.workspace || '').replace(/[\\/]+$/, '')}/projects/${project.value.id}`
   try {
     const ok = await call<boolean>('reveal', dir)
-    if (ok === false) toast.warning('无法在文件夹中显示', dir)
-    else toast.success('已在文件夹中显示临时项目目录')
+    if (ok === false) toast.warning(t('无法在文件夹中显示'), dir)
+    else toast.success(t('已在文件夹中显示临时项目目录'))
   } catch {
     /* call() already toasted */
   }
@@ -453,9 +454,9 @@ async function revealProjectDir(): Promise<void> {
 async function clearCurrent(): Promise<void> {
   if (!project.value || busy.value) return
   const ok = await confirmDialog({
-    title: '清空当前临时结果？',
-    message: `将删除临时项目「${project.value.name}」及其 ${stems.value.length} 个分轨。\n\n不会影响正式项目、原始文件与已导出的文件。`,
-    confirmText: '清空临时结果',
+    title: t('清空当前临时结果？'),
+    message: t('将删除临时项目「{name}」及其 {n} 个分轨。\n\n不会影响正式项目、原始文件与已导出的文件。', { name: project.value.name, n: stems.value.length }),
+    confirmText: t('清空临时结果'),
     danger: true,
   })
   if (!ok) return
@@ -465,7 +466,7 @@ async function clearCurrent(): Promise<void> {
     currentId.value = null
     persist()
     await refreshState({ silent: true, force: true })
-    toast.success('已清空当前临时结果')
+    toast.success(t('已清空当前临时结果'))
   } catch {
     /* call() already toasted */
   }
@@ -473,17 +474,17 @@ async function clearCurrent(): Promise<void> {
 
 async function cleanupAll(): Promise<void> {
   if (busy.value) {
-    toast.warning('任务进行中，请等待完成后再清理临时项目')
+    toast.warning(t('任务进行中，请等待完成后再清理临时项目'))
     return
   }
   if (!recent.value.length) {
-    toast.info('没有需要清理的临时项目')
+    toast.info(t('没有需要清理的临时项目'))
     return
   }
   const ok = await confirmDialog({
-    title: `清理全部 ${recent.value.length} 个临时项目？`,
-    message: '将删除所有由独立工具产生的临时项目及其音频文件（正在运行任务的临时项目会被跳过）。\n\n正式项目、模型与已导出文件不受影响。',
-    confirmText: '全部清理',
+    title: t('清理全部 {n} 个临时项目？', { n: recent.value.length }),
+    message: t('将删除所有由独立工具产生的临时项目及其音频文件（正在运行任务的临时项目会被跳过）。\n\n正式项目、模型与已导出文件不受影响。'),
+    confirmText: t('全部清理'),
     danger: true,
   })
   if (!ok) return
@@ -493,7 +494,7 @@ async function cleanupAll(): Promise<void> {
     const n = Number(res?.deleted) || 0
     await refreshState({ silent: true, force: true })
     if (currentId.value && !projectById(currentId.value)) clearCurrentRefs()
-    toast.success(n > 0 ? `已清理 ${n} 个临时项目` : '没有可清理的临时项目', n > 0 ? '工作区中对应临时项目目录已删除' : '可能仍有任务在运行，请稍后再试')
+    toast.success(n > 0 ? t('已清理 {n} 个临时项目', { n }) : t('没有可清理的临时项目'), n > 0 ? t('工作区中对应临时项目目录已删除') : t('可能仍有任务在运行，请稍后再试'))
   } catch {
     /* call() already toasted */
   }
@@ -530,19 +531,19 @@ onBeforeUnmount(() => {
 <template>
   <div class="page-stack tool-separate">
     <PageHeader
-      eyebrow="TOOL · 独立使用"
-      title="分离台"
-      desc="上传任意歌曲，一键拆出伴奏与干净人声（可选去混响、降噪、多人声分轨）。结果保存在临时项目，不会进入项目列表；可试听、在 Finder 显示或随时清理。"
-      back-label="返回首页"
+      :eyebrow="t('TOOL · 独立使用')"
+      :title="t('分离台')"
+      :desc="t('上传任意歌曲，一键拆出伴奏与干净人声（可选去混响、降噪、多人声分轨）。结果保存在临时项目，不会进入项目列表；可试听、在 Finder 显示或随时清理。')"
+      :back-label="t('返回首页')"
       @back="navigateTo('home')"
     >
       <template #actions>
-        <button v-if="recent.length" type="button" class="btn" title="清理所有工具页产生的临时项目" @click="cleanupAll">
-          <AppIcon name="eraser" :size="14" /> 清理全部临时项目
+        <button v-if="recent.length" type="button" class="btn" :title="t('清理所有工具页产生的临时项目')" @click="cleanupAll">
+          <AppIcon name="eraser" :size="14" /> {{ t('清理全部临时项目') }}
           <span class="badge badge-neutral" style="margin-left: 2px">{{ recent.length }}</span>
         </button>
         <button type="button" class="btn" @click="navigateTo('project-new')">
-          <AppIcon name="folderPlus" :size="14" /> 新建正式项目
+          <AppIcon name="folderPlus" :size="14" /> {{ t('新建正式项目') }}
         </button>
       </template>
     </PageHeader>
@@ -550,22 +551,22 @@ onBeforeUnmount(() => {
     <div v-if="needsSetup" class="callout warn">
       <AppIcon name="zap" :size="16" class="callout-icon" />
       <div class="callout-body">
-        <div class="callout-title">运行环境尚未就绪</div>
-        <div>分离需要 UVR 引擎。请先到设置页安装/修复运行环境，再回来使用独立分离台。</div>
+        <div class="callout-title">{{ t('运行环境尚未就绪') }}</div>
+        <div>{{ t('分离需要 UVR 引擎。请先到设置页安装/修复运行环境，再回来使用独立分离台。') }}</div>
         <div style="margin-top: 7px">
-          <button type="button" class="btn btn-sm btn-primary" @click="navigateTo('settings')"><AppIcon name="settings" :size="13" /> 前往设置安装</button>
+          <button type="button" class="btn btn-sm btn-primary" @click="navigateTo('settings')"><AppIcon name="settings" :size="13" /> {{ t('前往设置安装') }}</button>
         </div>
       </div>
     </div>
     <div v-else-if="!hasBackend" class="callout danger">
       <AppIcon name="alert" :size="16" class="callout-icon" />
-      <div class="callout-body">本地后端尚未就绪，暂时无法导入与分离。</div>
+      <div class="callout-body">{{ t('本地后端尚未就绪，暂时无法导入与分离。') }}</div>
     </div>
 
     <!-- task progress pinned on top (always visible while a job exists) -->
-    <JobProgress v-if="job" :job="job" :title="importRunner.isBusy.value ? '导入原曲（临时项目）' : '分离任务'" />
+    <JobProgress v-if="job" :job="job" :title="importRunner.isBusy.value ? t('导入原曲（临时项目）') : t('分离任务')" />
 
-    <SubTabs :tabs="tabs" :model-value="tab" testid-prefix="separate" aria-label="分离台子页签" @update:model-value="setTab" />
+    <SubTabs :tabs="tabs" :model-value="tab" testid-prefix="separate" :aria-label="t('分离台子页签')" @update:model-value="setTab" />
 
     <!-- ============================ tab: 分离设置 ============================ -->
     <section
@@ -579,22 +580,22 @@ onBeforeUnmount(() => {
       <section class="card card-pad" data-testid="tool-separate-source">
         <div class="page-section-head">
           <div>
-            <div class="eyebrow">STEP 1 · 原曲</div>
-            <div class="page-section-title"><AppIcon name="fileAudio" :size="16" /> 上传或选择原曲</div>
+            <div class="eyebrow">{{ t('STEP 1 · 原曲') }}</div>
+            <div class="page-section-title"><AppIcon name="fileAudio" :size="16" /> {{ t('上传或选择原曲') }}</div>
           </div>
-          <span class="page-section-sub">临时项目 · 不进入项目列表</span>
+          <span class="page-section-sub">{{ t('临时项目 · 不进入项目列表') }}</span>
         </div>
 
         <DropZone
           v-if="!selectedSource"
-          title="把原曲音频拖到这里，或点击选择"
-          desc="支持网易云 .ncm 自动解密，以及 mp3 / wav / flac / m4a 等常见格式。文件会复制到工作区，原始文件不会被修改。"
-          hint="拖拽上传经 base64 传输，超大文件建议用「选择文件」"
+          :title="t('把原曲音频拖到这里，或点击选择')"
+          :desc="t('支持网易云 .ncm 自动解密，以及 mp3 / wav / flac / m4a 等常见格式。文件会复制到工作区，原始文件不会被修改。')"
+          :hint="t('拖拽上传经 base64 传输，超大文件建议用「选择文件」')"
           icon="fileAudio"
-          button-text="选择原曲文件"
+          :button-text="t('选择原曲文件')"
           :busy="uploading || anyJob"
           :disabled="!backendOk"
-          :progress-text="`正在上传 ${intake.upload.done + 1} / ${intake.upload.total} · ${intake.upload.current}`"
+          :progress-text="t('正在上传 {done} / {total} · {name}', { done: intake.upload.done + 1, total: intake.upload.total, name: intake.upload.current })"
           :progress-pct="intake.upload.total ? Math.round((intake.upload.done / intake.upload.total) * 100) : -1"
           :formats="['NCM', 'MP3', 'WAV', 'FLAC', 'M4A', 'AAC', 'OGG']"
           @pick="onPickSource"
@@ -606,12 +607,12 @@ onBeforeUnmount(() => {
           <div class="ts-src-body">
             <div class="ts-src-title-row">
               <span class="ts-src-name" :title="selectedSource.name">{{ selectedSource.name }}</span>
-              <span v-if="project" class="badge badge-warn"><AppIcon name="eraser" :size="11" /> 临时项目</span>
-              <span v-else class="badge badge-info">待导入</span>
+              <span v-if="project" class="badge badge-warn"><AppIcon name="eraser" :size="11" /> {{ t('临时项目') }}</span>
+              <span v-else class="badge badge-info">{{ t('待导入') }}</span>
               <span v-if="selectedSource.duration" class="badge badge-neutral">{{ formatDuration(selectedSource.duration) }}</span>
             </div>
             <div class="ts-src-sub">
-              <template v-if="project">临时项目「{{ project.name }}」· 原曲已保存在临时项目内</template>
+              <template v-if="project">{{ t('临时项目「{name}」· 原曲已保存在临时项目内', { name: project.name }) }}</template>
               <template v-else>
                 <span class="mono ts-src-path" :title="selectedSource.path">{{ selectedSource.path }}</span>
               </template>
@@ -623,17 +624,17 @@ onBeforeUnmount(() => {
               class="btn btn-sm"
               :class="{ 'btn-primary': sourcePlaying }"
               :disabled="busy || !selectedSource.path"
-              :aria-label="`${sourcePlaying ? '暂停' : '试听'}原曲`"
+              :aria-label="sourcePlaying ? t('暂停原曲') : t('试听原曲')"
               @click="playSource"
             >
               <span v-if="sourceLoading" class="spinner" />
               <AppIcon v-else :name="sourcePlaying ? 'pause' : 'play'" :size="12" />
-              {{ sourceLoading ? '加载中' : sourcePlaying ? '暂停' : sourcePaused ? '继续' : '试听原曲' }}
+              {{ sourceLoading ? t('加载中') : sourcePlaying ? t('暂停') : sourcePaused ? t('继续') : t('试听原曲') }}
             </button>
             <button type="button" class="btn btn-sm" :disabled="busy || !backendOk" @click="onPickSource">
-              <AppIcon name="refresh" :size="13" /> 更换原曲
+              <AppIcon name="refresh" :size="13" /> {{ t('更换原曲') }}
             </button>
-            <button type="button" class="icon-btn danger btn-sm" :disabled="busy" aria-label="清空原曲选择" title="移除" @click="clearSource">
+            <button type="button" class="icon-btn danger btn-sm" :disabled="busy" :aria-label="t('清空原曲选择')" :title="t('移除')" @click="clearSource">
               <AppIcon name="trash" :size="14" />
             </button>
           </div>
@@ -642,7 +643,7 @@ onBeforeUnmount(() => {
         <div v-if="intake.failed.value.length" class="callout danger" style="margin-top: 2px">
           <AppIcon name="alert" :size="15" class="callout-icon" />
           <div class="callout-body">
-            <div v-for="f in intake.failed.value" :key="f.name" style="font-size: 11.5px">· 上传失败 {{ f.name }}：{{ f.error }}</div>
+            <div v-for="f in intake.failed.value" :key="f.name" style="font-size: 11.5px">{{ t('· 上传失败 {name}：{err}', { name: f.name, err: f.error }) }}</div>
           </div>
         </div>
       </section>
@@ -650,32 +651,32 @@ onBeforeUnmount(() => {
       <section class="card card-pad" data-testid="tool-separate-options">
         <div class="page-section-head">
           <div>
-            <div class="eyebrow">STEP 2 · 分离选项</div>
-            <div class="page-section-title"><AppIcon name="sliders" :size="16" /> 选择分离方式</div>
+            <div class="eyebrow">{{ t('STEP 2 · 分离选项') }}</div>
+            <div class="page-section-title"><AppIcon name="sliders" :size="16" /> {{ t('选择分离方式') }}</div>
           </div>
           <button type="button" class="btn btn-sm btn-ghost" :aria-expanded="optionsOpen" @click="optionsOpen = !optionsOpen">
-            {{ optionsOpen ? '收起' : '展开修改' }}
+            {{ optionsOpen ? t('收起') : t('展开修改') }}
             <AppIcon :name="optionsOpen ? 'chevronDown' : 'chevronRight'" :size="13" />
           </button>
         </div>
         <div v-if="!optionsOpen" class="ts-opts-summary">
           <AppIcon name="separate" :size="14" />
           <span>{{ optionsSummary }}</span>
-          <span class="faint">（默认 HQ3 + 去混响 + 降噪；展开可切换模型、多人声分轨等）</span>
+          <span class="faint">{{ t('（默认 HQ3 + 去混响 + 降噪；展开可切换模型、多人声分轨等）') }}</span>
         </div>
         <SeparateOptions v-else v-model="options" :disabled="busy" :show-blockers="true" compact />
         <div v-if="blockers.length && optionsOpen" class="callout warn" style="margin-top: 2px">
           <AppIcon name="alert" :size="15" class="callout-icon" />
           <div class="callout-body">
-            当前选项缺少资源，无法开始分离：
-            <span v-for="b in blockers" :key="b" style="display: block; font-size: 11.5px; line-height: 1.6">· {{ b }}</span>
+            {{ t('当前选项缺少资源，无法开始分离：') }}
+            <span v-for="b in blockers" :key="b" style="display: block; font-size: 11.5px; line-height: 1.6">· {{ tm(b) }}</span>
             <div style="margin-top: 5px">
-              <button type="button" class="btn btn-sm" @click="navigateTo('settings')"><AppIcon name="download" :size="13" /> 前往设置下载</button>
+              <button type="button" class="btn btn-sm" @click="navigateTo('settings')"><AppIcon name="download" :size="13" /> {{ t('前往设置下载') }}</button>
             </div>
           </div>
         </div>
         <div class="ts-note">
-          <AppIcon name="info" :size="12" /> 独立分离台使用临时项目：不会出现在项目列表，也不会更改「当前项目」；清理可在本页或设置页进行。任务进行期间可切换页面，任务会在后台继续。
+          <AppIcon name="info" :size="12" /> {{ t('独立分离台使用临时项目：不会出现在项目列表，也不会更改「当前项目」；清理可在本页或设置页进行。任务进行期间可切换页面，任务会在后台继续。') }}
         </div>
       </section>
     </section>
@@ -692,23 +693,23 @@ onBeforeUnmount(() => {
       <section v-if="project && hasStems" class="card card-pad results" data-testid="tool-separate-results">
         <div class="page-section-head">
           <div>
-            <div class="eyebrow">RESULT · 结果分轨</div>
+            <div class="eyebrow">{{ t('RESULT · 结果分轨') }}</div>
             <div class="page-section-title">
-              <AppIcon name="waveform" :size="16" /> 分离结果
-              <span class="badge badge-neutral">{{ stems.length }} 条</span>
+              <AppIcon name="waveform" :size="16" /> {{ t('分离结果') }}
+              <span class="badge badge-neutral">{{ t('{n} 条分轨', { n: stems.length }) }}</span>
             </div>
           </div>
           <div class="row-wrap">
             <button type="button" class="btn btn-sm" :disabled="busy" @click="revealProjectDir">
-              <AppIcon name="folderOpen" :size="13" /> 显示结果目录
+              <AppIcon name="folderOpen" :size="13" /> {{ t('显示结果目录') }}
             </button>
             <button type="button" class="btn btn-sm btn-ghost" :disabled="busy" @click="clearCurrent">
-              <AppIcon name="eraser" :size="13" /> 清空临时结果
+              <AppIcon name="eraser" :size="13" /> {{ t('清空临时结果') }}
             </button>
           </div>
         </div>
         <div class="ts-result-hint">
-          <AppIcon name="check" :size="13" /> 中间文件已自动清理，仅保留最终分轨；每轨可试听、拖动波形定位、在 Finder 显示或删除。
+          <AppIcon name="check" :size="13" /> {{ t('中间文件已自动清理，仅保留最终分轨；每轨可试听、拖动波形定位、在 Finder 显示或删除。') }}
         </div>
         <div class="stem-grid">
           <StemCard
@@ -733,14 +734,14 @@ onBeforeUnmount(() => {
       <div v-else class="card empty-result">
         <EmptyState
           :icon="project ? 'sparkles' : 'separate'"
-          :title="project ? '正在等待分离结果' : '分离结果会显示在这里'"
-          :desc="project ? '临时项目已创建；若分离任务尚未开始，请点击底部「重新分离」或等待任务完成。' : '上传原曲并点击底部「开始分离」后，这里会出现伴奏、人声（或多人声分轨）卡片，可逐个试听、查看波形、在 Finder 显示与清理。'"
+          :title="project ? t('正在等待分离结果') : t('分离结果会显示在这里')"
+          :desc="project ? t('临时项目已创建；若分离任务尚未开始，请点击底部「重新分离」或等待任务完成。') : t('上传原曲并点击底部「开始分离」后，这里会出现伴奏、人声（或多人声分轨）卡片，可逐个试听、查看波形、在 Finder 显示与清理。')"
         >
           <button type="button" class="btn btn-primary" @click="setTab('settings')">
-            <AppIcon name="upload" :size="14" /> 前往分离设置
+            <AppIcon name="upload" :size="14" /> {{ t('前往分离设置') }}
           </button>
           <button v-if="job" type="button" class="btn" @click="scrollMainTop">
-            <AppIcon name="refresh" :size="13" /> 查看任务进度
+            <AppIcon name="refresh" :size="13" /> {{ t('查看任务进度') }}
           </button>
         </EmptyState>
       </div>
@@ -749,9 +750,9 @@ onBeforeUnmount(() => {
     <!-- recent temp results: page-level history, always reachable regardless of active tab -->
     <section v-if="recent.length" class="card card-pad recent-box" data-testid="separate-recent">
       <div class="page-section-head">
-        <div class="page-section-title" style="font-size: 13px"><AppIcon name="history" :size="15" /> 最近临时结果 <span class="badge badge-neutral">{{ recent.length }}</span></div>
+        <div class="page-section-title" style="font-size: 13px"><AppIcon name="history" :size="15" /> {{ t('最近临时结果') }} <span class="badge badge-neutral">{{ recent.length }}</span></div>
         <button type="button" class="link-text" :disabled="busy" @click="cleanupAll">
-          <AppIcon name="eraser" :size="12" /> 全部清理
+          <AppIcon name="eraser" :size="12" /> {{ t('全部清理') }}
         </button>
       </div>
       <div class="recent-list">
@@ -762,21 +763,21 @@ onBeforeUnmount(() => {
           :class="{ active: p.id === currentId }"
           role="button"
           tabindex="0"
-          :aria-label="`查看临时结果 ${p.name}`"
+          :aria-label="t('查看临时结果 {name}', { name: p.name })"
           @click="selectRecent(p)"
           @keydown.enter.prevent="selectRecent(p)"
         >
           <span class="rr-icon"><AppIcon name="separate" :size="14" /></span>
           <span class="rr-main">
             <span class="rr-name">{{ p.name }}</span>
-            <span class="rr-meta">{{ (p.stems || []).length }} 条分轨 · {{ formatTimeAgo(p.updated_at || p.created_at) }}</span>
+            <span class="rr-meta">{{ t('{n} 条分轨 · {time}', { n: (p.stems || []).length, time: tm(formatTimeAgo(p.updated_at || p.created_at)) }) }}</span>
           </span>
-          <span v-if="p.id === currentId" class="badge badge-accent">当前查看</span>
+          <span v-if="p.id === currentId" class="badge badge-accent">{{ t('当前查看') }}</span>
           <AppIcon name="chevronRight" :size="13" class="rr-arrow" />
         </div>
       </div>
       <div class="ts-note" style="margin-top: 2px">
-        <AppIcon name="info" :size="12" /> 临时项目保存在工作区 projects/ 下，名称以「临时 · 」开头；不会出现在项目列表。可在设置页统一清理，或在结果区删除单个分轨。
+        <AppIcon name="info" :size="12" /> {{ t('临时项目保存在工作区 projects/ 下，名称以「临时 · 」开头；不会出现在项目列表。可在设置页统一清理，或在结果区删除单个分轨。') }}
       </div>
     </section>
 
@@ -788,15 +789,15 @@ onBeforeUnmount(() => {
       :primary-loading-label="startLabel"
       :primary-disabled="!canStart"
       :primary-title="startBlockReason || startLabel"
-      aria-label="分离台操作栏"
+      :aria-label="t('分离台操作栏')"
       @primary="onStart"
     >
       <template #summary>
-        <span class="ab-text" :title="`分离选项：${optionsSummary}`"><b>选项</b> <span class="ab-ell" :title="barOptionsSummary">{{ barOptionsSummary }}</span></span>
+        <span class="ab-text" :title="t('分离选项：{summary}', { summary: optionsSummary })"><b>{{ t('选项') }}</b> <span class="ab-ell" :title="barOptionsSummary">{{ barOptionsSummary }}</span></span>
         <span class="ab-dot" aria-hidden="true">·</span>
-        <span class="ab-text" :title="`已有 ${stems.length} 条分轨；仅保留最终片段，中间文件已自动清理`"><b>已有</b> <span class="ab-ell">{{ stems.length }} 条分轨</span></span>
+        <span class="ab-text" :title="t('已有 {n} 条分轨；仅保留最终片段，中间文件已自动清理', { n: stems.length })"><b>{{ t('已有') }}</b> <span class="ab-ell">{{ t('{n} 条分轨', { n: stems.length }) }}</span></span>
         <span class="ab-dot" aria-hidden="true">·</span>
-        <span class="ab-text" :title="project ? (project.ephemeral ? '临时项目 · 不进入项目列表，可随时清理' : '正式项目') : '待导入 · 将创建临时项目'"><span class="ab-ell">{{ project ? (project.ephemeral ? '临时项目' : '项目') : '待导入' }}</span></span>
+        <span class="ab-text" :title="project ? (project.ephemeral ? t('临时项目 · 不进入项目列表，可随时清理') : t('正式项目')) : t('待导入 · 将创建临时项目')"><span class="ab-ell">{{ project ? (project.ephemeral ? t('临时项目') : t('项目（单数）')) : t('待导入') }}</span></span>
         <template v-if="startBlockReason">
           <span class="ab-dot" aria-hidden="true">·</span>
           <span class="ab-chip warn" :title="startBlockReason"><AppIcon name="alert" :size="12" /> <b>{{ startBlockReason }}</b></span>

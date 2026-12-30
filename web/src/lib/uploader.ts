@@ -10,6 +10,7 @@ import { reactive, ref } from 'vue'
 import { call, callSilent } from './bridge'
 import { humanizeError } from './errors'
 import { isSupportedAudioFile } from './format'
+import { t } from './i18n'
 import { fileToBase64 } from './importer'
 import { toast } from './toast'
 
@@ -36,11 +37,11 @@ export function useFileIntake(opts: { multiple?: boolean } = {}) {
     if (!multiple) paths = paths.slice(0, 1)
     const supported = paths.filter((p) => isSupportedAudioFile(p))
     if (paths.length && !supported.length) {
-      toast.warning('所选文件不是支持的音频格式', '支持 .ncm / mp3 / wav / flac / m4a / aac / ogg 等常见格式')
+      toast.warning(t('所选文件不是支持的音频格式'), t('支持 .ncm / mp3 / wav / flac / m4a / aac / ogg 等常见格式'))
       return []
     }
     if (supported.length < paths.length) {
-      toast.warning(`已忽略 ${paths.length - supported.length} 个不支持的文件`)
+      toast.warning(t('已忽略 {n} 个不支持的文件', { n: paths.length - supported.length }))
     }
     return supported
   }
@@ -51,10 +52,10 @@ export function useFileIntake(opts: { multiple?: boolean } = {}) {
     const supported = files.filter((f) => isSupportedAudioFile(f.name))
     const skipped = files.length - supported.length
     if (!supported.length) {
-      toast.warning('未检测到支持的音频文件', '支持 .ncm / mp3 / wav / flac / m4a / aac / ogg 等常见格式')
+      toast.warning(t('未检测到支持的音频文件'), t('支持 .ncm / mp3 / wav / flac / m4a / aac / ogg 等常见格式'))
       return []
     }
-    if (skipped > 0) toast.warning(`已忽略 ${skipped} 个不支持的文件`)
+    if (skipped > 0) toast.warning(t('已忽略 {n} 个不支持的文件', { n: skipped }))
     const list = multiple ? supported : supported.slice(0, 1)
     const paths: string[] = []
     const errs: UploadFailure[] = []
@@ -69,7 +70,7 @@ export function useFileIntake(opts: { multiple?: boolean } = {}) {
       try {
         const b64 = await fileToBase64(file)
         const res = await callSilent<{ path?: string }>('save_upload', [file.name, b64], { timeoutMs: 300_000 })
-        if (!res || typeof res.path !== 'string' || !res.path) throw new Error('上传后未返回文件路径')
+        if (!res || typeof res.path !== 'string' || !res.path) throw new Error(t('上传后未返回文件路径'))
         paths.push(res.path)
       } catch (err) {
         errs.push({ name: file.name, error: humanizeError(err) })
@@ -81,7 +82,7 @@ export function useFileIntake(opts: { multiple?: boolean } = {}) {
     uploading.value = false
     failed.value = errs
     if (errs.length) {
-      toast.warning(`${errs.length} 个文件上传失败`, errs.map((f) => `${f.name}：${f.error}`).join('；'))
+      toast.warning(t('{n} 个文件上传失败', { n: errs.length }), errs.map((f) => t('{file}：{err}', { file: f.name, err: f.error })).join(t('；')))
     }
     return paths
   }

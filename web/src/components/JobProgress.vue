@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import { taskLabel } from '@/lib/derived'
 import { humanizeError } from '@/lib/errors'
+import { t, tm } from '@/lib/i18n'
 import type { Job } from '@/lib/types'
 
 const props = withDefaults(
@@ -30,15 +31,15 @@ const percent = computed(() => {
 const statusText = computed(() => {
   switch (status.value) {
     case 'queued':
-      return '排队中'
+      return t('排队中')
     case 'running':
-      return '进行中'
+      return t('进行中')
     case 'done':
-      return '已完成'
+      return t('已完成')
     case 'error':
-      return '失败'
+      return t('失败')
     default:
-      return '处理中'
+      return t('处理中')
   }
 })
 const statusBadgeClass = computed(() => {
@@ -59,16 +60,16 @@ const barClass = computed(() => {
 const stageText = computed(() => {
   const j = props.job
   if (!j) return ''
-  if (j.status === 'queued') return '已提交，等待后台开始…'
-  const stage = (j.stage || '').trim()
-  const msg = (j.message || '').trim()
+  if (j.status === 'queued') return t('已提交，等待后台开始…')
+  const stage = tm((j.stage || '').trim())
+  const msg = tm((j.message || '').trim())
   if (stage && msg && msg !== stage) return `${stage} · ${msg}`
-  return stage || msg || (j.status === 'done' ? '任务完成' : '正在处理…')
+  return stage || msg || (j.status === 'done' ? t('任务完成') : t('正在处理…'))
 })
 const errorText = computed(() => {
   const j = props.job
   if (!j || j.status !== 'error') return ''
-  return humanizeError(j.error || j.message || '任务执行失败')
+  return humanizeError(j.error || j.message || t('任务执行失败'))
 })
 const logLines = computed(() => {
   const lines = props.job?.log || []
@@ -82,16 +83,16 @@ const elapsedText = computed(() => {
   if (!Number.isFinite(start)) return ''
   const end = isRunning.value ? now.value : Date.parse(j.updated_at || '') || now.value
   const sec = Math.max(0, Math.round((end - start) / 1000))
-  if (sec < 60) return `${sec} 秒`
+  if (sec < 60) return t('{n} 秒', { n: sec })
   const m = Math.floor(sec / 60)
   const s = sec % 60
-  return `${m} 分 ${String(s).padStart(2, '0')} 秒`
+  return t('{m} 分 {s} 秒', { m, s: String(s).padStart(2, '0') })
 })
 const elapsedLabel = computed(() => {
   if (!props.job) return ''
-  if (isRunning.value) return `已运行 ${elapsedText.value}`
-  if (status.value === 'done') return `用时 ${elapsedText.value}`
-  if (status.value === 'error') return `耗时 ${elapsedText.value}`
+  if (isRunning.value) return t('已运行 {time}', { time: elapsedText.value })
+  if (status.value === 'done') return t('用时 {time}', { time: elapsedText.value })
+  if (status.value === 'error') return t('耗时 {time}', { time: elapsedText.value })
   return ''
 })
 
@@ -165,7 +166,7 @@ onBeforeUnmount(() => {
     <div v-if="errorText" class="jp-error-box">
       <AppIcon name="alert" :size="15" />
       <div class="jp-error-body">
-        <div class="jp-error-title">任务失败</div>
+        <div class="jp-error-title">{{ t('任务失败') }}</div>
         <div class="jp-error-msg">{{ errorText }}</div>
       </div>
     </div>
@@ -173,14 +174,14 @@ onBeforeUnmount(() => {
     <div class="jp-foot">
       <button type="button" class="jp-log-toggle" :aria-expanded="logOpen" @click="logOpen = !logOpen">
         <AppIcon name="chevronRight" :size="13" class="chev" :class="{ open: logOpen }" />
-        日志<span class="jp-log-count">（{{ logCount }} 行）</span>
+        {{ t('日志') }}<span class="jp-log-count">{{ t('（{n} 行）', { n: logCount }) }}</span>
       </button>
-      <span v-if="status === 'done' && percent >= 100" class="jp-done-hint"><AppIcon name="check" :size="12" /> 已刷新工作区状态</span>
-      <span v-else-if="isRunning" class="jp-run-hint">可切换页签，任务会在后台继续</span>
+      <span v-if="status === 'done' && percent >= 100" class="jp-done-hint"><AppIcon name="check" :size="12" /> {{ t('已刷新工作区状态') }}</span>
+      <span v-else-if="isRunning" class="jp-run-hint">{{ t('可切换页签，任务会在后台继续') }}</span>
     </div>
 
-    <div v-if="logOpen" ref="logEl" class="jp-log" tabindex="0" aria-label="任务日志">
-      <div v-if="!logLines.length" class="jp-log-empty">暂无日志输出…</div>
+    <div v-if="logOpen" ref="logEl" class="jp-log" tabindex="0" :aria-label="t('任务日志')">
+      <div v-if="!logLines.length" class="jp-log-empty">{{ t('暂无日志输出…') }}</div>
       <div v-for="(line, i) in logLines" :key="i" class="jp-log-line" :class="lineClass(line)">{{ line }}</div>
     </div>
   </section>

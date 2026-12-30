@@ -12,6 +12,7 @@ import { call } from '@/lib/bridge'
 import { isSupportedAudioFile, baseNameOf, extensionOf, fileNameOf, cleanDisplayName, formatBytes } from '@/lib/format'
 import { models, state } from '@/lib/store'
 import { humanizeError } from '@/lib/errors'
+import { t, tm } from '@/lib/i18n'
 import { toast } from '@/lib/toast'
 import { useTaskRunner } from '@/lib/use-task-runner'
 import type { Job, Model } from '@/lib/types'
@@ -35,7 +36,10 @@ const runner = useTaskRunner({
   onDone(job) {
     const res = (job.result || {}) as { model_id?: string; name?: string }
     const modelId = String(res.model_id || res.name || effectiveName.value || '')
-    toast.success(`模型「${modelId || '新模型'}」已导入`, referencePath.value ? '正在生成保存点试听…' : '可在模型列表中试听保存点或设为当前')
+    toast.success(
+      t('模型「{name}」已导入', { name: modelId || t('新模型') }),
+      referencePath.value ? t('正在生成保存点试听…') : t('可在模型列表中试听保存点或设为当前'),
+    )
     emit('imported', { modelId, referencePath: referencePath.value })
     emit('close')
   },
@@ -62,16 +66,16 @@ const effectiveName = computed(() => name.value.trim() || autoName.value)
 const nameError = computed(() => {
   const n = effectiveName.value
   if (!n) return ''
-  if (n.length > 60) return '模型名称过长（最多 60 个字符）'
-  if (/[\\/:*?"<>|]/.test(n)) return '模型名称不能包含 / \\ : * ? " < > | 等字符'
-  if (n.startsWith('.') || n.endsWith('.') || n.endsWith(' ')) return '名称不能以点开头/结尾，也不能以空格结尾'
-  if (models.value.some((m) => m.id === n || m.name === n)) return `已存在同名模型「${n}」，请改名或先在模型列表中删除旧模型`
+  if (n.length > 60) return t('模型名称过长（最多 60 个字符）')
+  if (/[\\/:*?"<>|]/.test(n)) return t('模型名称不能包含 / \\ : * ? " < > | 等字符')
+  if (n.startsWith('.') || n.endsWith('.') || n.endsWith(' ')) return t('名称不能以点开头/结尾，也不能以空格结尾')
+  if (models.value.some((m) => m.id === n || m.name === n)) return t('已存在同名模型「{name}」，请改名或先在模型列表中删除旧模型', { name: n })
   return ''
 })
 
 const pthError = computed(() => {
   if (!attempted.value || pthPaths.value.length) return ''
-  return '请至少选择一个 .pth 模型文件'
+  return t('请至少选择一个 .pth 模型文件')
 })
 
 const canSubmit = computed(() => !!pthPaths.value.length && !nameError.value && !busy.value)
@@ -115,26 +119,26 @@ async function pick(kind: 'pth' | 'index' | 'ref'): Promise<void> {
     const pths = paths.filter((p) => extensionOf(p) === 'pth')
     const skipped = paths.length - pths.length
     if (!pths.length) {
-      toast.warning('所选文件中没有 .pth 模型文件', '请选择 RVC 推理模型文件（.pth）')
+      toast.warning(t('所选文件中没有 .pth 模型文件'), t('请选择 RVC 推理模型文件（.pth）'))
       return
     }
     const usable = pths.filter((p) => !/^[GD]_/i.test(fileNameOf(p)))
     if (usable.length < pths.length) {
-      toast.warning('已忽略 G_ / D_ 断点文件', 'G_ / D_ 是续训断点，不用于推理；请选择普通推理权重或 *_e_*s.pth 保存点')
+      toast.warning(t('已忽略 G_ / D_ 断点文件'), t('G_ / D_ 是续训断点，不用于推理；请选择普通推理权重或 *_e_*s.pth 保存点'))
     }
     if (usable.length) pthPaths.value = usable
-    if (skipped > 0 && usable.length) toast.info(`已忽略 ${skipped} 个非 .pth 文件`)
+    if (skipped > 0 && usable.length) toast.info(t('已忽略 {n} 个非 .pth 文件', { n: skipped }))
   } else if (kind === 'index') {
     const idx = paths.find((p) => extensionOf(p) === 'index')
     if (!idx) {
-      toast.warning('所选文件中没有 .index 索引文件', '索引文件为可选，可跳过')
+      toast.warning(t('所选文件中没有 .index 索引文件'), t('索引文件为可选，可跳过'))
       return
     }
     indexPath.value = idx
   } else {
     const audio = paths.find((p) => isSupportedAudioFile(p))
     if (!audio) {
-      toast.warning('所选文件不是支持的音频格式', '参考音频用于生成保存点试听，可选')
+      toast.warning(t('所选文件不是支持的音频格式'), t('参考音频用于生成保存点试听，可选'))
       return
     }
     referencePath.value = audio
@@ -174,7 +178,7 @@ async function onSubmit(): Promise<void> {
   attempted.value = true
   if (busy.value) return
   if (!pthPaths.value.length) {
-    toast.warning('请先选择至少一个 .pth 模型文件')
+    toast.warning(t('请先选择至少一个 .pth 模型文件'))
     return
   }
   if (nameError.value) {
@@ -206,17 +210,17 @@ void fmtSize
         <div class="modal-head">
           <div class="modal-icon"><AppIcon name="fileAudio" :size="19" /></div>
           <div class="im-head-main">
-            <div id="import-model-title" class="modal-title">导入 RVC 模型</div>
-            <div class="im-head-desc">选择你自己的 RVC 模型文件（.pth 可多个保存点，.index 与参考音频可选）。文件会被复制到工作区模型目录，不会修改原文件。</div>
+            <div id="import-model-title" class="modal-title">{{ t('导入 RVC 模型') }}</div>
+            <div class="im-head-desc">{{ t('选择你自己的 RVC 模型文件（.pth 可多个保存点，.index 与参考音频可选）。文件会被复制到工作区模型目录，不会修改原文件。') }}</div>
           </div>
-          <button type="button" class="icon-btn btn-sm" :disabled="busy" aria-label="关闭导入模型弹窗" @click="emit('close')">
+          <button type="button" class="icon-btn btn-sm" :disabled="busy" :aria-label="t('关闭导入模型弹窗')" @click="emit('close')">
             <AppIcon name="x" :size="14" />
           </button>
         </div>
 
         <div class="im-body">
           <div class="field">
-            <label class="field-label" for="im-name">模型名称 <span class="opt">可选</span></label>
+            <label class="field-label" for="im-name">{{ t('模型名称') }} <span class="opt">{{ t('可选') }}</span></label>
             <input
               id="im-name"
               ref="nameEl"
@@ -225,25 +229,25 @@ void fmtSize
               :class="{ invalid: !!nameError }"
               type="text"
               maxlength="60"
-              :placeholder="autoName ? `留空则使用：${autoName}` : '例如：我的音色 · 温柔女声（留空则取 pth 文件名）'"
+              :placeholder="autoName ? t('留空则使用：{name}', { name: autoName }) : t('例如：我的音色 · 温柔女声（留空则取 pth 文件名）')"
               :disabled="busy"
               autocomplete="off"
               spellcheck="false"
             />
             <div v-if="nameError" class="field-error"><AppIcon name="alert" :size="11" /> {{ nameError }}</div>
             <div v-else class="field-hint">
-              默认取第一个 .pth 文件名（自动去掉 <code class="inline-code">_e_...s</code> 轮次后缀）；同名模型不会被覆盖，请改名或先删除旧模型。
-              <span v-if="suggestedExists" class="text-warn">（默认名与已有模型重名）</span>
+              {{ t('默认取第一个 .pth 文件名（自动去掉') }} <code class="inline-code">_e_...s</code>{{ t('轮次后缀）；同名模型不会被覆盖，请改名或先删除旧模型。') }}
+              <span v-if="suggestedExists" class="text-warn">{{ t('（默认名与已有模型重名）') }}</span>
             </div>
           </div>
 
           <div class="im-file-block" :class="{ invalid: !!pthError }">
             <div class="im-file-head">
-              <div class="im-file-title"><AppIcon name="fileAudio" :size="14" /> 模型权重 <span class="req">必选</span> <span class="opt">.pth，可多选（多个保存点）</span></div>
+              <div class="im-file-title"><AppIcon name="fileAudio" :size="14" /> {{ t('模型权重') }} <span class="req">{{ t('必选') }}</span> <span class="opt">{{ t('.pth，可多选（多个保存点）') }}</span></div>
               <button type="button" class="btn btn-sm" :disabled="busy || picking !== null" @click="pick('pth')">
                 <span v-if="picking === 'pth'" class="spinner" />
                 <AppIcon v-else name="folderOpen" :size="13" />
-                {{ picking === 'pth' ? '选择中…' : '选择 .pth 文件' }}
+                {{ picking === 'pth' ? t('选择中…') : t('选择 .pth 文件') }}
               </button>
             </div>
             <div v-if="pthPaths.length" class="im-file-list">
@@ -251,24 +255,24 @@ void fmtSize
                 <AppIcon name="fileAudio" :size="13" />
                 <span class="im-file-name" :title="p">{{ shortName(p) }}</span>
                 <span class="im-file-path mono" :title="p">{{ p }}</span>
-                <button type="button" class="icon-btn btn-sm" :disabled="busy" :aria-label="`移除 ${shortName(p)}`" title="移除" @click="removePth(p)">
+                <button type="button" class="icon-btn btn-sm" :disabled="busy" :aria-label="t('移除 {name}', { name: shortName(p) })" :title="t('移除')" @click="removePth(p)">
                   <AppIcon name="x" :size="12" />
                 </button>
               </div>
             </div>
             <div v-else class="im-file-empty">
-              <AppIcon name="info" :size="13" /> 还没有选择模型权重；支持普通推理权重或 <code class="inline-code">*_e_*s.pth</code> 保存点，G_ / D_ 断点会被忽略。
+              <AppIcon name="info" :size="13" /> {{ t('还没有选择模型权重；支持普通推理权重或') }} <code class="inline-code">*_e_*s.pth</code>{{ t('保存点，G_ / D_ 断点会被忽略。') }}
             </div>
             <div v-if="pthError" class="field-error"><AppIcon name="alert" :size="11" /> {{ pthError }}</div>
           </div>
 
           <div class="im-file-block">
             <div class="im-file-head">
-              <div class="im-file-title"><AppIcon name="layers" :size="14" /> 索引文件 <span class="opt">可选 · .index，用于提高音色相似度</span></div>
+              <div class="im-file-title"><AppIcon name="layers" :size="14" /> {{ t('索引文件') }} <span class="opt">{{ t('可选 · .index，用于提高音色相似度') }}</span></div>
               <button type="button" class="btn btn-sm" :disabled="busy || picking !== null" @click="pick('index')">
                 <span v-if="picking === 'index'" class="spinner" />
                 <AppIcon v-else name="folderOpen" :size="13" />
-                {{ picking === 'index' ? '选择中…' : '选择 .index' }}
+                {{ picking === 'index' ? t('选择中…') : t('选择 .index') }}
               </button>
             </div>
             <div v-if="indexPath" class="im-file-list">
@@ -276,21 +280,21 @@ void fmtSize
                 <AppIcon name="layers" :size="13" />
                 <span class="im-file-name" :title="indexPath">{{ shortName(indexPath) }}</span>
                 <span class="im-file-path mono" :title="indexPath">{{ indexPath }}</span>
-                <button type="button" class="icon-btn btn-sm" :disabled="busy" aria-label="移除索引文件" title="移除" @click="indexPath = null">
+                <button type="button" class="icon-btn btn-sm" :disabled="busy" :aria-label="t('移除索引文件')" :title="t('移除')" @click="indexPath = null">
                   <AppIcon name="x" :size="12" />
                 </button>
               </div>
             </div>
-            <div v-else class="im-file-empty"><AppIcon name="info" :size="13" /> 无索引文件时，转换时「索引相似度」不会生效，保持默认即可。</div>
+            <div v-else class="im-file-empty"><AppIcon name="info" :size="13" /> {{ t('无索引文件时，转换时「索引相似度」不会生效，保持默认即可。') }}</div>
           </div>
 
           <div class="im-file-block">
             <div class="im-file-head">
-              <div class="im-file-title"><AppIcon name="headphones" :size="14" /> 参考音频 <span class="opt">可选 · 用于导入后生成保存点试听</span></div>
+              <div class="im-file-title"><AppIcon name="headphones" :size="14" /> {{ t('参考音频') }} <span class="opt">{{ t('可选 · 用于导入后生成保存点试听') }}</span></div>
               <button type="button" class="btn btn-sm" :disabled="busy || picking !== null" @click="pick('ref')">
                 <span v-if="picking === 'ref'" class="spinner" />
                 <AppIcon v-else name="folderOpen" :size="13" />
-                {{ picking === 'ref' ? '选择中…' : '选择参考音频' }}
+                {{ picking === 'ref' ? t('选择中…') : t('选择参考音频') }}
               </button>
             </div>
             <div v-if="referencePath" class="im-file-list">
@@ -298,39 +302,39 @@ void fmtSize
                 <AppIcon name="headphones" :size="13" />
                 <span class="im-file-name" :title="referencePath">{{ shortName(referencePath) }}</span>
                 <span class="im-file-path mono" :title="referencePath">{{ referencePath }}</span>
-                <button type="button" class="icon-btn btn-sm" :disabled="busy" aria-label="移除参考音频" title="移除" @click="referencePath = null">
+                <button type="button" class="icon-btn btn-sm" :disabled="busy" :aria-label="t('移除参考音频')" :title="t('移除')" @click="referencePath = null">
                   <AppIcon name="x" :size="12" />
                 </button>
               </div>
             </div>
             <div v-else class="im-file-empty">
-              <AppIcon name="info" :size="13" /> 不选也可以：导入后可在模型列表里用当前人声或已有试听生成保存点试听。
+              <AppIcon name="info" :size="13" /> {{ t('不选也可以：导入后可在模型列表里用当前人声或已有试听生成保存点试听。') }}
             </div>
           </div>
 
-          <JobProgress v-if="job" :job="job" title="导入 RVC 模型" compact />
+          <JobProgress v-if="job" :job="job" :title="t('导入 RVC 模型')" compact />
           <div v-if="job && job.status === 'error'" class="field-error" style="margin-top: -2px">
-            <AppIcon name="alert" :size="12" /> {{ humanizeError(job.error || job.message || '导入失败') }}——请检查 .pth 是否为有效的 RVC 模型、模型名是否已存在。
+            <AppIcon name="alert" :size="12" /> {{ tm(humanizeError(job.error || job.message || t('导入失败'))) }}{{ t('——请检查 .pth 是否为有效的 RVC 模型、模型名是否已存在。') }}
           </div>
 
           <div class="im-note">
             <AppIcon name="shield" :size="13" />
-            <span>请仅导入你拥有合法授权的 RVC 模型；导入的模型仅保存在本机工作区，可用于当前应用的音色转换与训练管理。</span>
+            <span>{{ t('请仅导入你拥有合法授权的 RVC 模型；导入的模型仅保存在本机工作区，可用于当前应用的音色转换与训练管理。') }}</span>
           </div>
         </div>
 
         <div class="modal-actions im-actions">
           <span class="im-summary">
             <template v-if="pthPaths.length">
-              已选 {{ pthPaths.length }} 个权重{{ indexPath ? ' · 1 个索引' : '' }}{{ referencePath ? ' · 1 个参考音频' : '' }}
+              {{ t('已选 {n} 个权重', { n: pthPaths.length }) }}{{ indexPath ? t(' · 1 个索引') : '' }}{{ referencePath ? t(' · 1 个参考音频') : '' }}
             </template>
-            <template v-else>请选择 .pth 模型文件</template>
+            <template v-else>{{ t('请选择 .pth 模型文件') }}</template>
           </span>
-          <button type="button" class="btn" :disabled="busy" @click="emit('close')">取消</button>
-          <button type="button" class="btn btn-primary" :disabled="!canSubmit" :title="canSubmit ? '导入模型' : pthError || nameError || '请选择 .pth 模型文件'" @click="onSubmit">
+          <button type="button" class="btn" :disabled="busy" @click="emit('close')">{{ t('取消') }}</button>
+          <button type="button" class="btn btn-primary" :disabled="!canSubmit" :title="canSubmit ? t('导入模型') : pthError || nameError || t('请选择 .pth 模型文件')" @click="onSubmit">
             <span v-if="busy" class="spinner" />
             <AppIcon v-else name="upload" :size="14" />
-            {{ busy ? '正在导入…' : '导入模型' }}
+            {{ busy ? t('正在导入…') : t('导入模型') }}
           </button>
         </div>
       </div>

@@ -2,6 +2,7 @@
 /** Project card used on Home (recent) and Projects list. */
 import { computed } from 'vue'
 import AppIcon from './AppIcon.vue'
+import { t } from '@/lib/i18n'
 import { projectProgress, projectStageInfo, vocalStems } from '@/lib/derived'
 import { formatDuration, formatTimeAgo, projectGradient, sourceFormatLabel } from '@/lib/format'
 import type { Project } from '@/lib/types'
@@ -34,7 +35,7 @@ function onOpen(): void {
     :class="{ compact, active: false }"
     role="button"
     tabindex="0"
-    :aria-label="`打开项目 ${project.name}`"
+    :aria-label="t('打开项目 {name}', { name: project.name })"
     @click="onOpen"
     @keydown.enter.prevent="onOpen"
     @keydown.space.prevent="onOpen"
@@ -52,39 +53,39 @@ function onOpen(): void {
       </div>
       <div class="pc-src">
         <AppIcon name="fileAudio" :size="12" />
-        <span class="pc-file" :title="project.source?.filename">{{ project.source?.filename || '原曲文件' }}</span>
+        <span class="pc-file" :title="project.source?.filename">{{ project.source?.filename || t('原曲文件') }}</span>
         <span class="pc-dot">·</span>
         <span>{{ formatDuration(project.source?.duration) }}</span>
       </div>
 
       <div class="pc-track-row">
-        <span v-if="(project.stems || []).length" class="pc-chip"><AppIcon name="waveform" :size="11" /> {{ (project.stems || []).length }} 条音轨</span>
-        <span v-if="vocalCount" class="pc-chip"><AppIcon name="rvc" :size="11" /> {{ vocalCount }} 条人声</span>
-        <span v-if="convCount" class="pc-chip conv"><AppIcon name="wand" :size="11" /> {{ convCount }} 条转换轨</span>
-        <span v-if="!(project.stems || []).length" class="pc-chip muted"><AppIcon name="info" :size="11" /> 尚未分离</span>
+        <span v-if="(project.stems || []).length" class="pc-chip"><AppIcon name="waveform" :size="11" /> {{ t('{n} 条音轨', { n: (project.stems || []).length }) }}</span>
+        <span v-if="vocalCount" class="pc-chip"><AppIcon name="rvc" :size="11" /> {{ t('{n} 条人声', { n: vocalCount }) }}</span>
+        <span v-if="convCount" class="pc-chip conv"><AppIcon name="wand" :size="11" /> {{ t('{n} 条转换轨', { n: convCount }) }}</span>
+        <span v-if="!(project.stems || []).length" class="pc-chip muted"><AppIcon name="info" :size="11" /> {{ t('尚未分离') }}</span>
         <span class="pc-updated" :title="project.updated_at">{{ formatTimeAgo(project.updated_at || project.created_at) }}</span>
       </div>
 
       <div class="pc-progress" aria-hidden="true">
         <div class="pc-steps">
-          <span class="pc-step done"><i /><em>导入</em></span>
+          <span class="pc-step done"><i /><em>{{ t('导入') }}</em></span>
           <span class="pc-line" :class="{ done: progress.separated }" />
-          <span class="pc-step" :class="{ done: progress.separated }"><i /><em>分离</em></span>
+          <span class="pc-step" :class="{ done: progress.separated }"><i /><em>{{ t('分离') }}</em></span>
           <span class="pc-line" :class="{ done: progress.voiced }" />
-          <span class="pc-step" :class="{ done: progress.voiced }"><i /><em>音色</em></span>
+          <span class="pc-step" :class="{ done: progress.voiced }"><i /><em>{{ t('音色') }}</em></span>
           <span class="pc-line" :class="{ done: progress.mixed }" />
-          <span class="pc-step" :class="{ done: progress.mixed }"><i /><em>混音</em></span>
+          <span class="pc-step" :class="{ done: progress.mixed }"><i /><em>{{ t('混音') }}</em></span>
         </div>
       </div>
 
       <div v-if="showActions" class="pc-actions" @click.stop>
         <button type="button" class="btn btn-sm btn-primary" @click="emit('open')">
-          <AppIcon name="arrowRight" :size="13" /> 打开项目
+          <AppIcon name="arrowRight" :size="13" /> {{ t('打开项目') }}
         </button>
-        <button type="button" class="btn btn-sm btn-ghost" title="删除项目" @click="emit('delete')">
-          <AppIcon name="trash" :size="13" /> 删除
+        <button type="button" class="btn btn-sm btn-ghost" :title="t('删除项目')" @click="emit('delete')">
+          <AppIcon name="trash" :size="13" /> {{ t('删除') }}
         </button>
-        <span class="pc-next"><AppIcon name="sparkles" :size="11" /> 下一步：{{ progress.nextLabel }}</span>
+        <span class="pc-next"><AppIcon name="sparkles" :size="11" /> {{ t('下一步：{next}', { next: progress.nextLabel }) }}</span>
       </div>
     </div>
   </article>

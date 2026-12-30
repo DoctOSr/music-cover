@@ -2,6 +2,7 @@
 import { dropFilePayload, dropStemPayload, loadFilePayload, loadStemPayload } from './audio'
 import { convertedCheckpointName, convertedSourceIds, convertedToneName, findStem, mixableStems } from './derived'
 import { fileNameOf, kindMeta, sortStems } from './format'
+import { t } from './i18n'
 import type { MixerTrackInput } from './mixer-engine'
 import type { AppState, Model, Project, ToolMixerFile } from './types'
 
@@ -31,14 +32,14 @@ export function buildProjectTrackInputs(project: Project, state: AppState | null
     if (stem.kind === 'converted') {
       const src = findStem(project, stem.source_stem_id)
       const cpLabel = convertedCheckpointName(stem, state)
-      subtitle = `由「${src?.label || '源人声已删除'}」转换${cpLabel ? ' · ' + cpLabel : ''}`
+      subtitle = t('由「{src}」转换{cp}', { src: src?.label || t('源人声已删除'), cp: cpLabel ? ' · ' + cpLabel : '' })
     } else if (hasConv) {
       const kids = stems.filter((s) => s.kind === 'converted' && s.source_stem_id === stem.id)
-      subtitle = `源音轨 · 已生成 ${kids.length} 个转换版本（${kids.map((k) => convertedToneName(k)).join('、')}）`
+      subtitle = t('源音轨 · 已生成 {n} 个转换版本（{names}）', { n: kids.length, names: kids.map((k) => convertedToneName(k)).join(t('、')) })
     } else if (stem.kind === 'speaker') {
-      subtitle = '说话人轨 · 非本人片段已静音，时间轴与原曲对齐'
+      subtitle = t('说话人轨 · 非本人片段已静音，时间轴与原曲对齐')
     } else if (stem.kind === 'chorus') {
-      subtitle = '多人同时发声的重叠片段，保留它可避免重叠段漏音'
+      subtitle = t('多人同时发声的重叠片段，保留它可避免重叠段漏音')
     }
     return {
       id: stem.id,

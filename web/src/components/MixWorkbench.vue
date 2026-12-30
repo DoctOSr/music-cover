@@ -22,6 +22,7 @@ import { buildFileTrackInputs, buildProjectTrackInputs } from '@/lib/mix-inputs'
 import { useMixerEngine, type MixerTrack } from '@/lib/mixer-engine'
 import { clamp, formatDb, formatDuration, formatPan, formatTime, isMacPlatform, kindMeta } from '@/lib/format'
 import { app, markExported, refreshState, state } from '@/lib/store'
+import { t, tm } from '@/lib/i18n'
 import { toast } from '@/lib/toast'
 import { useTaskRunner } from '@/lib/use-task-runner'
 import type { Job, Project, ToolMixerFile } from '@/lib/types'
@@ -88,8 +89,8 @@ const {
 
 const tab = ref<'mix' | 'export'>('mix')
 const tabs = computed(() => [
-  { key: 'mix', label: '混音', count: tracks.value.length ? tracks.value.length : undefined, icon: 'sliders' },
-  { key: 'export', label: '导出', badge: exportResult.value ? '新' : undefined, badgeClass: 'badge-ok' },
+  { key: 'mix', label: t('混音'), count: tracks.value.length ? tracks.value.length : undefined, icon: 'sliders' },
+  { key: 'export', label: t('导出'), badge: exportResult.value ? t('新') : undefined, badgeClass: 'badge-ok' },
 ])
 
 const format = ref<'wav' | 'mp3'>('wav')
@@ -236,42 +237,62 @@ const exportBusy = computed(() => exportRunner.isBusy.value)
 const soloCount = computed(() => tracks.value.filter((t) => t.solo).length)
 const playDisabled = computed(() => loadingAny.value || playableCount.value === 0)
 const playDisabledReason = computed(() => {
-  if (loadingAny.value) return `正在加载音频（${tracks.value.length - loadingCount.value} / ${tracks.value.length}），请稍候`
-  if (errorCount.value > 0 && playableCount.value === 0) return '所有音轨加载失败，请重试或重新分离'
-  if (playableCount.value === 0) return '没有可播放的音轨'
+  if (loadingAny.value) {
+    return t('正在加载音频（{done} / {total}），请稍候', { done: tracks.value.length - loadingCount.value, total: tracks.value.length })
+  }
+  if (errorCount.value > 0 && playableCount.value === 0) return t('所有音轨加载失败，请重试或重新分离')
+  if (playableCount.value === 0) return t('没有可播放的音轨')
   return ''
 })
 
 const hasConverted = computed(() => tracks.value.some((t) => t.kind === 'converted'))
 const mutedSourceNames = computed(() => tracks.value.filter((t) => t.defaultMuted && t.kind !== 'converted').map((t) => t.label))
 const mutedOlderConverted = computed(() => tracks.value.filter((t) => t.defaultMuted && t.kind === 'converted').map((t) => t.label))
+/** Overlap notice body (v0.2.6 i18n): "{src}" / "{older}" are pre-formatted name lists. */
+const convNoticeSrc = computed(() => (mutedSourceNames.value.length ? t('（{names}）', { names: mutedSourceNames.value.join(t('、')) }) : ''))
+const convNoticeOlder = computed(() => (mutedOlderConverted.value.length ? t('及较早的转换版本（{names}）', { names: mutedOlderConverted.value.join(t('、')) }) : ''))
+const convNoticeBody = computed(() =>
+  t('已默认保留最新的转换轨，并静音源人声{src}{older}，避免原声与转换声同时叠加。', { src: convNoticeSrc.value, older: convNoticeOlder.value }),
+)
 
 const exportBlockReason = computed(() => {
-  if (!tracks.value.length) return '还没有可混合的音轨'
-  if (loadingAny.value) return `正在加载音频（${tracks.value.length - loadingCount.value} / ${tracks.value.length}），请稍候`
-  if (exportBusy.value) return '正在导出，请稍候…'
-  if (audibleCount.value === 0) return '所有音轨都处于静音状态（或独奏模式下没有可导出音轨），请先取消静音'
-  if (!isProject.value && !props.files.length) return '还没有添加音频文件'
+  if (!tracks.value.length) return t('还没有可混合的音轨')
+  if (loadingAny.value) {
+    return t('正在加载音频（{done} / {total}），请稍候', { done: tracks.value.length - loadingCount.value, total: tracks.value.length })
+  }
+  if (exportBusy.value) return t('正在导出，请稍候…')
+  if (audibleCount.value === 0) return t('所有音轨都处于静音状态（或独奏模式下没有可导出音轨），请先取消静音')
+  if (!isProject.value && !props.files.length) return t('还没有添加音频文件')
   return ''
 })
 const canExport = computed(() => !exportBlockReason.value)
-const exportButtonLabel = computed(() => `导出混音（${format.value.toUpperCase()}）`)
+const exportButtonLabel = computed(() => t('导出混音（{fmt}）', { fmt: format.value.toUpperCase() }))
 const exportButtonTitle = computed(() => (canExport.value ? exportButtonLabel.value : exportBlockReason.value || exportButtonLabel.value))
-const revealLabel = computed(() => (isMacPlatform(app.platform || state.value.platform) ? '在 Finder 显示' : '在文件夹中显示'))
+const revealLabel = computed(() => (isMacPlatform(app.platform || state.value.platform) ? t('在 Finder 显示') : t('在文件夹中显示')))
 const actionsLocked = computed(() => exportBusy.value || loadingAny.value)
 
 /* v0.2.2b: second summary row — audible count / master / format / save location / per-track tone summary. */
 const toneTracks = computed(() => tracks.value.filter((t) => Math.abs(t.brightnessDb) > 0.001 || t.wet > 0.0005))
 const toneActive = computed(() => toneTracks.value.length > 0)
 const toneSummary = computed(() => {
-  if (!toneTracks.value.length) return '透亮度/干湿度 0（与旧输出一致）'
-  return toneTracks.value.map((t) => `${t.label} 透亮 ${brightnessLabel(t.brightnessDb)} / 干湿 ${wetLabel(t.wet)}`).join('、')
+  if (!toneTracks.value.length) return t('透亮度/干湿度 0（与旧输出一致）')
+  return toneTracks.value
+    .map((tr) => t('{label} 透亮 {b} / 干湿 {w}', { label: tr.label, b: brightnessLabel(tr.brightnessDb), w: wetLabel(tr.wet) }))
+    .join(t('、'))
 })
 const toneSummaryTitle = computed(() => {
-  if (!toneTracks.value.length) return '全部音轨 透亮度 0 dB / 干湿度 0%：不启用高架与混响，与旧输出一致'
-  return `已启用音色处理的音轨（${toneTracks.value.length}）：${toneTracks.value.map((t) => `${t.label} 透亮 ${brightnessLabel(t.brightnessDb)} / 干湿 ${wetLabel(t.wet)}`).join('；')}`
+  if (!toneTracks.value.length) return t('全部音轨 透亮度 0 dB / 干湿度 0%：不启用高架与混响，与旧输出一致')
+  const list = toneTracks.value
+    .map((tr) => t('{label} 透亮 {b} / 干湿 {w}', { label: tr.label, b: brightnessLabel(tr.brightnessDb), w: wetLabel(tr.wet) }))
+    .join(t('；'))
+  return t('已启用音色处理的音轨（{n}）：{list}', { n: toneTracks.value.length, list })
 })
-const saveLocation = computed(() => (isProject.value ? '项目 exports' : '工作区 exports'))
+const saveLocation = computed(() => (isProject.value ? t('项目 exports') : t('工作区 exports')))
+/** v0.2.6: master row 4th line — zh keeps the exact old wording; en is compact so it fits the 192/197px column. */
+const masterSummaryLine1 = computed(() =>
+  t('导出格式 {fmt}·参与导出 {n} / {total} 条', { fmt: format.value.toUpperCase(), n: audibleCount.value, total: tracks.value.length }),
+)
+const masterSummaryLine2 = computed(() => t('保存至 {loc}', { loc: saveLocation.value }))
 
 /* v0.2.3b 10-band graphic EQ (CONTRACT_V2 §9.3): fixed centre frequencies, ±12 dB step 0.5, peaking Q1.41.
    The EQ panel is a Teleported dialog opened from the row's compact `EQ` button (never rendered by default). */
@@ -331,19 +352,23 @@ function eqDbText(db: number): string {
   return `${n >= 0 ? '+' : ''}${n.toFixed(1)}`
 }
 /** Non-zero bands summary, e.g. `EQ 10段 125Hz -1.0/4kHz +3.0 dB` (only non-zero bands listed). */
-function eqSummary(t: MixerTrack): string {
-  const bands = eqBandsOf(t)
+function eqSummary(tr: MixerTrack): string {
+  const bands = eqBandsOf(tr)
   const parts: string[] = []
   bands.forEach((v, i) => {
     if (Math.abs(v) > 0.0005) parts.push(`${EQ_FREQ_LABELS[i]} ${eqDbText(v)}`)
   })
-  return `EQ 10段 ${parts.join('/')} dB`
+  return t('EQ 10段 {parts} dB', { parts: parts.join('/') })
 }
-function eqTitle(t: MixerTrack): string {
-  return eqActive(t) ? `均衡器 ${t.label}：${eqSummary(t)}（点击打开 10 段图示 EQ 面板）` : `均衡器 ${t.label}（10 段图示 EQ · 全 0 dB；点击打开面板）`
+function eqTitle(tr: MixerTrack): string {
+  return eqActive(tr)
+    ? t('均衡器 {label}：{summary}（点击打开 10 段图示 EQ 面板）', { label: tr.label, summary: eqSummary(tr) })
+    : t('均衡器 {label}（10 段图示 EQ · 全 0 dB；点击打开面板）', { label: tr.label })
 }
-function eqAria(t: MixerTrack): string {
-  return eqActive(t) ? `均衡器 ${t.label}（${eqSummary(t)}）` : `均衡器 ${t.label}（10 段图示 EQ，全 0 dB）`
+function eqAria(tr: MixerTrack): string {
+  return eqActive(tr)
+    ? t('均衡器 {label}（{summary}）', { label: tr.label, summary: eqSummary(tr) })
+    : t('均衡器 {label}（10 段图示 EQ，全 0 dB）', { label: tr.label })
 }
 function eqBandFill(db: number): string {
   return `${Math.max(0, Math.min(100, ((Math.max(-12, Math.min(12, Number(db) || 0)) + 12) / 24) * 100))}%`
@@ -354,21 +379,23 @@ function eqBandLabel(db: number): string {
 function hasFx(t: MixerTrack): boolean {
   return Math.abs(Number(t.pan) || 0) > 0.0001 || Math.abs(Number(t.brightnessDb) || 0) > 0.0005 || (Number(t.wet) || 0) > 0.0005 || eqActive(t)
 }
-function fxParts(t: MixerTrack): string[] {
+function fxParts(tr: MixerTrack): string[] {
   const parts: string[] = []
-  if (Math.abs(Number(t.pan) || 0) > 0.0001) parts.push(`声像 ${formatPan(t.pan)}`)
-  if (Math.abs(Number(t.brightnessDb) || 0) > 0.0005) parts.push(`透亮 ${brightnessLabel(t.brightnessDb)}`)
-  if ((Number(t.wet) || 0) > 0.0005) parts.push(`干湿 ${wetLabel(t.wet)}`)
-  if (eqActive(t)) parts.push(eqSummary(t))
+  if (Math.abs(Number(tr.pan) || 0) > 0.0001) parts.push(t('声像 {pan}', { pan: formatPan(tr.pan) }))
+  if (Math.abs(Number(tr.brightnessDb) || 0) > 0.0005) parts.push(t('透亮 {b}', { b: brightnessLabel(tr.brightnessDb) }))
+  if ((Number(tr.wet) || 0) > 0.0005) parts.push(t('干湿 {w}', { w: wetLabel(tr.wet) }))
+  if (eqActive(tr)) parts.push(eqSummary(tr))
   return parts
 }
-function fxText(t: MixerTrack): string {
-  const parts = fxParts(t)
-  return parts.length ? `特效 · ${parts.join(' · ')}` : '特效'
+function fxText(tr: MixerTrack): string {
+  const parts = fxParts(tr)
+  return parts.length ? t('特效 · {parts}', { parts: parts.join(' · ') }) : t('特效')
 }
-function fxAria(t: MixerTrack): string {
-  const parts = fxParts(t)
-  return parts.length ? `特效 ${t.label}（${parts.join('，')}）` : `特效 ${t.label}（默认关闭）`
+function fxAria(tr: MixerTrack): string {
+  const parts = fxParts(tr)
+  return parts.length
+    ? t('特效 {label}（{parts}）', { label: tr.label, parts: parts.join(t('，')) })
+    : t('特效 {label}（默认关闭）', { label: tr.label })
 }
 watch(
   () => [tracks.value.map((t) => t.id).join('|'), tab.value, props.contextKey].join('#'),
@@ -539,12 +566,12 @@ function isChannelDefault(t: MixerTrack): boolean {
 function trackPlayingAlone(t: MixerTrack): boolean {
   return playing.value && t.solo && soloCount.value === 1
 }
-function trackChip(t: MixerTrack): { text: string; cls: string } | null {
-  if (t.error) return { text: '加载失败', cls: 'badge-danger' }
-  if (t.loading) return { text: '加载中', cls: 'badge-info' }
-  if (t.solo) return { text: '独奏中', cls: 'badge-accent' }
-  if (t.muted) return { text: '已静音', cls: 'badge-neutral' }
-  if (soloActive.value && !t.solo) return { text: '被独奏静音', cls: 'badge-neutral' }
+function trackChip(tr: MixerTrack): { text: string; cls: string } | null {
+  if (tr.error) return { text: t('加载失败'), cls: 'badge-danger' }
+  if (tr.loading) return { text: t('加载中'), cls: 'badge-info' }
+  if (tr.solo) return { text: t('独奏中'), cls: 'badge-accent' }
+  if (tr.muted) return { text: t('已静音'), cls: 'badge-neutral' }
+  if (soloActive.value && !tr.solo) return { text: t('被独奏静音'), cls: 'badge-neutral' }
   return null
 }
 function kindStyle(t: MixerTrack) {
@@ -566,39 +593,39 @@ function masterMeterOn(seg: number): boolean {
 
 /* ------------------------------------------------------------ remove track */
 
-async function onDeleteTrack(t: MixerTrack): Promise<void> {
+async function onDeleteTrack(tr: MixerTrack): Promise<void> {
   if (actionsLocked.value) {
-    toast.warning(exportBusy.value ? '正在导出，暂不能删除音轨' : '音频加载中，暂不能删除音轨')
+    toast.warning(exportBusy.value ? t('正在导出，暂不能删除音轨') : t('音频加载中，暂不能删除音轨'))
     return
   }
   if (isProject.value) {
     if (!props.projectId) return
     const ok = await confirmDialog({
-      title: `删除音轨「${t.label}」？`,
+      title: t('删除音轨「{label}」？', { label: tr.label }),
       message:
-        t.kind === 'converted'
-          ? '该转换版本会从项目中移除，且无法恢复；源人声不受影响。'
-          : '音频文件会从项目与磁盘移除，且无法恢复；由它转换出的版本也会一并删除。',
-      confirmText: '删除音轨',
+        tr.kind === 'converted'
+          ? t('该转换版本会从项目中移除，且无法恢复；源人声不受影响。')
+          : t('音频文件会从项目与磁盘移除，且无法恢复；由它转换出的版本也会一并删除。'),
+      confirmText: t('删除音轨'),
       danger: true,
     })
     if (!ok) return
     try {
-      await call('delete_stem', props.projectId, t.id)
-      if (fxOpenId.value === t.id) fxOpenId.value = null
-      if (eqPanelId.value === t.id) closeEq()
-      await removeTrack(t.id)
+      await call('delete_stem', props.projectId, tr.id)
+      if (fxOpenId.value === tr.id) fxOpenId.value = null
+      if (eqPanelId.value === tr.id) closeEq()
+      await removeTrack(tr.id)
       await refreshState({ silent: true, force: true })
       if (!tracks.value.length) onStop()
-      toast.success(`已删除音轨「${t.label}」`)
+      toast.success(t('已删除音轨「{label}」', { label: tr.label }))
     } catch {
       /* call() already toasted */
     }
   } else {
-    if (fxOpenId.value === t.id) fxOpenId.value = null
-    if (eqPanelId.value === t.id) closeEq()
-    emit('remove-file', t.id)
-    toast.success(`已移除音轨「${t.label}」`)
+    if (fxOpenId.value === tr.id) fxOpenId.value = null
+    if (eqPanelId.value === tr.id) closeEq()
+    emit('remove-file', tr.id)
+    toast.success(t('已移除音轨「{label}」', { label: tr.label }))
   }
 }
 
@@ -616,14 +643,14 @@ function handleExportDone(job: Job): void {
   const path = typeof res.path === 'string' ? res.path : ''
   const rel = typeof res.rel === 'string' ? res.rel : ''
   if (!path && !rel) {
-    toast.info('导出任务已完成，但未返回文件路径', '请到任务中心展开日志，或在工作区 exports 目录查看')
+    toast.info(t('导出任务已完成，但未返回文件路径'), t('请到任务中心展开日志，或在工作区 exports 目录查看'))
     return
   }
   const fmt = res.format === 'mp3' ? 'mp3' : formatFromPath(path || rel)
   exportResult.value = { path: path || rel, rel, duration: Number(res.duration) || 0, format: fmt }
   if (isProject.value && props.projectId) markExported(props.projectId)
   emit('exported', exportResult.value!)
-  toast.success('混音导出完成', path || rel)
+  toast.success(t('混音导出完成'), path || rel)
   tab.value = 'export'
   void nextTick(() => document.getElementById(`export-result-${props.contextKey}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
 }
@@ -667,7 +694,7 @@ async function onExport(): Promise<void> {
       }))
       .filter((f) => !!f.path)
     if (!files.length) {
-      toast.warning('没有可导出的音频文件')
+      toast.warning(t('没有可导出的音频文件'))
       return
     }
     payload = { files, format: format.value, master_gain_db: master }
@@ -693,8 +720,8 @@ async function onReveal(): Promise<void> {
   revealing.value = true
   try {
     const ok = await call<boolean>('reveal', target)
-    if (ok === false) toast.warning('无法在文件夹中显示', '文件可能已被移动或清理：' + target)
-    else toast.success('已在文件夹中显示', target)
+    if (ok === false) toast.warning(t('无法在文件夹中显示'), t('文件可能已被移动或清理：{path}', { path: target }))
+    else toast.success(t('已在文件夹中显示'), target)
   } catch {
     /* call() already toasted */
   } finally {
@@ -707,9 +734,9 @@ async function copyPath(): Promise<void> {
   if (!target) return
   try {
     await navigator.clipboard.writeText(target)
-    toast.success('已复制路径')
+    toast.success(t('已复制路径'))
   } catch {
-    toast.warning('复制失败，请手动选择路径文本复制')
+    toast.warning(t('复制失败，请手动选择路径文本复制'))
   }
 }
 
@@ -732,10 +759,10 @@ onBeforeUnmount(() => {
     <div v-if="isProject && hasConverted" class="callout accent conv-notice">
       <AppIcon name="info" :size="15" class="callout-icon" />
       <div class="callout-body">
-        <div class="callout-title">转换轨与源人声内容重叠，已默认静音源人声</div>
+        <div class="callout-title">{{ t('转换轨与源人声内容重叠，已默认静音源人声') }}</div>
         <div>
-          已默认保留最新的转换轨，并静音源人声{{ mutedSourceNames.length ? `（${mutedSourceNames.join('、')}）` : '' }}{{ mutedOlderConverted.length ? `及较早的转换版本（${mutedOlderConverted.join('、')}）` : '' }}，避免原声与转换声同时叠加。
-          可随时取消静音或使用「S 独奏」对比；导出按当前静音 / 独奏状态计算。
+          {{ convNoticeBody }}
+          {{ t('可随时取消静音或使用「S 独奏」对比；导出按当前静音 / 独奏状态计算。') }}
         </div>
       </div>
     </div>
@@ -744,8 +771,8 @@ onBeforeUnmount(() => {
     <div v-if="loadingAny" class="loading-strip card">
       <div class="row" style="flex: 1; min-width: 0">
         <span class="spinner" />
-        <span class="ls-text">正在加载音频 {{ tracks.length - loadingCount }} / {{ tracks.length }} · 首次加载需轻量转码与解码</span>
-        <span v-if="loadingSlow" class="ls-hint"><AppIcon name="info" :size="12" /> 音频较长时可能需要十几秒，请稍候…</span>
+        <span class="ls-text">{{ t('正在加载音频 {done} / {total} · 首次加载需轻量转码与解码', { done: tracks.length - loadingCount, total: tracks.length }) }}</span>
+        <span v-if="loadingSlow" class="ls-hint"><AppIcon name="info" :size="12" /> {{ t('音频较长时可能需要十几秒，请稍候…') }}</span>
       </div>
       <div class="progress thin ls-progress">
         <div class="progress-bar running" :style="{ width: `${tracks.length ? Math.max(4, ((tracks.length - loadingCount) / tracks.length) * 100) : 0}%` }" />
@@ -754,26 +781,26 @@ onBeforeUnmount(() => {
     <div v-else-if="errorCount > 0" class="callout warn">
       <AppIcon name="alert" :size="15" class="callout-icon" />
       <div class="callout-body">
-        {{ errorCount }} 条音轨预览加载失败（已跳过播放，仍按当前参数参与导出）；其余音轨可正常播放。可在对应通道条上点击「重试」。
+        {{ t('{n} 条音轨预览加载失败（已跳过播放，仍按当前参数参与导出）；其余音轨可正常播放。可在对应通道条上点击「重试」。', { n: errorCount }) }}
       </div>
     </div>
 
     <template v-if="tracks.length">
       <!-- sub tabs: 混音 | 导出 -->
-      <SubTabs v-model="tab" :tabs="tabs" testid-prefix="mixer" aria-label="混音子页签" />
+      <SubTabs v-model="tab" :tabs="tabs" testid-prefix="mixer" :aria-label="t('混音子页签')" />
 
       <!-- ============================== MIX PANEL ============================== -->
       <section v-if="tab === 'mix'" id="subtab-panel-mix" class="subtab-panel" role="tabpanel" aria-labelledby="subtab-mix" data-testid="subtab-panel-mix">
         <div v-if="clipRisk" class="callout warn clip-warn" role="status" data-testid="mixer-clip-hint">
           <AppIcon name="alert" :size="15" class="callout-icon" />
           <div class="callout-body">
-            <b>响度 / 主音量已大幅提升（&gt; +12 dB），可能削波</b>：导出时后端会硬限幅 ±1 并在日志告警；建议先试听，必要时降低推子或主音量。范围 -24…+24 dB（0 dB 居中；+24 dB ≈ 15.85×，-24 dB ≈ 0.063×）。
+            <b>{{ t('响度 / 主音量已大幅提升（> +12 dB），可能削波') }}</b>{{ t('：导出时后端会硬限幅 ±1 并在日志告警；建议先试听，必要时降低推子或主音量。范围 -24…+24 dB（0 dB 居中；+24 dB ≈ 15.85×，-24 dB ≈ 0.063×）。') }}
           </div>
         </div>
 
-        <div class="channels track-list" role="group" aria-label="混音轨道">
+        <div class="channels track-list" role="group" :aria-label="t('混音轨道')">
           <!-- Master output row (horizontal; no tone/FX/M/S) -->
-          <article class="track-row master-row" data-testid="master-row" data-kind="master" aria-label="主输出 Master">
+          <article class="track-row master-row" data-testid="master-row" data-kind="master" :aria-label="t('主输出 Master')">
             <div class="tr-main" data-testid="channel-master">
               <div class="tr-left">
                 <div class="tr-head">
@@ -785,10 +812,10 @@ onBeforeUnmount(() => {
                   </span>
                 </div>
                 <div class="tr-meta">
-                  <span class="ch-sub">主输出 · 立体声 · 导出按当前推子与 M/S 状态计算</span>
+                  <span class="ch-sub">{{ t('主输出 · 立体声 · 导出按当前推子与 M/S 状态计算') }}</span>
                 </div>
                 <div class="tr-vol-row">
-                  <span class="ch-mini-label master-vol-label">主音量</span>
+                  <span class="ch-mini-label master-vol-label">{{ t('主音量') }}</span>
                   <div class="vol-slider">
                     <input
                       class="range tr-vol-range vol-range"
@@ -798,8 +825,8 @@ onBeforeUnmount(() => {
                       step="0.5"
                       :value="masterGainDb"
                       :style="{ '--fill-lo': gainFillLo(masterGainDb), '--fill-hi': gainFillHi(masterGainDb) }"
-                      aria-label="主音量（-24…+24 dB，0 dB 居中）"
-                      title="-24…+24 dB（0 dB 居中）；大幅提升可能削波（导出时硬限幅 ±1 保护）"
+                      :aria-label="t('主音量（-24…+24 dB，0 dB 居中）')"
+                      :title="t('-24…+24 dB（0 dB 居中）；大幅提升可能削波（导出时硬限幅 ±1 保护）')"
                       data-testid="master-volume"
                       :data-min="-24"
                       :data-max="24"
@@ -815,98 +842,98 @@ onBeforeUnmount(() => {
                 </div>
                 <div class="tr-ops-row master-ops-row">
                   <div class="master-summary">
-                    <span><b>导出格式</b> {{ format.toUpperCase() }}<span class="ms-dot" aria-hidden="true">·</span><b>参与导出</b> {{ audibleCount }} / {{ tracks.length }} 条</span>
-                    <span><b>保存至</b> {{ saveLocation }}</span>
+                    <span>{{ masterSummaryLine1 }}</span>
+                    <span>{{ masterSummaryLine2 }}</span>
                   </div>
                 </div>
               </div>
               <div class="tr-right master-right">
                 <div class="master-line faint">
                   <AppIcon name="info" :size="12" />
-                  响度/主音量范围 -24…+24 dB（0 dB 居中，默认 0 dB）；声像/透亮度/干湿度在「特效」、10 段 EQ 在行内「EQ」按钮展开；大幅提升可能削波；试听与导出使用同一配方（0 dB / 0% 与旧输出一致）。
+                  {{ t('响度/主音量范围 -24…+24 dB（0 dB 居中，默认 0 dB）；声像/透亮度/干湿度在「特效」、10 段 EQ 在行内「EQ」按钮展开；大幅提升可能削波；试听与导出使用同一配方（0 dB / 0% 与旧输出一致）。') }}
                 </div>
               </div>
             </div>
           </article>
 
           <article
-            v-for="t in tracks"
-            :key="t.id"
+            v-for="tr in tracks"
+            :key="tr.id"
             class="track-row channel-strip"
             :class="{
-              'is-muted': isEffectivelyMuted(t),
-              'is-solo': t.solo,
-              'is-error': !!t.error,
-              'is-loading': t.loading,
-              'is-fx-open': fxOpenId === t.id,
-              'is-conv': t.kind === 'converted',
+              'is-muted': isEffectivelyMuted(tr),
+              'is-solo': tr.solo,
+              'is-error': !!tr.error,
+              'is-loading': tr.loading,
+              'is-fx-open': fxOpenId === tr.id,
+              'is-conv': tr.kind === 'converted',
             }"
-            :aria-label="`轨道 ${t.label}`"
+            :aria-label="t('轨道 {label}', { label: tr.label })"
             data-testid="channel"
-            :data-track-id="t.id"
-            :data-kind="t.kind"
-            :data-fx-open="fxOpenId === t.id ? 'true' : 'false'"
-            :data-playing="playing && !isEffectivelyMuted(t) ? 'true' : 'false'"
+            :data-track-id="tr.id"
+            :data-kind="tr.kind"
+            :data-fx-open="fxOpenId === tr.id ? 'true' : 'false'"
+            :data-playing="playing && !isEffectivelyMuted(tr) ? 'true' : 'false'"
           >
             <div class="tr-main">
               <div class="tr-left">
                 <div class="tr-head">
-                  <span class="ch-color" :style="{ background: kindMeta(t.kind).color }" aria-hidden="true" />
-                  <span class="ch-name" :title="t.label">{{ t.label }}</span>
+                  <span class="ch-color" :style="{ background: kindMeta(tr.kind).color }" aria-hidden="true" />
+                  <span class="ch-name" :title="tr.label">{{ tr.label }}</span>
                   <button
                     type="button"
                     class="ms-btn ms-m"
-                    :class="{ active: t.muted }"
-                    :aria-pressed="t.muted"
-                    :aria-label="`${t.muted ? '取消静音' : '静音'} ${t.label}`"
-                    :title="t.muted ? '取消静音 (M)' : '静音 (M)'"
-                    @click="toggleMute(t.id)"
+                    :class="{ active: tr.muted }"
+                    :aria-pressed="tr.muted"
+                    :aria-label="tr.muted ? t('取消静音 {label}', { label: tr.label }) : t('静音 {label}', { label: tr.label })"
+                    :title="tr.muted ? t('取消静音 (M)') : t('静音 (M)')"
+                    @click="toggleMute(tr.id)"
                   >
                     M
                   </button>
                   <button
                     type="button"
                     class="ms-btn ms-s"
-                    :class="{ active: t.solo }"
-                    :aria-pressed="t.solo"
-                    :aria-label="`${t.solo ? '取消独奏' : '独奏'} ${t.label}`"
-                    :title="t.solo ? '取消独奏 (S)' : '独奏 (S)'"
-                    @click="toggleSolo(t.id)"
+                    :class="{ active: tr.solo }"
+                    :aria-pressed="tr.solo"
+                    :aria-label="tr.solo ? t('取消独奏 {label}', { label: tr.label }) : t('独奏 {label}', { label: tr.label })"
+                    :title="tr.solo ? t('取消独奏 (S)') : t('独奏 (S)')"
+                    @click="toggleSolo(tr.id)"
                   >
                     S
                   </button>
                   <button
                     type="button"
                     class="ms-btn ms-play"
-                    :class="{ active: trackPlayingAlone(t) }"
-                    :disabled="playDisabled || t.loading || !!t.error"
-                    :aria-label="`${trackPlayingAlone(t) ? '暂停' : '独奏试听'} ${t.label}`"
-                    :title="playDisabled ? playDisabledReason : '独奏试听此轨'"
-                    @click="toggleTrackPlay(t.id)"
+                    :class="{ active: trackPlayingAlone(tr) }"
+                    :disabled="playDisabled || tr.loading || !!tr.error"
+                    :aria-label="trackPlayingAlone(tr) ? t('暂停 {label}', { label: tr.label }) : t('独奏试听 {label}', { label: tr.label })"
+                    :title="playDisabled ? playDisabledReason : t('独奏试听此轨')"
+                    @click="toggleTrackPlay(tr.id)"
                   >
-                    <AppIcon :name="trackPlayingAlone(t) ? 'pause' : 'play'" :size="11" />
+                    <AppIcon :name="trackPlayingAlone(tr) ? 'pause' : 'play'" :size="11" />
                   </button>
                   <button
                     type="button"
                     class="ch-del"
                     :disabled="actionsLocked"
-                    :aria-label="`${isProject ? '删除音轨' : '移除音轨'} ${t.label}`"
-                    :title="actionsLocked ? '任务运行中，暂不能移除' : isProject ? '从项目中删除此音轨' : '从混音移除（文件仍保留在工作区）'"
-                    @click="onDeleteTrack(t)"
+                    :aria-label="isProject ? t('删除音轨 {label}', { label: tr.label }) : t('移除音轨 {label}', { label: tr.label })"
+                    :title="actionsLocked ? t('任务运行中，暂不能移除') : isProject ? t('从项目中删除此音轨') : t('从混音移除（文件仍保留在工作区）')"
+                    @click="onDeleteTrack(tr)"
                   >
                     <AppIcon name="trash" :size="12" />
                   </button>
                 </div>
                 <div class="tr-meta">
-                  <span class="ch-sub" :title="t.subtitle || kindMeta(t.kind).desc">{{ t.subtitle || kindMeta(t.kind).desc }}</span>
+                  <span class="ch-sub" :title="tr.subtitle || kindMeta(tr.kind).desc">{{ tr.subtitle || kindMeta(tr.kind).desc }}</span>
                   <span class="ch-tags">
-                    <span class="kind-badge" :style="kindStyle(t)"><span class="kd-dot" />{{ kindMeta(t.kind).label }}</span>
-                    <span v-if="trackChip(t)" class="badge" :class="trackChip(t)?.cls">{{ trackChip(t)?.text }}</span>
-                    <span v-if="t.defaultMuted && !t.muted" class="badge badge-warn" title="源人声已开启，与转换版本叠加">叠加</span>
+                    <span class="kind-badge" :style="kindStyle(tr)"><span class="kd-dot" />{{ kindMeta(tr.kind).label }}</span>
+                    <span v-if="trackChip(tr)" class="badge" :class="trackChip(tr)?.cls">{{ trackChip(tr)?.text }}</span>
+                    <span v-if="tr.defaultMuted && !tr.muted" class="badge badge-warn" :title="t('源人声已开启，与转换版本叠加')">{{ t('叠加') }}</span>
                   </span>
                 </div>
                 <div class="tr-vol-row">
-                  <span class="ch-mini-label">响度</span>
+                  <span class="ch-mini-label">{{ t('响度') }}</span>
                   <div class="vol-slider">
                     <input
                       class="range tr-vol-range vol-range"
@@ -914,102 +941,102 @@ onBeforeUnmount(() => {
                       min="-24"
                       max="24"
                       step="0.5"
-                      :value="t.gainDb"
-                      :style="{ '--fill-lo': gainFillLo(t.gainDb), '--fill-hi': gainFillHi(t.gainDb) }"
-                      :disabled="t.loading"
-                      :aria-label="`${t.label} 响度（-24…+24 dB，0 dB 居中）`"
-                      title="-24…+24 dB（0 dB 居中）；大幅提升可能削波（导出时硬限幅 ±1 保护）"
+                      :value="tr.gainDb"
+                      :style="{ '--fill-lo': gainFillLo(tr.gainDb), '--fill-hi': gainFillHi(tr.gainDb) }"
+                      :disabled="tr.loading"
+                      :aria-label="t('{label} 响度（-24…+24 dB，0 dB 居中）', { label: tr.label })"
+                      :title="t('-24…+24 dB（0 dB 居中）；大幅提升可能削波（导出时硬限幅 ±1 保护）')"
                       data-testid="mixer-volume"
-                      :data-track-id="t.id"
+                      :data-track-id="tr.id"
                       :data-min="-24"
                       :data-max="24"
                       :data-step="0.5"
-                      :data-value="t.gainDb"
-                      @input="onGainInput(t, $event)"
+                      :data-value="tr.gainDb"
+                      @input="onGainInput(tr, $event)"
                     />
                     <span class="vol-zero-tick" data-testid="vol-zero-tick" aria-hidden="true" />
                     <span class="vol-end vol-end-lo" aria-hidden="true">-24</span>
                     <span class="vol-end vol-end-hi" aria-hidden="true">+24</span>
                   </div>
-                  <span class="ch-val num" data-testid="mixer-volume-value" :data-track-id="t.id">{{ formatDb(t.gainDb) }}</span>
+                  <span class="ch-val num" data-testid="mixer-volume-value" :data-track-id="tr.id">{{ formatDb(tr.gainDb) }}</span>
                 </div>
                 <div class="tr-ops-row">
                   <button
                     type="button"
                     class="fx-btn"
-                    :class="{ open: fxOpenId === t.id, 'has-fx': hasFx(t) }"
-                    :aria-expanded="fxOpenId === t.id ? 'true' : 'false'"
-                    :aria-controls="`fx-panel-${t.id}`"
-                    :aria-label="fxAria(t)"
-                    :title="`${fxText(t)} —— 声像 / 透亮度 / 干湿度（默认折叠；点击展开）`"
+                    :class="{ open: fxOpenId === tr.id, 'has-fx': hasFx(tr) }"
+                    :aria-expanded="fxOpenId === tr.id ? 'true' : 'false'"
+                    :aria-controls="`fx-panel-${tr.id}`"
+                    :aria-label="fxAria(tr)"
+                    :title="t('{summary} —— 声像 / 透亮度 / 干湿度（默认折叠；点击展开）', { summary: fxText(tr) })"
                     data-testid="mixer-fx-toggle"
-                    :data-track-id="t.id"
-                    @click="toggleFx(t.id)"
+                    :data-track-id="tr.id"
+                    @click="toggleFx(tr.id)"
                   >
-                    <span v-if="hasFx(t)" class="fx-dot" aria-hidden="true" />
+                    <span v-if="hasFx(tr)" class="fx-dot" aria-hidden="true" />
                     <AppIcon name="sliders" :size="11" />
-                    <span class="fx-btn-label">特效</span>
-                    <AppIcon name="chevronDown" :size="10" :class="['fx-caret', { open: fxOpenId === t.id }]" />
+                    <span class="fx-btn-label">{{ t('特效') }}</span>
+                    <AppIcon name="chevronDown" :size="10" :class="['fx-caret', { open: fxOpenId === tr.id }]" />
                   </button>
                   <button
                     type="button"
                     class="eq-btn"
-                    :class="{ open: eqPanelId === t.id, 'has-eq': eqActive(t) }"
-                    :aria-expanded="eqPanelId === t.id ? 'true' : 'false'"
+                    :class="{ open: eqPanelId === tr.id, 'has-eq': eqActive(tr) }"
+                    :aria-expanded="eqPanelId === tr.id ? 'true' : 'false'"
                     aria-controls="eq-panel"
-                    :aria-label="eqAria(t)"
-                    :title="eqTitle(t)"
+                    :aria-label="eqAria(tr)"
+                    :title="eqTitle(tr)"
                     data-testid="mixer-eq-toggle"
-                    :data-track-id="t.id"
-                    @click="toggleEq(t.id)"
+                    :data-track-id="tr.id"
+                    @click="toggleEq(tr.id)"
                   >
-                    <span v-if="eqActive(t)" class="eq-dot" aria-hidden="true" />
+                    <span v-if="eqActive(tr)" class="eq-dot" aria-hidden="true" />
                     <span class="eq-btn-label">EQ</span>
                   </button>
                   <button
                     type="button"
                     class="ch-reset"
                     data-testid="channel-reset"
-                    :disabled="t.loading || isChannelDefault(t)"
-                    :aria-label="`重置 ${t.label} 音量、声像、透亮度、干湿度与 EQ`"
-                    :title="`重置 ${t.label}：响度 0 dB / 声像居中 / 透亮度 0 dB / 干湿度 0% / EQ 10 段全 0 dB`"
-                    @click="onChannelReset(t)"
+                    :disabled="tr.loading || isChannelDefault(tr)"
+                    :aria-label="t('重置 {label} 音量、声像、透亮度、干湿度与 EQ', { label: tr.label })"
+                    :title="t('重置 {label}：响度 0 dB / 声像居中 / 透亮度 0 dB / 干湿度 0% / EQ 10 段全 0 dB', { label: tr.label })"
+                    @click="onChannelReset(tr)"
                   >
-                    重置
+                    {{ t('重置') }}
                   </button>
                 </div>
               </div>
               <div class="tr-right">
                 <div class="ch-wave">
-                  <template v-if="t.loading">
+                  <template v-if="tr.loading">
                     <div class="skeleton" style="height: 40px; width: 100%" />
                   </template>
-                  <template v-else-if="t.error">
+                  <template v-else-if="tr.error">
                     <div class="ch-err">
                       <AppIcon name="alert" :size="13" />
-                      <span class="ch-err-text" :title="t.error">加载失败</span>
-                      <button type="button" class="ch-retry" @click="retryTrack(t.id)">重试</button>
+                      <span class="ch-err-text" :title="tm(tr.error)">{{ t('加载失败') }}</span>
+                      <button type="button" class="ch-retry" @click="retryTrack(tr.id)">{{ t('重试') }}</button>
                     </div>
                   </template>
                   <Waveform
                     v-else
-                    :peaks="t.peaks"
-                    :progress="trackProgress(t)"
+                    :peaks="tr.peaks"
+                    :progress="trackProgress(tr)"
                     :height="52"
                     :interactive="true"
-                    :playing="playing && !isEffectivelyMuted(t)"
-                    :duration="t.buffer?.duration || t.duration || duration"
-                    :accent="kindMeta(t.kind).color === '#98989d' ? '#6ab4ff' : kindMeta(t.kind).color"
-                    :accent2="kindMeta(t.kind).color"
-                    :dim="isEffectivelyMuted(t)"
-                    :track-id="t.id"
-                    :kind="t.kind"
-                    :aria-label="`${t.label} 波形（可拖动定位）`"
-                    @scrub-start="(r: number) => channelScrubStart(t, r)"
-                    @scrub="(r: number) => channelScrub(t, r)"
-                    @scrub-end="(r: number) => channelScrubEnd(t, r)"
+                    :playing="playing && !isEffectivelyMuted(tr)"
+                    :duration="tr.buffer?.duration || tr.duration || duration"
+                    :accent="kindMeta(tr.kind).color === '#98989d' ? '#6ab4ff' : kindMeta(tr.kind).color"
+                    :accent2="kindMeta(tr.kind).color"
+                    :dim="isEffectivelyMuted(tr)"
+                    :track-id="tr.id"
+                    :kind="tr.kind"
+                    :aria-label="t('{label} 波形（可拖动定位）', { label: tr.label })"
+                    @scrub-start="(r: number) => channelScrubStart(tr, r)"
+                    @scrub="(r: number) => channelScrub(tr, r)"
+                    @scrub-end="(r: number) => channelScrubEnd(tr, r)"
                     @scrub-cancel="cancelScrub"
-                    @seek="(r: number) => channelSeek(t, r)"
+                    @seek="(r: number) => channelSeek(tr, r)"
                   />
                 </div>
               </div>
@@ -1017,25 +1044,25 @@ onBeforeUnmount(() => {
 
             <!-- FX dropdown: only rendered for the currently open track (closed by default). -->
             <div
-              v-if="fxOpenId === t.id"
-              :id="`fx-panel-${t.id}`"
+              v-if="fxOpenId === tr.id"
+              :id="`fx-panel-${tr.id}`"
               class="fx-panel"
               data-testid="mixer-fx-panel"
               role="region"
-              :aria-label="`${t.label} 特效`"
+              :aria-label="t('{label} 特效', { label: tr.label })"
             >
               <div class="fx-panel-head">
-                <span class="eyebrow">FX · 特效</span>
-                <span class="fx-panel-note">实时生效，不重启播放；默认值（居中 / 0 dB / 0%）不改变原声；EQ 请用行内「EQ」按钮打开 10 段面板；导出使用相同参数</span>
-                <button type="button" class="icon-btn fx-close" aria-label="收起特效" title="收起特效" @click="closeFx">
+                <span class="eyebrow">{{ t('FX · 特效') }}</span>
+                <span class="fx-panel-note">{{ t('实时生效，不重启播放；默认值（居中 / 0 dB / 0%）不改变原声；EQ 请用行内「EQ」按钮打开 10 段面板；导出使用相同参数') }}</span>
+                <button type="button" class="icon-btn fx-close" :aria-label="t('收起特效')" :title="t('收起特效')" @click="closeFx">
                   <AppIcon name="x" :size="12" />
                 </button>
               </div>
               <div class="fx-grid">
                 <div class="fx-item">
                   <div class="fx-item-head">
-                    <span class="fx-name">声像 Pan</span>
-                    <span class="fx-val num" data-testid="mixer-pan-value" :data-track-id="t.id">{{ formatPan(t.pan) }}</span>
+                    <span class="fx-name">{{ t('声像 Pan') }}</span>
+                    <span class="fx-val num" data-testid="mixer-pan-value" :data-track-id="tr.id">{{ formatPan(tr.pan) }}</span>
                   </div>
                   <input
                     class="range ch-pan-range fx-range"
@@ -1043,21 +1070,21 @@ onBeforeUnmount(() => {
                     min="-1"
                     max="1"
                     step="0.05"
-                    :value="t.pan"
-                    :style="{ '--fill': panFill(t.pan) }"
-                    :disabled="t.loading"
-                    aria-label="声像（左 -1 到右 +1）"
+                    :value="tr.pan"
+                    :style="{ '--fill': panFill(tr.pan) }"
+                    :disabled="tr.loading"
+                    :aria-label="t('声像（左 -1 到右 +1）')"
                     data-testid="mixer-pan"
-                    :data-track-id="t.id"
-                    :data-value="t.pan"
-                    @input="onPanInput(t, $event)"
+                    :data-track-id="tr.id"
+                    :data-value="tr.pan"
+                    @input="onPanInput(tr, $event)"
                   />
-                  <div class="fx-hint"><span>左 -1</span><span>居中 0</span><span>右 +1</span></div>
+                  <div class="fx-hint"><span>{{ t('左 -1') }}</span><span>{{ t('居中 0') }}</span><span>{{ t('右 +1') }}</span></div>
                 </div>
                 <div class="fx-item">
                   <div class="fx-item-head">
-                    <span class="fx-name">透亮度</span>
-                    <span class="fx-val num" data-testid="mixer-tone-brightness-value" :data-track-id="t.id">{{ brightnessLabel(t.brightnessDb) }}</span>
+                    <span class="fx-name">{{ t('透亮度') }}</span>
+                    <span class="fx-val num" data-testid="mixer-tone-brightness-value" :data-track-id="tr.id">{{ brightnessLabel(tr.brightnessDb) }}</span>
                   </div>
                   <input
                     class="range fx-range"
@@ -1065,21 +1092,21 @@ onBeforeUnmount(() => {
                     min="-12"
                     max="12"
                     step="0.5"
-                    :value="t.brightnessDb"
-                    :style="{ '--fill': brightnessFill(t.brightnessDb) }"
-                    :disabled="t.loading"
-                    aria-label="透亮度（dB）"
+                    :value="tr.brightnessDb"
+                    :style="{ '--fill': brightnessFill(tr.brightnessDb) }"
+                    :disabled="tr.loading"
+                    :aria-label="t('透亮度（dB）')"
                     data-testid="mixer-tone-brightness"
-                    :data-track-id="t.id"
-                    :data-value="t.brightnessDb"
-                    @input="onBrightnessInput(t, $event)"
+                    :data-track-id="tr.id"
+                    :data-value="tr.brightnessDb"
+                    @input="onBrightnessInput(tr, $event)"
                   />
-                  <div class="fx-hint"><span>-12 更闷</span><span>0 原声</span><span>+12 更透亮</span></div>
+                  <div class="fx-hint"><span>{{ t('-12 更闷') }}</span><span>{{ t('0 原声') }}</span><span>{{ t('+12 更透亮') }}</span></div>
                 </div>
                 <div class="fx-item">
                   <div class="fx-item-head">
-                    <span class="fx-name">干湿度</span>
-                    <span class="fx-val num" data-testid="mixer-tone-wet-value" :data-track-id="t.id">{{ wetLabel(t.wet) }}</span>
+                    <span class="fx-name">{{ t('干湿度') }}</span>
+                    <span class="fx-val num" data-testid="mixer-tone-wet-value" :data-track-id="tr.id">{{ wetLabel(tr.wet) }}</span>
                   </div>
                   <input
                     class="range fx-range"
@@ -1087,16 +1114,16 @@ onBeforeUnmount(() => {
                     min="0"
                     max="100"
                     step="1"
-                    :value="wetPct(t.wet)"
-                    :style="{ '--fill': wetFill(t.wet) }"
-                    :disabled="t.loading"
-                    aria-label="干湿度（%）"
+                    :value="wetPct(tr.wet)"
+                    :style="{ '--fill': wetFill(tr.wet) }"
+                    :disabled="tr.loading"
+                    :aria-label="t('干湿度（%）')"
                     data-testid="mixer-tone-wet"
-                    :data-track-id="t.id"
-                    :data-value="wetPct(t.wet)"
-                    @input="onWetInput(t, $event)"
+                    :data-track-id="tr.id"
+                    :data-value="wetPct(tr.wet)"
+                    @input="onWetInput(tr, $event)"
                   />
-                  <div class="fx-hint"><span>0% 干声</span><span>50% 平衡</span><span>100% 强混响</span></div>
+                  <div class="fx-hint"><span>{{ t('0% 干声') }}</span><span>{{ t('50% 平衡') }}</span><span>{{ t('100% 强混响') }}</span></div>
                 </div>
               </div>
 
@@ -1107,7 +1134,7 @@ onBeforeUnmount(() => {
 
         <div class="mixer-hint">
           <AppIcon name="info" :size="12" />
-          每轨一行：左侧调节「响度」（-24…+24 dB，0 dB 居中；默认 0 dB），M 静音 / S 独奏 / 试听；声像、透亮度、干湿度收在「特效」下拉里（默认折叠）；「EQ」按钮打开 10 段图示均衡器面板（默认不展示）；右侧长波形可点击或拖动跳转播放位置；「重置」一键还原响度 / 声像 / 透亮度 / 干湿度 / 10 段 EQ。大幅提升响度/主音量（> +12 dB）可能削波，导出时后端硬限幅 ±1 并告警。独奏时仅独奏轨参与导出（所见即所得）。
+          {{ t('每轨一行：左侧调节「响度」（-24…+24 dB，0 dB 居中；默认 0 dB），M 静音 / S 独奏 / 试听；声像、透亮度、干湿度收在「特效」下拉里（默认折叠）；「EQ」按钮打开 10 段图示均衡器面板（默认不展示）；右侧长波形可点击或拖动跳转播放位置；「重置」一键还原响度 / 声像 / 透亮度 / 干湿度 / 10 段 EQ。大幅提升响度/主音量（> +12 dB）可能削波，导出时后端硬限幅 ±1 并告警。独奏时仅独奏轨参与导出（所见即所得）。') }}
         </div>
       </section>
 
@@ -1116,117 +1143,117 @@ onBeforeUnmount(() => {
         <div class="equal-grid cols-2 export-grid">
           <!-- export settings -->
           <section class="card card-pad export-card">
-            <div class="eyebrow">EXPORT · 导出设置</div>
-            <div class="page-section-title"><AppIcon name="download" :size="15" /> 导出格式与范围</div>
+            <div class="eyebrow">{{ t('EXPORT · 导出设置') }}</div>
+            <div class="page-section-title"><AppIcon name="download" :size="15" /> {{ t('导出格式与范围') }}</div>
             <div class="panel-sub">
-              {{ isProject ? '由本地引擎用原始音轨做硬性混音，保存在当前项目的 exports 目录。' : '由本地引擎把工作区音频文件做硬性混音，保存在工作区 exports 目录。' }}
-              按当前音量 / 声像 / 透亮度 / 干湿度 / 静音 / 独奏 / 主音量计算，与试听一致（每轨响度与主音量范围 -24…+24 dB，0 dB 居中；+24 dB ≈ 15.85×，-24 dB ≈ 0.063×；大幅提升可能削波，导出硬限幅 ±1）。
+              {{ isProject ? t('由本地引擎用原始音轨做硬性混音，保存在当前项目的 exports 目录。') : t('由本地引擎把工作区音频文件做硬性混音，保存在工作区 exports 目录。') }}
+              {{ t('按当前音量 / 声像 / 透亮度 / 干湿度 / 静音 / 独奏 / 主音量计算，与试听一致（每轨响度与主音量范围 -24…+24 dB，0 dB 居中；+24 dB ≈ 15.85×，-24 dB ≈ 0.063×；大幅提升可能削波，导出硬限幅 ±1）。') }}
             </div>
 
-            <div class="format-row" role="radiogroup" aria-label="导出格式">
+            <div class="format-row" role="radiogroup" :aria-label="t('导出格式')">
               <label class="format-opt" :class="{ selected: format === 'wav' }">
                 <input v-model="format" class="sr-only" type="radio" name="export-format" value="wav" />
                 <span class="fo-radio" aria-hidden="true" />
                 <span class="fo-body">
-                  <span class="fo-title">WAV <span class="fo-tag">无损</span></span>
-                  <span class="fo-desc">16-bit PCM，音质最好，体积较大</span>
+                  <span class="fo-title">WAV <span class="fo-tag">{{ t('无损') }}</span></span>
+                  <span class="fo-desc">{{ t('16-bit PCM，音质最好，体积较大') }}</span>
                 </span>
               </label>
               <label class="format-opt" :class="{ selected: format === 'mp3' }">
                 <input v-model="format" class="sr-only" type="radio" name="export-format" value="mp3" />
                 <span class="fo-radio" aria-hidden="true" />
                 <span class="fo-body">
-                  <span class="fo-title">MP3 <span class="fo-tag">体积小</span></span>
-                  <span class="fo-desc">便于分享，需本机 FFmpeg 可用</span>
+                  <span class="fo-title">MP3 <span class="fo-tag">{{ t('体积小') }}</span></span>
+                  <span class="fo-desc">{{ t('便于分享，需本机 FFmpeg 可用') }}</span>
                 </span>
               </label>
             </div>
 
             <div class="export-stats">
-              <div class="es-row"><span>参与导出</span><span class="num">{{ audibleCount }} / {{ tracks.length }} 条音轨</span></div>
-              <div class="es-row"><span>主音量</span><span class="num">{{ formatDb(masterGainDb) }}</span></div>
-              <div class="es-row"><span>导出时长</span><span class="num">{{ formatDuration(duration) }}</span></div>
-              <div class="es-row"><span>保存位置</span><span>{{ isProject ? '项目内 exports 目录' : '工作区 exports 目录' }}</span></div>
+              <div class="es-row"><span>{{ t('参与导出') }}</span><span class="num">{{ t('{n} / {total} 条音轨', { n: audibleCount, total: tracks.length }) }}</span></div>
+              <div class="es-row"><span>{{ t('主音量') }}</span><span class="num">{{ formatDb(masterGainDb) }}</span></div>
+              <div class="es-row"><span>{{ t('导出时长') }}</span><span class="num">{{ formatDuration(duration) }}</span></div>
+              <div class="es-row"><span>{{ t('保存位置') }}</span><span>{{ isProject ? t('项目内 exports 目录') : t('工作区 exports 目录') }}</span></div>
             </div>
 
             <div v-if="soloActive" class="callout warn">
               <AppIcon name="headphones" :size="14" class="callout-icon" />
-              <div class="callout-body">当前处于独奏模式：未独奏的音轨会按静音导出（所见即所得）。如需导出全部音轨，请先取消独奏。</div>
+              <div class="callout-body">{{ t('当前处于独奏模式：未独奏的音轨会按静音导出（所见即所得）。如需导出全部音轨，请先取消独奏。') }}</div>
             </div>
             <div v-else-if="errorCount > 0 && playableCount > 0" class="callout warn">
               <AppIcon name="alert" :size="14" class="callout-icon" />
-              <div class="callout-body">{{ errorCount }} 条音轨未能加载预览，仍会按当前参数参与导出；若导出失败请重试或重新分离。</div>
+              <div class="callout-body">{{ t('{n} 条音轨未能加载预览，仍会按当前参数参与导出；若导出失败请重试或重新分离。', { n: errorCount }) }}</div>
             </div>
             <div v-if="isProject && mutedSourceNames.length" class="export-note">
-              <AppIcon name="info" :size="12" /> 默认静音的轨道（{{ [...mutedSourceNames, ...mutedOlderConverted].join('、') }}）不会参与导出。
+              <AppIcon name="info" :size="12" /> {{ t('默认静音的轨道（{names}）不会参与导出。', { names: [...mutedSourceNames, ...mutedOlderConverted].join(t('、')) }) }}
             </div>
             <div class="export-tone-note">
               <AppIcon name="sliders" :size="12" />
-              <span>透亮度（高架滤波 3200 Hz，±12 dB）与干湿度（确定性卷积混响，0–100%）在「特效」中调节；10 段图示 EQ 在每轨「EQ」按钮面板中调节（导出 `eq_bands_db`）；全 0 时与旧输出一致。</span>
+              <span>{{ t('透亮度（高架滤波 3200 Hz，±12 dB）与干湿度（确定性卷积混响，0–100%）在「特效」中调节；10 段图示 EQ 在每轨「EQ」按钮面板中调节（导出 `eq_bands_db`）；全 0 时与旧输出一致。') }}</span>
             </div>
 
-            <JobProgress v-if="exportJob" :job="exportJob" title="导出混音" compact />
+            <JobProgress v-if="exportJob" :job="exportJob" :title="t('导出混音')" compact />
 
             <div class="export-block-hint" :class="{ ok: canExport }">
               <AppIcon :name="canExport ? 'info' : 'alert'" :size="12" />
-              {{ canExport ? '点击右下角「导出混音」开始；每次导出都会生成新文件，不会覆盖旧导出' : exportBlockReason }}
+              {{ canExport ? t('点击右下角「导出混音」开始；每次导出都会生成新文件，不会覆盖旧导出') : exportBlockReason }}
             </div>
           </section>
 
           <!-- export result -->
           <section class="card card-pad export-result-card">
-            <div class="eyebrow">RESULT · 导出结果</div>
+            <div class="eyebrow">{{ t('RESULT · 导出结果') }}</div>
             <div class="page-section-title">
-              <AppIcon name="check" :size="15" /> 导出文件
-              <span v-if="exportResult" class="badge badge-ok">已导出</span>
+              <AppIcon name="check" :size="15" /> {{ t('导出文件') }}
+              <span v-if="exportResult" class="badge badge-ok">{{ t('已导出') }}</span>
             </div>
 
             <div v-if="exportResult" :id="`export-result-${contextKey}`" class="export-result">
               <div class="er-head">
                 <div class="er-icon"><AppIcon name="check" :size="14" :stroke-width="2.4" /></div>
                 <div class="er-title-wrap">
-                  <div class="er-title">导出完成</div>
-                  <div class="er-sub">时长 {{ formatDuration(exportResult.duration) }} · {{ exportResult.format.toUpperCase() }}</div>
+                  <div class="er-title">{{ t('导出完成') }}</div>
+                  <div class="er-sub">{{ t('时长 {dur} · {fmt}', { dur: formatDuration(exportResult.duration), fmt: exportResult.format.toUpperCase() }) }}</div>
                 </div>
               </div>
               <div class="er-file mono" :title="exportResult.path">{{ fileNameOf(exportResult.path) }}</div>
               <div class="path-box">
                 <div class="path-text">{{ exportResult.path || exportResult.rel }}</div>
-                <button type="button" class="icon-btn btn-sm" aria-label="复制导出路径" title="复制完整路径" @click="copyPath">
+                <button type="button" class="icon-btn btn-sm" :aria-label="t('复制导出路径')" :title="t('复制完整路径')" @click="copyPath">
                   <AppIcon name="copy" :size="12" />
                 </button>
               </div>
-              <div v-if="exportResult.rel" class="er-rel">相对{{ isProject ? '项目' : '工作区' }}：<span class="mono break">{{ exportResult.rel }}</span></div>
+              <div v-if="exportResult.rel" class="er-rel">{{ isProject ? t('相对项目：') : t('相对工作区：') }}<span class="mono break">{{ exportResult.rel }}</span></div>
               <div class="er-actions">
                 <button type="button" class="btn btn-primary btn-sm" :disabled="revealing" @click="onReveal">
                   <span v-if="revealing" class="spinner on-solid" />
                   <AppIcon v-else name="folderOpen" :size="12" /> {{ revealLabel }}
                 </button>
-                <button type="button" class="btn btn-sm" @click="exportResult = null">继续调整</button>
+                <button type="button" class="btn btn-sm" @click="exportResult = null">{{ t('继续调整') }}</button>
                 <button type="button" class="btn btn-sm btn-ghost" @click="tab = 'mix'">
-                  <AppIcon name="mixer" :size="12" /> 返回混音
+                  <AppIcon name="mixer" :size="12" /> {{ t('返回混音') }}
                 </button>
               </div>
             </div>
             <div v-else class="export-empty">
               <div class="export-empty-icon"><AppIcon name="download" :size="24" /></div>
-              <div class="empty-title">还没有导出文件</div>
+              <div class="empty-title">{{ t('还没有导出文件') }}</div>
               <div class="empty-desc">
-                在「混音」页调好各轨音量、声像、透亮度与干湿度后，点击右下角「{{ exportButtonLabel }}」生成混音文件；导出完成后会显示在这里，可复制路径、在文件夹中显示。
+                {{ t('在「混音」页调好各轨音量、声像、透亮度与干湿度后，点击右下角「{btn}」生成混音文件；导出完成后会显示在这里，可复制路径、在文件夹中显示。', { btn: exportButtonLabel }) }}
               </div>
               <div class="empty-actions">
                 <button type="button" class="btn" @click="tab = 'mix'">
-                  <AppIcon name="mixer" :size="14" /> 返回混音调整
+                  <AppIcon name="mixer" :size="14" /> {{ t('返回混音调整') }}
                 </button>
               </div>
             </div>
 
             <ul class="tips-list">
-              <li v-if="isProject"><b>互斥</b>：转换轨与原人声内容重叠，默认静音源人声；对比时可用「S」独奏。</li>
-              <li v-else><b>文件模式</b>：音轨来自你添加的音频文件；移除音轨不会删除工作区原文件。</li>
-              <li><b>所见即所得</b>：独奏时只有独奏轨参与导出；静音轨会被跳过；透亮度/干湿度与试听使用同一配方。</li>
-              <li><b>防削波</b>：响度/主音量范围 -24…+24 dB（0 dB 居中）；大幅提升（&gt; +12 dB）可能削波，导出时后端硬限幅 ±1 并在日志告警；多轨叠加过响时适当降低轨道或 Master 推子。</li>
-              <li><b>内存</b>：切换页面或项目时会停止播放并释放已解码音频。</li>
+              <li v-if="isProject"><b>{{ t('互斥') }}</b>{{ t('：转换轨与原人声内容重叠，默认静音源人声；对比时可用「S」独奏。') }}</li>
+              <li v-else><b>{{ t('文件模式') }}</b>{{ t('：音轨来自你添加的音频文件；移除音轨不会删除工作区原文件。') }}</li>
+              <li><b>{{ t('所见即所得') }}</b>{{ t('：独奏时只有独奏轨参与导出；静音轨会被跳过；透亮度/干湿度与试听使用同一配方。') }}</li>
+              <li><b>{{ t('防削波') }}</b>{{ t('：响度/主音量范围 -24…+24 dB（0 dB 居中）；大幅提升（> +12 dB）可能削波，导出时后端硬限幅 ±1 并在日志告警；多轨叠加过响时适当降低轨道或 Master 推子。') }}</li>
+              <li><b>{{ t('内存') }}</b>{{ t('：切换页面或项目时会停止播放并释放已解码音频。') }}</li>
             </ul>
           </section>
         </div>
@@ -1236,7 +1263,7 @@ onBeforeUnmount(() => {
       <BottomActionBar
         :primary-label="exportButtonLabel"
         :primary-loading="exportBusy"
-        primary-loading-label="正在导出…"
+        :primary-loading-label="t('正在导出…')"
         :primary-disabled="!canExport"
         :primary-title="exportButtonTitle"
         primary-icon="download"
@@ -1250,8 +1277,8 @@ onBeforeUnmount(() => {
               data-testid="transport-play"
               :class="{ playing }"
               :disabled="playDisabled"
-              :aria-label="playing ? '暂停' : '播放'"
-              :title="playDisabled ? playDisabledReason : playing ? '暂停播放' : '播放混音预览'"
+              :aria-label="playing ? t('暂停') : t('播放')"
+              :title="playDisabled ? playDisabledReason : playing ? t('暂停播放') : t('播放混音预览')"
               @click="onPlayPause"
             >
               <AppIcon :name="playing ? 'pause' : 'play'" :size="15" />
@@ -1261,8 +1288,8 @@ onBeforeUnmount(() => {
               class="tp-btn"
               data-testid="transport-stop"
               :disabled="!playing && position === 0"
-              aria-label="停止并回到开头"
-              title="停止并回到开头"
+              :aria-label="t('停止并回到开头')"
+              :title="t('停止并回到开头')"
               @click="onStop"
             >
               <AppIcon name="stop" :size="12" />
@@ -1278,7 +1305,7 @@ onBeforeUnmount(() => {
               data-testid="transport-progress"
               role="slider"
               tabindex="0"
-              aria-label="播放位置（秒）"
+              :aria-label="t('播放位置（秒）')"
               aria-valuemin="0"
               :aria-valuemax="Number(duration.toFixed(2))"
               :aria-valuenow="Number(seekDisplay.toFixed(2))"
@@ -1301,20 +1328,20 @@ onBeforeUnmount(() => {
             <span v-if="playing" class="tp-playing" data-testid="transport-playing"><span class="eq"><i /><i /><i /></span></span>
           </div>
           <span class="ab-dot" aria-hidden="true">·</span>
-          <span class="ab-text" title="发声音轨数 / 总音轨数（导出仅包含发声轨）"><b>发声</b> {{ audibleCount }}/{{ tracks.length }}</span>
+          <span class="ab-text" :title="t('发声音轨数 / 总音轨数（导出仅包含发声轨）')"><b>{{ t('发声') }}</b> {{ audibleCount }}/{{ tracks.length }}</span>
           <span class="ab-dot" aria-hidden="true">·</span>
-          <span class="ab-text" title="主音量（Master 推子）"><b>主音量</b> {{ formatDb(masterGainDb) }}</span>
+          <span class="ab-text" :title="t('主音量（Master 推子）')"><b>{{ t('主音量') }}</b> {{ formatDb(masterGainDb) }}</span>
           <span class="ab-dot" aria-hidden="true">·</span>
-          <span class="ab-text" title="导出格式（可在「导出」页签切换 WAV / MP3）"><b>格式</b> {{ format.toUpperCase() }}</span>
+          <span class="ab-text" :title="t('导出格式（可在「导出」页签切换 WAV / MP3）')"><b>{{ t('格式') }}</b> {{ format.toUpperCase() }}</span>
           <template v-if="soloActive">
             <span class="ab-dot" aria-hidden="true">·</span>
-            <span class="ab-text warn-text" :title="`独奏模式：仅 ${soloCount} 条独奏轨参与导出（所见即所得）`"><b>独奏</b> {{ soloCount }} 轨</span>
+            <span class="ab-text warn-text" :title="t('独奏模式：仅 {n} 条独奏轨参与导出（所见即所得）', { n: soloCount })"><b>{{ t('独奏') }}</b> {{ t('{n} 轨', { n: soloCount }) }}</span>
           </template>
-          <span v-if="exportBlockReason && !exportBusy" class="ab-chip warn" :title="exportBlockReason"><b>提示</b> <span class="ab-ell">{{ exportBlockReason }}</span></span>
+          <span v-if="exportBlockReason && !exportBusy" class="ab-chip warn" :title="exportBlockReason"><b>{{ t('提示') }}</b> <span class="ab-ell">{{ exportBlockReason }}</span></span>
         </template>
         <template #actions>
-          <button type="button" class="btn btn-sm btn-ghost tp-switch" :title="tab === 'mix' ? '查看导出设置与结果' : '返回混音通道'" @click="tab = tab === 'mix' ? 'export' : 'mix'">
-            <AppIcon :name="tab === 'mix' ? 'download' : 'mixer'" :size="13" /> {{ tab === 'mix' ? '导出面板' : '混音面板' }}
+          <button type="button" class="btn btn-sm btn-ghost tp-switch" :title="tab === 'mix' ? t('查看导出设置与结果') : t('返回混音通道')" @click="tab = tab === 'mix' ? 'export' : 'mix'">
+            <AppIcon :name="tab === 'mix' ? 'download' : 'mixer'" :size="13" /> {{ tab === 'mix' ? t('导出面板') : t('混音面板') }}
           </button>
         </template>
       </BottomActionBar>
@@ -1324,8 +1351,8 @@ onBeforeUnmount(() => {
     <div v-else class="card card-pad">
       <div class="empty">
         <div class="empty-icon"><AppIcon name="mixer" :size="24" /></div>
-        <div class="empty-title">还没有可混合的音轨</div>
-        <div class="empty-desc">请先完成分离，或在混音台工具中添加音频文件。</div>
+        <div class="empty-title">{{ t('还没有可混合的音轨') }}</div>
+        <div class="empty-desc">{{ t('请先完成分离，或在混音台工具中添加音频文件。') }}</div>
       </div>
     </div>
 
@@ -1340,19 +1367,19 @@ onBeforeUnmount(() => {
           aria-labelledby="eq-panel-title"
           data-testid="mixer-eq-panel"
           :data-track-id="eqTrack.id"
-          :aria-label="`均衡器 · ${eqTrack.label}`"
+          :aria-label="t('均衡器 · {label}', { label: eqTrack.label })"
         >
           <header class="eq-head">
             <div class="eq-head-main">
               <div class="eq-title-row">
                 <span class="eq-icon"><AppIcon name="sliders" :size="15" /></span>
-                <h2 id="eq-panel-title" class="eq-title">均衡器 · {{ eqTrack.label }}</h2>
-                <span v-if="eqActive(eqTrack)" class="badge badge-accent">EQ 已调整</span>
-                <span v-else class="badge badge-neutral">全 0 dB</span>
+                <h2 id="eq-panel-title" class="eq-title">{{ t('均衡器 · {label}', { label: eqTrack.label }) }}</h2>
+                <span v-if="eqActive(eqTrack)" class="badge badge-accent">{{ t('EQ 已调整') }}</span>
+                <span v-else class="badge badge-neutral">{{ t('全 0 dB') }}</span>
               </div>
-              <div class="eq-sub">10 段图示 EQ · 32 Hz–16 kHz · 每段 ±12 dB（步 0.5）· RBJ peaking Q 1.41 · 实时生效不重启播放；试听与导出同配方（0 dB 段跳过）</div>
+              <div class="eq-sub">{{ t('10 段图示 EQ · 32 Hz–16 kHz · 每段 ±12 dB（步 0.5）· RBJ peaking Q 1.41 · 实时生效不重启播放；试听与导出同配方（0 dB 段跳过）') }}</div>
             </div>
-            <button type="button" class="icon-btn eq-x" aria-label="关闭均衡器" title="关闭（Esc）" @click="closeEq">
+            <button type="button" class="icon-btn eq-x" :aria-label="t('关闭均衡器')" :title="t('关闭（Esc）')" @click="closeEq">
               <AppIcon name="x" :size="15" />
             </button>
           </header>
@@ -1365,7 +1392,7 @@ onBeforeUnmount(() => {
               <span class="eq-tick" style="top: 75%">-6</span>
               <span class="eq-tick" style="bottom: 2px">-12</span>
             </div>
-            <div class="eq-bands" role="group" :aria-label="`${eqTrack.label} 10 段均衡器`">
+            <div class="eq-bands" role="group" :aria-label="t('{label} 10 段均衡器', { label: eqTrack.label })">
               <div v-for="(freq, i) in EQ_FREQS" :key="freq" class="eq-band-col">
                 <span class="eq-band-val num" :class="{ on: Math.abs(eqBandsOf(eqTrack)[i]) > 0.0005 }" :data-testid="`mixer-eq-band-${i}-value`" :data-track-id="eqTrack.id">{{ eqBandLabel(eqBandsOf(eqTrack)[i]) }}</span>
                 <div class="eq-band-slider">
@@ -1377,7 +1404,7 @@ onBeforeUnmount(() => {
                     step="0.5"
                     :value="eqBandsOf(eqTrack)[i]"
                     :style="{ '--fill': eqBandFill(eqBandsOf(eqTrack)[i]) }"
-                    :aria-label="`${EQ_FREQ_ARIA[i]} 频段（dB）`"
+                    :aria-label="t('{freq} 频段（dB）', { freq: EQ_FREQ_ARIA[i] })"
                     :data-testid="`mixer-eq-band-${i}`"
                     :data-track-id="eqTrack.id"
                     :data-band-index="i"
@@ -1395,17 +1422,17 @@ onBeforeUnmount(() => {
           <footer class="eq-foot">
             <div class="eq-foot-note">
               <AppIcon name="info" :size="12" />
-              <span>先素材/模型，再预设；「清晰去闷」= 125 Hz −1.0 / 250 Hz −2.0 / 500 Hz −1.5 / 1 kHz −0.5 / 2 kHz +1.0 / 4 kHz +3.0 / 8 kHz +2.5 / 16 kHz +2.0 dB，并设 透亮度 +1.5 dB、干湿度 12%（声像/响度不变）；过度提亮可能刺耳（见 docs/DE_FAKE.md）。</span>
+              <span>{{ t('先素材/模型，再预设；「清晰去闷」= 125 Hz −1.0 / 250 Hz −2.0 / 500 Hz −1.5 / 1 kHz −0.5 / 2 kHz +1.0 / 4 kHz +3.0 / 8 kHz +2.5 / 16 kHz +2.0 dB，并设 透亮度 +1.5 dB、干湿度 12%（声像/响度不变）；过度提亮可能刺耳（见 docs/DE_FAKE.md）。') }}</span>
             </div>
             <div class="eq-actions">
-              <button type="button" class="btn btn-sm eq-preset-btn" data-testid="mixer-eq-preset" :data-track-id="eqTrack.id" title="一键「清晰去闷」：10 段 EQ + 透亮度 +1.5 dB + 干湿度 12%（可继续手调；声像/响度不变）" @click="applyEqPreset(eqTrack)">
-                <AppIcon name="sparkles" :size="12" /> 清晰去闷
+              <button type="button" class="btn btn-sm eq-preset-btn" data-testid="mixer-eq-preset" :data-track-id="eqTrack.id" :title="t('一键「清晰去闷」：10 段 EQ + 透亮度 +1.5 dB + 干湿度 12%（可继续手调；声像/响度不变）')" @click="applyEqPreset(eqTrack)">
+                <AppIcon name="sparkles" :size="12" /> {{ t('清晰去闷') }}
               </button>
-              <button type="button" class="btn btn-sm" data-testid="mixer-eq-reset" :data-track-id="eqTrack.id" :disabled="!eqActive(eqTrack)" title="仅将 10 段 EQ 归零（不影响响度/声像/透亮度/干湿度）" @click="resetEq(eqTrack)">
-                重置 EQ
+              <button type="button" class="btn btn-sm" data-testid="mixer-eq-reset" :data-track-id="eqTrack.id" :disabled="!eqActive(eqTrack)" :title="t('仅将 10 段 EQ 归零（不影响响度/声像/透亮度/干湿度）')" @click="resetEq(eqTrack)">
+                {{ t('重置 EQ') }}
               </button>
-              <button type="button" class="btn btn-sm btn-primary" data-testid="mixer-eq-close" title="完成并关闭（Esc）" @click="closeEq">
-                <AppIcon name="check" :size="12" /> 完成
+              <button type="button" class="btn btn-sm btn-primary" data-testid="mixer-eq-close" :title="t('完成并关闭（Esc）')" @click="closeEq">
+                <AppIcon name="check" :size="12" /> {{ t('完成') }}
               </button>
             </div>
           </footer>
@@ -1693,19 +1720,29 @@ onBeforeUnmount(() => {
   font-size: 10.5px;
   color: var(--muted);
   flex: none;
-  width: 24px;
+  width: auto;
+  min-width: 24px;
   white-space: nowrap;
 }
 
 .tr-vol-row .ch-mini-label.master-vol-label {
-  width: 32px;
+  width: auto;
+  min-width: 32px;
+}
+
+/* v0.2.6 EN: longer words ("Volume" / "Master volume") — slightly smaller label + flexible slider keep the
+   192/197px column overflow-free (zh layout unchanged: 响度 24px / 主音量 32px minimum). */
+:global(html[lang='en']) .tr-vol-row .ch-mini-label {
+  font-size: 9.5px;
+  letter-spacing: -0.01em;
+  min-width: 0;
 }
 
 /* v0.2.5: volume row = 响度 + bipolar slider (with 0 dB center tick / ±24 ends) + dB value. */
 .tr-vol-row .vol-slider {
   position: relative;
-  flex: 1 1 60px;
-  min-width: 60px;
+  flex: 1 1 44px;
+  min-width: 44px;
   height: 26px;
   display: flex;
   align-items: center;
@@ -1785,6 +1822,16 @@ onBeforeUnmount(() => {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
   border-radius: 4px;
+}
+
+/* v0.2.6 EN: master summary compact lines must fit the narrow left column (184/189px inner). */
+:global(html[lang='en']) .master-summary {
+  font-size: 10px;
+  letter-spacing: -0.01em;
+}
+
+:global(html[lang='en']) .master-summary > span {
+  text-overflow: ellipsis;
 }
 
 .tr-vol-row .ch-val {

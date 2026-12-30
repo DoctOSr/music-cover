@@ -496,6 +496,7 @@ const DEMO_SETTINGS: AppSettings = {
   uvr_models_dir: '/Users/demo/models/uvr',
   rvc_models_dir: `${WORKSPACE}/models/rvc`,
   ffmpeg: '/opt/homebrew/bin/ffmpeg',
+  language: 'zh',
 }
 
 const DEPS_DEMO: DepItem[] = []
@@ -684,7 +685,16 @@ export function installMockBridge(options: MockOptions = {}): void {
     }
   }
   let models: Model[] = seed.models
-  let settings: AppSettings = seed.settings
+  let settings: AppSettings = { ...seed.settings, language: readMockLanguage(seed.settings?.language) }
+  function readMockLanguage(fallback: unknown): 'zh' | 'en' {
+    try {
+      const v = localStorage.getItem('mc.uiLang')
+      if (v === 'en' || v === 'zh') return v
+    } catch {
+      /* ignore */
+    }
+    return fallback === 'en' ? 'en' : 'zh'
+  }
   let activeId: string | null = seed.activeId
   let setupDone = false
 
@@ -1712,6 +1722,13 @@ export function installMockBridge(options: MockOptions = {}): void {
     async save_settings(patch: AppSettings): Promise<{ ok: boolean; settings: AppSettings }> {
       if (!patch || typeof patch !== 'object') throw new Error('保存设置失败：参数无效')
       settings = { ...settings, ...patch }
+      if (patch && (patch.language === 'zh' || patch.language === 'en')) {
+        try {
+          localStorage.setItem('mc.uiLang', patch.language)
+        } catch {
+          /* ignore */
+        }
+      }
       // Simulate re-detection so advanced path edits visibly affect engine readiness:
       // empty path = auto-detect; paths containing 'bad' / 'invalid' / '不存在' fail detection.
       const looksBad = (v: string): boolean => /(bad|invalid|不存在|wrong)/i.test(v)

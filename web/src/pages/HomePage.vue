@@ -2,6 +2,7 @@
 /** 首页：概览、主行动、最近项目、工具快捷入口、最近任务；首次运行/后端异常时显示引导。 */
 import { computed, onMounted } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
+import { t, tm } from '@/lib/i18n'
 import PageHeader from '@/components/PageHeader.vue'
 import ProjectCard from '@/components/ProjectCard.vue'
 import RuntimeSetupCard from '@/components/RuntimeSetupCard.vue'
@@ -27,11 +28,11 @@ import { ref } from 'vue'
 const retrying = ref(false)
 const greeting = computed(() => {
   const h = new Date().getHours()
-  if (h < 6) return '夜深了'
-  if (h < 12) return '早上好'
-  if (h < 14) return '中午好'
-  if (h < 18) return '下午好'
-  return '晚上好'
+  if (h < 6) return t('夜深了')
+  if (h < 12) return t('早上好')
+  if (h < 14) return t('中午好')
+  if (h < 18) return t('下午好')
+  return t('晚上好')
 })
 
 const recent = computed(() => realProjects.value.slice(0, 6))
@@ -51,16 +52,16 @@ const engineStat = computed(() => {
 })
 
 const toolCards = computed(() =>
-  TOOL_NAV.map((t) => ({
-    ...t,
+  TOOL_NAV.map((tool) => ({
+    ...tool,
     meta:
-      t.key === 'separate'
-        ? 'ephemeral 临时项目 · 不进入项目列表'
-        : t.key === 'voice'
-          ? '转换任意人声文件为 WAV'
-          : t.key === 'train'
-            ? '多文件上传 · 保存点试听'
-            : '添加音频文件 · 实时混音导出',
+      tool.key === 'separate'
+        ? t('临时项目 · 不进入项目列表')
+        : tool.key === 'voice'
+          ? t('转换任意人声文件为 WAV')
+          : tool.key === 'train'
+            ? t('多文件上传 · 保存点试听')
+            : t('添加音频文件 · 实时混音导出'),
   })),
 )
 
@@ -85,18 +86,18 @@ void formatDuration
 <template>
   <div class="page-stack home-page">
     <template v-if="needsSetup">
-      <PageHeader eyebrow="WELCOME · 首次启动" title="欢迎使用 MusicCover Studio" desc="本地 AI 翻唱工作台：上传原唱 → 分离人声 → 换声 → 混音导出，全部在本机完成。先完成运行环境安装即可开始制作。" />
+      <PageHeader :eyebrow="t('WELCOME · 首次启动')" :title="t('欢迎使用 MusicCover Studio')" :desc="t('本地 AI 翻唱工作台：上传原唱 → 分离人声 → 换声 → 混音导出，全部在本机完成。先完成运行环境安装即可开始制作。')" />
       <RuntimeSetupCard variant="onboarding" />
       <section>
         <div class="page-section-head">
-          <div class="page-section-title"><AppIcon name="briefcase" :size="16" /> 安装完成后可以做什么</div>
+          <div class="page-section-title"><AppIcon name="briefcase" :size="16" /> {{ t('安装完成后可以做什么') }}</div>
         </div>
         <div class="tool-grid">
-          <button v-for="t in toolCards" :key="t.key" type="button" class="tool-card card card-hover" @click="navigateTo('settings')">
-            <span class="tool-icon"><AppIcon :name="t.icon" :size="20" /></span>
+          <button v-for="tool in toolCards" :key="tool.key" type="button" class="tool-card card card-hover" @click="navigateTo('settings')">
+            <span class="tool-icon"><AppIcon :name="tool.icon" :size="20" /></span>
             <span class="tool-body">
-              <span class="tool-title">{{ t.label }}</span>
-              <span class="tool-desc">{{ t.desc }}</span>
+              <span class="tool-title">{{ tool.label }}</span>
+              <span class="tool-desc">{{ tool.desc }}</span>
             </span>
           </button>
         </div>
@@ -104,22 +105,22 @@ void formatDuration
     </template>
 
     <template v-else-if="!hasBackend">
-      <PageHeader eyebrow="BACKEND · 后端连接" title="本地后端尚未就绪" desc="桌面桥接已连接，但 Python 后端还没有返回工作区状态。" />
+      <PageHeader :eyebrow="t('BACKEND · 后端连接')" :title="t('本地后端尚未就绪')" :desc="t('桌面桥接已连接，但 Python 后端还没有返回工作区状态。')" />
       <div class="card card-pad boot-error-card">
         <div class="bec-icon"><AppIcon name="alert" :size="24" /></div>
         <div class="bec-body">
-          <div class="bec-title">无法连接本地 Python 后端</div>
-          <div class="bec-msg">{{ app.backendError || '后端未启动或未返回状态' }}</div>
+          <div class="bec-title">{{ t('无法连接本地 Python 后端') }}</div>
+          <div class="bec-msg">{{ app.backendError ? tm(app.backendError) : t('后端未启动或未返回状态') }}</div>
           <div class="bec-hint">
-            可能原因：Python 运行环境未安装、后端进程启动失败、或运行环境路径不正确。可先重试；若仍失败，请前往设置查看运行环境与安装说明。
+            {{ t('可能原因：Python 运行环境未安装、后端进程启动失败、或运行环境路径不正确。可先重试；若仍失败，请前往设置查看运行环境与安装说明。') }}
           </div>
           <div class="bec-actions">
             <button type="button" class="btn btn-primary" :disabled="retrying" @click="onRetryBackend">
               <span v-if="retrying" class="spinner" />
-              <AppIcon v-else name="refresh" :size="15" /> {{ retrying ? '正在重试…' : '重试连接后端' }}
+              <AppIcon v-else name="refresh" :size="15" /> {{ retrying ? t('正在重试…') : t('重试连接后端') }}
             </button>
             <button type="button" class="btn" @click="navigateTo('settings')">
-              <AppIcon name="settings" :size="14" /> 前往设置查看运行环境
+              <AppIcon name="settings" :size="14" /> {{ t('前往设置查看运行环境') }}
             </button>
           </div>
         </div>
@@ -130,20 +131,20 @@ void formatDuration
       <!-- dashboard header (Logic-style: plain title + primary actions, no gradient hero) -->
       <section class="dash-head">
         <div class="dash-main">
-          <div class="eyebrow">WORKSPACE · 工作台</div>
-          <h1 class="dash-title">{{ greeting }}，开始你的下一首翻唱</h1>
+          <div class="eyebrow">{{ t('WORKSPACE · 工作台') }}</div>
+          <h1 class="dash-title">{{ t('{greeting}，开始你的下一首翻唱', { greeting }) }}</h1>
           <p class="dash-desc">
-            从新建项目开始：上传原唱（支持 .ncm 自动解密）→ 分离人声与伴奏 → 挑选音色与保存点换声 → 混音台调平衡并导出 WAV / MP3。
-            也可以直接使用独立工具快速完成单项处理。
+            {{ t('从新建项目开始：上传原唱（支持 .ncm 自动解密）→ 分离人声与伴奏 → 挑选音色与保存点换声 → 混音台调平衡并导出 WAV / MP3。') }}
+            {{ t('也可以直接使用独立工具快速完成单项处理。') }}
           </p>
           <div class="dash-actions">
             <button type="button" class="btn btn-primary" @click="navigateTo('project-new')">
-              <AppIcon name="plus" :size="15" /> 新建项目
+              <AppIcon name="plus" :size="15" /> {{ t('新建项目') }}
             </button>
             <button type="button" class="btn" @click="navigateTo('tool-separate')">
-              <AppIcon name="separate" :size="15" /> 快速分离
+              <AppIcon name="separate" :size="15" /> {{ t('快速分离') }}
             </button>
-            <span class="dash-hint"><AppIcon name="shield" :size="12" /> 全本地处理 · 音频不上传云端</span>
+            <span class="dash-hint"><AppIcon name="shield" :size="12" /> {{ t('全本地处理 · 音频不上传云端') }}</span>
           </div>
         </div>
       </section>
@@ -154,32 +155,32 @@ void formatDuration
           <span class="stat-icon"><AppIcon name="projects" :size="18" /></span>
           <span class="stat-body">
             <span class="stat-num">{{ projCount }}</span>
-            <span class="stat-label">项目</span>
-            <span class="stat-sub">{{ convProjects }} 个已转换 · {{ exportedCount }} 个已导出</span>
+            <span class="stat-label">{{ t('项目') }}</span>
+            <span class="stat-sub">{{ t('{c} 个已转换 · {e} 个已导出', { c: convProjects, e: exportedCount }) }}</span>
           </span>
         </button>
         <button type="button" class="stat-card card card-hover" @click="navigateTo('tool-train')">
           <span class="stat-icon"><AppIcon name="disc" :size="18" /></span>
           <span class="stat-body">
             <span class="stat-num">{{ modelCount }}</span>
-            <span class="stat-label">RVC 音色模型</span>
-            <span class="stat-sub">可在音色转换页试听保存点</span>
+            <span class="stat-label">{{ t('RVC 音色模型') }}</span>
+            <span class="stat-sub">{{ t('可在音色转换页试听保存点') }}</span>
           </span>
         </button>
         <button type="button" class="stat-card card card-hover" :class="{ warn: engineStat.issues || engineStat.deps }" @click="navigateTo('settings')">
           <span class="stat-icon"><AppIcon name="cpu" :size="18" /></span>
           <span class="stat-body">
             <span class="stat-num">{{ engineStat.ok }}<small>/{{ engineStat.total }}</small></span>
-            <span class="stat-label">引擎就绪</span>
-            <span class="stat-sub">{{ engineStat.deps ? `缺 ${engineStat.deps} 项依赖` : engineStat.issues ? `${engineStat.issues} 项待处理` : 'UVR · RVC · 多人声均就绪' }}</span>
+            <span class="stat-label">{{ t('引擎就绪') }}</span>
+            <span class="stat-sub">{{ engineStat.deps ? t('缺 {n} 项依赖', { n: engineStat.deps }) : engineStat.issues ? t('{n} 项待处理', { n: engineStat.issues }) : t('UVR · RVC · 多人声均就绪') }}</span>
           </span>
         </button>
         <button type="button" class="stat-card card card-hover" @click="openPanel">
           <span class="stat-icon"><AppIcon name="list" :size="18" /></span>
           <span class="stat-body">
             <span class="stat-num">{{ runningCount || jobCenter.jobs.length }}</span>
-            <span class="stat-label">{{ runningCount ? '任务运行中' : '最近任务' }}</span>
-            <span class="stat-sub">{{ tempCount ? `${tempCount} 个临时工具项目` : '点击查看任务中心' }}</span>
+            <span class="stat-label">{{ runningCount ? t('任务运行中') : t('最近任务') }}</span>
+            <span class="stat-sub">{{ tempCount ? t('{n} 个临时工具项目', { n: tempCount }) : t('点击查看任务中心') }}</span>
           </span>
         </button>
       </section>
@@ -188,11 +189,11 @@ void formatDuration
       <section class="home-section" data-testid="home-recent">
         <div class="page-section-head">
           <div class="page-section-title">
-            <AppIcon name="projects" :size="17" /> 最近项目
-            <span v-if="recent.length" class="badge badge-neutral">{{ projCount }} 个项目</span>
+            <AppIcon name="projects" :size="17" /> {{ t('最近项目') }}
+            <span v-if="recent.length" class="badge badge-neutral">{{ t('{n} 个项目', { n: projCount }) }}</span>
           </div>
           <button type="button" class="link-text" @click="navigateTo('projects')">
-            全部项目 <AppIcon name="arrowRight" :size="13" />
+            {{ t('全部项目') }} <AppIcon name="arrowRight" :size="13" />
           </button>
         </div>
         <div v-if="recent.length" class="project-grid">
@@ -201,14 +202,14 @@ void formatDuration
         <div v-else class="card empty-card">
           <div class="empty">
             <div class="empty-icon"><AppIcon name="library" :size="26" /></div>
-            <div class="empty-title">还没有项目</div>
-            <div class="empty-desc">新建项目并上传原唱（.ncm / mp3 / wav / flac 等），即可开始分离、换声与混音导出。也可以先试试独立工具。</div>
+            <div class="empty-title">{{ t('还没有项目') }}</div>
+            <div class="empty-desc">{{ t('新建项目并上传原唱（.ncm / mp3 / wav / flac 等），即可开始分离、换声与混音导出。也可以先试试独立工具。') }}</div>
             <div class="empty-actions">
               <button type="button" class="btn btn-primary" @click="navigateTo('project-new')">
-                <AppIcon name="plus" :size="15" /> 新建项目
+                <AppIcon name="plus" :size="15" /> {{ t('新建项目') }}
               </button>
               <button type="button" class="btn" @click="navigateTo('tool-separate')">
-                <AppIcon name="separate" :size="14" /> 快速分离
+                <AppIcon name="separate" :size="14" /> {{ t('快速分离') }}
               </button>
             </div>
           </div>
@@ -218,15 +219,15 @@ void formatDuration
       <!-- tools (full-width, 4 equal cards) -->
       <section class="home-section" data-testid="home-tools">
         <div class="page-section-head">
-          <div class="page-section-title"><AppIcon name="briefcase" :size="17" /> 独立工具</div>
-          <span class="page-section-sub">不依赖当前项目，随用随走</span>
+          <div class="page-section-title"><AppIcon name="briefcase" :size="17" /> {{ t('独立工具') }}</div>
+          <span class="page-section-sub">{{ t('不依赖当前项目，随用随走') }}</span>
         </div>
         <div class="tool-grid">
-          <button v-for="t in toolCards" :key="t.key" type="button" class="tool-card card card-hover" @click="navigateTo(t.route)">
-            <span class="tool-icon"><AppIcon :name="t.icon" :size="19" /></span>
+          <button v-for="tool in toolCards" :key="tool.key" type="button" class="tool-card card card-hover" @click="navigateTo(tool.route)">
+            <span class="tool-icon"><AppIcon :name="tool.icon" :size="19" /></span>
             <span class="tool-body">
-              <span class="tool-title">{{ t.label }} <AppIcon name="arrowRight" :size="12" class="tool-arrow" /></span>
-              <span class="tool-desc">{{ t.meta }}</span>
+              <span class="tool-title">{{ tool.label }} <AppIcon name="arrowRight" :size="12" class="tool-arrow" /></span>
+              <span class="tool-desc">{{ tool.meta }}</span>
             </span>
           </button>
         </div>
@@ -235,9 +236,9 @@ void formatDuration
       <!-- recent tasks (full-width card, no side-by-side column) -->
       <section class="home-section" data-testid="home-tasks">
         <div class="page-section-head">
-          <div class="page-section-title"><AppIcon name="history" :size="17" /> 最近任务</div>
+          <div class="page-section-title"><AppIcon name="history" :size="17" /> {{ t('最近任务') }}</div>
           <button type="button" class="link-text" @click="openPanel">
-            打开任务中心 <AppIcon name="arrowRight" :size="13" />
+            {{ t('打开任务中心') }} <AppIcon name="arrowRight" :size="13" />
           </button>
         </div>
         <div class="card card-pad tasks-card">

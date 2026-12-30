@@ -8,6 +8,7 @@
  *   installs an identically-shaped object. `waitForBridge()` still polls briefly to be resilient.
  */
 import { humanizeError } from './errors'
+import { t } from './i18n'
 import { toast } from './toast'
 
 export type BridgeErrorCode = 'unavailable' | 'unsupported' | 'timeout' | 'failed' | 'backend'
@@ -22,35 +23,35 @@ export class BridgeError extends Error {
 }
 
 const METHOD_LABELS: Record<string, string> = {
-  get_state: '读取工作区状态',
-  submit: '提交任务',
-  job: '查询任务进度',
-  jobs: '读取任务列表',
-  pick_files: '打开文件选择框',
-  pick_folder: '打开文件夹选择框',
-  save_upload: '上传音频文件',
-  audio: '加载音频波形',
-  audio_file: '加载音频波形',
-  checkpoint_audio: '加载试听音频',
-  get_project: '读取项目',
-  project_cover: '读取专辑封面',
-  cleanup_tool_projects: '清理临时工具项目',
-  delete_project: '删除项目',
-  delete_stem: '删除音轨',
-  set_active_project: '切换当前项目',
-  set_active_checkpoint: '设置当前保存点',
-  delete_model: '删除模型',
-  reveal: '在文件夹中显示',
-  save_settings: '保存设置',
-  open_workspace: '打开工作目录',
-  ping: '连接桌面后端',
-  window_minimize: '最小化窗口',
-  window_toggle_maximize: '切换窗口大小',
-  window_close: '关闭窗口',
-  window_is_maximized: '读取窗口状态',
-  runtime_info: '读取运行环境信息',
-  run_setup: '启动运行环境安装',
-  setup_status: '读取安装进度',
+  get_state: t('读取工作区状态'),
+  submit: t('提交任务'),
+  job: t('查询任务进度'),
+  jobs: t('读取任务列表'),
+  pick_files: t('打开文件选择框'),
+  pick_folder: t('打开文件夹选择框'),
+  save_upload: t('上传音频文件'),
+  audio: t('加载音频波形'),
+  audio_file: t('加载音频波形'),
+  checkpoint_audio: t('加载试听音频'),
+  get_project: t('读取项目'),
+  project_cover: t('读取专辑封面'),
+  cleanup_tool_projects: t('清理临时工具项目'),
+  delete_project: t('删除项目'),
+  delete_stem: t('删除音轨'),
+  set_active_project: t('切换当前项目'),
+  set_active_checkpoint: t('设置当前保存点'),
+  delete_model: t('删除模型'),
+  reveal: t('在文件夹中显示'),
+  save_settings: t('保存设置'),
+  open_workspace: t('打开工作目录'),
+  ping: t('连接桌面后端'),
+  window_minimize: t('最小化窗口'),
+  window_toggle_maximize: t('切换窗口大小'),
+  window_close: t('关闭窗口'),
+  window_is_maximized: t('读取窗口状态'),
+  runtime_info: t('读取运行环境信息'),
+  run_setup: t('启动运行环境安装'),
+  setup_status: t('读取安装进度'),
 }
 
 const METHOD_TIMEOUTS: Record<string, number> = {
@@ -164,7 +165,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
   if (!ms || ms <= 0) return promise
   return new Promise<T>((resolve, reject) => {
     const timer = window.setTimeout(() => {
-      reject(new BridgeError(`「${label}」超时（${Math.round(ms / 1000)} 秒），请检查本地后端是否卡住后重试`, 'timeout'))
+      reject(new BridgeError(t('「{label}」超时（{sec} 秒），请检查本地后端是否卡住后重试', { label, sec: Math.round(ms / 1000) }), 'timeout'))
     }, ms)
     promise.then(
       (value) => {
@@ -198,7 +199,7 @@ export async function callOpts<T = unknown>(name: string, args: unknown[], opts:
     api = bridgeApi()
   }
   if (!api) {
-    const err = new BridgeError('未连接到 MusicCover 桌面应用，请通过 Electron 客户端启动', 'unavailable')
+    const err = new BridgeError(t('未连接到 MusicCover 桌面应用，请通过 Electron 客户端启动'), 'unavailable')
     notify(err.message)
     throw err
   }
@@ -209,7 +210,7 @@ export async function callOpts<T = unknown>(name: string, args: unknown[], opts:
     fn = api?.[name]
   }
   if (typeof fn !== 'function') {
-    const err = new BridgeError(`当前桌面桥接缺少「${name}」接口，请确认应用版本是否匹配`, 'unsupported')
+    const err = new BridgeError(t('当前桌面桥接缺少「{name}」接口，请确认应用版本是否匹配', { name }), 'unsupported')
     notify(err.message)
     throw err
   }
@@ -272,5 +273,5 @@ export function jobIdFromSubmit(res: unknown): string {
     if (typeof anyRes.id === 'string' && anyRes.id.trim()) return anyRes.id.trim()
     if (typeof anyRes.job_id === 'string' && anyRes.job_id.trim()) return anyRes.job_id.trim()
   }
-  throw new Error('任务提交失败：后端没有返回任务 ID')
+  throw new Error(t('任务提交失败：后端没有返回任务 ID'))
 }

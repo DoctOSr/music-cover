@@ -23,6 +23,7 @@ import {
 import { call } from '@/lib/bridge'
 import { confirmDialog } from '@/lib/confirm'
 import { formatDateTime, formatTimeAgo } from '@/lib/format'
+import { t, tm } from '@/lib/i18n'
 import {
   checkpointAuditionKey,
   isAuditionLoading,
@@ -72,7 +73,7 @@ const props = withDefaults(
     busy: false,
     previewRef: null,
     compact: false,
-    title: '模型库',
+    title: '',
     showToolbar: true,
     preferModelId: null,
   },
@@ -99,7 +100,10 @@ const previewRunner = useTaskRunner({
     previewTarget.value = null
     const res = (job.result || {}) as { previews?: unknown[] }
     const n = Array.isArray(res.previews) ? res.previews.length : 0
-    toast.success(n > 0 ? `已生成 ${n} 个保存点试听` : '试听已是最新', n > 0 ? '现在可以逐个试听并设为当前' : '')
+    toast.success(
+      n > 0 ? t('已生成 {n} 个保存点试听', { n }) : t('试听已是最新'),
+      n > 0 ? t('现在可以逐个试听并设为当前') : '',
+    )
     emit('changed')
   },
   onError() {
@@ -209,11 +213,11 @@ function previewParams(modelId: string, refOverride?: PreviewRef): Record<string
 
 async function generatePreviews(model: Model, refOverride?: PreviewRef): Promise<void> {
   if (props.busy) {
-    toast.warning('当前有任务进行中，请等待完成后再生成试听')
+    toast.warning(t('当前有任务进行中，请等待完成后再生成试听'))
     return
   }
   if (previewing.value) {
-    toast.info('正在生成试听，请稍候')
+    toast.info(t('正在生成试听，请稍候'))
     return
   }
   stopAudition()
@@ -224,7 +228,7 @@ async function generatePreviews(model: Model, refOverride?: PreviewRef): Promise
 
 async function setActive(model: Model, cp: Checkpoint): Promise<void> {
   if (props.busy) {
-    toast.warning('当前有转换/训练任务进行中，请等待完成后再切换保存点')
+    toast.warning(t('当前有转换/训练任务进行中，请等待完成后再切换保存点'))
     return
   }
   if (model.active_checkpoint_id === cp.id) return
@@ -234,7 +238,7 @@ async function setActive(model: Model, cp: Checkpoint): Promise<void> {
   try {
     await call('set_active_checkpoint', model.id, cp.id)
     await refreshState({ silent: true, force: true })
-    toast.success(`已将「${cp.label}」设为当前保存点`, `转换时选择「${model.name}」会默认使用它`)
+    toast.success(t('已将「{label}」设为当前保存点', { label: cp.label }), t('转换时选择「{name}」会默认使用它', { name: model.name }))
     if (props.selectable) emit('update:modelValue', { modelId: model.id, checkpointId: cp.id })
     emit('changed')
   } catch {
@@ -246,13 +250,15 @@ async function setActive(model: Model, cp: Checkpoint): Promise<void> {
 
 async function deleteModel(model: Model): Promise<void> {
   if (props.busy) {
-    toast.warning('任务运行中，暂不能删除模型')
+    toast.warning(t('任务运行中，暂不能删除模型'))
     return
   }
   const ok = await confirmDialog({
-    title: `删除模型《${model.name}》？`,
-    message: `将删除该模型目录下的全部保存点、索引与试听音频，且无法恢复。\n\n已转换到项目/工具结果里的音频不受影响，仍可播放与导出。\n\n保存点：${model.checkpoints.length} 个`,
-    confirmText: '删除模型',
+    title: t('删除模型《{name}》？', { name: model.name }),
+    message: t('将删除该模型目录下的全部保存点、索引与试听音频，且无法恢复。\n\n已转换到项目/工具结果里的音频不受影响，仍可播放与导出。\n\n保存点：{n} 个', {
+      n: model.checkpoints.length,
+    }),
+    confirmText: t('删除模型'),
     danger: true,
   })
   if (!ok) return
@@ -260,7 +266,7 @@ async function deleteModel(model: Model): Promise<void> {
   try {
     await call('delete_model', model.id)
     await refreshState({ silent: true, force: true })
-    toast.success(`已删除模型「${model.name}」`)
+    toast.success(t('已删除模型「{name}」', { name: model.name }))
     emit('changed')
     if (props.selectable) {
       // Re-pick a default in case the selected model was removed.
@@ -284,7 +290,7 @@ function useForConvert(model: Model): void {
 
 function openImport(): void {
   if (props.busy) {
-    toast.warning('当前有任务进行中，请等待完成后再导入模型')
+    toast.warning(t('当前有任务进行中，请等待完成后再导入模型'))
     return
   }
   importOpen.value = true
@@ -332,10 +338,10 @@ onMounted(() => {
   <div class="model-library" :class="{ compact }">
     <div v-if="showToolbar" class="ml-toolbar">
       <div class="ml-summary">
-        <span class="ml-summary-title"><AppIcon name="disc" :size="14" /> {{ title }}</span>
-        <span class="ml-count">{{ usable.length }} 个可用模型</span>
-        <span class="ml-count">{{ totalCheckpoints }} 个保存点</span>
-        <span v-if="incomplete.length" class="badge badge-warn">{{ incomplete.length }} 个无可用保存点</span>
+        <span class="ml-summary-title"><AppIcon name="disc" :size="14" /> {{ title || t('模型库') }}</span>
+        <span class="ml-count">{{ t('{n} 个可用模型', { n: usable.length }) }}</span>
+        <span class="ml-count">{{ t('{n} 个保存点', { n: totalCheckpoints }) }}</span>
+        <span v-if="incomplete.length" class="badge badge-warn">{{ t('{n} 个无可用保存点', { n: incomplete.length }) }}</span>
       </div>
       <div class="ml-toolbar-actions">
         <slot name="toolbar" />
@@ -344,10 +350,10 @@ onMounted(() => {
           type="button"
           class="btn btn-sm"
           :disabled="busy"
-          :title="busy ? '任务运行中，暂不能导入模型' : '导入自己的 RVC 模型（.pth / .index / 参考音频）'"
+          :title="busy ? t('任务运行中，暂不能导入模型') : t('导入自己的 RVC 模型（.pth / .index / 参考音频）')"
           @click="openImport"
         >
-          <AppIcon name="upload" :size="13" /> 导入模型
+          <AppIcon name="upload" :size="13" /> {{ t('导入模型') }}
         </button>
       </div>
     </div>
@@ -355,23 +361,23 @@ onMounted(() => {
     <JobProgress
       v-if="previewJob && (previewing || previewJob.status === 'error')"
       :job="previewJob"
-      title="生成保存点试听"
+      :title="t('生成保存点试听')"
       compact
     />
 
     <div v-if="!usable.length && !incomplete.length" class="ml-empty">
       <slot name="empty" :open-import="openImport">
         <div class="ml-empty-icon"><AppIcon name="rvc" :size="22" /></div>
-        <div class="ml-empty-title">还没有可用的 RVC 音色模型</div>
+        <div class="ml-empty-title">{{ t('还没有可用的 RVC 音色模型') }}</div>
         <div class="ml-empty-desc">
-          先训练一个专属音色，或导入你已有的 RVC 模型（.pth）；导入/训练完成后，每个保存点都可以在这里试听并设为当前。
+          {{ t('先训练一个专属音色，或导入你已有的 RVC 模型（.pth）；导入/训练完成后，每个保存点都可以在这里试听并设为当前。') }}
         </div>
         <div class="ml-empty-actions">
           <button type="button" class="btn btn-primary" @click="navigateTo('tool-train')">
-            <AppIcon name="train" :size="15" /> 去人声训练
+            <AppIcon name="train" :size="15" /> {{ t('去人声训练') }}
           </button>
           <button v-if="allowImport" type="button" class="btn" @click="openImport">
-            <AppIcon name="upload" :size="14" /> 导入已有模型
+            <AppIcon name="upload" :size="14" /> {{ t('导入已有模型') }}
           </button>
         </div>
       </slot>
@@ -397,17 +403,17 @@ onMounted(() => {
             <div class="ml-title-row">
               <h3 class="ml-name" :title="m.name">{{ m.name }}</h3>
               <span class="badge" :class="m.source === 'trained' ? 'badge-accent' : 'badge-neutral'">
-                {{ m.source === 'trained' ? '自训练' : '导入模型' }}
+                {{ m.source === 'trained' ? t('自训练') : t('已导入') }}
               </span>
-              <span v-if="!modelHasUsableCheckpoint(m)" class="badge badge-warn">无可用保存点</span>
-              <span v-if="highlightModelId === m.id" class="badge badge-ok"><AppIcon name="sparkles" :size="11" /> 刚生成</span>
-              <span v-if="selectable && isModelSelected(m)" class="badge badge-accent"><AppIcon name="check" :size="11" /> 已选</span>
-              <span v-if="activeCheckpoint(m) && selectable && isModelSelected(m)" class="badge badge-neutral">当前 {{ activeCheckpoint(m)?.label }}</span>
+              <span v-if="!modelHasUsableCheckpoint(m)" class="badge badge-warn">{{ t('无可用保存点') }}</span>
+              <span v-if="highlightModelId === m.id" class="badge badge-ok"><AppIcon name="sparkles" :size="11" /> {{ t('刚生成') }}</span>
+              <span v-if="selectable && isModelSelected(m)" class="badge badge-accent"><AppIcon name="check" :size="11" /> {{ t('已选') }}</span>
+              <span v-if="activeCheckpoint(m) && selectable && isModelSelected(m)" class="badge badge-neutral">{{ t('当前 {label}', { label: activeCheckpoint(m)?.label || '' }) }}</span>
             </div>
             <div class="ml-meta">
-              <span><AppIcon name="sparkles" :size="11" /> {{ m.checkpoints.length }} 个保存点</span>
-              <span v-if="activeCheckpoint(m)"><AppIcon name="check" :size="11" /> 默认：{{ activeCheckpoint(m)?.label }}</span>
-              <span v-if="m.index_rel"><AppIcon name="layers" :size="11" /> 含索引</span>
+              <span><AppIcon name="sparkles" :size="11" /> {{ t('{n} 个保存点', { n: m.checkpoints.length }) }}</span>
+              <span v-if="activeCheckpoint(m)"><AppIcon name="check" :size="11" /> {{ t('默认：{label}', { label: activeCheckpoint(m)?.label || '' }) }}</span>
+              <span v-if="m.index_rel"><AppIcon name="layers" :size="11" /> {{ t('含索引') }}</span>
               <span v-if="m.params?.sample_rate">{{ m.params.sample_rate }} Hz</span>
               <span v-if="m.params?.f0_method">F0 {{ m.params.f0_method }}</span>
               <span :title="formatDateTime(m.created_at)">{{ formatTimeAgo(m.created_at) }}</span>
@@ -419,18 +425,18 @@ onMounted(() => {
               type="button"
               class="btn btn-sm btn-primary"
               :disabled="busy || !modelHasUsableCheckpoint(m)"
-              title="用这个模型去转换音色"
+              :title="t('用这个模型去转换音色')"
               @click="useForConvert(m)"
             >
-              <AppIcon name="wand" :size="13" /> 用它去转换
+              <AppIcon name="wand" :size="13" /> {{ t('用它去转换') }}
             </button>
             <button
               v-if="allowDelete"
               type="button"
               class="icon-btn danger btn-sm"
               :disabled="busy"
-              :aria-label="`删除模型 ${m.name}`"
-              :title="busy ? '任务运行中，暂不能删除模型' : '删除模型'"
+              :aria-label="t('删除模型 {name}', { name: m.name })"
+              :title="busy ? t('任务运行中，暂不能删除模型') : t('删除模型')"
               @click="deleteModel(m)"
             >
               <AppIcon name="trash" :size="14" />
@@ -445,14 +451,14 @@ onMounted(() => {
             class="ml-cp"
             :class="{ active: cp.id === m.active_checkpoint_id, selected: selectable && isSelected(m, cp) }"
           >
-            <label v-if="selectable" class="ml-radio-wrap" :title="`选择 ${cp.label}`">
+            <label v-if="selectable" class="ml-radio-wrap" :title="t('选择 {label}', { label: cp.label })">
               <input
                 type="radio"
                 class="ml-radio"
                 name="ml-checkpoint"
                 :checked="isSelected(m, cp)"
                 :disabled="busy"
-                :aria-label="`选择 ${m.name} · ${cp.label}`"
+                :aria-label="t('选择 {name} · {label}', { name: m.name, label: cp.label })"
                 @change="selectCheckpoint(m, cp)"
               />
             </label>
@@ -465,20 +471,20 @@ onMounted(() => {
                   type="button"
                   class="ml-cp-label-btn"
                   :disabled="busy"
-                  :title="`选择 ${m.name} · ${cp.label}`"
+                  :title="t('选择 {name} · {label}', { name: m.name, label: cp.label })"
                   @click="selectCheckpoint(m, cp)"
                 >
                   {{ cp.label }}
                 </button>
                 <span v-else class="ml-cp-label">{{ cp.label }}</span>
-                <span v-if="cp.id === m.active_checkpoint_id" class="badge badge-accent">当前</span>
-                <span v-if="selectable && isSelected(m, cp)" class="badge badge-info">已选</span>
-                <span v-if="!cp.preview_rel" class="badge badge-neutral">暂无试听</span>
+                <span v-if="cp.id === m.active_checkpoint_id" class="badge badge-accent">{{ t('当前') }}</span>
+                <span v-if="selectable && isSelected(m, cp)" class="badge badge-info">{{ t('已选') }}</span>
+                <span v-if="!cp.preview_rel" class="badge badge-neutral">{{ t('暂无试听') }}</span>
               </div>
               <div class="ml-cp-sub">
                 <span v-if="cp.filename" class="mono ml-cp-file" :title="cp.filename">{{ cp.filename }}</span>
-                <span v-if="cp.preview_duration" class="ml-cp-dur">试听约 {{ Math.round(cp.preview_duration) }} 秒</span>
-                <span v-if="cp.epoch != null" class="ml-cp-dur">第 {{ cp.epoch }} 轮</span>
+                <span v-if="cp.preview_duration" class="ml-cp-dur">{{ t('试听约 {n} 秒', { n: Math.round(cp.preview_duration) }) }}</span>
+                <span v-if="cp.epoch != null" class="ml-cp-dur">{{ t('第 {n} 轮', { n: cp.epoch }) }}</span>
               </div>
             </div>
 
@@ -488,37 +494,37 @@ onMounted(() => {
                 type="button"
                 class="btn btn-sm"
                 :class="{ 'btn-primary': playing(m, cp) }"
-                :aria-label="`${playing(m, cp) ? '暂停' : '试听'} ${m.name} ${cp.label}`"
-                title="试听该保存点"
+                :aria-label="t('{action} {name} {label}', { action: playing(m, cp) ? t('暂停') : t('试听'), name: m.name, label: cp.label })"
+                :title="t('试听该保存点')"
                 @click="playCheckpoint(m, cp)"
               >
                 <span v-if="loading(m, cp)" class="spinner" />
                 <AppIcon v-else :name="playing(m, cp) ? 'pause' : 'play'" :size="12" />
-                {{ loading(m, cp) ? '加载中' : playing(m, cp) ? '暂停' : paused(m, cp) ? '继续' : '试听' }}
+                {{ loading(m, cp) ? t('加载中') : playing(m, cp) ? t('暂停') : paused(m, cp) ? t('继续') : t('试听') }}
               </button>
               <button
                 v-else
                 type="button"
                 class="btn btn-sm"
                 :disabled="busy || previewing"
-                :title="previewing ? '正在生成试听…' : '为该保存点生成 12 秒试听（优先用当前选中的源人声作参考）'"
+                :title="previewing ? t('正在生成试听…') : t('为该保存点生成 12 秒试听（优先用当前选中的源人声作参考）')"
                 @click="generatePreviews(m)"
               >
                 <span v-if="previewTarget === m.id && previewing" class="spinner" />
                 <AppIcon v-else name="sparkles" :size="12" />
-                {{ previewTarget === m.id && previewing ? '生成中…' : '生成试听' }}
+                {{ previewTarget === m.id && previewing ? t('生成中…') : t('生成试听') }}
               </button>
               <button
                 type="button"
                 class="btn btn-sm"
                 :class="cp.id === m.active_checkpoint_id ? 'btn-outline' : 'btn-primary'"
                 :disabled="busy || cp.id === m.active_checkpoint_id || activeBusyKey === `${m.id}:${cp.id}`"
-                :title="cp.id === m.active_checkpoint_id ? '已是当前保存点' : '设为当前保存点（转换时默认使用）'"
+                :title="cp.id === m.active_checkpoint_id ? t('已是当前保存点') : t('设为当前保存点（转换时默认使用）')"
                 @click="setActive(m, cp)"
               >
                 <span v-if="activeBusyKey === `${m.id}:${cp.id}`" class="spinner" />
                 <AppIcon v-else-if="cp.id === m.active_checkpoint_id" name="check" :size="12" />
-                {{ cp.id === m.active_checkpoint_id ? '已设为当前' : '设为当前' }}
+                {{ cp.id === m.active_checkpoint_id ? t('已设为当前') : t('设为当前') }}
               </button>
             </div>
           </div>
@@ -526,16 +532,16 @@ onMounted(() => {
 
         <div v-else class="ml-cp-empty">
           <AppIcon name="info" :size="14" />
-          该模型目录里没有可推理的保存点（G_ / D_ 是续训断点，不会被列出）。可重新训练，或删除后导入包含
-          <code class="inline-code">.pth</code> 的模型。
+          {{ t('该模型目录里没有可推理的保存点（G_ / D_ 是续训断点，不会被列出）。可重新训练，或删除后导入包含') }}
+          <code class="inline-code">.pth</code>{{ t('的模型。') }}
         </div>
       </article>
     </div>
 
     <div v-if="selectable && usable.length" class="ml-foot">
       <AppIcon name="info" :size="12" />
-      选择保存点（单选）即确定本次转换使用的模型与保存点；「设为当前」会持久化为该模型的默认保存点。
-      <template v-if="allowImport">没有合适的音色？可点击「导入模型」导入自己的 RVC 模型，或去人声训练新音色。</template>
+      {{ t('选择保存点（单选）即确定本次转换使用的模型与保存点；「设为当前」会持久化为该模型的默认保存点。') }}
+      <template v-if="allowImport">{{ t('没有合适的音色？可点击「导入模型」导入自己的 RVC 模型，或去人声训练新音色。') }}</template>
     </div>
 
     <ImportModelModal :open="importOpen" @close="importOpen = false" @imported="onImported" />

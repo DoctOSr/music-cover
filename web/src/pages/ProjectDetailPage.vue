@@ -12,6 +12,7 @@ import VoiceWorkbench from '@/components/VoiceWorkbench.vue'
 import { stopAudition } from '@/lib/audition'
 import { call, callSilent, getProjectCover } from '@/lib/bridge'
 import { confirmDialog } from '@/lib/confirm'
+import { t } from '@/lib/i18n'
 import { projectProgress, projectStageInfo } from '@/lib/derived'
 import {
   formatDuration,
@@ -134,26 +135,26 @@ const vocalCount = computed(() => stems.value.filter((s) => ['vocals', 'speaker'
 const grad = computed(() => projectGradient(project.value?.name || 'x'))
 
 const steps = computed(() => [
-  { key: 'import' as const, label: '导入', summary: '已完成', done: true, stage: null as StageKey | null },
+  { key: 'import' as const, label: t('导入'), summary: t('已完成'), done: true, stage: null as StageKey | null },
   {
     key: 'separate' as const,
-    label: '分离',
-    summary: hasStems.value ? `${stems.value.length} 条音轨` : '待分离',
+    label: t('分离'),
+    summary: hasStems.value ? t('{n} 条音轨', { n: stems.value.length }) : t('待分离'),
     done: !!progress.value?.separated,
     stage: 'separate' as StageKey,
   },
   {
     key: 'voice' as const,
-    label: '音色',
-    summary: convertedCount.value ? `${convertedCount.value} 条转换轨` : vocalCount.value ? '可转换' : '需先分离',
+    label: t('音色'),
+    summary: convertedCount.value ? t('{n} 条转换轨', { n: convertedCount.value }) : vocalCount.value ? t('可转换') : t('需先分离'),
     done: !!progress.value?.voiced,
     stage: 'voice' as StageKey,
     optional: true,
   },
   {
     key: 'mixer' as const,
-    label: '混音',
-    summary: exported.value ? '已导出' : hasStems.value ? '待导出' : '需先分离',
+    label: t('混音'),
+    summary: exported.value ? t('已导出') : hasStems.value ? t('待导出') : t('需先分离'),
     done: !!progress.value?.mixed,
     stage: 'mixer' as StageKey,
   },
@@ -174,8 +175,8 @@ async function onRevealProject(): Promise<void> {
   try {
     const target = `${String(state.value.workspace || '').replace(/[\\/]+$/, '')}/projects/${project.value.id}`
     const ok = await call<boolean>('reveal', target)
-    if (ok === false) toast.warning('无法在文件夹中显示', '项目目录可能已被移动：' + target)
-    else toast.success('已在文件夹中显示项目目录')
+    if (ok === false) toast.warning(t('无法在文件夹中显示'), t('项目目录可能已被移动：{path}', { path: target }))
+    else toast.success(t('已在文件夹中显示项目目录'))
   } catch {
     /* call() already toasted */
   } finally {
@@ -186,14 +187,20 @@ async function onRevealProject(): Promise<void> {
 async function onDeleteProject(): Promise<void> {
   if (!project.value || deleting.value) return
   if (runningJobCount() > 0) {
-    toast.warning('有后台任务正在运行，请等待完成后再删除项目')
+    toast.warning(t('有后台任务正在运行，请等待完成后再删除项目'))
     return
   }
   const p = project.value
   const ok = await confirmDialog({
-    title: `删除项目《${p.name}》？`,
-    message: `将同时删除原曲、分离结果、转换结果和项目内导出文件，且无法恢复。\n\n项目：${p.name}\n${p.source?.filename || '原曲'} · ${formatDuration(p.source?.duration)}\n${stems.value.length} 条音轨 · 更新于 ${formatTimeAgo(p.updated_at || p.created_at)}`,
-    confirmText: '删除项目',
+    title: t('删除项目《{name}》？', { name: p.name }),
+    message: t('将同时删除原曲、分离结果、转换结果和项目内导出文件，且无法恢复。\n\n项目：{name}\n{file} · {duration}\n{count} 条音轨 · 更新于 {time}', {
+      name: p.name,
+      file: p.source?.filename || t('原曲'),
+      duration: formatDuration(p.source?.duration),
+      count: stems.value.length,
+      time: formatTimeAgo(p.updated_at || p.created_at),
+    }),
+    confirmText: t('删除项目'),
     danger: true,
   })
   if (!ok) return
@@ -201,7 +208,7 @@ async function onDeleteProject(): Promise<void> {
   try {
     await call('delete_project', p.id)
     await refreshState({ silent: true, force: true })
-    toast.success(`已删除项目「${p.name}」`)
+    toast.success(t('已删除项目「{name}」', { name: p.name }))
     navigateTo('projects')
   } catch {
     /* call() already toasted */
@@ -227,17 +234,17 @@ void revealStemPath
     <div v-if="needsSetup" class="callout warn">
       <AppIcon name="zap" :size="16" class="callout-icon" />
       <div class="callout-body">
-        <div class="callout-title">运行环境尚未就绪</div>
-        <div>分离、音色转换与混音导出暂不可用。请先到设置页安装/修复运行环境。</div>
+        <div class="callout-title">{{ t('运行环境尚未就绪') }}</div>
+        <div>{{ t('分离、音色转换与混音导出暂不可用。请先到设置页安装/修复运行环境。') }}</div>
         <div style="margin-top: 7px">
-          <button type="button" class="btn btn-sm btn-primary" @click="navigateTo('settings')"><AppIcon name="settings" :size="13" /> 前往设置安装</button>
+          <button type="button" class="btn btn-sm btn-primary" @click="navigateTo('settings')"><AppIcon name="settings" :size="13" /> {{ t('前往设置安装') }}</button>
         </div>
       </div>
     </div>
 
     <!-- loading -->
     <div v-if="loading && !project" class="card card-pad loading-card">
-      <div class="row"><span class="spinner" /><span class="muted">正在读取项目信息…</span></div>
+      <div class="row"><span class="spinner" /><span class="muted">{{ t('正在读取项目信息…') }}</span></div>
     </div>
 
     <!-- not found -->
@@ -245,14 +252,14 @@ void revealStemPath
       <EmptyState
         icon="folder"
         tone="warn"
-        title="项目不存在或已被删除"
-        :desc="`找不到项目「${projectId || '—'}」。它可能已被删除，或当前工作区不是创建它时的工作区。`"
+        :title="t('项目不存在或已被删除')"
+        :desc="t('找不到项目「{id}」。它可能已被删除，或当前工作区不是创建它时的工作区。', { id: projectId || '—' })"
       >
         <button type="button" class="btn btn-primary" @click="navigateTo('projects')">
-          <AppIcon name="projects" :size="15" /> 返回项目列表
+          <AppIcon name="projects" :size="15" /> {{ t('返回项目列表') }}
         </button>
         <button type="button" class="btn" @click="navigateTo('project-new')">
-          <AppIcon name="plus" :size="14" /> 新建项目
+          <AppIcon name="plus" :size="14" /> {{ t('新建项目') }}
         </button>
       </EmptyState>
     </div>
@@ -262,48 +269,48 @@ void revealStemPath
       <section class="pd-head card">
         <!-- v0.2.4: show the embedded album cover only when it loaded; no cover/failure → no placeholder at all -->
         <div v-if="coverData" class="pd-cover pd-cover-art" :style="{ background: grad }">
-          <img class="pd-cover-img" :src="coverData" alt="专辑封面" data-testid="project-cover" draggable="false" @error="onCoverError" />
+          <img class="pd-cover-img" :src="coverData" :alt="t('专辑封面')" data-testid="project-cover" draggable="false" @error="onCoverError" />
           <span class="pd-cover-fmt">{{ sourceFormatLabel(project) }}</span>
         </div>
         <div class="pd-info">
           <div class="pd-title-row">
             <h1 class="pd-name" :title="project.name">{{ project.name }}</h1>
             <span v-if="stageInfo" class="badge" :class="stageInfo.cls">{{ stageInfo.label }}</span>
-            <span v-if="project.ephemeral" class="badge badge-warn"><AppIcon name="eraser" :size="11" /> 临时项目</span>
+            <span v-if="project.ephemeral" class="badge badge-warn"><AppIcon name="eraser" :size="11" /> {{ t('临时项目') }}</span>
           </div>
           <div class="pd-meta">
-            <span><AppIcon name="fileAudio" :size="12" /> {{ project.source?.filename || '原曲' }}</span>
+            <span><AppIcon name="fileAudio" :size="12" /> {{ project.source?.filename || t('原曲') }}</span>
             <span><AppIcon name="clock" :size="12" /> {{ formatDuration(project.source?.duration) }}</span>
-            <span v-if="project.source?.sample_rate">{{ (project.source.sample_rate / 1000).toFixed(1) }} kHz · {{ project.source.channels === 1 ? '单声道' : '立体声' }}</span>
-            <span>{{ stems.length }} 条音轨</span>
-            <span v-if="convertedCount">{{ convertedCount }} 条转换轨</span>
-            <span :title="project.updated_at">更新于 {{ formatTimeAgo(project.updated_at || project.created_at) }}</span>
+            <span v-if="project.source?.sample_rate">{{ (project.source.sample_rate / 1000).toFixed(1) }} kHz · {{ project.source.channels === 1 ? t('单声道') : t('立体声') }}</span>
+            <span>{{ t('{n} 条音轨', { n: stems.length }) }}</span>
+            <span v-if="convertedCount">{{ t('{n} 条转换轨', { n: convertedCount }) }}</span>
+            <span :title="project.updated_at">{{ t('更新于 {time}', { time: formatTimeAgo(project.updated_at || project.created_at) }) }}</span>
           </div>
           <div v-if="project.ephemeral" class="pd-ephemeral">
-            <AppIcon name="info" :size="12" /> 这是工具页创建的临时项目（不出现在项目列表）；可在设置页统一清理。
-            <button type="button" class="text-link" @click="navigateTo('settings')">去清理</button>
+            <AppIcon name="info" :size="12" /> {{ t('这是工具页创建的临时项目（不出现在项目列表）；可在设置页统一清理。') }}
+            <button type="button" class="text-link" @click="navigateTo('settings')">{{ t('去清理') }}</button>
           </div>
         </div>
         <div class="pd-actions">
-          <button type="button" class="btn btn-sm" :disabled="revealing" title="在文件夹中显示项目目录" @click="onRevealProject">
+          <button type="button" class="btn btn-sm" :disabled="revealing" :title="t('在文件夹中显示项目目录')" @click="onRevealProject">
             <span v-if="revealing" class="spinner" />
-            <AppIcon v-else name="folderOpen" :size="14" /> 在文件夹中显示
+            <AppIcon v-else name="folderOpen" :size="14" /> {{ t('在文件夹中显示') }}
           </button>
-          <button type="button" class="btn btn-sm btn-primary" title="进入混音阶段并导出" @click="goStage('mixer')">
-            <AppIcon name="mixer" :size="14" /> 去混音台
+          <button type="button" class="btn btn-sm btn-primary" :title="t('进入混音阶段并导出')" @click="goStage('mixer')">
+            <AppIcon name="mixer" :size="14" /> {{ t('去混音台') }}
           </button>
-          <button type="button" class="btn btn-sm" title="导出混音" @click="goStage('mixer')">
-            <AppIcon name="download" :size="14" /> 导出
+          <button type="button" class="btn btn-sm" :title="t('导出混音')" @click="goStage('mixer')">
+            <AppIcon name="download" :size="14" /> {{ t('导出') }}
           </button>
           <span class="pd-actions-sep" aria-hidden="true" />
-          <button type="button" class="icon-btn danger pd-del-btn" :disabled="deleting" aria-label="删除项目" title="删除项目" @click="onDeleteProject">
+          <button type="button" class="icon-btn danger pd-del-btn" :disabled="deleting" :aria-label="t('删除项目')" :title="t('删除项目')" @click="onDeleteProject">
             <span v-if="deleting" class="spinner" style="width: 12px; height: 12px" />
             <AppIcon v-else name="trash" :size="15" />
           </button>
         </div>
 
         <!-- phase progress: single clickable stage navigation (v0.2.3 merged; no separate .pd-tabs cards) -->
-        <div class="pd-progress" role="navigation" aria-label="制作阶段导航">
+        <div class="pd-progress" role="navigation" :aria-label="t('制作阶段导航')">
           <button
             v-for="(s, i) in steps"
             :key="s.key"
@@ -313,8 +320,8 @@ void revealStemPath
             :disabled="!s.stage"
             :data-testid="`stage-step-${s.key}`"
             :aria-current="s.stage === stage ? 'step' : undefined"
-            :aria-label="s.stage ? `${s.label}阶段：${s.summary}（点击切换）` : `导入阶段：${s.summary}`"
-            :title="s.stage ? `进入「${s.label}」阶段（${s.summary}）` : '导入已完成'"
+            :aria-label="s.stage ? t('{label}阶段：{summary}（点击切换）', { label: s.label, summary: s.summary }) : t('导入阶段：{summary}', { summary: s.summary })"
+            :title="s.stage ? t('进入「{label}」阶段（{summary}）', { label: s.label, summary: s.summary }) : t('导入已完成')"
             @click="onStepClick(s.stage)"
           >
             <span class="step-dot">
@@ -324,7 +331,7 @@ void revealStemPath
             <span class="step-body">
               <span class="step-label-row">
                 <span class="step-label">{{ s.label }}</span>
-                <small v-if="s.optional" class="step-opt">可选</small>
+                <small v-if="s.optional" class="step-opt">{{ t('可选') }}</small>
               </span>
               <span class="step-summary">{{ s.summary }}</span>
             </span>
@@ -343,11 +350,11 @@ void revealStemPath
           <div v-if="!hasStems" class="card card-pad">
             <EmptyState
               icon="separate"
-              title="先把这首歌分离成人声和伴奏"
-              desc="音色转换需要项目里的人声轨（vocals / speaker / chorus）。先完成分离，再回来选择源人声与模型。"
+              :title="t('先把这首歌分离成人声和伴奏')"
+              :desc="t('音色转换需要项目里的人声轨（vocals / speaker / chorus）。先完成分离，再回来选择源人声与模型。')"
             >
               <button type="button" class="btn btn-primary" @click="goStage('separate')">
-                <AppIcon name="separate" :size="15" /> 去分离阶段
+                <AppIcon name="separate" :size="15" /> {{ t('去分离阶段') }}
               </button>
             </EmptyState>
           </div>
@@ -358,14 +365,14 @@ void revealStemPath
           <div v-if="!hasStems" class="card card-pad">
             <EmptyState
               icon="mixer"
-              title="还没有可混合的音轨"
-              desc="混音台需要至少一条音轨（伴奏 / 人声 / 说话人 / 合唱 / 转换轨）。先完成分离，再回来调平衡并导出。"
+              :title="t('还没有可混合的音轨')"
+              :desc="t('混音台需要至少一条音轨（伴奏 / 人声 / 说话人 / 合唱 / 转换轨）。先完成分离，再回来调平衡并导出。')"
             >
               <button type="button" class="btn btn-primary" @click="goStage('separate')">
-                <AppIcon name="separate" :size="15" /> 去分离阶段
+                <AppIcon name="separate" :size="15" /> {{ t('去分离阶段') }}
               </button>
               <button type="button" class="btn" @click="goStage('voice')">
-                <AppIcon name="wand" :size="14" /> 去音色阶段
+                <AppIcon name="wand" :size="14" /> {{ t('去音色阶段') }}
               </button>
             </EmptyState>
           </div>

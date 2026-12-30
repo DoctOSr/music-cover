@@ -1,8 +1,9 @@
-# MusicCover Studio · QA 测试报告（v0.2.5 已发布（2026-12-30；tag `v0.2.5` → `709bd58`；CI run `52660737328`；Release 6 附件；Latest）· 混音台左列再收窄 + 音量滑块 ±24 dB（0 dB 居中） + 专辑封面）
+# MusicCover Studio · QA 测试报告（v0.2.6 本地候选·未发布（英文界面选项；默认简体中文；设置页可切 English）· 当前已发布 v0.2.5（`§0.3g`）· 混音台左列再收窄 + 音量滑块 ±24 dB（0 dB 居中） + 专辑封面）
 
-- **版本**：**v0.2.5 已发布（2026-12-30）**（main/tag `v0.2.5` → `709bd58`；CI run `52660737328` success；Release `MusicCover Studio v0.2.5` id `503315231`、`2026-12-30T02:18:47Z`/10:18:47 CST、**Latest**、非 draft/pre、6 附件；**Release body = 更新日志**；**issue #1 保持 OPEN / `Refs #1`，未关闭**）——**发布验收见 §0.3g**；发布前本地候选阶段记录保留（§0.3f；本地验证包已作废，发布产物以 CI 6 附件为准）；**v0.2.4 本地候选作废/历史（改动已并入 v0.2.5；§0.3e）**；v0.2.3 已发布记录保留（§0.3d/§0.2 历史）；v0.2.3c/v0.2.3b/v0.2.3 本地候选阶段（§0.3c/§0.3b/§0.3）保留
+- **版本**：**v0.2.6 本地候选（未发布；用户已要求改完测完后发布 0.2.6；测试完成前不 push/tag/Release）**——**英文界面选项**：默认简体中文不变；设置页「界面语言」可切 English（保存 `settings.language`→刷新→重启保持；新 profile+后端 en 可对账为 EN；切回简体中文恢复）；EN 应用页面 0 中文残留（允许：`简体中文`/`临时 · ` 数据前缀/品牌技术名/英文夹具/原始 job.log 行仅日志容器内）；macOS 原生应用菜单保持中文（范围=应用页面）；**当前已发布仍 v0.2.5**（§0.3g；tag `v0.2.5`→`709bd58`；CI `52660737328`；Release `MusicCover Studio v0.2.5` id `503315231`/6 附件/Latest；issue #1 OPEN/`Refs #1`）；v0.2.4 本地候选作废/历史（§0.3e）；v0.2.3 发布记录保留（§0.3d）
 - **测试经理**：QA（v0.2 T14 / task-14；v0.2.1 T21 / task-21；v0.2.2 T27 / task-27）
-- **完成时间**：2026-12-30 10:25（Asia/Shanghai；v0.2.5 发布验收 10:25；v0.2.5 本地候选 09:02–09:29；v0.2.4 本地候选 12-29 23:20–23:42（已作废/历史）；v0.2.3 发布/CI/Release 记录 12-29 10:09；v0.2.3c issue #1 修订 09:40–09:52；v0.2.3b 10 段 EQ 09:08–09:29；v0.2.3 本地候选 12-28 23:20–23:57；v0.2.2 已发布基线 22:00–22:50）
+- **完成时间**：2026-12-30 16:23（Asia/Shanghai；v0.2.6 本地候选验收 15:46–16:23；v0.2.5 发布验收/本地候选 09:02–10:25；v0.2.4 本地候选 12-29 23:20–23:42（作废/历史）；v0.2.3 发布/CI/Release 记录 12-29 10:09）
+- **最终交付（v0.2.6 本地候选·未发布；英文界面选项；2026-12-30 16:01:35 冻结）**：dist `index-DdwVSkUr.js`（671,069B，sha256 `0b3c43247dc331b86a406db52d59c73856593405b01aa75168b6a9dd47fc0352`）+ `style-CUjGkHIW.css`（151,419B，`0839c34200f041cb0f501efa6a9194f0c21852e42e90be45335257f6657faebd`）+ `index.html`（927B，`ef538eb4a742f086d2aca1da99e79d9b2e8a463d11161e127342520f45666258`）；本地包（仅本地）dmg 131,912,344B `675a95b4…` / zip 117,897,519B `8a25f041…`；i18n UI 1604 键/backend 215 键+282 rules；EN E2E 7 阶段 + 静态 12/12 + 中文全套回归；截图 41（+36–41）；**v0.2.6 未发布**（发布验收发布后回填）；**当前已发布仍 v0.2.5（§0.3g）**；详见 **§0.3h**。
 - **最终交付（v0.2.5 已发布；2026-12-30；main/tag `v0.2.5` → `709bd58`）**：GitHub Release **`MusicCover Studio v0.2.5`**（id `503315231`；6 附件；**Latest**；publishedAt `2026-12-30T02:18:47Z` = 10:18:47 CST；**Release body = 更新日志**）：<https://github.com/Naiteiy/music-cover/releases/tag/v0.2.5>；CI run `52660737328` 全绿（Windows 2m52s / macOS 5m48s / Publish 1m12s）；6 附件 bytes/SHA-256、独立抽样/下载校验、CI 冒烟、README 精简验收、更新日志/Contributors/issue #1 见 **§0.3g**；**issue #1 保持 OPEN（`Refs #1`，未关闭）**；v0.2.3 历史保留（§0.3d）；v0.2.4 本地候选作废/历史。以下为发布前本地候选阶段产物（保留作历史；本地验证包已作废，发布产物以 §0.3g CI 6 附件为准）。
 - **最终交付（v0.2.5 本地候选；**发布前阶段历史**；已随 v0.2.5 发布；旧本地验证包已作废）**：前端 dist `web/dist/assets/index-By9gFPof.js`（455,263B，sha256 `49bc2798b05c6e17e9aead5c632d6832c37bcffbe40d12828eac00018bf7ef2e`）+ `style-BKblF6Mf.css`（150,894B，sha256 `cbd399a89a9f9eea140b10951472bc82c3914588c19a7e0c8f4956451cbe65b3`）+ `index.html`（sha256 `bd00969dcd061b14e116921a40d6e29ae68940fba243a6842af0106272872a29`），版本 **0.2.5**；本地候选包 `release/MusicCover Studio-0.2.5-arm64.dmg`（**131,854,069B**，sha256 `080dfe0324ac06161b973768e2ec73a0e2ffae846b1fb7498ee4fd45d27677c1`）与 `.zip`（**117,832,576B**，sha256 `eacfbb3f39aa6edb436f43b42c32e355c7361ba9dc9675b2cf7247deb17821c8`）；**未发布**（无 push/tag/CI/Release/gh；当前已发布仍 v0.2.3，见 §0.3d）；`release/` 仅 0.2.5 本地包（旧 0.2.4 本地包作废移出）；验收与残余见 **§0.3f**。
 - **最终交付（v0.2.4 本地候选；**已作废/历史**；被 v0.2.5 取代；未发布）**：前端 dist `web/dist/assets/index-DVOIXPZp.js`（453,021B，sha256 `f40c2864619225b4f54cf91f35d6a42936e9fe4193b148e1eebc15a6d4dc7026`）+ `style-_R7jem13.css`（149,524B，sha256 `90ca35e5cc2bb63cbcf0802aa3595384cee1bcd3bbe8787c848bd858ab85fc30`）+ `index.html`（sha256 `0a6775ed73df9055493882a9e95972f92b28d5dde4a86f9d875000971a75b8a6`），版本 **0.2.4**；本地候选包 `release/MusicCover Studio-0.2.4-arm64.dmg`（**131,875,243B**，sha256 `b7855fb33c441d65abaa98405c167ff4a82afbf14526f6ef5ee594f5cbe2c2e7`）与 `.zip`（**117,821,123B**，sha256 `a0a0c7fdd0f2269c279edb14e1bd8ff89e1d0d96c36a8fe02c5f46ff9025f134`）；**未发布**（无 push/tag/CI/Release/gh；当前已发布仍 v0.2.3，见 §0.3d）；`release/` 仅 0.2.4 本地包（旧 0.2.3 本地包作废移出）；验收与残余见 **§0.3e**。
@@ -736,6 +737,8 @@
 
 ## 0.3g v0.2.5 发布验收（已发布；2026-12-30 10:18:47 CST）
 
+> **后续（v0.2.6 本地候选，未发布）**：v0.2.5 已发布记录保留（本节）；**v0.2.6（英文界面选项）本地候选验收见 §0.3h**（当前已发布仍 v0.2.5；v0.2.6 未 push/tag/CI/Release）。
+>
 > **发布授权与状态**：用户已明确授权发布 v0.2.5；lead 执行 `git push main`（`709bd58`）+ annotated tag `v0.2.5`（tag 对象 `091d15ea…` → **`709bd58`**）；infra T70 执行 CI/Release/下载校验/CI 产物冒烟；PM T71 精简 README/发布口径；QA（T72）做**轻量发布验收**（不重跑全套；本地候选验收 1189/1189、35 图沿用 §0.3f）。**v0.2.5 已发布**：CI run **`52660737328` success**；Release **`MusicCover Studio v0.2.5`**（id `503315231`；publishedAt **`2026-12-30T02:18:47Z` = 2026-12-30 10:18:47 CST**；**Latest**、非 draft、非 prerelease；6 附件）；**Release body = 更新日志**；**GitHub issue #1 保持 OPEN（`Refs #1`，未关闭；comments 2 不变）**。`v0.2.3` 发布记录保留（§0.3d/§0.2 历史）；`v0.2.4` 本地候选作废/历史（§0.3e）；`v0.2.5` 本地候选阶段记录保留（§0.3f）。**QA 未执行 push/tag/Release/gh 写；发布操作由 lead/infra 执行。**
 
 ### 0.3g.1 CI / Release / 6 附件（bytes / SHA-256）
@@ -785,6 +788,100 @@
 2. **残余/未验证（如实）**：**x64 macOS 与 Windows 产物仅 CI 构建，未实机运行**（Windows/Linux/Intel Mac 实机、空机器完整联网首装未验证）；安装包**未签名/未公证**；无自动更新；真实完整 `run_setup` 未跑（沿用 §0.3c.5/§0.3f.6）；弱网/代理未验；+24 dB 易削波（后端硬限幅 ±1 + 日志告警，无自动限幅/归一化，导出结果无 `peak`/`clipped` 字段）；UI 范围 -24…+24、后端 `GAIN_LIMIT` -80…+24；`≤1120/≤900` 由 frontend mock 覆盖（QA Electron 验 1280/1440）；35 图 / quality 31/35（19/20/21/29 沿用不做抽检）；`test_v023_demuffle` 沿用 v0.2.3 结论；v0.2.4 本地候选作废/历史；旧本地 0.2.5/0.2.4/0.2.3 包均已作废（`/tmp/mc-obsolete-release-v02x/`）。
 3. **待办（非阻塞；收尾中）**：PM T71 已按 §0.3g 校准 4 文档（ACC V44 ☑/§8 ☑/发布验收通过；QS 124,392B、PRODUCT 305,579B、ACC 239,977B @10:26:09）；devmgr 签署 REVIEW 第十一部分（发布附录）；lead 统一 commit/push 发布文档（QA 不 push）；issue #1 待用户反馈后由维护者决定关闭（`Refs #1`，不自动关闭）。
 
+
+## 0.3h v0.2.6 本地候选验收（英文界面选项；**本地候选·未发布**；2026-12-30 15:46–16:23）
+
+> **用户要求与阶段**：用户要求**应用页面提供英文选项**、改完测试后发布 v0.2.6（已授权发布；**测试完成前不 push/tag/Release**）。本阶段为 **v0.2.6 本地候选验收**：dist 于 **16:01:35 冻结**（`index-DdwVSkUr.js`/`style-CUjGkHIW.css`/`index.html`）；本地包 0.2.6 已由 infra 构建（仅本地）；**当前已发布仍 v0.2.5（§0.3g，Latest；Release id 503315231/6 CI 附件/issue #1 OPEN/`Refs #1`）**；**v0.2.6 未 push/tag/CI/Release**（发布验收在发布后回填）。**默认简体中文不变**；设置页「界面语言」可切 **English**（保存 `settings.language` → 刷新 renderer → 重启保持）；EN 下应用页面无中文残留（允许：`简体中文` 原生语言名、`临时 · ` 数据前缀、品牌/技术名、英文夹具用户数据、**原始 job.log 行仅日志容器内**）。**macOS 原生应用菜单保持中文**（本次范围=应用页面；系统对话框/文件选择器按系统语言；`CONTRACT_V2 §13` 已注明）。
+
+### 0.3h.1 实现与产物（v0.2.6 本地候选）
+
+- **i18n 架构**：`web/src/lib/i18n.ts`：`t()` 用 **UI_EN**（`common/projects/voice/mixer/tools`）；`tm()` 用 **BACKEND_EN**（`backend.ts` 精确表 + 正则 rules）→ 再 UI_EN → 再 rules，未知原样回退；`syncLanguageFromSettings()` 与后端 `settings.language` 对账（失配时一次性 reload）；`LanguageSwitch.vue`（`settings-language-card`/`settings-language`，原生选项 `简体中文`/`English`，保存→toast→reload）；`html lang`（`zh-CN`/`en`）、`document.title`/路由标题随语言；后端 `settings.language` 持久化（默认 `zh`、`save_settings` 混合 patch 保留、旧 `settings.json` 兼容、非法值不崩且前端 normalize→`zh`）；`normalizeState` 英文化后端 stem 标签（`伴奏`/`人声（已去混响/降噪）`/`人声`/`转换后人声` 等）与检查点标签（`第 N 轮 · step M`→`Epoch N · step M`）；`TaskList`/`JobProgress` 用 `tm()`；`ImportModelModal`/`ModelLibrary`/`VoiceWorkbench`/`MixWorkbench`/`Tool*`/`Home`/`Projects`/`NewProject`/`ProjectDetail`/`Settings`/`Setup`/横幅等全部 `t()/tm()`。文档：`docs/I18N.md`、`docs/I18N_BACKEND.md`（84 行；§1 机制/§2 覆盖/§3 统计/§4 language/§5 已知未译/§6 维护/§7 工具页+EN 布局审计）、`docs/UI_NOTES.md` v0.2.6 章节。
+- **dist（冻结 16:01:35）**：`web/dist/assets/index-DdwVSkUr.js` **671,069B** sha256 `0b3c43247dc331b86a406db52d59c73856593405b01aa75168b6a9dd47fc0352`；`style-CUjGkHIW.css` **151,419B** `0839c34200f041cb0f501efa6a9194f0c21852e42e90be45335257f6657faebd`；`index.html` **927B** `ef538eb4a742f086d2aca1da99e79d9b2e8a463d11161e127342520f45666258`；版本 0.2.6（package/web/backend/config）。
+- **本地包（仅本地；未发布）**：`release/MusicCover Studio-0.2.6-arm64.dmg` **131,912,344B** `675a95b4d2bc031be96230d859aacd94e21c0c49eb0953d5ea988675453764d4`；`…-arm64.zip` **117,897,519B** `8a25f0410171596be58a1f789ef0a5aacb2b03780698dadc840d7c53eaba3cb6`；app 内 dist=冻结版、`--app-version`=`MusicCover Studio 0.2.6`、Info.plist 0.2.6、bundle `settings-language`=4/`settings-language-card`=1/`mc.uiLang`=1/`mc.langSync`=3/`简体中文`=3/`English`=1；旧 0.2.5 本地包移出 `/tmp/mc-obsolete-release-v025/` 作废；`release/` 仅 0.2.6 本地包（发布产物以将来 CI 6 附件为准）。QA 未运行 `bun run build`（dist 由 lead 冻结）。
+
+### 0.3h.2 静态覆盖（`tests/test_v026_i18n_static.py` **12/12** + `scripts/check_i18n.py` 全量）
+
+- `scripts/check_i18n.py` 全量：**TOTAL unwrapped CJK lines: 0**（exit 0；无 allowlist 命中；`简体中文` 由 checker 内置放行）。
+- **词典（Node 实载 6 个 TS 模块，含 spread/动态 rules，与应用运行一致）**：UI 5 文件 `common` 535 / `projects` 354 / `voice` 337 / `mixer` 253 / `tools` 258 = **1604 键**；`backend.ts` **215 键 + 282 rules**。value 非空、**0 含 CJK**（唯一数据字面量 `"临时 · "` = 实际临时项目名前缀，allowlist 并在此注明）；`{var}` 占位符两侧一致 **0 不匹配**；同文件重复 key **0**；**UI 跨文件冲突 0**（common→projects→voice→mixer→tools；`backend.ts` 为独立 map 不计冲突）；backend rules：全部编译有效、替换无 CJK、`$n` 组引用合法、无重复 pattern、样本端到端可译；diarization 顿号规则已改英文逗号（`speaker segmentation model, speaker embedding model`）。
+- **反向覆盖**：源码中 `t()` 中文字面量 **1548 unique keys 全部命中 UI_EN（0 缺失）**；`tm()` 字面量键 0 个（tm 均动态调用）；动态模板 key（`${}`）**0**；`t(variable)` 非字面量 58 处（数组/派生标签，信息性）；unused UI 键 56（动态/数组引用，信息性，不阻塞）。
+- **后端消息覆盖**（模拟 tm 链路：BACKEND_EN→UI_EN→rules；输出无 CJK 才算覆盖）：`backend/*.py` 中文串 **622** 条 → 覆盖 **288（46.3%）**；**strict（stage/message/raise/report）288/323 = 89.2%**（门限 75%）；raw job.log 64/95（允许保留中文）；未覆盖 strict 35 条多为低频内部错误/复合模板（明细 `/tmp/music-cover-qa/default/evidence/v026_i18n_static_backend.json`；`docs/I18N_BACKEND.md §5` 已列）。
+- 结论：静态覆盖达标（checker 0 / 词典无空值无 CJK / 占位符一致 / 0 冲突 / t-key 全覆盖 / rules 有效 / 后端 strict 89.2%）。
+
+### 0.3h.3 语言链路（`tests/electron_v026_i18n.js` + `mode v026`；真实 Electron 7 阶段）
+
+- 阶段设计（切换语言会 reload renderer，故分阶段启动）：`zh_default` → `switch_en` → `en_main` → `switch_zh` → `zh_after` → `empty_en` → `setup_en`。
+- **zh 默认**（fresh userdata/workspace zh）：`settings.language=zh`、`html lang=zh-CN`、侧栏 `首页/项目/设置`、顶栏「任务」、Home/Settings 标题中文、设置页语言卡片中文（`LANGUAGE · 界面语言`/`应用界面语言`/`简体中文`/`English`/默认提示）→ 截图 **36-settings-language**。
+- **切 English**（真实设置页 `settings-language` select → `English`）：`save_settings({language:'en'})` 落盘 `workspace/settings.json`；`mc.uiLang=en`、`html lang=en`、EN toast（`Language switched — reloading the interface…`）；**renderer 真实 reload**（`executeJavaScript` 以 `WebFrame was removed…` 结束 + `pagehide` 标记 `qa.reloadSeen=1`）。
+- **重启保持 EN**：同 userdata/workspace 再启动 → `settings.language=en`、`mc.uiLang=en`、`html lang=en`、reload 标记=1、侧栏/顶栏英文、`document.title` 英文（`Home/Projects/Separate/Settings/Separator/Voice training/Mixer/Page not found · MusicCover Studio`）；随后完成全部 EN 遍历/扫描/交互/布局/截图（37–41）。
+- **切回中文**：设置页选 `简体中文`（选项原生名）→ 保存 `zh`、cache/html lang `zh-CN`、reload；**重启后 zh 恢复**：`settings.language=zh`、`mc.uiLang=zh`、`html lang=zh-CN`、侧栏 `首页/项目/设置`、Home `新建项目` 恢复、设置页卡片中文、`settings-language`=zh。
+- **新 profile 无 localStorage + 后端 en**（`empty_en`）：fresh userdata + `data_empty/settings.json language=en` → boot 经 `syncLanguageFromSettings` 对账后显示 EN（`html lang=en`、缓存写为 en、侧栏英文），并验证 EN 空态：Projects「No projects yet — start with your first song」、Job center「No jobs yet」、Model library「No RVC voice models available yet」+ Import model、Settings 语言卡 English 选中。
+- **no-python Setup 引导 EN**（`setup_en`）：复用 `empty_en` profile 的 `mc.uiLang=en` 缓存 + `--no-python` → Setup 引导页/no-bridge 页面全部 EN、无 CJK、`html lang=en`、无横滚。
+- **后端 language 独立测试**：`tests/test_v026_language_qa.py` **5/5 OK（1.7s；隔离 QA root）**：fresh/旧 settings（无 language 键）默认 zh；save en → 落盘 → reload/新 Api 实例仍 en；混合 patch 保留 language（反之亦然）；未知键忽略；非法值（`fr`/空/None/123/数组）后端按实现原样存储不崩、不丢键（前端 normalize→zh）；无副作用。pipeline `test_state` 6/6 含 language。
+- **EN E2E 结果**：`v0.2.6-*` 检查 **167/167 全 PASS**（0 failed、0 renderer JS errors；阶段：zh_default / switch_en / en_main / switch_zh / zh_after / empty_en / setup_en（含 v026 夹具/导出检查）；EN 扫描 35 项 0 CJK；原始 job.log 中文仅日志容器内（已计数）；首轮 2 处 QA 脚本断言已修复后重跑（见下））。
+
+### 0.3h.4 EN 遍历 / 扫描 / 交互 / 布局（1440×920 + 1280×800）
+
+- **扫描方法**：真实 Electron 渲染后遍历**可见文本节点** + `title`/`placeholder`/`aria-label`/`alt` + `<option>` 文本 + toast/confirm/空态；排除**原始日志容器**（`.jp-log`/`.tl-log`/`.setup-log`/`pre`/`.manual-cmd`/`textarea`，记录 CJK 行数与样例）；allowlist：`简体中文`、`临时 · `、品牌/技术名（ASCII）、英文夹具（`EN Mix QA`/`EN Long Project Name For Header Layout Check At 1280 And 1440`/`EN Delete Me`/`EN QA Flow`/`Night_Breeze.mp3`/`QA Singer`/`test01`/`Naiteiy_*`）。**app 生成标签（stem/checkpoint/任务消息）不得进 allowlist**（按 devmgr 要求；已全部要求英文并通过）。
+- **遍历页面**（35 项 EN 扫描全部 **0 CJK**；原始日志仅在容器内、记录计数）：Home；Projects（卡片/操作行 `Open project`/`Delete`/`Next:`）；New project（空态+已选文件+`Create project & start separation`+`Remove selected original song`）；项目三阶段——**Separate**（头部封面 alt `Album cover`/4 按钮/进度/stem 卡片 `Accompaniment`/`Vocals (de-reverb + denoise)`/`Converted from …`/`Preview …`/`Show … in folder`/`Delete …`/`… waveform (drag to seek)`；截图 **39-project-en**）、**Voice**（转换/模型库/转换结果；预设 `Natural (less robotic)`/`Clear (de-muffle)`；模型库 `Current`/`Default`/`Select`/`Epoch N · step M`/`Import model`；**导入模型弹窗** EN；截图见 37/39/40 清单）、**Mixer**（5 轨；`Master`/`Master volume`/`Volume`/`FX`/`EQ`/`Reset`/`Export WAV · 2 / 5 tracks`/`Saved to Project exports`；FX 面板 `Pan/Brightness/Dry-wet`；EQ 浮层 880×406 EN；+24 dB 削波提示 `Volume / master volume boosted a lot (> +12 dB) — clipping risk: … hard-limits to ±1 … 15.85× / 0.063×`；导出面板/空态/结果；截图 **40-mixer-en**）；Tools 四页（`Separator` 截图 **41-tools-en**；`Voice conversion`；`Voice training` 含模型名非法校验 toast；`Mixer` 空态）；Settings（语言/引擎/依赖/工作区/关于/高级；截图 **37-settings-en**）；Job center（列表+展开，`Export mix · Exported mix_… (0.1 s)` 等经 `tm()` 英文；展开详情/日志容器外 0 CJK）；删除确认弹窗（`Delete project "EN Delete Me"?` / `Cancel` / `Delete project`；取消+确认+`Deleted project "EN Delete Me"` toast）；404（`Page not found`/`Back to Home`/`View projects`）；Home/Projects/Jobs/Model library 空态（`empty_en`）；Setup 引导/no-bridge（`setup_en`）。
+- **EN 真实交互流程**（`EN QA Flow`）：拖入英文歌 `Night_Breeze.mp3` → 创建项目并**真实自动分离**（2 stems）→ 音色阶段**真实转换 test01** → 等结果渲染后切混音（3 轨）→ +24 dB（削波提示 EN）→ **真实导出 WAV**（`export_mix` done；payload：track `gain_db=24`、`master_gain_db=0`；文件 RIFF 有效、位于项目 `exports/`；导出结果/文案 EN）→ 删除确认取消/确认（`EN Delete Me`）→ Job center 验证。
+- **EN 布局**：混音 1440：左列 **197**、波形 **941**、行高 **122**/Master 122、`FX` 59×26/`EQ` 34×26/`Reset` 48×26 无重叠/无裁剪、Reset 靠右（距边 4）、`Volume`/`Master volume` 行不溢出、`master-summary` **189/189** 完整、无横滚；1280：左列 **192**、波形 **786**、行高 122、按钮无重叠/无裁剪、`master-summary` 完整、无横滚；长名项目详情头 4 按钮+删除 1440/1280 无重叠/无裁剪/无横滚；Projects 卡片操作行、设置语言行（label/select/hint）、导入弹窗、工具页、Voice 三列、EQ 浮层（880×406，1280×800 内）均不溢出/不重叠。EN EQ 高 406 为设计值（zh 仍 389）。
+- **两处首轮 FAIL 均为 QA 脚本断言（非产品，已修复后重跑）**：① `zh_default` 我把顶栏「任务」误要求出现在侧栏；② EN 流程转换完成后未等 Voice 页结果刷新即切混音，导致混音/导出快照只有 2 轨（instrumental+vocals）；修复：侧栏/顶栏分别断言 + 等待转换结果子页签渲染后再切混音。产品真实 zh 行为由 `v022_flow`（0 失败）与 EN/zh 实测确认正常。
+
+### 0.3h.5 中文回归（默认 zh 不回归）
+
+- **Electron（全部 PASS）**：`v022_flow`（79.7s）、`v022_layout`（90.5s；重拍 01–09/11/14/17/26 等）、`v022_interact`（52.5s）、`v023`（95.5s）、`v024`（86.2s）、`v025`（79.9s）、`desktop`（重拍 13/21；宿主机显示 1920×1080@1×，质量断言按显示 scale 适配 dpr=1；截图 13 为 2,535,908B/16:22（1584×1022，宿主机 1× 下窗口 1440×920+边距，清晰度 PASS）、21 为 302,973B/16:22）、`packaged`（0.2.6 本地包：`firstrun_nopy` 4.33s + `real_env` 10.31s）、`test_packaging`（0.2.6 本地包 **13/13 OK，19.636s**）。
+- **后端/静态**（回归 + 新增；isolated QA root）：
+
+| 测试 | 结果 | 证据 |
+|---|---|---|
+| `test_v026_i18n_static`（静态覆盖） | ✅ **12/12 OK**（0.337s） | `v026_test_v026_i18n_static.log` |
+| `test_v026_language_qa`（language 独立） | ✅ **5/5 OK**（1.736s） | `v026_test_v026_language_qa.log` |
+| `test_mixer` | ✅ **23/23 OK**（71.615s） | `v026_test_mixer.log` |
+| `test_v023_eq` | ✅ **7/7 OK**（22.433s） | `v026_test_v023_eq.log` |
+| `test_covers_v024` | ✅ **11/11 OK**（4.217s） | `v026_test_covers_v024.log` |
+| `v02_rpc` | ✅ **6/6 OK**（22.121s） | `v026_test_v02_rpc.log` |
+| `v02_import_model` | ✅ **4/4 OK**（43.794s） | `v026_test_v02_import_model.log` |
+| `test_scripts` | ✅ **9/9 OK**（1.362s） | `v026_test_scripts.log` |
+| `test_state` | ✅ **6/6 OK**（1.188s；含 language） | `v026_test_state.log` |
+| `test_downloads_v023` | ✅ **14/14 OK**（4.214s） | `v026_test_downloads_v023.log` |
+| `test_v02_visual` | ✅ **7/7 OK**（0.300s） | `v026_test_v02_visual.log` |
+| `test_v021_assets` | ✅ **5/5 OK**（0.04s；版本断言 0.2.5→0.2.6 测试侧更新后重跑） | `v026_test_v021_assets.log` |
+| `v02_backend` | ✅ **7/7 OK**（135.671s） | `v026_test_v02_backend.log` |
+| `test_pipeline --skip-uvr` | ✅ **191 passed / 7 skipped / 0 failed**（EXIT=0） | `v026_pipeline.log` |
+
+- **遗留 `mode flow` 说明（非回归套件）**：`mode flow`/`electron_flow.js`（v0.2.1/v0.2.2 旧驱动；旧 `.ml-cp.selected`/旧 mixer 文案/旧 import-dialog 流程）自 v0.2.4 起已被 `v022_flow`/`v022_layout`/`v022_interact` 取代；本轮误跑产生 11 条陈旧失败（及 1 个遗留 rpc 进程，已退出），**不计入 v0.2.6 回归**；最终报告剔除其 68 条 legacy `flow:` 检查；真实 zh 模型库选择/试听/设为当前/导入弹窗由 `v022_flow`（0 失败）验证正常。
+- **合并报告 `ui_electron_report.json`**：**1352 项、1352 通过、0 failed、0 errors、41 图、shot_quality 37/41**；口径：v0.2.5 已发布基线 1189 − legacy flow 68（保留 1121）+ v0.2.6 增量 231（v026 英文 E2E/语言链/静态与回归更新）；截图 35→**41**（+36–41）。
+- **截图（41 张；与 PM 对齐；36–41 + 重拍关键项）**：
+
+| 文件 | bytes | mtime | 说明 |
+|---|---|---|---|
+| `36-settings-language.png` | 427,727 | 16:19 | 新增：zh 设置页语言卡片（`LANGUAGE · 界面语言`/`应用界面语言`/`简体中文` 选中/`English` 选项/默认提示） |
+| `37-settings-en.png` | 363,551 | 16:20 | 新增：Settings EN（语言卡 `Interface language`/English 选中/英文提示 + 引擎/依赖等） |
+| `38-home-en.png` | 370,624 | 16:19 | 新增：Home EN |
+| `39-project-en.png` | 392,485 | 16:19 | 新增：Project · Separate EN（封面 alt `Album cover`/头部 4 按钮/进度/stem 卡片 EN） |
+| `40-mixer-en.png` | 404,301 | 16:19 | 新增：Mixer EN 5 轨（`Volume`/`Master volume`/`Reset`/`master-summary` + `>+12 dB` 削波提示 EN；左列 197/波形 941） |
+| `41-tools-en.png` | 357,584 | 16:21 | 新增：ToolSeparate EN |
+| `11-settings.png` | 391,125 | 16:16 | 重拍：zh 设置页（含语言卡片） |
+| `12-setup-firstrun.png` | 216,957 | 16:19 | 重拍：0.2.6 包 no-python 首启（test_packaging） |
+| `13-window-desktop.png` | 2,535,908 | 16:22 | 重拍：桌面窗口（宿主机 1920×1080@1×；见 §0.3h.5） |
+| `21-menubar-dev-electron.png` | 302,973 | 16:22 | 重拍：dev 菜单栏（Electron 名称；打包版见 20 沿用） |
+| `35-mixer-volume-center.png` | 389,512 | 16:13 | 重拍：v0.2.6 zh 混音（左列/波形/+24 居中不变） |
+| `33-project-cover.png` | 179,121 | 16:11 | 重拍：封面（v0.2.6 zh） |
+| `34-mixer-left-spacious.png` | 363,408 | 16:11 | 重拍：左列（v0.2.6 zh） |
+| `02-projects.png` | 170,415 | 16:15 | 重拍：项目列表（v0.2.6 zh） |
+| `14-1280x800.png` | 312,341 | 16:16 | 重拍：1280×800（v0.2.6 zh） |
+| 其余重拍 | — | 16:05–16:17 | `01–09/15/16/17/18/22–28/30`（`v022_flow`/`v022_layout`/`v022_interact`/`v023`/`v024`/`v025` 与新 dist 重拍） |
+| 沿用 | — | — | `19-new-icon`、`20-menubar-appname`、`29-tool-voice-demuffle`、`31-settings-warning-download`（v0.2.5 旧图：设置页警告态未含新语言卡片，见 §0.3h.6）、`32-home-banner-rvc-missing` |
+
+### 0.3h.6 已知残留 / 限制（如实）
+
+1. **原始 job.log 行保留中文**（后端日志原文；仅日志容器/日志文件内；进度/阶段/错误/toast 经 `tm()` 英译，strict 89.2%）；setup 安装脚本原始输出/setup tail 同理；极少数内部错误/复合错误内层未译（`docs/I18N_BACKEND.md §5`）。
+2. **用户数据不译**：中文项目名/歌曲/歌手/模型名/文件名/路径（本次 EN 扫描用英文命名夹具；真实中文项目在 EN 下保留原名）。
+3. **`临时 · `** 为实际临时项目名前缀（数据名，保留中文；EN 文案中作为引用出现）。
+4. **macOS 原生应用菜单保持中文**（范围=应用页面；系统对话框/文件选择器按系统语言）；`CONTRACT_V2 §13` 已注明。
+5. EN 文案略长（不破版）：**EN EQ 浮层 880×406**（zh 389；行高 122 不变、1280×800 内）；`master-summary` 紧凑格式（`Export WAV · 2 / 5 tracks` / `Saved to Project exports`，189/189 完整）；左列 197/192 内长标签省略并保留 title/aria 全称：混音行名 `Accompani…`/`Vocals (de…`、stem 卡片 `Vocals (de-reverb + denoi…`、Master 说明 `Export follows …`、提示条尾句省略；极长源文件名+项目名同时出现时底栏第 3 项省略（单行无溢出）；模型库 cp 按钮换行；不破版。
+6. **环境说明（非残留/非缺陷）**：v026 EN 夹具工作区未 seed diarization 模型 → EN 页面显示 `Runtime is not fully ready` 横幅与 `Multi-vocal separation models missing (speaker segmentation model, speaker embedding model) — download them in Settings with one click; 2 dependencies pending download (about 35 MB)`（文案英文；属真实环境状态；`40-mixer-en`/`39-project-en`/`37-settings-en` 均可见该真实横幅）；`v022_flow` 等 zh 回归在自有工作区运行、不受影响。
+7. 沿用/未验证：x64/Windows 未实机；`v023c` 本次未重跑（`31-settings-warning-download` 沿用 v0.2.5 旧图——设置页 v0.2.6 新增语言卡片，该警告态旧图未含语言卡片，如需含卡片可 `v023c` 隔离重拍；已与 PM 对齐）；`test_v023_demuffle` 沿用；真实完整 `run_setup`/弱网未验；`v0.2.4` 本地候选作废/历史；`v0.2.3` 历史保留；**当前已发布仍 v0.2.5（§0.3g）；v0.2.6 为本地候选·未发布**（用户已授权发布；发布/CI/Release/6 附件/README 发布版与 issue #1 状态在发布验收回填）；issue #1 仍 OPEN/`Refs #1`。
 
 ## 1. 环境、数据与测试方法
 
@@ -1406,6 +1503,7 @@ cd tests && /Users/music/tool/envs/uvr/bin/python -m unittest -v test_state
 
 ## 8. 结论
 
+> **v0.2.6 本地候选（未发布；2026-12-30 16:23）**：用户要求「应用页面提供英文选项」；**默认简体中文不变**，设置页「界面语言」可切 **English**（保存 `settings.language`→刷新→重启保持；新 profile+后端 en 对账；切回简体中文恢复）；EN 应用页面 0 中文残留（允许 `简体中文`/`临时 · ` 数据前缀/品牌技术名/英文夹具/原始 job.log 仅日志容器内）；macOS 原生应用菜单保持中文（范围=应用页面）；i18n UI 1604 键 + backend 215 键/282 rules；静态 12/12、EN E2E 全 PASS、中文全套回归 PASS、截图 41；**v0.2.6 未发布（用户已授权改完测完后发布；当前已发布仍 v0.2.5）**；详见 **§0.3h**。
 > **v0.2.5 已发布（2026-12-30 10:18:47 CST）**：v0.2.5 已正式发布（tag `v0.2.5` → `709bd58`；CI run `52660737328` 全绿；Release `MusicCover Studio v0.2.5` id `503315231`、6 附件、**Latest**、非 draft/pre；**Release body = 更新日志**（`RELEASE_NOTES_v0.2.5.md`，无数字 @mention/无 Closes-Fixes；`Refs #1`）；**issue #1 保持 OPEN（未关闭）**）；README 发布版 145 行/16,773B（6 附件 CI SHA 与 Release 一致、链接 0 缺失、35 图/16 缩略图）；QA 独立抽样 arm64 dmg/zip sha=digest+挂载/解压+`--app-version` 0.2.5；CI arm64 冒烟/真实 5 轨探针通过；x64/win 仅 CI 构建未实机。**发布验收见 §0.3g**；v0.2.4 本地候选作废/历史；v0.2.3 发布记录保留。
 > **v0.2.5 本地候选（未发布）补充（09:23）**：混音台左列 192/197、波形 786/941；每轨响度与 Master 主音量滑块对称 **-24…+24 dB 步 0.5、默认 0 dB 居中**（bipolar 中点填充/中心 0 刻度/±24 端点/±24 显式与导出 payload/日志/增益 15.85×·0.063×/默认 0 逐位/削波硬限幅+告警）；`ui_electron_report.json` **1189/1189、0 failed、0 errors、35 图**（v0.2.4 基线保留 1113 项 + v0.2.5 增量 76；淘汰被取代 v0.2.4 宽度/范围 checks 10 项）；**未发布**（无 push/tag/CI/Release/gh；当前已发布仍 v0.2.3，§0.3d 不变；issue #1 保持 open/`Refs #1`）；**v0.2.4 本地候选作废/历史**；详见 **§0.3f**。
 > **v0.2.4 本地候选（未发布）补充（23:42）**：v0.2.4 本地候选完成专辑封面（真实 mp3/flac/m4a/NCM 内嵌 + 无/坏封面 + `source.cover`/`project_cover`）、项目卡片/详情头部按钮布局、混音台左列 4 行（真实 5 轨）验收：`ui_electron_report.json` **1123/1123、0 failed、0 errors、34 图**（v0.2.3c 基线 1055 + v0.2.4 增量 68）；**未发布**（无 push/tag/CI/Release/gh；当前已发布仍 v0.2.3，§0.3d 不变；issue #1 保持 open/`Refs #1`）；详见 **§0.3e**。

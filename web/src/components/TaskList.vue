@@ -8,6 +8,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
 import { jobStatusLabel, taskLabel } from '@/lib/derived'
 import { humanizeError } from '@/lib/errors'
+import { t, tm } from '@/lib/i18n'
 import { formatTimeAgo } from '@/lib/format'
 import { jobCenter, refreshExpanded, toggleExpand } from '@/lib/job-center'
 import type { JobSummary } from '@/lib/types'
@@ -96,7 +97,7 @@ function statusBadge(status: string): string {
 }
 
 function errText(j: JobSummary): string {
-  return humanizeError(j.error || j.message || '任务失败')
+  return humanizeError(j.error || j.message || t('任务失败'))
 }
 
 function lineClass(line: string): string {
@@ -113,8 +114,8 @@ onBeforeUnmount(stopPoll)
   <div class="task-list" :class="{ dense }">
     <div v-if="!visibleJobs.length" class="tl-empty">
       <div class="tl-empty-icon"><AppIcon name="history" :size="20" /></div>
-      <div class="tl-empty-title">暂无任务记录</div>
-      <div class="tl-empty-desc">分离、音色转换、训练、导出等任务会显示在这里，点击可展开日志。</div>
+      <div class="tl-empty-title">{{ t('暂无任务记录') }}</div>
+      <div class="tl-empty-desc">{{ t('分离、音色转换、训练、导出等任务会显示在这里，点击可展开日志。') }}</div>
     </div>
 
     <div v-for="j in visibleJobs" :key="j.id" class="tl-item" :class="{ expanded: expandedId === j.id, failed: j.status === 'error' }">
@@ -122,7 +123,7 @@ onBeforeUnmount(stopPoll)
         type="button"
         class="tl-row"
         :aria-expanded="expandedId === j.id"
-        :aria-label="`${taskLabel(j.task)}，${jobStatusLabel(j.status)}，点击${expandedId === j.id ? '收起' : '展开'}日志`"
+        :aria-label="t('{task}，{status}，点击{action}日志', { task: taskLabel(j.task), status: jobStatusLabel(j.status), action: expandedId === j.id ? t('收起') : t('展开') })"
         @click="onRowClick(j.id)"
       >
         <span class="tl-icon" :class="j.status">
@@ -138,7 +139,7 @@ onBeforeUnmount(stopPoll)
           </span>
           <span v-if="j.status === 'error'" class="tl-error"><AppIcon name="alert" :size="11" /> {{ errText(j) }}</span>
           <span v-else-if="j.message || j.stage" class="tl-msg">
-            {{ j.stage || '' }}{{ j.stage && j.message && j.message !== j.stage ? ' · ' : '' }}{{ j.message || '' }}
+            {{ tm(j.stage || '') }}{{ j.stage && j.message && j.message !== j.stage ? ' · ' : '' }}{{ tm(j.message || '') }}
             <span v-if="j.status === 'running' || j.status === 'queued'" class="tl-pct num"> · {{ Math.round(j.progress || 0) }}%</span>
           </span>
           <span v-if="j.status === 'running' || j.status === 'queued'" class="progress thin tl-progress">
@@ -148,29 +149,29 @@ onBeforeUnmount(stopPoll)
       </button>
 
       <div v-if="expandedId === j.id" class="tl-detail">
-        <div v-if="!expandedJob && jobCenter.expandedLoading" class="tl-detail-loading"><span class="spinner" /> 正在读取任务详情…</div>
+        <div v-if="!expandedJob && jobCenter.expandedLoading" class="tl-detail-loading"><span class="spinner" /> {{ t('正在读取任务详情…') }}</div>
         <template v-else-if="expandedJob">
           <div v-if="expandedJob.status === 'error'" class="tl-detail-error">
             <AppIcon name="alert" :size="14" />
             <div>
-              <div class="tde-title">任务失败</div>
-              <div class="tde-msg">{{ humanizeError(expandedJob.error || expandedJob.message || '任务执行失败') }}</div>
+              <div class="tde-title">{{ t('任务失败') }}</div>
+              <div class="tde-msg">{{ humanizeError(expandedJob.error || expandedJob.message || t('任务执行失败')) }}</div>
             </div>
           </div>
           <div v-if="expandedJob.stage || expandedJob.message" class="tl-detail-stage">
             <AppIcon name="info" :size="12" />
-            <span>{{ expandedJob.stage || '' }}{{ expandedJob.stage && expandedJob.message && expandedJob.message !== expandedJob.stage ? ' · ' : '' }}{{ expandedJob.message || '' }}</span>
+            <span>{{ tm(expandedJob.stage || '') }}{{ expandedJob.stage && expandedJob.message && expandedJob.message !== expandedJob.stage ? ' · ' : '' }}{{ tm(expandedJob.message || '') }}</span>
           </div>
           <div class="tl-log-head">
-            <span><AppIcon name="terminal" :size="12" /> 日志（{{ expandedJob.log?.length || 0 }} 行）</span>
-            <span class="faint">更新于 {{ formatTimeAgo(expandedJob.updated_at) }}</span>
+            <span><AppIcon name="terminal" :size="12" /> {{ t('日志（{n} 行）', { n: expandedJob.log?.length || 0 }) }}</span>
+            <span class="faint">{{ t('更新于 {time}', { time: formatTimeAgo(expandedJob.updated_at) }) }}</span>
           </div>
-          <div ref="logEl" class="tl-log" tabindex="0" aria-label="任务日志">
-            <div v-if="!(expandedJob.log || []).length" class="tl-log-empty">暂无日志输出…</div>
+          <div ref="logEl" class="tl-log" tabindex="0" :aria-label="t('任务日志')">
+            <div v-if="!(expandedJob.log || []).length" class="tl-log-empty">{{ t('暂无日志输出…') }}</div>
             <div v-for="(line, i) in logLines" :key="i" class="tl-log-line" :class="lineClass(line)">{{ line }}</div>
           </div>
         </template>
-        <div v-else class="tl-detail-loading"><AppIcon name="info" :size="13" /> 该任务记录已过期（应用可能已重启），无法读取日志。</div>
+        <div v-else class="tl-detail-loading"><AppIcon name="info" :size="13" /> {{ t('该任务记录已过期（应用可能已重启），无法读取日志。') }}</div>
       </div>
     </div>
   </div>

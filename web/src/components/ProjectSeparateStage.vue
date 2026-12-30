@@ -11,6 +11,7 @@ import SeparateOptions from './SeparateOptions.vue'
 import StemCard from './StemCard.vue'
 import SubTabs from './SubTabs.vue'
 import { call } from '@/lib/bridge'
+import { t } from '@/lib/i18n'
 import { confirmDialog } from '@/lib/confirm'
 import {
   convertedCheckpointName,
@@ -56,8 +57,8 @@ const otherJobs = computed(() => runningJobCount())
 type TabKey = 'settings' | 'results'
 const tab = ref<TabKey>(stems.value.length ? 'results' : 'settings')
 const tabs = computed(() => [
-  { key: 'settings', label: '分离设置', icon: 'sliders' },
-  { key: 'results', label: '分离结果', icon: 'waveform', count: stems.value.length },
+  { key: 'settings', label: t('分离设置'), icon: 'sliders' },
+  { key: 'results', label: t('分离结果'), icon: 'waveform', count: stems.value.length },
 ])
 
 function scrollMainTop(): void {
@@ -76,9 +77,9 @@ function setTab(key: string): void {
 const optionsSummary = computed(() => {
   const modelLabel = options.value.vocal_model === 'kim' ? 'Kim' : options.value.vocal_model === 'karaoke' ? 'Karaoke' : 'HQ3'
   const parts = [modelLabel]
-  if (options.value.dereverb) parts.push('去混响')
-  if (options.value.denoise) parts.push('降噪')
-  parts.push(options.value.multi_singer && diarReady.value ? '多人声分轨' : '单人声')
+  if (options.value.dereverb) parts.push(t('去混响'))
+  if (options.value.denoise) parts.push(t('降噪'))
+  parts.push(options.value.multi_singer && diarReady.value ? t('多人声分轨') : t('单人声'))
   return parts.join(' · ')
 })
 
@@ -86,9 +87,9 @@ const optionsSummary = computed(() => {
 const barOptionsSummary = computed(() => {
   const modelLabel = options.value.vocal_model === 'kim' ? 'Kim' : options.value.vocal_model === 'karaoke' ? 'Karaoke' : 'HQ3'
   const parts = [modelLabel]
-  if (options.value.dereverb) parts.push('去混响')
-  if (options.value.denoise) parts.push('降噪')
-  if (options.value.multi_singer && diarReady.value) parts.push('多人声分轨')
+  if (options.value.dereverb) parts.push(t('去混响'))
+  if (options.value.denoise) parts.push(t('降噪'))
+  if (options.value.multi_singer && diarReady.value) parts.push(t('多人声分轨'))
   return parts.join(' · ')
 })
 
@@ -127,7 +128,7 @@ const runner = useTaskRunner({
   onDone(job) {
     const res = (job.result || {}) as { stem_ids?: string[] }
     const n = Array.isArray(res.stem_ids) ? res.stem_ids.length : stems.value.length
-    toast.success(`分离完成，已生成 ${n} 个音频片段`, '中间文件已自动清理，只保留最终结果')
+    toast.success(t('分离完成，已生成 {n} 个音频片段', { n }), t('中间文件已自动清理，只保留最终结果'))
     setTab('results')
   },
 })
@@ -137,27 +138,30 @@ const busy = computed(() => runner.isBusy.value)
 const actionsLocked = computed(() => busy.value || otherJobs.value > 0)
 
 const startBlockReason = computed(() => {
-  if (!hasBackend.value) return '本地后端未就绪'
-  if (busy.value) return '分离任务进行中…'
+  if (!hasBackend.value) return t('本地后端未就绪')
+  if (busy.value) return t('分离任务进行中…')
   if (blockers.value.length) return blockers.value[0]
   return ''
 })
 const canStart = computed(() => !startBlockReason.value)
 const startLabel = computed(() => {
-  if (busy.value) return '正在分离…'
-  return hasStems.value ? '重新分离' : '开始分离'
+  if (busy.value) return t('正在分离…')
+  return hasStems.value ? t('重新分离') : t('开始分离')
 })
 
 async function onStart(): Promise<void> {
   if (startBlockReason.value) {
-    toast.warning(startBlockReason.value, blockers.value.length ? '可在设置页一键下载缺失模型' : undefined)
+    toast.warning(startBlockReason.value, blockers.value.length ? t('可在设置页一键下载缺失模型') : undefined)
     return
   }
   if (hasStems.value) {
     const ok = await confirmDialog({
-      title: '重新分离会清空当前结果',
-      message: `当前项目已有 ${stems.value.length} 个音频片段${convertedCount.value ? `（含 ${convertedCount.value} 个转换版本）` : ''}。\n\n重新分离会删除全部旧片段并重新生成伴奏与人声；原曲会保留，但当前分离结果与转换版本无法恢复。\n\n确定继续？`,
-      confirmText: '重新分离',
+      title: t('重新分离会清空当前结果'),
+      message: t('当前项目已有 {n} 个音频片段{extra}。\n\n重新分离会删除全部旧片段并重新生成伴奏与人声；原曲会保留，但当前分离结果与转换版本无法恢复。\n\n确定继续？', {
+        n: stems.value.length,
+        extra: convertedCount.value ? t('（含 {n} 个转换版本）', { n: convertedCount.value }) : '',
+      }),
+      confirmText: t('重新分离'),
       danger: true,
     })
     if (!ok) return
@@ -182,21 +186,21 @@ function childrenOf(stem: Stem): Stem[] {
 
 async function onDeleteStem(stem: Stem): Promise<void> {
   if (actionsLocked.value) {
-    toast.warning('任务运行中或音频加载中，暂不能删除音频片段')
+    toast.warning(t('任务运行中或音频加载中，暂不能删除音频片段'))
     return
   }
   const kids = childrenOf(stem)
   const titleName = stem.kind === 'converted' ? convertedToneName(stem) : stem.label
-  let msg = '该音频文件会从项目与磁盘移除，且无法恢复。'
-  if (kids.length > 0) msg = `删除后，由它转换出的 ${kids.length} 个版本也会一并删除，且无法恢复。`
-  else if (stem.kind === 'converted') msg = '该转换版本会从项目中移除，且无法恢复；源人声不受影响。'
-  const ok = await confirmDialog({ title: `删除音频片段「${titleName}」？`, message: msg, confirmText: '删除片段', danger: true })
+  let msg = t('该音频文件会从项目与磁盘移除，且无法恢复。')
+  if (kids.length > 0) msg = t('删除后，由它转换出的 {n} 个版本也会一并删除，且无法恢复。', { n: kids.length })
+  else if (stem.kind === 'converted') msg = t('该转换版本会从项目中移除，且无法恢复；源人声不受影响。')
+  const ok = await confirmDialog({ title: t('删除音频片段「{name}」？', { name: titleName }), message: msg, confirmText: t('删除片段'), danger: true })
   if (!ok) return
   stopAudition()
   try {
     await call('delete_stem', props.project.id, stem.id)
     await refreshState({ silent: true, force: true })
-    toast.success(`已删除「${titleName}」`)
+    toast.success(t('已删除「{name}」', { name: titleName }))
   } catch {
     /* call() already toasted */
   }
@@ -206,8 +210,8 @@ async function onReveal(stem: Stem): Promise<void> {
   const abs = stemAbsPath(state.value.workspace, props.project.id, stem)
   try {
     const ok = await call<boolean>('reveal', abs)
-    if (ok === false) toast.warning('无法在文件夹中显示', '文件可能已被移动：' + abs)
-    else toast.success('已在文件夹中显示', abs)
+    if (ok === false) toast.warning(t('无法在文件夹中显示'), t('文件可能已被移动：{path}', { path: abs }))
+    else toast.success(t('已在文件夹中显示'), abs)
   } catch {
     /* call() already toasted */
   }
@@ -229,9 +233,9 @@ onMounted(() => {
 <template>
   <div class="sep-stage" data-testid="project-separate-stage">
     <!-- task progress pinned on top (always visible while a separate job exists) -->
-    <JobProgress v-if="job" :job="job" title="分离任务" />
+    <JobProgress v-if="job" :job="job" :title="t('分离任务')" />
 
-    <SubTabs :tabs="tabs" :model-value="tab" testid-prefix="separate" aria-label="分离阶段子页签" @update:model-value="setTab" />
+    <SubTabs :tabs="tabs" :model-value="tab" testid-prefix="separate" :aria-label="t('分离阶段子页签')" @update:model-value="setTab" />
 
     <!-- ============================ tab: 分离设置 ============================ -->
     <section
@@ -245,16 +249,16 @@ onMounted(() => {
       <section class="card card-pad options" data-testid="separate-options">
         <div class="page-section-head">
           <div>
-            <div class="eyebrow">SEPARATE · 分离选项</div>
-            <div class="page-section-title"><AppIcon name="sliders" :size="16" /> 选择分离方式</div>
+            <div class="eyebrow">{{ t('SEPARATE · 分离选项') }}</div>
+            <div class="page-section-title"><AppIcon name="sliders" :size="16" /> {{ t('选择分离方式') }}</div>
           </div>
-          <span class="badge badge-accent"><AppIcon name="sparkles" :size="11" /> 默认即可开始</span>
+          <span class="badge badge-accent"><AppIcon name="sparkles" :size="11" /> {{ t('默认即可开始') }}</span>
         </div>
 
         <SeparateOptions v-model="options" :disabled="busy" :show-blockers="true" />
 
         <div class="start-note">
-          <AppIcon name="info" :size="12" /> 一键完成 UVR 分离 → 去混响 → 降噪 → 多人声分轨 → 清理中间文件；分离期间可切换页面，任务会在后台继续。
+          <AppIcon name="info" :size="12" /> {{ t('一键完成 UVR 分离 → 去混响 → 降噪 → 多人声分轨 → 清理中间文件；分离期间可切换页面，任务会在后台继续。') }}
         </div>
       </section>
 
@@ -263,14 +267,14 @@ onMounted(() => {
         <div v-if="hasStems && !busy" class="callout ok ss-next">
           <AppIcon name="check" :size="16" class="callout-icon" />
           <div class="callout-body">
-            <div class="callout-title">分离完成，中间文件已自动清理</div>
-            <div>保留 {{ stems.length }} 个最终片段：{{ stems.map((s) => s.label).join('、') }}。</div>
+            <div class="callout-title">{{ t('分离完成，中间文件已自动清理') }}</div>
+            <div>{{ t('保留 {n} 个最终片段：{names}。', { n: stems.length, names: stems.map((s) => s.label).join(t('、')) }) }}</div>
             <div class="next-actions">
               <button type="button" class="btn btn-sm btn-primary" @click="goVoice()">
-                <AppIcon name="wand" :size="13" /> 下一步：转换音色
+                <AppIcon name="wand" :size="13" /> {{ t('下一步：转换音色') }}
               </button>
               <button type="button" class="btn btn-sm" @click="goMixer">
-                <AppIcon name="mixer" :size="13" /> 直接去混音
+                <AppIcon name="mixer" :size="13" /> {{ t('直接去混音') }}
               </button>
             </div>
           </div>
@@ -278,45 +282,45 @@ onMounted(() => {
 
         <div v-else-if="!hasStems && job && job.status === 'done'" class="callout info ss-next">
           <AppIcon name="info" :size="16" class="callout-icon" />
-          <div class="callout-body">任务已完成，正在等待结果刷新；若列表未更新，可点击右上角刷新按钮。</div>
+          <div class="callout-body">{{ t('任务已完成，正在等待结果刷新；若列表未更新，可点击右上角刷新按钮。') }}</div>
         </div>
 
         <div v-else class="card card-pad guidance">
           <div class="guidance-art" aria-hidden="true">
             <div class="ga-bar" v-for="i in 20" :key="i" :style="{ height: `${10 + Math.abs(Math.sin(i * 0.7)) * 40}px` }" />
           </div>
-          <div class="page-section-title"><AppIcon name="sparkles" :size="16" /> 分离后会得到什么</div>
+          <div class="page-section-title"><AppIcon name="sparkles" :size="16" /> {{ t('分离后会得到什么') }}</div>
           <ul class="guidance-list">
-            <li><span class="kind-dot" style="background: #4da3ff" /> <b>伴奏</b>：去掉人声的纯音乐轨</li>
-            <li><span class="kind-dot" style="background: #4cd964" /> <b>人声</b>：已去混响 / 降噪的干净人声</li>
+            <li><span class="kind-dot" style="background: #4da3ff" /> <b>{{ t('伴奏') }}</b>：{{ t('去掉人声的纯音乐轨') }}</li>
+            <li><span class="kind-dot" style="background: #4cd964" /> <b>{{ t('人声') }}</b>：{{ t('已去混响 / 降噪的干净人声') }}</li>
             <li v-if="options.multi_singer">
-              <span class="kind-dot" style="background: #ffb300" /> <b>人声 A / B…</b> + <span class="kind-dot" style="background: #6ab4ff" /> <b>合唱/重叠</b>
+              <span class="kind-dot" style="background: #ffb300" /> <b>{{ t('人声 A / B…') }}</b> + <span class="kind-dot" style="background: #6ab4ff" /> <b>{{ t('合唱/重叠') }}</b>
             </li>
           </ul>
-          <div class="guidance-note">所有中间文件（原始人声、去混响/降噪中间产物）都会自动清理，只保留最终结果。分离完成后可直接在本页继续转换音色与混音。</div>
+          <div class="guidance-note">{{ t('所有中间文件（原始人声、去混响/降噪中间产物）都会自动清理，只保留最终结果。分离完成后可直接在本页继续转换音色与混音。') }}</div>
         </div>
 
         <!-- right: environment + project facts -->
         <div class="card card-pad env-card">
           <div class="page-section-head" style="margin-bottom: 0">
-            <div class="page-section-title" style="font-size: 13px"><AppIcon name="cpu" :size="15" /> 当前引擎与项目</div>
-            <button type="button" class="link-text" @click="navigateTo('settings')">设置</button>
+            <div class="page-section-title" style="font-size: 13px"><AppIcon name="cpu" :size="15" /> {{ t('当前引擎与项目') }}</div>
+            <button type="button" class="link-text" @click="navigateTo('settings')">{{ t('设置') }}</button>
           </div>
           <div class="env-line">
             <span class="dot" :class="state.engines?.uvr?.ok ? 'dot-ok' : 'dot-danger'" />
-            <span>UVR 人声分离</span>
-            <span class="env-state" :class="state.engines?.uvr?.ok ? 'text-ok' : 'text-danger'">{{ state.engines?.uvr?.ok ? '就绪' : '未就绪' }}</span>
+            <span>{{ t('UVR 人声分离') }}</span>
+            <span class="env-state" :class="state.engines?.uvr?.ok ? 'text-ok' : 'text-danger'">{{ state.engines?.uvr?.ok ? t('就绪') : t('未就绪') }}</span>
           </div>
           <div class="env-line">
             <span class="dot" :class="diarReady ? 'dot-ok' : 'dot-warn'" />
-            <span>多人声离线模型</span>
-            <span class="env-state" :class="diarReady ? 'text-ok' : 'text-warn'">{{ diarReady ? '就绪' : '未就绪' }}</span>
+            <span>{{ t('多人声离线模型') }}</span>
+            <span class="env-state" :class="diarReady ? 'text-ok' : 'text-warn'">{{ diarReady ? t('就绪') : t('未就绪') }}</span>
           </div>
           <div class="env-facts">
-            <span><AppIcon name="clock" :size="11" /> 原曲 {{ formatDuration(project.source?.duration) }}</span>
+            <span><AppIcon name="clock" :size="11" /> {{ t('原曲 {duration}', { duration: formatDuration(project.source?.duration) }) }}</span>
             <span v-if="project.source?.sample_rate">{{ (project.source.sample_rate / 1000).toFixed(1) }} kHz</span>
-            <span v-if="project.source?.channels">{{ project.source.channels === 1 ? '单声道' : '立体声' }}</span>
-            <span>{{ stems.length }} 条音轨 · {{ vocalCount }} 条人声</span>
+            <span v-if="project.source?.channels">{{ project.source.channels === 1 ? t('单声道') : t('立体声') }}</span>
+            <span>{{ t('{n} 条音轨 · {v} 条人声', { n: stems.length, v: vocalCount }) }}</span>
           </div>
         </div>
       </div>
@@ -334,23 +338,23 @@ onMounted(() => {
       <section v-if="hasStems" class="card card-pad stems-card" data-testid="separate-results">
         <div class="page-section-head">
           <div>
-            <div class="eyebrow">RESULT · 结果分轨</div>
+            <div class="eyebrow">{{ t('RESULT · 结果分轨') }}</div>
             <div class="page-section-title">
-              <AppIcon name="waveform" :size="16" /> 分轨结果
-              <span class="badge badge-neutral">{{ stems.length }} 条</span>
+              <AppIcon name="waveform" :size="16" /> {{ t('分轨结果') }}
+              <span class="badge badge-neutral">{{ t('{n} 条', { n: stems.length }) }}</span>
             </div>
           </div>
           <div class="row-wrap">
             <button type="button" class="btn btn-sm btn-ghost" @click="goVoice()">
-              <AppIcon name="wand" :size="13" /> 去转换音色
+              <AppIcon name="wand" :size="13" /> {{ t('去转换音色') }}
             </button>
             <button type="button" class="btn btn-sm btn-primary" @click="goMixer">
-              <AppIcon name="mixer" :size="13" /> 去混音台
+              <AppIcon name="mixer" :size="13" /> {{ t('去混音台') }}
             </button>
           </div>
         </div>
         <div class="result-hint">
-          <AppIcon name="check" :size="13" /> 仅保留最终片段，中间文件已清理；每轨可试听、拖动波形定位、在 Finder 显示或删除。
+          <AppIcon name="check" :size="13" /> {{ t('仅保留最终片段，中间文件已清理；每轨可试听、拖动波形定位、在 Finder 显示或删除。') }}
         </div>
         <div class="stem-grid">
           <StemCard
@@ -375,14 +379,14 @@ onMounted(() => {
       <div v-else class="card empty-result">
         <EmptyState
           icon="waveform"
-          title="还没有分离结果"
-          desc="先在「分离设置」选择分离方式并点击底部「开始分离」，完成后这里会列出伴奏、人声（或多人声分轨）卡片，可逐个试听、查看波形、在 Finder 显示与删除。"
+          :title="t('还没有分离结果')"
+          :desc="t('先在「分离设置」选择分离方式并点击底部「开始分离」，完成后这里会列出伴奏、人声（或多人声分轨）卡片，可逐个试听、查看波形、在 Finder 显示与删除。')"
         >
           <button type="button" class="btn btn-primary" @click="setTab('settings')">
-            <AppIcon name="sliders" :size="14" /> 前往分离设置
+            <AppIcon name="sliders" :size="14" /> {{ t('前往分离设置') }}
           </button>
           <button v-if="job" type="button" class="btn" @click="scrollMainTop">
-            <AppIcon name="refresh" :size="13" /> 查看任务进度
+            <AppIcon name="refresh" :size="13" /> {{ t('查看任务进度') }}
           </button>
         </EmptyState>
       </div>
@@ -396,15 +400,15 @@ onMounted(() => {
       :primary-loading-label="startLabel"
       :primary-disabled="!canStart"
       :primary-title="startBlockReason || startLabel"
-      aria-label="分离操作栏"
+      :aria-label="t('分离操作栏')"
       @primary="onStart"
     >
       <template #summary>
-        <span class="ab-text" :title="`分离选项：${optionsSummary}`"><b>选项</b> <span class="ab-ell" :title="barOptionsSummary">{{ barOptionsSummary }}</span></span>
+        <span class="ab-text" :title="t('分离选项：{opts}', { opts: optionsSummary })"><b>{{ t('选项') }}</b> <span class="ab-ell" :title="barOptionsSummary">{{ barOptionsSummary }}</span></span>
         <span class="ab-dot" aria-hidden="true">·</span>
-        <span class="ab-text" :title="`已有 ${stems.length} 条分轨；仅保留最终片段，中间文件已自动清理`"><b>已有</b> <span class="ab-ell">{{ stems.length }} 条分轨</span></span>
+        <span class="ab-text" :title="t('已有 {n} 条分轨；仅保留最终片段，中间文件已自动清理', { n: stems.length })"><b>{{ t('已有') }}</b> <span class="ab-ell">{{ t('{n} 条分轨', { n: stems.length }) }}</span></span>
         <span class="ab-dot" aria-hidden="true">·</span>
-        <span class="ab-text" :title="`当前项目 正式项目${convertedCount ? ` · ${convertedCount} 条转换轨` : ''}；仅保留最终片段，中间文件已自动清理`"><span class="ab-ell">正式项目</span></span>
+        <span class="ab-text" :title="t('当前项目 正式项目{extra}；仅保留最终片段，中间文件已自动清理', { extra: convertedCount ? t(' · {n} 条转换轨', { n: convertedCount }) : '' })"><span class="ab-ell">{{ t('正式项目') }}</span></span>
         <template v-if="startBlockReason">
           <span class="ab-dot" aria-hidden="true">·</span>
           <span class="ab-chip warn" :title="startBlockReason"><AppIcon name="alert" :size="12" /> <b>{{ startBlockReason }}</b></span>

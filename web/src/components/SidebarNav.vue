@@ -15,6 +15,7 @@ import {
   TOOL_NAV,
   ephemeralProjects,
 } from '@/lib/store'
+import { t } from '@/lib/i18n'
 import { jobCenter, runningJobCount } from '@/lib/job-center'
 
 const activeKey = computed(() => app.route.name)
@@ -38,19 +39,19 @@ function badgeFor(key: string): string {
 }
 
 const envState = computed<{ cls: 'ok' | 'warn' | 'danger'; text: string; sub: string }>(() => {
-  if (needsSetup.value) return { cls: 'danger', text: '运行环境未就绪', sub: '未检测到 Python' }
-  if (!hasBackend.value) return { cls: 'danger', text: '后端未连接', sub: '请检查运行环境' }
+  if (needsSetup.value) return { cls: 'danger', text: t('运行环境未就绪'), sub: t('未检测到 Python') }
+  if (!hasBackend.value) return { cls: 'danger', text: t('后端未连接'), sub: t('请检查运行环境') }
   const issues = engineIssues(state.value)
   const depCount = state.value.deps.length
   const diarDeps = depsForModule(state.value, 'diarization').length
   const uvrOk = !!state.value.engines?.uvr?.ok
   const rvcOk = !!state.value.engines?.rvc?.ok
   const diarOk = !!state.value.engines?.diarization?.ok && diarDeps === 0
-  if (!issues.length && !depCount) return { cls: 'ok', text: '引擎就绪', sub: 'UVR · RVC · 多人声' }
-  if (depCount) return { cls: 'warn', text: `缺 ${depCount} 项依赖`, sub: '可在设置一键下载' }
-  if (!uvrOk || !rvcOk) return { cls: 'warn', text: '部分引擎未就绪', sub: '点击查看设置' }
-  if (!diarOk) return { cls: 'warn', text: '多人声不可用', sub: '仍可使用单人声' }
-  return { cls: 'warn', text: `${issues.length} 项待处理`, sub: '点击查看设置' }
+  if (!issues.length && !depCount) return { cls: 'ok', text: t('引擎就绪'), sub: t('UVR · RVC · 多人声') }
+  if (depCount) return { cls: 'warn', text: t('缺 {n} 项依赖', { n: depCount }), sub: t('可在设置一键下载') }
+  if (!uvrOk || !rvcOk) return { cls: 'warn', text: t('部分引擎未就绪'), sub: t('点击查看设置') }
+  if (!diarOk) return { cls: 'warn', text: t('多人声不可用'), sub: t('仍可使用单人声') }
+  return { cls: 'warn', text: t('{n} 项待处理', { n: issues.length }), sub: t('点击查看设置') }
 })
 
 const engineDots = computed(() => {
@@ -59,7 +60,7 @@ const engineDots = computed(() => {
   return [
     { key: 'uvr', label: 'UVR', ok: !!e?.uvr?.ok },
     { key: 'rvc', label: 'RVC', ok: !!e?.rvc?.ok },
-    { key: 'diar', label: '多人声', ok: !!e?.diarization?.ok && diarDeps === 0 },
+    { key: 'diar', label: t('多人声'), ok: !!e?.diarization?.ok && diarDeps === 0 },
   ]
 })
 
@@ -73,10 +74,10 @@ void go
 </script>
 
 <template>
-  <aside class="sidebar" aria-label="侧边导航">
+  <aside class="sidebar" :aria-label="t('侧边导航')">
     <nav class="sb-scroll">
       <div class="sb-group">
-        <div class="sb-label">工作区</div>
+        <div class="sb-label">{{ t('工作区') }}</div>
         <a
           v-for="item in NAV_ITEMS"
           :key="item.key"
@@ -94,7 +95,7 @@ void go
       </div>
 
       <div class="sb-group">
-        <div class="sb-label">工具</div>
+        <div class="sb-label">{{ t('工具') }}</div>
         <a
           v-for="item in TOOL_NAV"
           :key="item.key"
@@ -113,10 +114,10 @@ void go
           v-if="tempCount > 0"
           type="button"
           class="sb-temp"
-          title="工具页产生的临时项目不显示在项目列表；前往设置清理"
+          :title="t('工具页产生的临时项目不显示在项目列表；前往设置清理')"
           @click="navigateTo('settings')"
         >
-          <AppIcon name="eraser" :size="12" /> {{ tempCount }} 个临时工具项目
+          <AppIcon name="eraser" :size="12" /> {{ t('{n} 个临时工具项目', { n: tempCount }) }}
         </button>
       </div>
     </nav>
@@ -127,14 +128,14 @@ void go
         class="sb-item sb-settings"
         :class="{ active: app.route.name === 'settings' }"
         :aria-current="app.route.name === 'settings' ? 'page' : undefined"
-        title="设置：引擎、运行环境、依赖、路径与清理"
+        :title="t('设置：引擎、运行环境、依赖、路径与清理')"
         @click="navigateTo('settings')"
       >
         <span class="sb-icon"><AppIcon name="settings" :size="18" /></span>
-        <span class="sb-text">设置</span>
+        <span class="sb-text">{{ t('设置') }}</span>
       </button>
 
-      <button type="button" class="sb-env" :class="envState.cls" title="查看运行环境与引擎状态" @click="navigateTo('settings')">
+      <button type="button" class="sb-env" :class="envState.cls" :title="t('查看运行环境与引擎状态')" @click="navigateTo('settings')">
         <span class="sb-env-dot" />
         <span class="sb-env-body">
           <span class="sb-env-title">{{ envState.text }}</span>
@@ -144,10 +145,10 @@ void go
       </button>
 
       <div class="sb-foot">
-        <span class="sb-ver">v{{ app.state?.version || app.versions?.app || '0.2.5' }}</span>
+        <span class="sb-ver">v{{ app.state?.version || app.versions?.app || '0.2.6' }}</span>
         <span class="sb-foot-dot">·</span>
-        <span class="sb-foot-text">本地处理</span>
-        <span v-if="app.mock" class="mock-pill" title="浏览器 Mock 演示模式，未连接真实 Electron/后端">演示</span>
+        <span class="sb-foot-text">{{ t('本地处理') }}</span>
+        <span v-if="app.mock" class="mock-pill" :title="t('浏览器 Mock 演示模式，未连接真实 Electron/后端')">{{ t('演示') }}</span>
       </div>
     </div>
   </aside>

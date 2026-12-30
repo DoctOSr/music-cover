@@ -3,6 +3,7 @@
  * the current ephemeral project, uploaded files and results. All access is defensive: a broken or
  * stale storage entry must never break the UI (ephemeral ids are validated against live state).
  */
+import { t } from './i18n'
 import type { ConvertFileResult, SeparationOptions, ToolMixerFile } from './types'
 
 const PREFIX = 'mc.v02.'
@@ -122,7 +123,7 @@ export function loadMixerFiles(): ToolMixerFile[] {
     .map((f) => ({
       id: String(f.id),
       path: String(f.path),
-      name: typeof f.name === 'string' && f.name ? f.name : String(f.path).split(/[\\/]/).pop() || '音频',
+      name: typeof f.name === 'string' && f.name ? f.name : String(f.path).split(/[\\/]/).pop() || t('音频'),
       size: typeof f.size === 'number' ? f.size : undefined,
       addedAt: typeof f.addedAt === 'string' ? f.addedAt : undefined,
     }))

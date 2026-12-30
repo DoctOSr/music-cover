@@ -25,12 +25,9 @@ Current release: **v0.2.5 (2026-12-30)** — embedded album covers, tidier proje
 
 | Purpose | Link |
 | --- | --- |
-| Download latest (v0.2.5) | <https://github.com/Naiteiy/music-cover/releases/tag/v0.2.5> |
-| Changelog & checksums | [RELEASE_NOTES_v0.2.5.md](docs/RELEASE_NOTES_v0.2.5.md) |
-| Getting started | [docs/QUICKSTART.md](docs/QUICKSTART.md) |
-| Install & troubleshooting | [docs/INSTALL.md](docs/INSTALL.md) |
-| Screenshots (35) | [docs/screenshots/](docs/screenshots/) |
-| Product spec & acceptance | [docs/PRODUCT.md](docs/PRODUCT.md) · [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) |
+| Download latest (v0.2.5) · changelog & checksums | <https://github.com/Naiteiy/music-cover/releases/tag/v0.2.5> · [RELEASE_NOTES_v0.2.5.md](docs/RELEASE_NOTES_v0.2.5.md) |
+| Getting started · install & troubleshooting | [docs/QUICKSTART.md](docs/QUICKSTART.md) · [docs/INSTALL.md](docs/INSTALL.md) |
+| Screenshots (41) · product spec & acceptance | [docs/screenshots/](docs/screenshots/) · [docs/PRODUCT.md](docs/PRODUCT.md) · [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) |
 | Feedback | [GitHub Issues](https://github.com/Naiteiy/music-cover/issues) |
 
 ## What it does
@@ -42,12 +39,11 @@ Two workflows: a **project flow** for finishing a whole song (new project → se
 - **RVC voice conversion**: pick a model and checkpoint, audition, batch convert; tune pitch, `rmvpe/fcpe`, `index_rate`, `protect`; import your own RVC models and train a voice.
 - **"Fake/muffled" fixes**: de-electric (S/SH repair), clarity `de_muffle`, "Natural / Clear" presets, plus a **10-band graphic EQ**, brightness and dry/wet in the mixer. Deterministic DSP, not AI audio restoration (see [docs/DE_FAKE.md](docs/DE_FAKE.md)).
 - **Logic-style mixer**: one horizontal row per track; 4-row left column (head / meta / volume / actions `FX`+`EQ`+`Reset`); Master on top; drag-scrub waveforms; WAV / MP3 export. Left column 192 px @1280 / 197 px @1440, waveform 786/941; track and master faders are **−24…+24 dB, 0 dB centered by default**.
-- **Clean layout**: clickable stage progress, sub-tabs, a fixed 68 px single-row action bar (42 px primary button), equal-height cards; no horizontal scroll at 1440 or 1280.
-- **Local-first**: no account, no cloud upload, no telemetry; works offline once the runtime and models are installed.
+- **Clean layout & local-first**: clickable stage progress, sub-tabs, a fixed 68 px single-row action bar (42 px primary button), equal-height cards, no horizontal scroll at 1440/1280; no account, no cloud upload, no telemetry — works offline once the runtime and models are installed.
 
 ## Screenshots
 
-> Click a thumbnail to open the full image. All **35** real Electron screenshots (v0.2.5 adds 33 album cover / 34 mixer left column / 35 centered volume) are in [docs/screenshots/](docs/screenshots/).
+> Click a thumbnail to open the full image. All **41** real Electron screenshots (v0.2.6 adds 36–41 language switch / English UI; v0.2.5 adds 33–35) are in [docs/screenshots/](docs/screenshots/).
 
 <table>
   <tr>
@@ -73,6 +69,12 @@ Two workflows: a **project flow** for finishing a whole song (new project → se
     <td align="center"><a href="docs/screenshots/33-project-cover.png"><img src="docs/screenshots/33-project-cover.png" width="200" alt="Project header · Embedded album cover"></a><br><sub>Project header · Embedded album cover</sub></td>
     <td align="center"><a href="docs/screenshots/34-mixer-left-spacious.png"><img src="docs/screenshots/34-mixer-left-spacious.png" width="200" alt="Mixer · 4-row left column (narrower)"></a><br><sub>Mixer · 4-row left column (narrower)</sub></td>
     <td align="center"><a href="docs/screenshots/35-mixer-volume-center.png"><img src="docs/screenshots/35-mixer-volume-center.png" width="200" alt="Mixer · Volume ±24 dB, 0 dB centered"></a><br><sub>Mixer · Volume ±24 dB, 0 dB centered</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/screenshots/36-settings-language.png"><img src="docs/screenshots/36-settings-language.png" width="200" alt="Settings · Language"></a><br><sub>Settings · Language</sub></td>
+    <td align="center"><a href="docs/screenshots/38-home-en.png"><img src="docs/screenshots/38-home-en.png" width="200" alt="Home (English)"></a><br><sub>Home (English)</sub></td>
+    <td align="center"><a href="docs/screenshots/39-project-en.png"><img src="docs/screenshots/39-project-en.png" width="200" alt="Project · Separate (English)"></a><br><sub>Project · Separate (English)</sub></td>
+    <td align="center"><a href="docs/screenshots/40-mixer-en.png"><img src="docs/screenshots/40-mixer-en.png" width="200" alt="Mixer (English)"></a><br><sub>Mixer (English)</sub></td>
   </tr>
 </table>
 
@@ -118,25 +120,27 @@ npm run dist:mac                            # build for macOS (outputs to releas
 npm run dist:win                            # build for Windows (on Windows or CI)
 ```
 
-## What's new in v0.2.5 (2026-12-30)
+## What's new in v0.2.6 (local candidate · unreleased)
 
-- **Album cover**: reads the song's **embedded** cover on import (MP3/FLAC/M4A and decrypted NCM; embedded only, no network; missing/corrupt/unsupported → nothing shown); an ~84×84 rounded cover appears in the project-flow header across all three stages; project list cards do not show covers; older projects don't get covers.
-- **Project-page buttons**: the floating delete icon on project-card covers is gone (delete lives in the bottom action row); header actions are separated and wrap safely — no overlap with long names at 1280/1440.
-- **Narrower 4-row mixer left column**: left column **192 px @1280 / 197 px @1440**, waveforms **786×52 / 941×52** (was 746/895); row height **122**, Master same width/height, 26 px buttons, Reset right-aligned; 5 tracks scroll, no horizontal scroll.
-- **Volume faders ±24 dB, 0 dB centered**: track and Master faders are `−24…+24 dB`, step 0.5, default 0 dB at center; bipolar center fill + 0 dB tick + `−24`/`+24` ends; +24 ≈ 15.85×, −24 ≈ 0.063×; default 0 dB exports remain bit-identical.
-- **Clip warning & protection**: a hint appears when Master or any audible track exceeds +12 dB; the backend hard-limits to ±1 and logs a warning (no auto-normalization) — leave 1–3 dB of headroom when boosting.
-- **Kept from v0.2.3**: 10-band EQ, brightness/dry-wet, de-electric, clarity/de-muffle, merged progress, Master on top, slim action bar and the issue #1 fixes. Full changelog: **[RELEASE_NOTES_v0.2.5.md](docs/RELEASE_NOTES_v0.2.5.md)** (Chinese).
+- **UI language: English / 简体中文**: Settings → **Language** (the **Interface language** dropdown, `data-testid="settings-language"`); **Simplified Chinese is the default**; choosing English saves `settings.language`, refreshes the UI immediately and **persists across restarts**; switch back anytime; `<html lang>` follows `zh-CN` / `en`.
+- **Full English UI**: Home, Projects, New project, all three project stages, the four tool pages, Settings, Job center, dialogs, toasts, empty/error states and **visible backend messages** (stage / status / errors) have English copy; `title`/`aria-label`/`placeholder` are localized too.
+- **Not translated & limits**: brand/technical names (MusicCover Studio, UVR, RVC, FFmpeg, `rmvpe`/`fcpe`, WAV/MP3…), user data (projects, songs, models, filenames, paths) and raw logs stay as-is; raw logs (`job.log` lines, setup script output) and uncovered rare/compound backend messages may stay Chinese (or partly Chinese); the native macOS app menu stays Chinese (this update covers the app UI), while system dialogs/file pickers follow the system language.
+- **Everything from v0.2.5 kept**: album cover, project buttons, 4-row 192/197 mixer column, ±24 dB faders centered at 0 dB, clip hint, 10-band EQ, de-electric, `de_muffle` and the issue #1 fixes. See [RELEASE_NOTES_v0.2.6.md](docs/RELEASE_NOTES_v0.2.6.md) (local-candidate draft; checksums filled after release).
 
-**Earlier releases**: v0.2.3 (10-band EQ, merged progress, issue #1 fixes); v0.2.2 (waveform scrubbing, brightness/dry-wet, 68 px action bar, horizontal track rows); v0.2.1 (de-electric, new app name and icon). See [v0.2.3](docs/RELEASE_NOTES_v0.2.3.md) / [v0.2.2](docs/RELEASE_NOTES_v0.2.2.md) / [v0.2.1](docs/RELEASE_NOTES_v0.2.1.md).
+## What's new in v0.2.5 (2026-12-30, released)
+
+- **Album cover & project-page buttons**: reads the song's **embedded** cover on import (embedded only, no network; missing/corrupt/unsupported → nothing shown; 84×84 in project header; not on project cards); floating delete removed from project cards, header actions separated/wrappable — no overlap at 1280/1440.
+- **Narrower mixer left column + ±24 dB faders centered at 0 dB**: left column **192 px @1280 / 197 px @1440**, waveforms **786×52 / 941×52**, row height **122**, Master same width/height; track and Master faders `−24…+24 dB`, step 0.5, default 0 dB at center (bipolar fill + 0 dB tick + `−24`/`+24` ends; +24 ≈ 15.85×, −24 ≈ 0.063×); clip hint when Master or any audible track exceeds +12 dB; backend hard-limits to ±1 and logs a warning; default 0 dB export bit-identical.
+- **Kept & earlier releases**: 10-band EQ, brightness/dry-wet, de-electric, `de_muffle`, merged progress, Master on top, slim action bar and the issue #1 fixes from v0.2.3; v0.2.2 (waveform scrubbing, brightness/dry-wet, 68 px action bar, horizontal track rows) and v0.2.1 (de-electric, new name and icon): see [v0.2.3](docs/RELEASE_NOTES_v0.2.3.md) / [v0.2.2](docs/RELEASE_NOTES_v0.2.2.md) / [v0.2.1](docs/RELEASE_NOTES_v0.2.1.md).
 
 ## Known limitations
 
-- **Platforms**: macOS arm64 is verified on real hardware; Windows, Linux, Intel Mac and a clean-machine first online install are not tested on real hardware; builds are unsigned/not notarized.
+- **Platforms**: macOS arm64 is verified on real hardware; Windows, Linux, Intel Mac and a clean-machine first online install are not tested on real hardware; builds are unsigned/not notarized; `≤1120` / `≤900` viewports are covered by mocks only.
 - **Album cover**: embedded art only (MP3/FLAC/M4A and decrypted NCM); no online fetch; missing, corrupt, >8 MB or unsupported formats (e.g. Ogg/WAV without embedded art) are hidden; project list cards and older projects show no cover.
 - **±24 dB faders**: +24 dB will hard-clip normal-level material (backend hard-limits ±1 and logs; no auto-normalization; results contain no `peak`/`clipped` fields) — leave headroom. Existing projects with gains below −24 dB are clamped to −24 dB.
 - **DSP is not AI restoration**: de-electric, `de_muffle`, 10-band EQ, brightness and dry/wet are deterministic DSP; they don't fix pitch, diction or emotion, and the model/training data still matters most. Subjective quality was not blind-tested.
-- **Model downloads depend on the network and mirrors** (hf-mirror / ModelScope / HuggingFace); failures don't break the runtime and can be retried/resumed.
-- **Heavy jobs**: run only one separation/conversion/training task at a time; multi-vocal/duet splitting is experimental.
+- **UI language**: Simplified Chinese by default; English covers app pages and visible backend messages. Kept in Chinese/as-is: ① raw `job.log` lines and setup script output/tail; ② compound errors (outer prefix translated, rare uncovered inner messages may stay Chinese); ③ a few low-frequency internal errors fall back to Chinese; ④ user data (project/song/file/model names, paths, custom labels); ⑤ the native macOS app menu (this update covers the app UI; system dialogs/file pickers follow the system language). English copy makes some areas slightly taller (EQ overlay 880×406 vs 389 in Chinese; row height/26 px buttons unchanged); English mixer `FX` 59 / `Reset` 48 are slightly wider; long labels ellipsize inside the 192/197 left column (`title`/`aria` keep full text, master summary fits) — still fine at 1280/1440; switching language saves and refreshes the UI.
+- **Downloads & heavy jobs**: model downloads depend on the network and mirrors (hf-mirror / ModelScope / HuggingFace), failures don't break the runtime and can be retried/resumed; run one separation/conversion/training task at a time; multi-vocal/duet splitting is experimental.
 
 ## Documentation
 
@@ -146,13 +150,13 @@ Detailed docs are currently written in **Simplified Chinese**; this README cover
 | --- | --- |
 | [QUICKSTART.md](docs/QUICKSTART.md) | Getting started: install, page-by-page walkthrough, FAQ |
 | [INSTALL.md](docs/INSTALL.md) | Install/troubleshooting, model downloads and mirrors, FAQ |
-| [RELEASE_NOTES_v0.2.5.md](docs/RELEASE_NOTES_v0.2.5.md) | v0.2.5 (current release, 2026-12-30): changelog, CI 6-asset checksums, CI and known limits |
-| [PRODUCT.md](docs/PRODUCT.md) · [ACCEPTANCE.md](docs/ACCEPTANCE.md) | Product spec and feature reference; acceptance checklist and release acceptance |
+| [RELEASE_NOTES_v0.2.6.md](docs/RELEASE_NOTES_v0.2.6.md) · [v0.2.5](docs/RELEASE_NOTES_v0.2.5.md) | v0.2.6 (local candidate · unreleased): English UI changelog; v0.2.5 (current release, 2026-12-30): changelog & CI 6-asset checksums |
+| [PRODUCT.md](docs/PRODUCT.md) · [ACCEPTANCE.md](docs/ACCEPTANCE.md) · [I18N.md](docs/I18N.md) | Product spec and feature reference; acceptance checklist and release acceptance; v0.2.6 interface-English conventions, glossary, scope & limits |
 | [DE_FAKE.md](docs/DE_FAKE.md) · [MIXER_DSP.md](docs/MIXER_DSP.md) | "Fake/muffled" causes and fixes; brightness/dry-wet/10-band EQ and ±24 dB gain chain |
-| [QA_REPORT.md](docs/QA_REPORT.md) · [REVIEW.md](docs/REVIEW.md) | Test evidence (§0.3g release acceptance) and engineering review (part 11 release appendix) |
+| [QA_REPORT.md](docs/QA_REPORT.md) · [REVIEW.md](docs/REVIEW.md) | Test evidence (v0.2.6 local candidate §0.3h: 1352/1352, 41 shots; v0.2.5 release acceptance §0.3g) and engineering review (part 12: local candidate approved 2026-12-30 16:26; part 11) |
 | [ELECTRON.md](docs/ELECTRON.md) · [UI_NOTES.md](docs/UI_NOTES.md) · [COVER_IMPL.md](docs/COVER_IMPL.md) | Electron architecture and packaging, UI notes, album-cover implementation |
 | [RELEASE_NOTES_v0.2.3.md](docs/RELEASE_NOTES_v0.2.3.md) · [ISSUE1_FIX.md](docs/ISSUE1_FIX.md) | v0.2.3 historical release notes; issue #1 fix record |
-| [docs/screenshots/](docs/screenshots/) | 35 real Electron screenshots (v0.2.5) |
+| [docs/screenshots/](docs/screenshots/) | 41 real Electron screenshots (v0.2.6 adds 36–41 English/language UI; v0.2.5: 35) |
 
 ## License & Credits
 

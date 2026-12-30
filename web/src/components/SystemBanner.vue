@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** Global environment banner: setup required / backend error / engine issues / missing deps. */
 import { computed } from 'vue'
+import { t, tm } from '@/lib/i18n'
 import AppIcon from './AppIcon.vue'
 import { engineIssues } from '@/lib/derived'
 import {
@@ -27,33 +28,37 @@ const kind = computed<'danger' | 'warn' | 'info'>(() => {
 })
 
 const title = computed(() => {
-  if (needsSetup.value) return setup.active ? '正在安装运行环境…' : '运行环境尚未就绪'
-  if (!hasBackend.value) return '本地后端未就绪'
-  if (issues.value.length && depsCount.value) return '运行环境尚未完全就绪'
-  if (depsCount.value) return `有 ${depsCount.value} 项模型 / 资源待下载`
-  return '部分引擎未就绪，相关功能暂不可用'
+  if (needsSetup.value) return setup.active ? t('正在安装运行环境…') : t('运行环境尚未就绪')
+  if (!hasBackend.value) return t('本地后端未就绪')
+  if (issues.value.length && depsCount.value) return t('运行环境尚未完全就绪')
+  if (depsCount.value) return t('有 {n} 项模型 / 资源待下载', { n: depsCount.value })
+  return t('部分引擎未就绪，相关功能暂不可用')
 })
 
 const text = computed(() => {
   if (needsSetup.value) {
-    const tail = setup.tail ? setup.tail.split('\n').filter(Boolean).slice(-1)[0] : ''
-    if (setup.active) return `正在执行安装脚本（Python / UVR / Applio / FFmpeg）${tail ? `：${tail.slice(0, 90)}` : '…'}，完成后会自动重新检测。`
-    return '未检测到本地 Python 运行环境；分离、音色转换、训练与导出暂不可用。可在设置页一键安装/修复，或按安装命令手动执行。'
+    const rawTail = setup.tail ? setup.tail.split('\n').filter(Boolean).slice(-1)[0] : ''
+    const tail = rawTail ? `: ${tm(rawTail).slice(0, 90)}` : '…'
+    if (setup.active) return t('正在执行安装脚本（Python / UVR / Applio / FFmpeg）{tail}，完成后会自动重新检测。', { tail })
+    return t('未检测到本地 Python 运行环境；分离、音色转换、训练与导出暂不可用。可在设置页一键安装/修复，或按安装命令手动执行。')
   }
   if (!hasBackend.value) {
-    return `${app.backendError || '无法连接 Python 后端'}。可重试连接；若仍失败，请在设置页查看运行环境与安装说明。`
+    return t('{err}。可重试连接；若仍失败，请在设置页查看运行环境与安装说明。', { err: tm(app.backendError || t('无法连接 Python 后端')) })
   }
   const parts: string[] = []
-  for (const i of issues.value.slice(0, 3)) parts.push(`${i.label}${i.detail ? `（${i.detail}）` : ''}`)
-  if (issues.value.length > 3) parts.push(`等 ${issues.value.length} 项`)
-  if (depsCount.value) parts.push(`${depsCount.value} 项依赖待下载${depsMB.value ? `（约 ${Math.round(depsMB.value)} MB）` : ''}`)
-  return parts.join('；')
+  for (const i of issues.value.slice(0, 3)) parts.push(i.detail ? t('{label}（{detail}）', { label: tm(i.label), detail: tm(i.detail) }) : tm(i.label))
+  if (issues.value.length > 3) parts.push(t('等 {n} 项', { n: issues.value.length }))
+  if (depsCount.value) {
+    const mb = depsMB.value ? t('（约 {mb} MB）', { mb: Math.round(depsMB.value) }) : ''
+    parts.push(t('{n} 项依赖待下载{mb}', { n: depsCount.value, mb }))
+  }
+  return parts.join(t('；'))
 })
 
 const buttonText = computed(() => {
-  if (needsSetup.value) return setup.active ? '查看安装进度' : '前往设置安装'
-  if (!hasBackend.value) return '前往设置'
-  return '前往设置'
+  if (needsSetup.value) return setup.active ? t('查看安装进度') : t('前往设置安装')
+  if (!hasBackend.value) return t('前往设置')
+  return t('前往设置')
 })
 
 const show = computed(() => app.route.name !== 'settings' && (needsSetup.value || !hasBackend.value || issues.value.length > 0 || depsCount.value > 0))
@@ -63,7 +68,7 @@ async function onRetry(): Promise<void> {
   retrying.value = true
   try {
     await retryBackend()
-    if (hasBackend.value) toast.success('已连接本地后端')
+    if (hasBackend.value) toast.success(t('已连接本地后端'))
   } finally {
     retrying.value = false
   }
@@ -77,11 +82,11 @@ async function onRetry(): Promise<void> {
       <div class="sb-title">{{ title }}</div>
       <div class="sb-text" data-testid="system-banner-text" :title="text">{{ text }}</div>
     </div>
-    <span v-if="hasBackend && depsCount" class="sb-deps">{{ depsCount }} 项依赖待下载</span>
+    <span v-if="hasBackend && depsCount" class="sb-deps">{{ t('{n} 项依赖待下载', { n: depsCount }) }}</span>
     <div class="sb-actions">
       <button v-if="!hasBackend && !needsSetup" type="button" class="btn btn-sm" :disabled="retrying" @click="onRetry">
         <span v-if="retrying" class="spinner" />
-        <AppIcon v-else name="refresh" :size="13" /> 重试连接
+        <AppIcon v-else name="refresh" :size="13" /> {{ t('重试连接') }}
       </button>
       <button type="button" class="btn btn-sm" @click="navigateTo('settings')">
         <AppIcon name="settings" :size="13" /> {{ buttonText }}

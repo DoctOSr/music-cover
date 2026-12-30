@@ -17,6 +17,7 @@ import ToolSeparatePage from '@/pages/ToolSeparatePage.vue'
 import ToolTrainPage from '@/pages/ToolTrainPage.vue'
 import ToolVoicePage from '@/pages/ToolVoicePage.vue'
 import { stopAudition } from '@/lib/audition'
+import { t } from '@/lib/i18n'
 import { closePanel, resetJobCenter, startJobCenter, stopJobCenter } from '@/lib/job-center'
 import {
   app,
@@ -108,14 +109,14 @@ onBeforeUnmount(() => {
       <div class="splash-card">
         <BrandMark :size="72" />
         <div class="splash-brand">MusicCover <span>Studio</span></div>
-        <div class="splash-tag">本地 AI 翻唱工作台 · v0.2.5</div>
+        <div class="splash-tag">{{ t('本地 AI 翻唱工作台') }} · v{{ app.versions?.app || app.state?.version || '0.2.6' }}</div>
         <div class="splash-loading">
           <span class="spinner" />
-          <span>正在连接桌面桥接与本地后端…</span>
+          <span>{{ t('正在连接桌面桥接与本地后端…') }}</span>
         </div>
-        <div class="splash-hint">首次启动需要探测运行环境与引擎状态，可能需要几秒，请稍候。</div>
+        <div class="splash-hint">{{ t('首次启动需要探测运行环境与引擎状态，可能需要几秒，请稍候。') }}</div>
         <div class="splash-steps">
-          <span>新建项目</span><i /><span>分离人声</span><i /><span>音色转换</span><i /><span>混音导出</span>
+          <span>{{ t('新建项目') }}</span><i /><span>{{ t('分离人声') }}</span><i /><span>{{ t('音色转换') }}</span><i /><span>{{ t('混音导出') }}</span>
         </div>
       </div>
     </div>
@@ -124,25 +125,25 @@ onBeforeUnmount(() => {
     <div v-else-if="app.phase === 'no-bridge'" class="splash">
       <div class="splash-card no-bridge">
         <div class="splash-logo warn"><AppIcon name="alert" :size="32" /></div>
-        <div class="splash-brand">未连接到桌面应用</div>
-        <div class="splash-tag">MusicCover Studio v0.2.3 通过 Electron 桌面端运行；当前页面没有检测到 <code class="inline-code">window.musicCover</code> 桥接。</div>
+        <div class="splash-brand">{{ t('未连接到桌面应用') }}</div>
+        <div class="splash-tag">{{ t('MusicCover Studio v0.2.6 通过 Electron 桌面端运行；当前页面没有检测到') }} <code class="inline-code">window.musicCover</code> {{ t('桥接。') }}</div>
         <div class="no-bridge-help">
           <div class="nb-row">
             <span class="nb-num">1</span>
             <div>
-              <b>正常使用</b>：在仓库根目录执行 <code class="inline-code">npm run electron:dev</code> 启动桌面应用；打包版直接双击应用图标即可。
+              <b>{{ t('正常使用') }}</b>{{ t('：在仓库根目录执行') }} <code class="inline-code">npm run electron:dev</code> {{ t('启动桌面应用；打包版直接双击应用图标即可。') }}
             </div>
           </div>
           <div class="nb-row">
             <span class="nb-num">2</span>
             <div>
-              <b>界面预览 / 前端开发</b>：在 <code class="inline-code">web/</code> 目录执行 <code class="inline-code">bun install && bun run dev</code>，使用 Mock 演示数据在浏览器中查看交互（不会进行真实音频处理）。
+              <b>{{ t('界面预览 / 前端开发') }}</b>{{ t('：在') }} <code class="inline-code">web/</code> {{ t('目录执行') }} <code class="inline-code">bun install && bun run dev</code>{{ t('，使用 Mock 演示数据在浏览器中查看交互（不会进行真实音频处理）。') }}
             </div>
           </div>
           <div class="nb-row">
             <span class="nb-num">3</span>
             <div>
-              <b>刚启动桌面端？</b>预加载桥接可能还在注入，点击下方按钮重试即可。
+              <b>{{ t('刚启动桌面端？') }}</b>{{ t('预加载桥接可能还在注入，点击下方按钮重试即可。') }}
             </div>
           </div>
         </div>
@@ -150,7 +151,7 @@ onBeforeUnmount(() => {
           <button type="button" class="btn btn-primary btn-lg" :disabled="reconnecting" @click="onReconnect">
             <span v-if="reconnecting" class="spinner" />
             <AppIcon v-else name="refresh" :size="16" />
-            {{ reconnecting ? '正在重新连接…' : '重新连接桌面桥接' }}
+            {{ reconnecting ? t('正在重新连接…') : t('重新连接桌面桥接') }}
           </button>
         </div>
       </div>
@@ -167,11 +168,11 @@ onBeforeUnmount(() => {
             <div v-if="isNotFound" class="card card-pad not-found">
               <div class="empty">
                 <div class="empty-icon warn"><AppIcon name="search" :size="24" /></div>
-                <div class="empty-title">页面不存在</div>
-                <div class="empty-desc">链接可能已失效，或页面已被移动。可以回到首页或项目列表继续。</div>
+                <div class="empty-title">{{ t('页面不存在') }}</div>
+                <div class="empty-desc">{{ t('链接可能已失效，或页面已被移动。可以回到首页或项目列表继续。') }}</div>
                 <div class="empty-actions">
-                  <button type="button" class="btn btn-primary" @click="navigateTo('home')"><AppIcon name="home" :size="15" /> 返回首页</button>
-                  <button type="button" class="btn" @click="navigateTo('projects')"><AppIcon name="projects" :size="14" /> 查看项目</button>
+                  <button type="button" class="btn btn-primary" @click="navigateTo('home')"><AppIcon name="home" :size="15" /> {{ t('返回首页') }}</button>
+                  <button type="button" class="btn" @click="navigateTo('projects')"><AppIcon name="projects" :size="14" /> {{ t('查看项目') }}</button>
                 </div>
               </div>
             </div>

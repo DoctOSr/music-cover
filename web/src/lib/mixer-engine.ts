@@ -23,6 +23,7 @@
  */
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { decodePayload, ensureAudioContextRunning, getAudioContext } from './audio'
+import { t, tm } from './i18n'
 import { humanizeError } from './errors'
 import { clamp, dbToGain } from './format'
 import { toast } from './toast'
@@ -424,7 +425,7 @@ export function useMixerEngine() {
     if (playing.value || disposed) return
     if (loadingAny.value) return
     if (!tracks.value.some((t) => t.buffer)) {
-      toast.warning('还没有可播放的音轨，请等待音频加载完成')
+      toast.warning(t('还没有可播放的音轨，请等待音频加载完成'))
       return
     }
     let from = position.value
@@ -434,7 +435,7 @@ export function useMixerEngine() {
     } catch (err) {
       stopNodes()
       playing.value = false
-      toast.error(`播放失败：${humanizeError(err)}`)
+      toast.error(t('播放失败：{msg}', { msg: tm(humanizeError(err)) }))
     }
   }
 
@@ -461,7 +462,7 @@ export function useMixerEngine() {
         await startSources(target)
       } catch (err) {
         stop()
-        toast.error(`跳转失败：${humanizeError(err)}`)
+        toast.error(t('跳转失败：{msg}', { msg: tm(humanizeError(err)) }))
       }
     } else {
       position.value = target
@@ -527,7 +528,7 @@ export function useMixerEngine() {
     if (!target) return
     if (!input) {
       target.loading = false
-      target.error = '音轨源已失效，请重新添加'
+      target.error = t('音轨源已失效，请重新添加')
       return
     }
     try {
@@ -548,7 +549,7 @@ export function useMixerEngine() {
     } catch (err) {
       if (seq !== loadSeq || disposed) return
       target.loading = false
-      target.error = humanizeError(err)
+      target.error = tm(humanizeError(err))
     }
   }
 
@@ -582,8 +583,8 @@ export function useMixerEngine() {
     const failed = tracks.value.filter((t) => t.error)
     if (failed.length) {
       toast.warning(
-        `${failed.length} 条音轨加载失败，其余音轨可正常播放与导出`,
-        failed.map((t) => `「${t.label}」：${t.error}`).join('；'),
+        t('{n} 条音轨加载失败，其余音轨可正常播放与导出', { n: failed.length }),
+        failed.map((tr) => t('「{label}」：{err}', { label: tr.label, err: tr.error })).join(t('；')),
       )
     }
   }
@@ -607,22 +608,22 @@ export function useMixerEngine() {
     const failed = tracks.value.filter((t) => t.error && fresh.some((f) => f.id === t.id))
     if (failed.length) {
       toast.warning(
-        `${failed.length} 条音轨加载失败`,
-        failed.map((t) => `「${t.label}」：${t.error}`).join('；'),
+        t('{n} 条音轨加载失败', { n: failed.length }),
+        failed.map((tr) => t('「{label}」：{err}', { label: tr.label, err: tr.error })).join(t('；')),
       )
     }
   }
 
   async function retryTrack(id: string): Promise<void> {
-    const t = findTrack(id)
-    if (!t || t.loading) return
-    t.loading = true
-    t.error = ''
+    const tr = findTrack(id)
+    if (!tr || tr.loading) return
+    tr.loading = true
+    tr.error = ''
     await loadTrack(id, loadSeq)
     if (disposed) return
     const cur = findTrack(id)
-    if (cur && !cur.error) toast.success(`已重新加载「${cur.label}」`)
-    else if (cur?.error) toast.error(`「${cur.label}」加载失败：${cur.error}`)
+    if (cur && !cur.error) toast.success(t('已重新加载「{label}」', { label: cur.label }))
+    else if (cur?.error) toast.error(t('「{label}」加载失败：{err}', { label: cur.label, err: tm(cur.error) }))
   }
 
   /** Remove a track locally; keeps playing from the same position when possible. */

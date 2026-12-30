@@ -1,3 +1,4 @@
+import { t } from './i18n'
 import type { Project, Stem, StemKind } from './types'
 
 export const KIND_META: Record<
@@ -5,48 +6,48 @@ export const KIND_META: Record<
   { label: string; short: string; color: string; color2: string; desc: string }
 > = {
   instrumental: {
-    label: '伴奏',
-    short: '伴奏',
+    label: t('伴奏'),
+    short: t('伴奏'),
     color: '#98989d',
     color2: '#98989d',
-    desc: 'UVR 分离出的纯伴奏',
+    desc: t('UVR 分离出的纯伴奏'),
   },
   vocals: {
-    label: '人声',
-    short: '人声',
+    label: t('人声'),
+    short: t('人声'),
     color: '#4da3ff',
     color2: '#4da3ff',
-    desc: '干净人声（可按选项去混响/降噪）',
+    desc: t('干净人声（可按选项去混响/降噪）'),
   },
   speaker: {
-    label: '说话人',
-    short: '说话人',
+    label: t('说话人'),
+    short: t('说话人'),
     color: '#ffb300',
     color2: '#ffb300',
-    desc: '多人声拆分后的单个歌手音轨（非本人片段静音）',
+    desc: t('多人声拆分后的单个歌手音轨（非本人片段静音）'),
   },
   chorus: {
-    label: '合唱/重叠',
-    short: '合唱',
+    label: t('合唱/重叠'),
+    short: t('合唱'),
     color: '#6ab4ff',
     color2: '#6ab4ff',
-    desc: '多人同时发声的重叠片段',
+    desc: t('多人同时发声的重叠片段'),
   },
   converted: {
-    label: '转换轨',
-    short: '转换',
+    label: t('转换轨'),
+    short: t('转换'),
     color: '#4cd964',
     color2: '#4cd964',
-    desc: 'RVC 音色转换后的人声',
+    desc: t('RVC 音色转换后的人声'),
   },
 }
 
 export const FILE_KIND_META = {
-  label: '音频文件',
-  short: '音频',
+  label: t('音频文件'),
+  short: t('音频'),
   color: '#98989d',
   color2: '#98989d',
-  desc: '上传的音频文件',
+  desc: t('上传的音频文件'),
 }
 
 export function kindMeta(kind: string) {
@@ -105,9 +106,9 @@ export function formatDb(db: number): string {
 }
 
 export function formatPan(pan: number): string {
-  if (!Number.isFinite(pan) || Math.abs(pan) < 0.02) return '居中'
+  if (!Number.isFinite(pan) || Math.abs(pan) < 0.02) return t('居中')
   const pct = Math.round(Math.abs(pan) * 100)
-  return pan < 0 ? `左 ${pct}%` : `右 ${pct}%`
+  return pan < 0 ? t('左 {pct}%', { pct }) : t('右 {pct}%', { pct })
 }
 
 export function dbToGain(db: number): number {
@@ -123,27 +124,27 @@ export function formatPercent(p: number | null | undefined): string {
 
 export function formatTimeAgo(iso: string | null | undefined): string {
   if (!iso) return '—'
-  const t = Date.parse(iso)
-  if (!Number.isFinite(t)) return '—'
-  const diff = Date.now() - t
-  if (diff < 0) return '刚刚'
+  const ts = Date.parse(iso)
+  if (!Number.isFinite(ts)) return '—'
+  const diff = Date.now() - ts
+  if (diff < 0) return t('刚刚')
   const sec = Math.floor(diff / 1000)
-  if (sec < 60) return '刚刚'
+  if (sec < 60) return t('刚刚')
   const min = Math.floor(sec / 60)
-  if (min < 60) return `${min} 分钟前`
+  if (min < 60) return t('{n} 分钟前', { n: min })
   const hour = Math.floor(min / 60)
-  if (hour < 24) return `${hour} 小时前`
+  if (hour < 24) return t('{n} 小时前', { n: hour })
   const day = Math.floor(hour / 24)
-  if (day < 30) return `${day} 天前`
-  const d = new Date(t)
+  if (day < 30) return t('{n} 天前', { n: day })
+  const d = new Date(ts)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return '—'
-  const t = Date.parse(iso)
-  if (!Number.isFinite(t)) return '—'
-  const d = new Date(t)
+  const ts = Date.parse(iso)
+  if (!Number.isFinite(ts)) return '—'
+  const d = new Date(ts)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
@@ -192,7 +193,7 @@ export function baseNameOf(path: string | null | undefined): string {
 /** Clean a display name derived from a path/filename: strip save_upload timestamp prefix. */
 export function cleanDisplayName(raw: string | null | undefined): string {
   const name = fileNameOf(raw || '')
-  return name.replace(/^\d{10,}_/, '') || '未命名音频'
+  return name.replace(/^\d{10,}_/, '') || t('未命名音频')
 }
 
 /** Absolute path of a project stem inside the workspace (for reveal / construction). */
@@ -204,19 +205,19 @@ export function stemAbsPath(workspace: string | null | undefined, projectId: str
 /** Human summary of a project's stems, e.g. 「伴奏 + 人声 + 2 条转换轨」. */
 export function projectSummary(project: Project): string {
   const stems = project.stems || []
-  if (!stems.length) return project.state === 'separated' ? '暂无音频片段' : '尚未分离'
+  if (!stems.length) return project.state === 'separated' ? t('暂无音频片段') : t('尚未分离')
   const inst = stems.filter((s) => s.kind === 'instrumental').length
   const vocals = stems.filter((s) => s.kind === 'vocals').length
   const speakers = stems.filter((s) => s.kind === 'speaker').length
   const chorus = stems.filter((s) => s.kind === 'chorus').length
   const converted = stems.filter((s) => s.kind === 'converted').length
   const parts: string[] = []
-  if (inst) parts.push('伴奏')
-  if (vocals) parts.push('人声')
-  if (speakers) parts.push(`${speakers} 条说话人轨`)
-  if (chorus) parts.push('合唱/重叠')
-  if (converted) parts.push(`${converted} 条转换轨`)
-  return parts.join(' + ') || `${stems.length} 条音轨`
+  if (inst) parts.push(t('伴奏'))
+  if (vocals) parts.push(t('人声'))
+  if (speakers) parts.push(t('{n} 条说话人轨', { n: speakers }))
+  if (chorus) parts.push(t('合唱/重叠'))
+  if (converted) parts.push(t('{n} 条转换轨', { n: converted }))
+  return parts.join(' + ') || t('{n} 条音轨', { n: stems.length })
 }
 
 export function sourceFormatLabel(project: Project): string {
@@ -252,7 +253,7 @@ export function platformLabel(platform?: string): string {
   if (p.startsWith('darwin')) return 'macOS'
   if (p.startsWith('win')) return 'Windows'
   if (p.startsWith('linux')) return 'Linux'
-  return platform || '未知平台'
+  return platform || t('未知平台')
 }
 
 /** Pick a stable gradient for a project card based on name hash. */

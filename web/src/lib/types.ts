@@ -117,6 +117,8 @@ export interface AppSettings {
   uvr_models_dir?: string
   rvc_models_dir?: string
   ffmpeg?: string
+  /** v0.2.6 UI language: 'zh' (default) | 'en' */
+  language?: 'zh' | 'en' | string
   [key: string]: string | undefined
 }
 

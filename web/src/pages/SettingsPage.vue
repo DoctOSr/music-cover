@@ -7,8 +7,10 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import AppIcon from '@/components/AppIcon.vue'
 import JobProgress from '@/components/JobProgress.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import LanguageSwitch from '@/components/LanguageSwitch.vue'
 import RuntimeSetupCard from '@/components/RuntimeSetupCard.vue'
 import { call } from '@/lib/bridge'
+import { t, tm } from '@/lib/i18n'
 import { confirmDialog } from '@/lib/confirm'
 import { depsForModule, engineIssues } from '@/lib/derived'
 import { formatBytes, platformLabel } from '@/lib/format'
@@ -47,9 +49,9 @@ const engineCards = computed(() => {
   return [
     {
       key: 'uvr',
-      name: 'UVR 人声分离',
+      name: t('UVR 人声分离'),
       icon: 'separate',
-      desc: 'HQ3 / Kim / Karaoke 分离模型 · 去混响 · 降噪',
+      desc: t('HQ3 / Kim / Karaoke 分离模型 · 去混响 · 降噪'),
       ok: e?.uvr ? !!e.uvr.ok : false,
       message: e?.uvr?.message || '',
       deps: depsForModule(state.value, 'uvr'),
@@ -57,9 +59,9 @@ const engineCards = computed(() => {
     },
     {
       key: 'rvc',
-      name: 'RVC 音色转换 / 训练',
+      name: t('RVC 音色转换 / 训练'),
       icon: 'rvc',
-      desc: 'Applio · ContentVec · rmvpe / fcpe · 40k 预训练',
+      desc: t('Applio · ContentVec · rmvpe / fcpe · 40k 预训练'),
       ok: e?.rvc ? !!e.rvc.ok : false,
       message: e?.rvc?.message || '',
       deps: depsForModule(state.value, 'rvc'),
@@ -67,21 +69,21 @@ const engineCards = computed(() => {
     },
     {
       key: 'diarization',
-      name: '多人声分轨',
+      name: t('多人声分轨'),
       icon: 'layers',
-      desc: 'sherpa-onnx 离线说话人分离 · 重叠段检测',
+      desc: t('sherpa-onnx 离线说话人分离 · 重叠段检测'),
       ok: (e?.diarization ? !!e.diarization.ok : false) && diarDeps.length === 0,
-      message: e?.diarization?.message || (diarDeps.length ? '缺少多人声离线模型' : ''),
+      message: e?.diarization?.message || (diarDeps.length ? t('缺少多人声离线模型') : ''),
       deps: diarDeps,
       optional: true,
     },
     {
       key: 'ffmpeg',
-      name: 'FFmpeg 音频工具',
+      name: t('FFmpeg 音频工具'),
       icon: 'waveform',
-      desc: 'MP3 导出 · 视频音轨提取 · 音频转码',
+      desc: t('MP3 导出 · 视频音轨提取 · 音频转码'),
       ok: ff ? !!ff.ok : false,
-      message: ff?.message || (ff ? '' : '未返回 FFmpeg 状态；若导出 MP3 失败请检查本机 FFmpeg'),
+      message: ff?.message || (ff ? '' : t('未返回 FFmpeg 状态；若导出 MP3 失败请检查本机 FFmpeg')),
       deps: [] as DepItem[],
       optional: true,
     },
@@ -104,7 +106,7 @@ async function onRefresh(): Promise<void> {
   try {
     await loadRuntime()
     const ok = await reloadBackend({ silent: true })
-    if (ok) toast.success('已刷新运行环境与引擎状态')
+    if (ok) toast.success(t('已刷新运行环境与引擎状态'))
   } finally {
     refreshing.value = false
   }
@@ -125,9 +127,9 @@ async function onOpenWorkspace(): Promise<void> {
 async function copyText(text: string, what: string): Promise<void> {
   try {
     await navigator.clipboard.writeText(text)
-    toast.success(`已复制${what}`)
+    toast.success(t('已复制{what}', { what }))
   } catch {
-    toast.warning('复制失败，请手动选择文本复制')
+    toast.warning(t('复制失败，请手动选择文本复制'))
   }
 }
 
@@ -137,7 +139,7 @@ const depsRunner = useTaskRunner({
   task: 'download_deps',
   autoRefreshMs: 2500,
   onDone() {
-    toast.success('缺失依赖下载完成', '已重新检测引擎状态，可继续分离 / 转换 / 训练')
+    toast.success(t('缺失依赖下载完成'), t('已重新检测引擎状态，可继续分离 / 转换 / 训练'))
   },
 })
 const depsJob = computed(() => depsRunner.job.value)
@@ -154,9 +156,9 @@ function depModuleLabel(d: DepItem): string {
   const mod = String(d.module || '')
   if (mod === 'uvr') return 'UVR'
   if (mod === 'rvc') return 'RVC'
-  if (mod === 'diarization') return '多人声'
+  if (mod === 'diarization') return t('多人声')
   if (mod === 'ffmpeg') return 'FFmpeg'
-  return mod || '资源'
+  return mod || t('资源')
 }
 
 /* ------------------------------------------------------------ data cleanup */
@@ -164,13 +166,13 @@ function depModuleLabel(d: DepItem): string {
 async function onCleanupTemp(): Promise<void> {
   if (cleaningTemp.value || !hasBackend.value) return
   if (!tempCount.value) {
-    toast.info('没有需要清理的临时工具项目')
+    toast.info(t('没有需要清理的临时工具项目'))
     return
   }
   const ok = await confirmDialog({
-    title: `清理全部 ${tempCount.value} 个临时工具项目？`,
-    message: '将删除独立工具页产生的临时项目及其音频文件（正在运行任务的临时项目会被跳过）。\n\n正式项目、模型、工具转换结果与已导出文件不受影响。',
-    confirmText: '清理临时项目',
+    title: t('清理全部 {n} 个临时工具项目？', { n: tempCount.value }),
+    message: t('将删除独立工具页产生的临时项目及其音频文件（正在运行任务的临时项目会被跳过）。\n\n正式项目、模型、工具转换结果与已导出文件不受影响。'),
+    confirmText: t('清理临时项目'),
     danger: true,
   })
   if (!ok) return
@@ -180,7 +182,7 @@ async function onCleanupTemp(): Promise<void> {
     const res = await call<{ deleted?: number }>('cleanup_tool_projects')
     const n = Number(res?.deleted) || 0
     await refreshState({ silent: true, force: true })
-    toast.success(n > 0 ? `已清理 ${n} 个临时项目` : '没有可清理的临时项目', n > 0 ? '工作区中对应临时项目目录已删除' : '可能仍有任务在运行，请稍后再试')
+    toast.success(n > 0 ? t('已清理 {n} 个临时项目', { n }) : t('没有可清理的临时项目'), n > 0 ? t('工作区中对应临时项目目录已删除') : t('可能仍有任务在运行，请稍后再试'))
   } catch {
     /* call() already toasted */
   } finally {
@@ -191,18 +193,18 @@ async function onCleanupTemp(): Promise<void> {
 function onClearAudioCache(): void {
   stopAudition()
   clearAllAudio()
-  toast.success('已清理音频预览缓存', '仅释放内存中的解码/波形缓存，不会删除任何磁盘文件')
+  toast.success(t('已清理音频预览缓存'), t('仅释放内存中的解码/波形缓存，不会删除任何磁盘文件'))
 }
 
 /* ------------------------------------------------------------ advanced paths */
 
 const PATH_FIELDS: Array<{ key: keyof AppSettings; label: string; hint: string; placeholder: string }> = [
-  { key: 'uvr_python', label: 'UVR Python 解释器', hint: 'UVR 分离使用的 Python（含 audio-separator）', placeholder: '留空自动探测，如 envs/uvr/bin/python' },
-  { key: 'rvc_dir', label: 'Applio (RVC) 目录', hint: 'RVC 推理/训练引擎所在目录', placeholder: '留空自动探测，如 rvc/Applio' },
-  { key: 'rvc_python', label: 'RVC Python 解释器', hint: 'RVC 使用的 Python 解释器', placeholder: '留空自动探测（通常位于 rvc_dir 内）' },
-  { key: 'uvr_models_dir', label: 'UVR 模型目录', hint: '存放 UVR 分离 / 去混响 / 降噪模型', placeholder: '留空使用默认 engines 下模型目录' },
-  { key: 'rvc_models_dir', label: 'RVC 音色库目录', hint: '训练/导入的模型保存在此处；修改后已有模型不会自动迁移', placeholder: '留空使用默认 workspace 下模型目录' },
-  { key: 'ffmpeg', label: 'FFmpeg 可执行文件', hint: '用于 MP3 导出、视频音轨提取与转码', placeholder: '留空自动探测（PATH 或 engines 内 ffmpeg）' },
+  { key: 'uvr_python', label: t('UVR Python 解释器'), hint: t('UVR 分离使用的 Python（含 audio-separator）'), placeholder: t('留空自动探测，如 envs/uvr/bin/python') },
+  { key: 'rvc_dir', label: t('Applio (RVC) 目录'), hint: t('RVC 推理/训练引擎所在目录'), placeholder: t('留空自动探测，如 rvc/Applio') },
+  { key: 'rvc_python', label: t('RVC Python 解释器'), hint: t('RVC 使用的 Python 解释器'), placeholder: t('留空自动探测（通常位于 rvc_dir 内）') },
+  { key: 'uvr_models_dir', label: t('UVR 模型目录'), hint: t('存放 UVR 分离 / 去混响 / 降噪模型'), placeholder: t('留空使用默认 engines 下模型目录') },
+  { key: 'rvc_models_dir', label: t('RVC 音色库目录'), hint: t('训练/导入的模型保存在此处；修改后已有模型不会自动迁移'), placeholder: t('留空使用默认 workspace 下模型目录') },
+  { key: 'ffmpeg', label: t('FFmpeg 可执行文件'), hint: t('用于 MP3 导出、视频音轨提取与转码'), placeholder: t('留空自动探测（PATH 或 engines 内 ffmpeg）') },
 ]
 
 const advForm = reactive<Record<string, string>>({})
@@ -253,7 +255,7 @@ async function savePaths(reset = false): Promise<void> {
     await loadRuntime()
     await refreshState({ silent: true, force: true })
     syncAdv()
-    toast.success(reset ? '已清空路径设置并恢复自动探测' : '路径设置已保存，并已重新检测引擎状态')
+    toast.success(reset ? t('已清空路径设置并恢复自动探测') : t('路径设置已保存，并已重新检测引擎状态'))
   } catch {
     /* call() already toasted */
   } finally {
@@ -263,8 +265,8 @@ async function savePaths(reset = false): Promise<void> {
 
 /* ------------------------------------------------------------ about */
 
-const versionText = computed(() => state.value.version || '0.2.5')
-const modeText = computed(() => (app.mock ? '浏览器 Mock 演示模式（非真实后端）' : 'Electron 桌面应用'))
+const versionText = computed(() => state.value.version || '0.2.6')
+const modeText = computed(() => (app.mock ? t('浏览器 Mock 演示模式（非真实后端）') : t('Electron 桌面应用')))
 const platformText = computed(() => platformLabel(state.value.platform || app.platform))
 const versionsText = computed(() => {
   const v = app.versions
@@ -277,11 +279,11 @@ const adoptedTasks = computed(() => state.value.tasks || [])
 const taskErrorEntries = computed(() => Object.entries(state.value.task_errors || {}).filter(([, v]) => !!v))
 
 const OPEN_SOURCE = [
-  'Applio（RVC 推理与训练，MIT）',
-  'audio-separator / UVR 分离与去混响、降噪模型',
-  'sherpa-onnx（离线多人声说话人分离）',
-  'ncmdump（.ncm 解密）· FFmpeg（转码/导出）',
-  'Vue 3 · Vite · Electron（界面与桌面壳）',
+  t('Applio（RVC 推理与训练，MIT）'),
+  t('audio-separator / UVR 分离与去混响、降噪模型'),
+  t('sherpa-onnx（离线多人声说话人分离）'),
+  t('ncmdump（.ncm 解密）· FFmpeg（转码/导出）'),
+  t('Vue 3 · Vite · Electron（界面与桌面壳）'),
 ]
 
 onMounted(() => {
@@ -298,23 +300,26 @@ onBeforeUnmount(() => {
 <template>
   <div class="page-stack settings-page">
     <PageHeader
-      eyebrow="SETTINGS · 系统"
-      title="设置"
-      desc="运行环境安装/修复、引擎与依赖状态、数据与工作区清理、高级路径设置，以及版本与合规说明。"
-      back-label="返回首页"
+      :eyebrow="t('SETTINGS · 系统')"
+      :title="t('设置')"
+      :desc="t('运行环境安装/修复、引擎与依赖状态、数据与工作区清理、高级路径设置，以及版本与合规说明。')"
+      :back-label="t('返回首页')"
       @back="navigateTo('home')"
     >
       <template #actions>
         <button type="button" class="btn" :disabled="refreshing" @click="onRefresh">
           <span v-if="refreshing" class="spinner" />
-          <AppIcon v-else name="refresh" :size="14" /> {{ refreshing ? '检测中…' : '刷新检测' }}
+          <AppIcon v-else name="refresh" :size="14" /> {{ refreshing ? t('检测中…') : t('刷新检测') }}
         </button>
         <button type="button" class="btn" :disabled="opening || !hasBackend" @click="onOpenWorkspace">
           <span v-if="opening" class="spinner" />
-          <AppIcon v-else name="folderOpen" :size="14" /> 打开工作区
+          <AppIcon v-else name="folderOpen" :size="14" /> {{ t('打开工作区') }}
         </button>
       </template>
     </PageHeader>
+
+    <!-- interface language (v0.2.6) -->
+    <LanguageSwitch />
 
     <!-- runtime setup -->
     <RuntimeSetupCard variant="settings" />
@@ -323,9 +328,9 @@ onBeforeUnmount(() => {
     <div v-if="issues.length || taskErrorEntries.length || deps.length" class="callout warn" data-testid="settings-warning">
       <AppIcon name="alert" :size="16" class="callout-icon" />
       <div class="callout-body">
-        <div class="callout-title">检测到 {{ warningCount }} 项需要处理</div>
-        <div v-for="i in issues" :key="i.key" class="issue-line">· {{ i.label }}：{{ i.detail }}</div>
-        <div v-for="[k, v] in taskErrorEntries" :key="k" class="issue-line">· {{ k }}：{{ v }}</div>
+        <div class="callout-title">{{ t('检测到 {n} 项需要处理', { n: warningCount }) }}</div>
+        <div v-for="i in issues" :key="i.key" class="issue-line">· {{ t('{label}：{detail}', { label: i.label, detail: i.detail }) }}</div>
+        <div v-for="[k, v] in taskErrorEntries" :key="k" class="issue-line">· {{ t('{label}：{detail}', { label: k, detail: tm(v) }) }}</div>
         <div v-if="deps.length" class="issue-actions" data-testid="settings-warning-actions">
           <button
             type="button"
@@ -333,22 +338,21 @@ onBeforeUnmount(() => {
             data-testid="settings-warning-download"
             :disabled="!canDownload"
             :aria-busy="downloading ? 'true' : 'false'"
-            :title="downloading ? '正在下载缺失依赖，请稍候…' : canDownload ? `下载全部 ${deps.length} 项缺失模型/资源（约 ${depsSizeLabel} MB）` : '当前无法下载（请先完成运行环境安装或检查后端连接）'"
+            :title="downloading ? t('正在下载缺失依赖，请稍候…') : canDownload ? t('下载全部 {n} 项缺失模型/资源（约 {mb} MB）', { n: deps.length, mb: depsSizeLabel }) : t('当前无法下载（请先完成运行环境安装或检查后端连接）')"
             @click="onDownloadDeps"
           >
             <span v-if="downloading" class="spinner" />
             <AppIcon v-else name="download" :size="14" />
-            {{ downloading ? '正在下载…' : `一键下载缺失依赖（约 ${depsSizeLabel} MB）` }}
+            {{ downloading ? t('正在下载…') : t('一键下载缺失依赖（约 {mb} MB）', { mb: depsSizeLabel }) }}
           </button>
           <span class="issue-action-hint">
-            <template v-if="downloading">下载中，进度见下方「缺失依赖」；完成后自动重新检测并刷新本提示。</template>
+            <template v-if="downloading">{{ t('下载中，进度见下方「缺失依赖」；完成后自动重新检测并刷新本提示。') }}</template>
             <template v-else>
-              若提示 RVC 预训练资源（contentvec / rmvpe / fcpe / f0G40k / f0D40k）缺失，点此即可补齐（RVC 预训练约 780 MB；上方按钮按全部缺失项合计约 {{ depsSizeLabel }} MB）。
-              也可重新运行上方「安装 / 修复运行环境」（现在会自动下载缺失模型）。
+              {{ t('若提示 RVC 预训练资源（contentvec / rmvpe / fcpe / f0G40k / f0D40k）缺失，点此即可补齐（RVC 预训练约 780 MB；上方按钮按全部缺失项合计约 {mb} MB）。也可重新运行上方「安装 / 修复运行环境」（现在会自动下载缺失模型）。', { mb: depsSizeLabel }) }}
             </template>
           </span>
         </div>
-        <div style="margin-top: 4px; font-size: 11.5px; color: var(--muted)">部分功能可能不可用；可点上方按钮下载缺失模型（或到下方「缺失依赖」），也可重新运行「安装 / 修复运行环境」后刷新检测。</div>
+        <div style="margin-top: 4px; font-size: 11.5px; color: var(--muted)">{{ t('部分功能可能不可用；可点上方按钮下载缺失模型（或到下方「缺失依赖」），也可重新运行「安装 / 修复运行环境」后刷新检测。') }}</div>
       </div>
     </div>
 
@@ -356,37 +360,37 @@ onBeforeUnmount(() => {
     <section class="card card-pad" data-testid="settings-engines">
       <div class="page-section-head">
         <div>
-          <div class="eyebrow">ENGINES · 引擎状态</div>
-          <div class="page-section-title"><AppIcon name="cpu" :size="16" /> 本地引擎</div>
+          <div class="eyebrow">{{ t('ENGINES · 引擎状态') }}</div>
+          <div class="page-section-title"><AppIcon name="cpu" :size="16" /> {{ t('本地引擎') }}</div>
         </div>
-        <span class="page-section-sub">检测结果来自本地后端；缺失项可在上方提示框或下方「缺失依赖」一键下载（安装/修复运行环境也会自动下载缺失模型）</span>
+        <span class="page-section-sub">{{ t('检测结果来自本地后端；缺失项可在上方提示框或下方「缺失依赖」一键下载（安装/修复运行环境也会自动下载缺失模型）') }}</span>
       </div>
       <div class="engine-grid">
         <div v-for="e in engineCards" :key="e.key" class="engine-card" :class="{ ok: e.ok, optional: e.optional }" :data-engine="e.key">
           <div class="ec-head">
             <span class="ec-icon" :class="{ ok: e.ok }"><AppIcon :name="e.icon" :size="18" /></span>
             <div class="ec-title-wrap">
-              <div class="ec-name">{{ e.name }}<span v-if="e.optional" class="ec-opt">可选</span></div>
+              <div class="ec-name">{{ e.name }}<span v-if="e.optional" class="ec-opt">{{ t('可选') }}</span></div>
               <div class="ec-desc">{{ e.desc }}</div>
             </div>
             <span class="badge" :class="e.ok ? 'badge-ok' : e.optional ? 'badge-warn' : 'badge-danger'">
               <span class="dot" :class="e.ok ? 'dot-ok' : e.optional ? 'dot-warn' : 'dot-danger'" />
-              {{ e.ok ? '就绪' : e.optional ? '未就绪（可选）' : '未就绪' }}
+              {{ e.ok ? t('就绪') : e.optional ? t('未就绪（可选）') : t('未就绪') }}
             </span>
           </div>
           <div v-if="!e.ok || e.deps.length" class="ec-body">
-            <div v-if="e.message" class="ec-msg">{{ e.message }}</div>
+            <div v-if="e.message" class="ec-msg">{{ tm(e.message) }}</div>
             <div v-if="e.deps.length" class="ec-deps">
-              <span class="ec-deps-label">缺少 {{ e.deps.length }} 项：</span>
-              <span v-for="d in e.deps" :key="d.id" class="badge badge-warn">{{ d.label || d.filename || d.id }}</span>
+              <span class="ec-deps-label">{{ t('缺少 {n} 项：', { n: e.deps.length }) }}</span>
+              <span v-for="d in e.deps" :key="d.id" class="badge badge-warn">{{ tm(d.label || d.filename || d.id) }}</span>
             </div>
-            <div v-if="e.optional && !e.message && !e.deps.length" class="ec-msg">该引擎为可选能力；缺失时仅相关功能不可用（不影响基础分离/转换）。</div>
+            <div v-if="e.optional && !e.message && !e.deps.length" class="ec-msg">{{ t('该引擎为可选能力；缺失时仅相关功能不可用（不影响基础分离/转换）。') }}</div>
           </div>
         </div>
       </div>
       <div v-if="!hasBackend" class="callout warn" style="margin-top: 2px">
         <AppIcon name="alert" :size="15" class="callout-icon" />
-        <div class="callout-body">本地后端未连接，暂时无法获取引擎状态；请先修复运行环境或重试连接。</div>
+        <div class="callout-body">{{ t('本地后端未连接，暂时无法获取引擎状态；请先修复运行环境或重试连接。') }}</div>
       </div>
     </section>
 
@@ -394,43 +398,43 @@ onBeforeUnmount(() => {
     <section class="card card-pad" data-testid="settings-deps">
       <div class="page-section-head">
         <div>
-          <div class="eyebrow">DEPENDENCIES · 模型资源</div>
+          <div class="eyebrow">{{ t('DEPENDENCIES · 模型资源') }}</div>
           <div class="page-section-title">
-            <AppIcon name="download" :size="16" /> 缺失依赖
-            <span v-if="deps.length" class="badge badge-warn">{{ deps.length }} 项 · 约 {{ Math.round(depsSizeMB) }} MB</span>
-            <span v-else-if="hasBackend && !needsSetup" class="badge badge-ok"><AppIcon name="check" :size="11" /> 全部就绪</span>
+            <AppIcon name="download" :size="16" /> {{ t('缺失依赖') }}
+            <span v-if="deps.length" class="badge badge-warn">{{ t('{n} 项 · 约 {mb} MB', { n: deps.length, mb: Math.round(depsSizeMB) }) }}</span>
+            <span v-else-if="hasBackend && !needsSetup" class="badge badge-ok"><AppIcon name="check" :size="11" /> {{ t('全部就绪') }}</span>
           </div>
         </div>
-        <button type="button" class="btn btn-primary" :disabled="!canDownload" :title="deps.length ? '下载全部缺失的模型与资源' : '没有缺失依赖'" @click="onDownloadDeps">
+        <button type="button" class="btn btn-primary" :disabled="!canDownload" :title="deps.length ? t('下载全部缺失的模型与资源') : t('没有缺失依赖')" @click="onDownloadDeps">
           <span v-if="downloading" class="spinner" />
           <AppIcon v-else name="download" :size="15" />
-          {{ downloading ? '正在下载…' : deps.length ? '一键下载全部缺失依赖' : '无缺失依赖' }}
+          {{ downloading ? t('正在下载…') : deps.length ? t('一键下载全部缺失依赖') : t('无缺失依赖') }}
         </button>
       </div>
       <div class="panel-sub">
-        缺失的 UVR / RVC / 多人声模型会按需下载到引擎目录（需要网络；约 {{ Math.round(depsSizeMB) || 0 }} MB；RVC 预训练约 780 MB，支持重试与断点续传）。下载过程中会实时刷新进度与日志，完成后自动重新检测引擎；上方提示框与本区按钮状态一致。
+        {{ t('缺失的 UVR / RVC / 多人声模型会按需下载到引擎目录（需要网络；约 {mb} MB；RVC 预训练约 780 MB，支持重试与断点续传）。下载过程中会实时刷新进度与日志，完成后自动重新检测引擎；上方提示框与本区按钮状态一致。', { mb: Math.round(depsSizeMB) || 0 }) }}
       </div>
-      <JobProgress v-if="depsJob" :job="depsJob" title="下载缺失依赖" />
+      <JobProgress v-if="depsJob" :job="depsJob" :title="t('下载缺失依赖')" />
       <div v-if="deps.length" class="dep-list">
         <div v-for="d in deps" :key="d.id" class="dep-row">
           <span class="dep-ico"><AppIcon name="download" :size="14" /></span>
           <div class="dep-main">
             <div class="dep-title-row">
-              <span class="dep-name">{{ d.label || d.filename || d.id }}</span>
+              <span class="dep-name">{{ tm(d.label || d.filename || d.id) }}</span>
               <span class="badge badge-neutral">{{ depModuleLabel(d) }}</span>
               <span v-if="d.size_mb" class="badge badge-neutral">{{ formatBytes(Number(d.size_mb) * 1024 * 1024) }}</span>
             </div>
             <div class="dep-sub mono">{{ d.filename || d.id }}{{ d.dest ? ` → ${d.dest}` : '' }}</div>
           </div>
-          <span class="badge badge-warn">待下载</span>
+          <span class="badge badge-warn">{{ t('待下载') }}</span>
         </div>
       </div>
       <div v-else-if="needsSetup" class="callout warn" style="margin-top: 0">
         <AppIcon name="info" :size="15" class="callout-icon" />
-        <div class="callout-body">运行环境尚未就绪，依赖列表暂不可用；请先完成上方运行环境安装，再来下载模型资源。</div>
+        <div class="callout-body">{{ t('运行环境尚未就绪，依赖列表暂不可用；请先完成上方运行环境安装，再来下载模型资源。') }}</div>
       </div>
       <div v-else class="deps-empty">
-        <AppIcon name="check" :size="16" /> 所有必需模型与资源均已就绪，无需下载。
+        <AppIcon name="check" :size="16" /> {{ t('所有必需模型与资源均已就绪，无需下载。') }}
       </div>
     </section>
 
@@ -438,51 +442,51 @@ onBeforeUnmount(() => {
     <section class="card card-pad" data-testid="settings-data">
         <div class="page-section-head">
           <div>
-            <div class="eyebrow">DATA · 数据与工作区</div>
-            <div class="page-section-title"><AppIcon name="folderOpen" :size="16" /> 工作区与清理</div>
+            <div class="eyebrow">{{ t('DATA · 数据与工作区') }}</div>
+            <div class="page-section-title"><AppIcon name="folderOpen" :size="16" /> {{ t('工作区与清理') }}</div>
           </div>
         </div>
         <div class="data-block">
-          <div class="data-label">工作区（workspace）</div>
+          <div class="data-label">{{ t('工作区（workspace）') }}</div>
           <div class="path-box">
-            <div class="path-text" :title="state.workspace">{{ state.workspace || '未连接后端，无法读取' }}</div>
-            <button type="button" class="icon-btn btn-sm" :disabled="!state.workspace" aria-label="复制工作区路径" title="复制路径" @click="copyText(state.workspace || '', '工作区路径')">
+            <div class="path-text" :title="state.workspace">{{ state.workspace || t('未连接后端，无法读取') }}</div>
+            <button type="button" class="icon-btn btn-sm" :disabled="!state.workspace" :aria-label="t('复制工作区路径')" :title="t('复制路径')" @click="copyText(state.workspace || '', t('工作区路径'))">
               <AppIcon name="copy" :size="12" />
             </button>
           </div>
           <div class="field-hint">
-            项目（projects/）、工具转换结果（tools/convert/）、混音导出（exports/）、上传副本（uploads/）都保存在工作区；应用不会上传你的音频。
+            {{ t('项目（projects/）、工具转换结果（tools/convert/）、混音导出（exports/）、上传副本（uploads/）都保存在工作区；应用不会上传你的音频。') }}
           </div>
         </div>
 
         <div class="data-rows">
           <div class="data-row">
             <div class="dr-main">
-              <div class="dr-title"><AppIcon name="eraser" :size="14" /> 临时工具项目 <span class="badge badge-neutral">{{ tempCount }} 个</span></div>
-              <div class="dr-desc">独立工具页（分离台 / 混音台等）产生的临时项目不会出现在项目列表；清理会删除其目录与音频文件（正在运行任务的会被跳过）。</div>
+              <div class="dr-title"><AppIcon name="eraser" :size="14" /> {{ t('临时工具项目') }} <span class="badge badge-neutral">{{ t('{n} 个', { n: tempCount }) }}</span></div>
+              <div class="dr-desc">{{ t('独立工具页（分离台 / 混音台等）产生的临时项目不会出现在项目列表；清理会删除其目录与音频文件（正在运行任务的会被跳过）。') }}</div>
             </div>
-            <button type="button" class="btn btn-sm" :disabled="cleaningTemp || !hasBackend || !tempCount" :title="!tempCount ? '没有临时工具项目' : '清理全部临时工具项目'" @click="onCleanupTemp">
+            <button type="button" class="btn btn-sm" :disabled="cleaningTemp || !hasBackend || !tempCount" :title="!tempCount ? t('没有临时工具项目') : t('清理全部临时工具项目')" @click="onCleanupTemp">
               <span v-if="cleaningTemp" class="spinner" />
-              <AppIcon v-else name="eraser" :size="13" /> 清理
+              <AppIcon v-else name="eraser" :size="13" /> {{ t('清理') }}
             </button>
           </div>
           <div class="data-row">
             <div class="dr-main">
-              <div class="dr-title"><AppIcon name="waveform" :size="14" /> 音频预览缓存</div>
-              <div class="dr-desc">释放内存中的解码音频与波形缓存（不会删除磁盘文件）；长会话或切换多个项目后如觉得卡顿可清理。</div>
+              <div class="dr-title"><AppIcon name="waveform" :size="14" /> {{ t('音频预览缓存') }}</div>
+              <div class="dr-desc">{{ t('释放内存中的解码音频与波形缓存（不会删除磁盘文件）；长会话或切换多个项目后如觉得卡顿可清理。') }}</div>
             </div>
-            <button type="button" class="btn btn-sm" @click="onClearAudioCache"><AppIcon name="refresh" :size="13" /> 清理缓存</button>
+            <button type="button" class="btn btn-sm" @click="onClearAudioCache"><AppIcon name="refresh" :size="13" /> {{ t('清理缓存') }}</button>
           </div>
           <div class="data-row">
             <div class="dr-main">
-              <div class="dr-title"><AppIcon name="folderOpen" :size="14" /> 打开工作区目录</div>
-              <div class="dr-desc">在系统文件管理器中打开工作区；可手动管理 uploads/picked_* 副本、tools/convert、exports 与项目目录。</div>
+              <div class="dr-title"><AppIcon name="folderOpen" :size="14" /> {{ t('打开工作区目录') }}</div>
+              <div class="dr-desc">{{ t('在系统文件管理器中打开工作区；可手动管理 uploads/picked_* 副本、tools/convert、exports 与项目目录。') }}</div>
             </div>
-            <button type="button" class="btn btn-sm" :disabled="opening || !hasBackend" @click="onOpenWorkspace"><AppIcon name="folderOpen" :size="13" /> 打开</button>
+            <button type="button" class="btn btn-sm" :disabled="opening || !hasBackend" @click="onOpenWorkspace"><AppIcon name="folderOpen" :size="13" /> {{ t('打开') }}</button>
           </div>
         </div>
         <div class="field-hint">
-          说明：使用「选择文件」会先把文件复制到 <code class="inline-code">uploads/picked_*</code> 再交给后端；拖拽上传与模型导入也会复制到 <code class="inline-code">uploads/</code>。这些副本不会自动删除，可定期在设置中打开工作区手动清理。
+          {{ t('说明：使用「选择文件」会先把文件复制到') }} <code class="inline-code">uploads/picked_*</code> {{ t('再交给后端；拖拽上传与模型导入也会复制到') }} <code class="inline-code">uploads/</code>{{ t('。这些副本不会自动删除，可定期在设置中打开工作区手动清理。') }}
         </div>
     </section>
 
@@ -490,50 +494,46 @@ onBeforeUnmount(() => {
     <section class="card card-pad" data-testid="settings-about">
         <div class="page-section-head">
           <div>
-            <div class="eyebrow">ABOUT · 关于</div>
-            <div class="page-section-title"><AppIcon name="info" :size="16" /> 关于与合规</div>
+            <div class="eyebrow">{{ t('ABOUT · 关于') }}</div>
+            <div class="page-section-title"><AppIcon name="info" :size="16" /> {{ t('关于与合规') }}</div>
           </div>
           <span class="badge badge-accent">v{{ versionText }}</span>
         </div>
         <div class="about-facts">
-          <div class="af-row"><span>应用</span><span>MusicCover Studio v{{ versionText }}</span></div>
-          <div class="af-row"><span>运行模式</span><span>{{ modeText }}</span></div>
-          <div class="af-row"><span>平台</span><span>{{ platformText }}</span></div>
-          <div v-if="versionsText" class="af-row"><span>运行时</span><span class="mono af-small">{{ versionsText }}</span></div>
-          <div class="af-row"><span>工作区</span><span class="mono af-small break">{{ state.workspace || '—' }}</span></div>
-          <div class="af-row"><span>后端版本</span><span>{{ state.version || '—' }}</span></div>
-          <div v-if="adoptedTasks.length" class="af-row"><span>任务类型</span><span class="af-small">{{ adoptedTasks.join(' · ') }}</span></div>
+          <div class="af-row"><span>{{ t('应用') }}</span><span>MusicCover Studio v{{ versionText }}</span></div>
+          <div class="af-row"><span>{{ t('运行模式') }}</span><span>{{ modeText }}</span></div>
+          <div class="af-row"><span>{{ t('平台') }}</span><span>{{ platformText }}</span></div>
+          <div v-if="versionsText" class="af-row"><span>{{ t('运行时') }}</span><span class="mono af-small">{{ versionsText }}</span></div>
+          <div class="af-row"><span>{{ t('工作区') }}</span><span class="mono af-small break">{{ state.workspace || '—' }}</span></div>
+          <div class="af-row"><span>{{ t('后端版本') }}</span><span>{{ state.version || '—' }}</span></div>
+          <div v-if="adoptedTasks.length" class="af-row"><span>{{ t('任务类型') }}</span><span class="af-small">{{ adoptedTasks.join(' · ') }}</span></div>
         </div>
 
         <div class="about-block">
-          <div class="ab-title"><AppIcon name="sparkles" :size="14" /> 开源与致谢</div>
+          <div class="ab-title"><AppIcon name="sparkles" :size="14" /> {{ t('开源与致谢') }}</div>
           <ul class="ab-list">
             <li v-for="o in OPEN_SOURCE" :key="o">{{ o }}</li>
           </ul>
-          <div class="field-hint">各组件遵循其各自开源许可；本项目仅做本地工作流整合，不修改第三方模型版权归属。</div>
+          <div class="field-hint">{{ t('各组件遵循其各自开源许可；本项目仅做本地工作流整合，不修改第三方模型版权归属。') }}</div>
         </div>
 
         <div class="about-block">
-          <div class="ab-title"><AppIcon name="shield" :size="14" /> 版权与声音授权</div>
+          <div class="ab-title"><AppIcon name="shield" :size="14" /> {{ t('版权与声音授权') }}</div>
           <div class="ab-text">
-            请仅导入你合法拥有的音频（含 .ncm 解密后的音频）、模型与参考素材；请仅使用本人或已获明确授权的声音训练与转换音色。
-            翻唱作品、音色模型与导出音频的版权与使用责任由使用者自行承担；请遵守当地法律法规与平台规则。
+            {{ t('请仅导入你合法拥有的音频（含 .ncm 解密后的音频）、模型与参考素材；请仅使用本人或已获明确授权的声音训练与转换音色。翻唱作品、音色模型与导出音频的版权与使用责任由使用者自行承担；请遵守当地法律法规与平台规则。') }}
           </div>
         </div>
 
         <div class="about-block">
-          <div class="ab-title"><AppIcon name="alert" :size="14" /> 单实例与并发风险</div>
+          <div class="ab-title"><AppIcon name="alert" :size="14" /> {{ t('单实例与并发风险') }}</div>
           <div class="ab-text">
-            桌面端为单实例应用（重复启动会聚焦已有窗口），请勿同时运行多个窗口或手动启动多个后端。
-            分离 / 转换 / 训练 / 导入模型等重型任务会串行执行（尤其在 Apple Silicon MPS 上），同一项目同时只允许一个任务；
-            训练或转换进行中请勿关闭应用、休眠或断电，否则任务会中断、可能留下未完成的中间文件。
-            导出文件与转换结果不会自动清理，请自行管理磁盘空间。
+            {{ t('桌面端为单实例应用（重复启动会聚焦已有窗口），请勿同时运行多个窗口或手动启动多个后端。分离 / 转换 / 训练 / 导入模型等重型任务会串行执行（尤其在 Apple Silicon MPS 上），同一项目同时只允许一个任务；训练或转换进行中请勿关闭应用、休眠或断电，否则任务会中断、可能留下未完成的中间文件。导出文件与转换结果不会自动清理，请自行管理磁盘空间。') }}
           </div>
         </div>
 
         <div class="about-foot">
-          <span>音乐翻唱本地工作台 · 全部处理在本机完成</span>
-          <span class="faint">文档：docs/INSTALL.md · docs/ELECTRON.md · docs/CONTRACT_V2.md</span>
+          <span>{{ t('音乐翻唱本地工作台 · 全部处理在本机完成') }}</span>
+          <span class="faint">{{ t('文档：docs/INSTALL.md · docs/ELECTRON.md · docs/CONTRACT_V2.md') }}</span>
         </div>
     </section>
 
@@ -541,17 +541,17 @@ onBeforeUnmount(() => {
     <section class="card card-pad" data-testid="settings-advanced">
       <button type="button" class="adv-head" :aria-expanded="advOpen" @click="advOpen = !advOpen">
         <div class="adv-head-main">
-          <div class="eyebrow">ADVANCED · 高级</div>
-          <div class="page-section-title"><AppIcon name="sliders" :size="16" /> 高级路径设置</div>
+          <div class="eyebrow">{{ t('ADVANCED · 高级') }}</div>
+          <div class="page-section-title"><AppIcon name="sliders" :size="16" /> {{ t('高级路径设置') }}</div>
         </div>
-        <span class="adv-summary">{{ advDirty ? '有未保存的修改' : '通常无需修改 · 留空自动探测' }}</span>
+        <span class="adv-summary">{{ advDirty ? t('有未保存的修改') : t('通常无需修改 · 留空自动探测') }}</span>
         <AppIcon :name="advOpen ? 'chevronDown' : 'chevronRight'" :size="15" class="adv-chev" />
       </button>
       <div v-if="advOpen" class="adv-body">
         <div class="callout warn" style="margin-top: 0">
           <AppIcon name="alert" :size="15" class="callout-icon" />
           <div class="callout-body">
-            修改路径后应用会重新检测引擎；填错可能导致引擎不可用。留空表示自动探测（推荐）。保存后立即生效，无需重启；如修改 RVC 音色库目录，已有模型不会自动迁移。
+            {{ t('修改路径后应用会重新检测引擎；填错可能导致引擎不可用。留空表示自动探测（推荐）。保存后立即生效，无需重启；如修改 RVC 音色库目录，已有模型不会自动迁移。') }}
           </div>
         </div>
         <div class="adv-grid">
@@ -562,15 +562,15 @@ onBeforeUnmount(() => {
           </div>
         </div>
         <div class="adv-actions">
-          <button type="button" class="btn btn-primary" :disabled="saving || !advDirty" :title="advDirty ? '保存并重新检测' : '没有修改'" @click="savePaths(false)">
+          <button type="button" class="btn btn-primary" :disabled="saving || !advDirty" :title="advDirty ? t('保存并重新检测') : t('没有修改')" @click="savePaths(false)">
             <span v-if="saving" class="spinner" />
-            <AppIcon v-else name="check" :size="14" /> {{ saving ? '保存中…' : '保存并重新检测' }}
+            <AppIcon v-else name="check" :size="14" /> {{ saving ? t('保存中…') : t('保存并重新检测') }}
           </button>
-          <button type="button" class="btn" :disabled="saving || !advDirty" @click="syncAdv"><AppIcon name="refresh" :size="13" /> 撤销修改</button>
-          <button type="button" class="btn btn-ghost" :disabled="saving" title="清空全部自定义路径并恢复自动探测" @click="savePaths(true)">
-            <AppIcon name="eraser" :size="13" /> 恢复自动探测
+          <button type="button" class="btn" :disabled="saving || !advDirty" @click="syncAdv"><AppIcon name="refresh" :size="13" /> {{ t('撤销修改') }}</button>
+          <button type="button" class="btn btn-ghost" :disabled="saving" :title="t('清空全部自定义路径并恢复自动探测')" @click="savePaths(true)">
+            <AppIcon name="eraser" :size="13" /> {{ t('恢复自动探测') }}
           </button>
-          <span v-if="advDirty" class="adv-dirty"><span class="dot dot-warn" /> 有未保存的修改</span>
+          <span v-if="advDirty" class="adv-dirty"><span class="dot dot-warn" /> {{ t('有未保存的修改') }}</span>
         </div>
       </div>
     </section>

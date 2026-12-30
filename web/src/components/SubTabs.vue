@@ -8,6 +8,7 @@
  *   Pair each tab with a panel: `<section role="tabpanel" :id="`subtab-panel-${active}`" :aria-labelledby="`subtab-${active}`">`.
  * - Standard keys: voice `convert|models|results`; mix `mix|export`; separate `settings|results`; train `settings|models`.
  */
+import { t } from '@/lib/i18n'
 import { nextTick, ref } from 'vue'
 import AppIcon from './AppIcon.vue'
 
@@ -35,7 +36,7 @@ const props = withDefaults(
     variant?: 'underline' | 'segmented'
     testidPrefix?: string
   }>(),
-  { ariaLabel: '子页签', variant: 'underline', testidPrefix: '' },
+  { ariaLabel: t('子页签'), variant: 'underline', testidPrefix: '' },
 )
 
 const emit = defineEmits<{

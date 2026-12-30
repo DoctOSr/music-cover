@@ -1429,6 +1429,150 @@ def mode_v025() -> None:
     _check_shot_quality("35-mixer-volume-center.png", (1440, 920), dpr=None)
 
 
+def mode_v026() -> None:
+    """v0.2.6 (LOCAL candidate, unpublished) — English UI option acceptance (EN E2E + language chain).
+
+    Phases (separate Electron launches; switching language reloads the renderer):
+      zh_default -> switch_en -> en_main (traversal/scans/interactions/shots 37-41/layout) -> switch_zh -> zh_after
+      empty_en (fresh profile, backend language=en -> reconcile; empty states)
+      setup_en (same profile's mc.uiLang=en cache + --no-python -> Setup onboarding / no-bridge screens in EN)
+    Shots: 36-settings-language (zh), 37-settings-en, 38-home-en, 39-project-en, 40-mixer-en, 41-tools-en.
+    English workspaces are staged by tests/v026_stage.py (EN Mix QA 5-track, long-name, delete-me; empty; setup)."""
+    import subprocess as _sp
+    base = ROOT / "v026"
+    shots_dir = base / "shots"
+    data_dir = base / "data"
+    data_empty = base / "data_empty"
+    data_setup = base / "data_setup"
+    engines_dir = base / "engines"
+    ud_a = base / "userdata_a"
+    ud_b = base / "userdata_b"
+    base.mkdir(parents=True, exist_ok=True)
+    shots_dir.mkdir(parents=True, exist_ok=True)
+    stage_log = base / "stage.log"
+    with open(stage_log, "w", encoding="utf-8") as fh:
+        p = _sp.run([sys.executable, str(TESTS_DIR / "v026_stage.py")], cwd=str(REPO), stdout=fh, stderr=_sp.STDOUT, timeout=600)
+    stage_file = Path("/tmp/music-cover-qa/v026_stage.json")
+    stage = json.loads(stage_file.read_text("utf-8")) if stage_file.is_file() else {}
+    check("v0.2.6-v026: English workspaces staged (EN Mix QA 5-track, long-name, delete-me; empty/setup)",
+          p.returncode == 0 and stage.get("mix_stem_count") == 5 and bool(stage.get("mix_pid")) and bool(stage.get("long_pid")) and bool(stage.get("delete_pid")),
+          f"rc={p.returncode} stems={stage.get('mix_stem_count')} log={stage_log}")
+    if p.returncode != 0 or stage.get("mix_stem_count") != 5:
+        try:
+            print(f"[ui] v026 stage log tail: {stage_log.read_text('utf-8')[-1200:]}", flush=True)
+        except Exception:
+            pass
+        return
+    REPORT["modes"]["v026_case"] = {k: stage.get(k) for k in ("data", "mix_pid", "mix_name", "long_pid", "delete_pid", "models", "mix_stem_count")}
+    # fresh profiles for the language chain (P1 fresh zh -> switch en; P4 empty_en fresh profile; P5 reuses P4 cache)
+    for ud in (ud_a, ud_b):
+        if ud.exists():
+            shutil.rmtree(ud, ignore_errors=True)
+
+    def _set_lang(path: Path, lang: str) -> None:
+        try:
+            d = json.loads(path.read_text("utf-8"))
+            d["language"] = lang
+            path.write_text(json.dumps(d, ensure_ascii=False, indent=2), "utf-8")
+        except Exception:
+            pass
+
+    _set_lang(data_dir / "settings.json", "zh")
+    _set_lang(data_empty / "settings.json", "en")
+    en_b64 = base64.b64encode(Path(stage["fixture_mp3"]).read_bytes()).decode("ascii")
+    subs = {"__STAGE_JSON__": json.dumps(stage, ensure_ascii=False), "__EN_B64__": json.dumps(en_b64), "__EN_NAME__": json.dumps("Night_Breeze.mp3")}
+    produced_all: list[str] = []
+    artifacts_all: dict = {}
+    reload_errors: list[str] = []
+
+    def _phase(phase: str, *, data: Path, ud: Path, python, shots: bool = True, test_wait: str = "3", timeout: int = 300, expect_reload: bool = False):
+        js = _js("electron_v026_i18n.js", {**subs, "__PHASE__": json.dumps(phase)}, base)
+        case = {"data": data, "userdata": ud, "engines": engines_dir, "base": base, "shots": shots_dir}
+        extra = ["--test-wait", test_wait, "--test-timeout", str(timeout)]
+        if phase == "setup_en":
+            extra += ["--no-python"]
+        flags = _base_flags(case, headless=False, python=python, extra=extra, screenshot=shots)
+        r = run_electron(js, flags=flags, timeout=timeout + 100, label=f"v026_{phase}")
+        res = r.get("result") if isinstance(r.get("result"), dict) else None
+        err = str(r.get("js_error") or "")
+        if not isinstance(res, dict):
+            print(f"[ui] v026_{phase} debug: rc={r['rc']} js_error={err[:320]!r} timed_out={r.get('timed_out')} stdout={str(r.get('stdout_tail'))[-600:]!r}", flush=True)
+        if isinstance(res, dict):
+            artifacts_all[phase] = res.get("artifacts") or {}
+            for cname, okv, detail in res.get("checks", []):
+                check(f"v0.2.6-{phase}: {cname}", okv, detail)
+            errs = res.get("errors", [])
+            REPORT["errors"] += [str(e) for e in errs]
+            check(f"v0.2.6-{phase}: no renderer JS errors", not errs, json.dumps(errs[:8], ensure_ascii=False))
+            produced_all.extend(r.get("shots", []) + list(res.get("shots", [])))
+            if res.get("fatal"):
+                print(f"[ui] v026_{phase} fatal: step={res.get('step')!r} fatal={str(res.get('fatal'))[:1600]}", flush=True)
+        if expect_reload:
+            return r, res, err
+        check(f"v0.2.6-{phase} run (rc=0, JS result)", r["rc"] == 0 and r["js_error"] is None and isinstance(res, dict), err or str(r.get("stdout_tail"))[-600:])
+        return r, res, err
+
+    def _lang_on_disk() -> str:
+        try:
+            return str(json.loads((data_dir / "settings.json").read_text("utf-8")).get("language"))
+        except Exception:
+            return "?"
+
+    # ---------------- P1: fresh profile, default zh + Settings language card + shot 36
+    r, res, err = _phase("zh_default", data=data_dir, ud=ud_a, python=str(BRIDGE_PY), timeout=150)
+    # ---------------- P2: switch zh -> en through the real Settings select (expects renderer reload)
+    r, res, err = _phase("switch_en", data=data_dir, ud=ud_a, python=str(BRIDGE_PY), shots=False, timeout=90, expect_reload=True)
+    lang_en = _lang_on_disk()
+    reload_ok = (res is None and bool(err)) or bool(isinstance(res, dict) and (res.get("artifacts") or {}).get("switch", {}).get("saved"))
+    check("v0.2.6-switch_en: Settings select -> English saved language=en and reloaded the renderer (JS context ended by navigation; reload marker checked in en_main)",
+          lang_en == "en" and reload_ok, json.dumps({"settings_language": lang_en, "js_error": err[:160], "js_result": bool(res)}, ensure_ascii=False))
+    if res is None and err:
+        reload_errors.append(err[:200])
+    elif isinstance(res, dict):
+        artifacts_all.setdefault("switch_en", {}).update(res.get("artifacts") or {})
+        for cname, okv, detail in res.get("checks", []):
+            check(f"v0.2.6-switch_en: {cname}", okv, detail)
+        errs = res.get("errors", [])
+        REPORT["errors"] += [str(e) for e in errs]
+    # ---------------- P3: relaunch -> still EN; full traversal/interactions/shots 37-41/layout; ends in EN
+    r, res, err = _phase("en_main", data=data_dir, ud=ud_a, python=str(BRIDGE_PY), timeout=420)
+    if isinstance(res, dict):
+        art = artifacts_all.get("en_main") or {}
+        exp = (art.get("exports") or {}).get("flow") or {}
+        xp = ((exp.get("result") or {}).get("path")) if isinstance(exp, dict) else None
+        if xp and Path(xp).is_file():
+            raw = Path(xp).read_bytes()
+            check("v0.2.6-v026 export: EN flow export wrote a valid WAV under project exports (+24 dB on track, master 0; payload)",
+                  raw[:4] == b"RIFF" and len(raw) > 5000 and str(Path(xp).resolve()).startswith(str((data_dir / "projects").resolve())) and (exp.get("status") == "done"),
+                  json.dumps({"path": xp, "bytes": len(raw), "status": exp.get("status"), "payload": exp.get("payload")}, ensure_ascii=False)[:420])
+        else:
+            check("v0.2.6-v026 export: EN flow export wrote a valid WAV under project exports", False, json.dumps({"path": xp, "status": exp.get("status"), "error": exp.get("error")}, ensure_ascii=False)[:300])
+    # ---------------- P4: switch back to 简体中文 (expects reload)
+    r, res, err = _phase("switch_zh", data=data_dir, ud=ud_a, python=str(BRIDGE_PY), shots=False, timeout=90, expect_reload=True)
+    lang_zh = _lang_on_disk()
+    reload_ok2 = (res is None and bool(err)) or bool(isinstance(res, dict) and (res.get("artifacts") or {}).get("switchZh", {}).get("saved"))
+    check("v0.2.6-switch_zh: Settings select -> 简体中文 saved language=zh and reloaded the renderer",
+          lang_zh == "zh" and reload_ok2, json.dumps({"settings_language": lang_zh, "js_error": err[:160], "js_result": bool(res)}, ensure_ascii=False))
+    if res is None and err:
+        reload_errors.append(err[:200])
+    elif isinstance(res, dict):
+        artifacts_all.setdefault("switch_zh", {}).update(res.get("artifacts") or {})
+        for cname, okv, detail in res.get("checks", []):
+            check(f"v0.2.6-switch_zh: {cname}", okv, detail)
+    # ---------------- P5: relaunch -> zh restored + reload marker
+    r, res, err = _phase("zh_after", data=data_dir, ud=ud_a, python=str(BRIDGE_PY), timeout=120)
+    # ---------------- P6: fresh profile + backend en -> EN reconcile; empty states
+    r, res, err = _phase("empty_en", data=data_empty, ud=ud_b, python=str(BRIDGE_PY), shots=False, timeout=150)
+    # ---------------- P7: no-python setup onboarding in EN (uses userdata_b's mc.uiLang=en cache)
+    r, res, err = _phase("setup_en", data=data_setup, ud=ud_b, python=None, shots=False, test_wait="5", timeout=120)
+    # ---------------- English screenshots (36 from zh_default; 37-41 from en_main)
+    en_shots = ["36-settings-language.png", "37-settings-en.png", "38-home-en.png", "39-project-en.png", "40-mixer-en.png", "41-tools-en.png"]
+    _shot_ok(produced_all, en_shots, shots_dir)
+    for nm in en_shots:
+        _check_shot_quality(nm, (1440, 920))
+    REPORT["modes"]["v026"] = {"stage": REPORT["modes"].get("v026_case"), "artifacts": artifacts_all, "reload_errors": reload_errors}
+
+
 def mode_desktop() -> None:
     """Visible Electron window + desktop screencapture; crops the capture to the Electron window.
 
@@ -1498,6 +1642,7 @@ def mode_desktop() -> None:
     except Exception as exc:  # noqa: BLE001
         note(f"desktop app-name probe failed: {exc}")
     cropped = None
+    host_scale = 1.0
     if shot_ok and js_res:
         try:
             from PIL import Image
@@ -1507,6 +1652,7 @@ def mode_desktop() -> None:
             win = wipe.get("window") or {}
             scr = js_res.get("screen") or {}
             scale = (im.width / float(scr.get("w") or im.width)) if scr.get("w") else 1.0
+            host_scale = scale
             wx, wy, ww, wh = float(win.get("x", 0)), float(win.get("y", 0)), float(win.get("width", 0)), float(win.get("height", 0))
             if ww <= 0 or wh <= 0:
                 # fallback: centered 1440x920 window
@@ -1550,7 +1696,8 @@ def mode_desktop() -> None:
            "full": str(full_png), "stdout_tail": (out or "")[-1200:], "stderr_tail": (err or "")[-1200:]}
     REPORT["modes"]["desktop"] = res
     if cropped:
-        _check_shot_quality("13-window-desktop.png", (1440, 920), dpr=2, min_sharpness=8.0, allow_margin=True)
+        # Host display dependent: 4K@2x -> native 2880x1840 (dpr 2); 1920x1080@1x -> 1440x920 window crop (dpr 1).
+        _check_shot_quality("13-window-desktop.png", (1440, 920), dpr=(2 if host_scale >= 1.8 else 1), min_sharpness=8.0, allow_margin=True)
 
 
 def mode_lock() -> None:
@@ -1768,7 +1915,7 @@ def _packaged_paths() -> dict:
 # =========================================================================== main
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--mode", default="all", choices=["discover", "static", "probe", "display", "flow", "v021_flow", "firstrun", "desktop", "lock", "packaged", "voice_verify", "flow_recheck", "shots_final", "mixer_shot", "v022_flow", "v022_layout", "v022_interact", "all", "light", "v023", "v023c", "v024", "v025"])
+    ap.add_argument("--mode", default="all", choices=["discover", "static", "probe", "display", "flow", "v021_flow", "firstrun", "desktop", "lock", "packaged", "voice_verify", "flow_recheck", "shots_final", "mixer_shot", "v022_flow", "v022_layout", "v022_interact", "all", "light", "v023", "v023c", "v024", "v025", "v026"])
     ap.add_argument("--merge", action="store_true", help="merge into existing ui_electron_report.json instead of replacing it (use after --mode flow)")
     ap.add_argument("--app", default=None, help="path to packaged app binary (default: auto-discover)")
     args = ap.parse_args(argv)
@@ -1840,6 +1987,8 @@ def main(argv=None) -> int:
                 mode_v024()
             elif m == "v025":
                 mode_v025()
+            elif m == "v026":
+                mode_v026()
         except Exception as exc:  # noqa: BLE001
             REPORT["errors"].append(f"{m}: {type(exc).__name__}: {exc}")
             print(f"[ui] mode {m} exception: {exc}\n{traceback.format_exc()[-1200:]}", flush=True)

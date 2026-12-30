@@ -10,6 +10,7 @@ import { reactive } from 'vue'
 import { callSilent } from './bridge'
 import { taskLabel } from './derived'
 import { humanizeError } from './errors'
+import { t, tm } from './i18n'
 import { refreshState } from './store'
 import { toast } from './toast'
 import type { Job, JobSummary } from './types'
@@ -64,9 +65,9 @@ function detectTransitions(next: JobSummary[]): void {
       dirty = true
       if (!claimed.has(j.id)) {
         if (j.status === 'done') {
-          toast.success(`「${taskLabel(j.task)}」已完成`, j.message || '')
+          toast.success(t('「{task}」已完成', { task: taskLabel(j.task) }), tm(j.message || ''))
         } else {
-          toast.error(`「${taskLabel(j.task)}」失败：${humanizeError(j.error || j.message || '任务失败')}`)
+          toast.error(t('「{task}」失败：{msg}', { task: taskLabel(j.task), msg: humanizeError(j.error || j.message || t('任务失败')) }))
         }
       }
     }

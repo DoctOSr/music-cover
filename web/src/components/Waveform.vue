@@ -12,6 +12,7 @@
  * - data-testid=`waveform` (+ data-stem-id / data-track-id / data-kind / data-progress / data-playing /
  *   data-dragging / data-duration / data-waveform-id) for automation; see docs/UI_NOTES.md.
  */
+import { t } from '@/lib/i18n'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { clamp, formatTime } from '@/lib/format'
 
@@ -49,7 +50,7 @@ const props = withDefaults(
     disabled: false,
     playing: false,
     duration: 0,
-    ariaLabel: '音频波形',
+    ariaLabel: t('音频波形'),
     testid: 'waveform',
     waveId: '',
     stemId: '',
@@ -88,9 +89,9 @@ const pct = computed(() => Math.round(shown.value * 100))
 const ariaValueText = computed(() => {
   const dur = Number(props.duration) || 0
   if (dur > 0) {
-    return `${formatTime(shown.value * dur)} / ${formatTime(dur)}（${pct.value}%）`
+    return `${formatTime(shown.value * dur)} / ${formatTime(dur)}${t('（{pct}%）', { pct: pct.value })}`
   }
-  return `播放进度 ${pct.value}%`
+  return t('播放进度 {pct}%', { pct: pct.value })
 })
 
 function clearHoldTimer(): void {

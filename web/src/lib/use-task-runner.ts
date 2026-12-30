@@ -11,6 +11,7 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { BridgeError, call, callSilent, jobIdFromSubmit } from './bridge'
 import { taskLabel } from './derived'
 import { humanizeError } from './errors'
+import { t } from './i18n'
 import { bumpJobs, claimJob } from './job-center'
 import { refreshState } from './store'
 import { toast } from './toast'
@@ -111,7 +112,7 @@ export function useTaskRunner(opts: TaskRunnerOptions) {
       const next = await callSilent<Job | null>('job', [id], { timeoutMs: 15_000 })
       if (disposed || !active.value || myToken !== runToken || jobId.value !== id) return
       if (!next || typeof next !== 'object') {
-        handlePollFailure('任务记录已失效（应用可能已重启），请重新发起任务')
+        handlePollFailure(t('任务记录已失效（应用可能已重启），请重新发起任务'))
         return
       }
       pollFailures = 0
@@ -127,7 +128,7 @@ export function useTaskRunner(opts: TaskRunnerOptions) {
       if (disposed || myToken !== runToken) return
       pollFailures++
       if (pollFailures >= 4) {
-        handlePollFailure('无法获取任务进度，请检查本地引擎后重试')
+        handlePollFailure(t('无法获取任务进度，请检查本地引擎后重试'))
       } else {
         schedule(Math.min(3500, desiredPollDelay() * (1 + pollFailures)))
       }
@@ -157,7 +158,7 @@ export function useTaskRunner(opts: TaskRunnerOptions) {
     try {
       await opts.onDone?.(done)
     } catch (err) {
-      toast.error(`任务完成后的刷新失败：${humanizeError(err)}`)
+      toast.error(t('任务完成后的刷新失败：{err}', { err: humanizeError(err) }))
     }
   }
 
@@ -166,10 +167,10 @@ export function useTaskRunner(opts: TaskRunnerOptions) {
     clearTimers()
     job.value = failed
     bumpJobs()
-    const raw = failed.error || failed.message || '任务执行失败'
+    const raw = failed.error || failed.message || t('任务执行失败')
     const msg = humanizeError(raw)
     const label = taskLabel(opts.task)
-    toast.error(`${label}失败：${msg}`)
+    toast.error(t('{label}失败：{msg}', { label, msg }))
     // Partial results (e.g. saved checkpoints / cleaned stems) may exist; refresh quietly.
     void refreshState({ silent: true, force: true })
     try {
@@ -191,8 +192,8 @@ export function useTaskRunner(opts: TaskRunnerOptions) {
       task: opts.task,
       status: 'queued',
       progress: 0,
-      stage: '已提交',
-      message: '等待后台开始…',
+      stage: t('已提交'),
+      message: t('等待后台开始…'),
       log: [],
       result: null,
       error: null,

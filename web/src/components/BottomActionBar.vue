@@ -12,6 +12,7 @@
  * - data-testid: bar `actionbar`; summary `actionbar-summary`; primary button `action-primary`
  *   (override with `primaryTestid`). Slots: `#summary`, `#actions` / default.
  */
+import { t } from '@/lib/i18n'
 import { onBeforeUnmount, onMounted } from 'vue'
 import AppIcon from './AppIcon.vue'
 
@@ -41,7 +42,7 @@ const props = withDefaults(
     primaryIcon: '',
     primaryTestid: 'action-primary',
     primaryClass: '',
-    ariaLabel: '底部操作栏',
+    ariaLabel: t('底部操作栏'),
     testid: 'actionbar',
   },
 )

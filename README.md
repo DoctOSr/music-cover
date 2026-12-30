@@ -25,10 +25,8 @@
 
 | 用途 | 链接 |
 | --- | --- |
-| 下载最新版（v0.2.5） | <https://github.com/Naiteiy/music-cover/releases/tag/v0.2.5> |
-| 更新日志 / 校验值 | [RELEASE_NOTES_v0.2.5.md](docs/RELEASE_NOTES_v0.2.5.md) |
-| 新手教程 | [docs/QUICKSTART.md](docs/QUICKSTART.md) |
-| 安装与排错 | [docs/INSTALL.md](docs/INSTALL.md) |
+| 下载最新版（v0.2.5）· 更新日志 / 校验值 | <https://github.com/Naiteiy/music-cover/releases/tag/v0.2.5> · [RELEASE_NOTES_v0.2.5.md](docs/RELEASE_NOTES_v0.2.5.md) |
+| 新手教程 · 安装与排错 | [docs/QUICKSTART.md](docs/QUICKSTART.md) · [docs/INSTALL.md](docs/INSTALL.md) |
 | 界面截图（35 张） | [docs/screenshots/](docs/screenshots/) |
 | 产品规格与验收 | [docs/PRODUCT.md](docs/PRODUCT.md) · [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) |
 | 问题反馈 | [GitHub Issues](https://github.com/Naiteiy/music-cover/issues) |
@@ -42,12 +40,11 @@
 - **RVC 换声**：选模型与保存点、试听、批量转换；可调变调、`rmvpe/fcpe`、`index_rate`、`protect`；支持**导入自己的 RVC 模型**与**人声训练**。
 - **“假/闷”优化**：去电音（S/SH 修复）、清晰人声 `de_muffle`（去闷/提亮）、「自然（少电音）/清晰（去闷）」预设；混音台有 **10 段图示均衡器**、**透亮度**、**干湿度**。均为确定性 DSP，不是 AI 音质修复（见 [docs/DE_FAKE.md](docs/DE_FAKE.md)）。
 - **Logic 风格混音台**：每轨一行横向轨道；左侧 4 行（head / meta / 响度 / 操作行 `特效`+`EQ`+`重置`）；顶部 Master 主音量；波形可按住拖动；导出 WAV / MP3。左列 192@1280 / 197@1440，波形 786/941；响度/主音量 **-24…+24 dB、默认 0 dB 居中**。
-- **清爽布局**：项目页一条可点击阶段进度、子页签、固定底栏（68px 单行摘要、主按钮 42px）、等高卡片，1440 与 1280 均无横向滚动。
-- **本地优先**：无账号、无云上传、无遥测；运行环境和模型装好后可离线使用。
+- **清爽布局与本地优先**：项目页可点击阶段进度、子页签、固定底栏（68px 单行、主按钮 42px）、等高卡片，1440/1280 无横向滚动；无账号、无云上传、无遥测，环境与模型就绪后可离线使用。
 
 ## 主要界面
 
-> 点击缩略图查看大图；全部 **35 张**真实 Electron 截图（v0.2.5：新增 33 专辑封面 / 34 混音台左列 / 35 音量 ±24 居中）见 [docs/screenshots/](docs/screenshots/)。
+> 点击缩略图查看大图；全部 **41 张**真实 Electron 截图（v0.2.6：新增 36–41 语言切换 / 英文界面；v0.2.5：33–35 封面 / 左列 / 音量居中）见 [docs/screenshots/](docs/screenshots/)。
 
 <table>
   <tr>
@@ -73,6 +70,12 @@
     <td align="center"><a href="docs/screenshots/33-project-cover.png"><img src="docs/screenshots/33-project-cover.png" width="200" alt="项目头部 · 内嵌专辑封面"></a><br><sub>项目头部 · 内嵌专辑封面</sub></td>
     <td align="center"><a href="docs/screenshots/34-mixer-left-spacious.png"><img src="docs/screenshots/34-mixer-left-spacious.png" width="200" alt="混音台 · 4 行左列（更窄）"></a><br><sub>混音台 · 4 行左列（更窄）</sub></td>
     <td align="center"><a href="docs/screenshots/35-mixer-volume-center.png"><img src="docs/screenshots/35-mixer-volume-center.png" width="200" alt="混音台 · 音量 ±24 dB / 0 dB 居中"></a><br><sub>混音台 · 音量 ±24 dB / 0 dB 居中</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="docs/screenshots/36-settings-language.png"><img src="docs/screenshots/36-settings-language.png" width="200" alt="设置 · 界面语言"></a><br><sub>设置 · 界面语言</sub></td>
+    <td align="center"><a href="docs/screenshots/38-home-en.png"><img src="docs/screenshots/38-home-en.png" width="200" alt="首页（English）"></a><br><sub>首页（English）</sub></td>
+    <td align="center"><a href="docs/screenshots/39-project-en.png"><img src="docs/screenshots/39-project-en.png" width="200" alt="项目 · 分离（English）"></a><br><sub>项目 · 分离（English）</sub></td>
+    <td align="center"><a href="docs/screenshots/40-mixer-en.png"><img src="docs/screenshots/40-mixer-en.png" width="200" alt="混音台（English）"></a><br><sub>混音台（English）</sub></td>
   </tr>
 </table>
 
@@ -118,40 +121,42 @@ npm run dist:mac                       # 打包 macOS（输出 release/）
 npm run dist:win                       # 打包 Windows（需在 Windows 或 CI）
 ```
 
-## v0.2.5 更新（2026-12-30）
+## v0.2.6 更新（本地候选 · 待发布）
 
-- **专辑封面**：导入时默认读取歌曲**内嵌**封面（MP3/FLAC/M4A/NCM 解密后；仅内嵌、不联网；取不到/损坏/不支持 → 不显示、不占位、不破图）；项目流程页头部三阶段共用约 84×84 圆角封面；项目列表卡片不显示；旧项目不显示。
-- **项目页按钮**：项目卡片移除封面右上角浮动删除（删除只在底部操作行）；详情头部按钮分隔、可换行，长项目名/1280/1440 不重叠。
-- **混音台左列 4 行更窄**：左列 **192@1280 / 197@1440**，波形 **786×52 / 941×52**（原 746/895）；行高 **122**、Master 同宽同高、按钮 26、`重置` 靠右；5 轨滚动、无横滚。
-- **音量滑块 ±24 dB、0 dB 居中**：每轨「响度」与 Master「主音量」`-24…+24 dB` 步 0.5、默认 0 dB 居中；中点填充 + 中心 0 刻度 + 端点 `-24`/`+24`；+24≈15.85×、-24≈0.063×；默认 0 dB 导出与旧版逐位一致。
-- **削波提示与保护**：Master 或任一发声轨 > +12 dB 显示提示条；后端硬限幅 ±1 + 日志告警（无自动限幅/归一化），大幅提升可能削波，建议留 1–3 dB 余量。
-- **兼容与沿用**：v0.2.3 的 10 段 EQ、透亮度/干湿度、去电音、清晰人声、进度合并、Master 顶置、底栏精简、issue #1 修复全部保留；完整更新日志见 **[RELEASE_NOTES_v0.2.5.md](docs/RELEASE_NOTES_v0.2.5.md)**。
+- **界面语言可选 English / 简体中文**：设置 → 界面语言（`data-testid="settings-language"`）；**默认简体中文**；选 English 后保存 `settings.language` 并立即刷新界面，**重启后保持**，可随时切回中文；`<html lang>` 同步 `zh-CN` / `en`。
+- **全站英文**：首页、项目列表、新建项目、项目详情三阶段、四个工具页、设置、任务中心、弹窗、toast、空态、校验/错误与**后端可见消息**（阶段 / 状态 / 错误提示）均提供英文；`title`/`aria-label`/`placeholder` 同步英文。
+- **不译与限制**：品牌/技术名（MusicCover Studio、UVR、RVC、FFmpeg、`rmvpe`/`fcpe`、WAV/MP3 等）、用户数据（项目/歌曲/模型/文件名/路径）与原始日志原样；原始日志（`job.log` 行、setup 脚本原始输出）与未覆盖的稀有/复合后端消息可保留中文或部分中文；macOS 原生应用菜单保持中文（本次范围为应用页面），系统对话框/文件选择器按系统语言。
+- **其余沿用 v0.2.5**：封面、项目页按钮、混音台左列 4 行 192/197、±24 dB 0 dB 居中、削波提示、10 段 EQ / 去电音 / `de_muffle` / issue #1 修复不变；详见 [RELEASE_NOTES_v0.2.6.md](docs/RELEASE_NOTES_v0.2.6.md)（本地候选草稿；校验值发布后回填）。
 
-**更早版本**：v0.2.3（10 段 EQ、进度合并、issue #1 修复）；v0.2.2（波形拖动、透亮度/干湿度、68px 底栏、横向轨道行）；v0.2.1（去电音、新应用名与图标）。见 [v0.2.3](docs/RELEASE_NOTES_v0.2.3.md) / [v0.2.2](docs/RELEASE_NOTES_v0.2.2.md) / [v0.2.1](docs/RELEASE_NOTES_v0.2.1.md)。
+## v0.2.5 更新（2026-12-30，已发布）
+
+- **专辑封面与项目页按钮**：导入读取**内嵌**封面（仅内嵌、不联网；取不到/损坏/不支持 → 不显示、不占位；流程页头部 84×84，列表卡片不显示）；项目卡片移除浮动删除，头部按钮分隔/可换行，长名 1280/1440 不重叠。
+- **混音台左列更窄 + 音量滑块 ±24 dB 0 dB 居中**：左列 **192@1280 / 197@1440**、波形 **786×52 / 941×52**、行高 **122**、Master 同宽同高；响度/主音量 `-24…+24 dB` 步 0.5、默认 0 dB 居中（中点填充 + 中心 0 刻度 + 端点 `-24`/`+24`；+24≈15.85×、-24≈0.063×）；Master/发声轨 **> +12 dB** 显示削波提示；后端硬限幅 ±1 + 日志告警，默认 0 dB 导出逐位一致。
+- **沿用与更早版本**：v0.2.3 的 10 段 EQ、透亮度/干湿度、去电音、`de_muffle`、进度合并、Master 顶置、底栏精简、issue #1 修复保留；更早 v0.2.2（波形拖动、透亮度/干湿度、68px 底栏、横向轨道行）、v0.2.1（去电音、新名与图标）见 [v0.2.3](docs/RELEASE_NOTES_v0.2.3.md) / [v0.2.2](docs/RELEASE_NOTES_v0.2.2.md) / [v0.2.1](docs/RELEASE_NOTES_v0.2.1.md)。
 
 ## 已知限制
 
-- **平台**：macOS arm64 已实机验证；Windows、Linux、Intel Mac 与空机器完整联网首装未实机验证；安装包未签名/未公证。
+- **平台**：macOS arm64 已实机验证；Windows、Linux、Intel Mac 与空机器完整联网首装未实机验证；安装包未签名/未公证；`≤1120` / `≤900` 视口仅 mock 覆盖。
 - **专辑封面**：仅读取歌曲文件**内嵌**封面；不联网抓取/不补图；取不到、损坏、超过约 8MB 或格式不支持（如 Ogg/WAV 无内嵌）→ 不显示；项目列表卡片不显示；旧项目不显示。
 - **音量滑块 ±24**：+24 dB 对正常电平素材会硬削波失真（后端硬限幅 ±1 + 日志告警，无自动归一化；结果无 `peak`/`clipped` 字段），建议留余量；旧项目低于 -24 dB 的增益按 -24 处理。
 - **音质后处理不是“AI 修复”**：去电音、`de_muffle`、10 段 EQ、透亮度、干湿度均为确定性 DSP，不修跑调/咬字/情感；模型与训练素材仍是第一因素；效果主观、未做盲听。
-- **模型下载依赖网络与第三方镜像**（hf-mirror / ModelScope / HuggingFace）；失败不会破坏运行环境，可重试或断点续传。
-- **重任务**：同一时间只建议跑一个分离/转换/训练任务；多人声/对唱为实验性。
+- **界面语言**：默认简体中文；English 覆盖应用页面与后端可见消息。保留中文/原样：① 原始 `job.log` 长日志与 setup 脚本输出/tail；② 复合错误外层已译、内层罕见未覆盖错误可能留中文；③ 极少数低频内部错误回退中文；④ 用户数据（项目名/曲名/文件名/模型名/路径/自定义标签）；⑤ macOS 原生应用菜单（本次范围=应用页面；系统对话框/文件选择器按系统语言）。英文长文案使部分区域高度略增（EQ 浮层 880×406 vs 中文 389；行高/按钮 26 不变）；英文混音台 `FX` 59 / `Reset` 48 略宽；192/197 左列内长标签省略（`title`/`aria` 全称、Master 摘要完整）；仍适配 1280/1440；切换语言会保存并刷新界面。
+- **下载与重任务**：模型下载依赖网络与第三方镜像（hf-mirror / ModelScope / HuggingFace），失败不破坏运行环境、可重试/续传；同一时间建议只跑一个分离/转换/训练任务，多人声/对唱为实验性。
 
 ## 文档
 
 | 文档 | 内容 |
 | --- | --- |
-| [README.en.md](README.en.md) | English overview（英文简介） |
+| [README.en.md](README.en.md) · [docs/I18N.md](docs/I18N.md) | English overview（英文简介）；v0.2.6 界面英文约定/术语表/范围与限制 |
 | [QUICKSTART.md](docs/QUICKSTART.md) | 新手教程：安装、各页面操作、常见问题 FAQ |
 | [INSTALL.md](docs/INSTALL.md) | 安装/排错、模型下载与国内镜像、FAQ |
-| [RELEASE_NOTES_v0.2.5.md](docs/RELEASE_NOTES_v0.2.5.md) | v0.2.5（当前已发布，2026-12-30）：更新日志、下载校验（CI 6 附件）、CI 与已知限制 |
+| [RELEASE_NOTES_v0.2.6.md](docs/RELEASE_NOTES_v0.2.6.md) · [v0.2.5](docs/RELEASE_NOTES_v0.2.5.md) | v0.2.6（本地候选 · 待发布）：界面英文选项更新日志；v0.2.5（当前已发布，2026-12-30）：更新日志与 CI 6 附件校验 |
 | [PRODUCT.md](docs/PRODUCT.md) · [ACCEPTANCE.md](docs/ACCEPTANCE.md) | 产品规格与完整功能说明；验收清单与发布验收 |
 | [DE_FAKE.md](docs/DE_FAKE.md) · [MIXER_DSP.md](docs/MIXER_DSP.md) | “假/闷”成因与优化；透亮度/干湿度/10 段 EQ 与 ±24 dB 增益链路 |
-| [QA_REPORT.md](docs/QA_REPORT.md) · [REVIEW.md](docs/REVIEW.md) | 测试证据（§0.3g 发布验收）与开发经理评审（第十一部分发布附录） |
+| [QA_REPORT.md](docs/QA_REPORT.md) · [REVIEW.md](docs/REVIEW.md) | 测试证据（v0.2.6 本地候选 §0.3h：1352/1352、41 图；v0.2.5 发布验收 §0.3g）与评审（第十二部分：本地候选 2026-12-30 16:26 通过；第十一部分） |
 | [ELECTRON.md](docs/ELECTRON.md) · [UI_NOTES.md](docs/UI_NOTES.md) · [COVER_IMPL.md](docs/COVER_IMPL.md) | Electron 架构与打包、界面实现备注、专辑封面技术记录 |
 | [RELEASE_NOTES_v0.2.3.md](docs/RELEASE_NOTES_v0.2.3.md) · [ISSUE1_FIX.md](docs/ISSUE1_FIX.md) | v0.2.3 历史发布说明；Issue #1 技术修复记录 |
-| [docs/screenshots/](docs/screenshots/) | 35 张真实 Electron 截图（v0.2.5） |
+| [docs/screenshots/](docs/screenshots/) | 41 张真实 Electron 截图（v0.2.6：新增 36–41 英文/语言界面；v0.2.5：35 张） |
 
 ## 许可与致谢
 

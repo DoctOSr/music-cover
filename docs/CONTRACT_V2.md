@@ -411,3 +411,23 @@ window.musicCover = {
 - 移除界面/文档/测试里的旧 `-60…+6 dB` 范围文案（历史文档可保留历史注记）；默认 0 dB 导出仍逐位一致；+24 dB 导出增益 10^(24/20)≈15.85×（相对 0 dB）；-24 dB≈0.063×。
 - 测试：滑块 min/max/step/default/中心位置（thumb 位于轨道 50%±2px）；±24、±12、0 设置后 dB 显示/导出 payload `gain_db`/`master_gain_db`/日志/增益倍数（或导出能量）正确；后端 clamp 允许 +24、拒绝/夹取越界（-80 下界既有）；默认零逐位；中心刻度/填充方向截图；左列宽度/波形宽度/按钮 rect 新断言；更新旧 -60/+6 断言；回归（EQ/透亮/干湿/拖动/重置/底栏/进度/封面/项目页按钮）。
 - 版本 bump **0.2.5**（本地候选；当前已发布仍 v0.2.3）；本地构建/安装/文档/QA/REVIEW；**不 push/tag/Release/gh**。
+
+---
+
+## 13. v0.2.6（用户授权：改完测完后发布）——应用界面英文选项（i18n）
+
+> 用户反馈：README 已双语后，要求「应用页面也要提供英文选项，改完测完后发布 0.2.6」。**本轮已获发布授权**（改完、测完、通过 QA/REVIEW 后 push/tag/CI/Release v0.2.6；开发期间不提前 push/发布）。详细开发约定见 `docs/I18N.md`。
+
+### 13.1 语言选项与持久化
+- 设置页新增「界面语言 / Language」卡片（`LanguageSwitch.vue`）：`data-testid="settings-language-card"` / `data-testid="settings-language"`；选项 **简体中文**（默认）/ **English**；中文源串 `简体中文`/`English` 永不翻译。
+- 切换：`save_settings({language:'en'|'zh'})` → 写 `settings.language` 到 `workspace/settings.json` → localStorage 缓存 `mc.uiLang` → 刷新 renderer（模块级 `t()` 按新语言重建）；重启后保持；`<html lang>` 同步 `zh-CN`/`en`；页面标题/路由标题随语言。
+- 默认 **zh**（不破坏现有中文体验与既有中文 E2E）；旧 `settings.json`（无 language）按 zh；`get_state().settings.language` 返回；`settings` 其他字段（路径）保存/读取不受影响；mock bridge 由 localStorage 维持切换（刷新后保持）。
+- 启动协调：`refreshState` 后用 `syncLanguageFromSettings` 对齐后端与本地缓存；不一致时一次性 reload（防循环）。
+
+### 13.2 英文覆盖
+- **范围**：全部应用页面与组件（首页/项目列表/新建/项目详情三阶段/工具四页/设置/任务中心/确认框/toast/空态/错误/模型库/导入模型弹窗/顶栏/侧栏/分页签/底栏/进度/封面等）的可见文本、属性（title/aria-label/placeholder/alt）、props、校验/禁用原因、toast/confirm、前端生成的错误与提示；**后端可见消息**（job stage/message/error、引擎/依赖状态、setup 输出/warning、常见校验错误）经 `tm()` 精确表+正则翻译；未知消息原样回退。
+- **不译**：品牌/产品名、技术名/格式（WAV/MP3/FLAC/NCM/EQ/FX/UVR/RVC/rmvpe/fcpe/de_muffle…）、`data-testid`/CSS/URL/路径/命令、用户数据（项目名/文件名/模型名/路径）、原始长日志（`job.log` 行；可在英文界面保留中文，文档如实注明）、语言原生名（简体中文/English）、**macOS 原生应用菜单保持中文（本次范围=应用页面）；系统对话框/文件选择器按系统语言**。
+- **术语表**见 `docs/I18N.md`；词典分区：`common/projects/voice/mixer/tools/backend`；英文文案在 1280/1440 不溢出/不重叠/不破版（左列 192/197 行高 122、按钮、头部、卡片、设置页、工具页/弹窗）；中文默认布局/行为/测试全部不回归。
+
+### 13.3 测试/文档/发布
+- 静态覆盖：`scripts/check_i18n.py`（未包裹中文清零/合理说明）；英文 E2E：真实 Electron 切 EN→刷新→重启保持→遍历页面/弹窗/toast/空态，可见文本与属性无中文残留（允许用户数据/品牌/技术名/`简体中文`）；关键 EN 交互（导入/分离/转换/混音 ±24/导出/切回 zh）；中文回归（flow/layout/interact/v024/v025/desktop/packaged/test_packaging + 后端）；1440+1280 英文布局；截图新增 36–41（设置语言卡片/English 设置页/Home EN/项目 EN/混音 EN/工具 EN；最终编号以 QA/PM 为准）+ 重拍设置页等；QA §0.3h、REVIEW 第十二部分（发布附录）、README 中英 v0.2.6 + 更新日志（`RELEASE_NOTES_v0.2.6.md`）+ QS/PRODUCT/ACCEPTANCE；版本 bump **0.2.6**；CI/Release 6 附件/冒烟/issue #1 保持 open（`Refs #1`）；Release body 用更新日志（无数字 @mention/无 Fixes/Closes）。
