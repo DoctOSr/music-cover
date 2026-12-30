@@ -106,12 +106,9 @@
             if (ASSET_MATCHERS[i].re.test(a.name || '')) { applyAsset(ASSET_MATCHERS[i].key, a); break; }
           }
         });
-        // If API returns an asset set that doesn't match the expected names (future naming),
-        // keep all links pointing at the latest Release page (safe fallback).
-        if (heroAssetKey && assetUrls[heroAssetKey]) {
-          var hero = $('#hero-download');
-          if (hero) { hero.href = assetUrls[heroAssetKey]; hero.setAttribute('download', ''); }
-        }
+        // Note: hero/CTA/nav download entries scroll to the on-page #download section;
+        // only the download cards' buttons/asset rows point directly at the latest assets
+        // (fallback: releases/latest when the API is unavailable or asset names change).
         document.documentElement.dataset.latest = ver;
       })
       .catch(function () { clearTimeout(timer); /* keep static v0.2.7 values + latest-release links */ });
@@ -120,7 +117,6 @@
   /* ----------------------------------------------------------------------
      Device detection → hero CTA + highlight matching download card
      ---------------------------------------------------------------------- */
-  var heroAssetKey = 'arm64-dmg';
   var device = { card: 'mac-arm64', asset: 'arm64-dmg', label: 'macOS 版（Apple Silicon）', short: 'macOS · Apple Silicon' };
 
   function detectDevice() {
@@ -153,16 +149,16 @@
   }
 
   function applyDevice() {
-    heroAssetKey = device.asset;
     var devEl = $('#hero-device');
     if (devEl) devEl.textContent = device.short;
     var labelEl = $('#hero-download-label');
     if (labelEl) labelEl.textContent = '下载 ' + device.label;
     var hero = $('#hero-download');
     if (hero) {
-      hero.dataset.asset = device.asset;
-      if (assetUrls[device.asset]) { hero.href = assetUrls[device.asset]; hero.setAttribute('download', ''); }
-      else hero.href = RELEASE_PAGE;
+      // Always scroll to the on-page download section; actual files are there.
+      hero.href = '#download';
+      hero.removeAttribute('target');
+      hero.removeAttribute('rel');
     }
     $$('.dl-card[data-os-card]').forEach(function (card) {
       if (card.dataset.osCard === device.card) {
@@ -187,9 +183,9 @@
     { t: '分离（项目线）', tab: '分离', d: '阶段进度：导入 → 分离 → 音色 → 混音；UVR 分离、去混响、降噪与可选多人声分轨。', src: 'screenshots/04-project-separate.png' },
     { t: '换声（项目线）', tab: '换声', d: '选模型与保存点、试听、批量转换；变调、rmvpe/fcpe、index_rate、protect 可调。', src: 'screenshots/05-project-voice.png' },
     { t: '混音台', tab: '混音台', d: 'Logic 风格每轨一行；左列 4 行（head / meta / 响度 / 操作行）；顶部 Master；波形可按住拖动。', src: 'screenshots/06-project-mixer.png' },
-    { t: '10 段图示 EQ', tab: '10 段 EQ', d: '10 段按钮面板、预设与恢复默认；独立浮层，实时生效不打断播放。', src: 'screenshots/28-mixer-master-eq.png' },
-    { t: '音量 ±24 dB · 0 dB 居中', tab: '音量居中', d: '响度/主音量 -24…+24 dB、中点填充、0 dB 中心刻度、+24 dB 削波提示与硬限幅。', src: 'screenshots/35-mixer-volume-center.png' },
+    { t: '项目进度', tab: '项目进度', d: '项目线把导入 → 分离 → 音色 → 混音的阶段进度与产物合并展示，随时可回到任一步继续。', src: 'screenshots/27-project-progress-merged.png' },
     { t: '工具 · 分离台', tab: '工具 · 分离', d: '不建项目也能用：分离台、音色转换、人声训练、混音台四页工具，同样支持任务进度与导出。', src: 'screenshots/07-tool-separate.png' },
+    { t: '工具 · 音色转换', tab: '工具 · 换声', d: '选模型与保存点、调变调与 rmvpe/fcpe 等参数，试听或批量转换；也可导入自己的 RVC 模型。', src: 'screenshots/08-tool-voice.png' },
     { t: '工具 · 人声训练', tab: '人声训练', d: '整理数据集、设置参数、查看进度与日志；训练完成的模型可直接用于换声。', src: 'screenshots/09-tool-train.png' },
     { t: '设置 · 界面语言', tab: '设置 / 语言', d: '设置页：运行环境、引擎与依赖、数据与工作区清理、界面语言（简体中文 / English）与版本信息。', src: 'screenshots/36-settings-language.png' },
     { t: 'English 界面', tab: 'English', d: '一键切 English：9 条路由与后端可见消息英译；1280/1440 无横滚、混音台布局不破版。', src: 'screenshots/38-home-en.png' },
@@ -535,6 +531,25 @@
   }
 
   /* ----------------------------------------------------------------------
+     Jump-to-download: flash the matching download card when arriving at #download
+     ---------------------------------------------------------------------- */
+  function bindJumpToDownload() {
+    function flash(card) {
+      if (!card) return;
+      card.classList.add('is-flash');
+      setTimeout(function () { card.classList.remove('is-flash'); }, 1800);
+    }
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest('a[href="#download"]');
+      if (!a) return;
+      var card = a.dataset.jump
+        ? $('.dl-card[data-os-card="' + a.dataset.jump + '"]')
+        : $('.dl-card.is-current');
+      setTimeout(function () { flash(card); }, 500);
+    });
+  }
+
+  /* ----------------------------------------------------------------------
      Boot
      ---------------------------------------------------------------------- */
   function boot() {
@@ -549,14 +564,8 @@
     bindTilt();
     // latest release (async) + device detection (async), then wire hero CTA
     loadLatestRelease();
-    detectDevice().then(function () {
-      applyDevice();
-      // If API already resolved but hero was updated before device detection, fix href now.
-      if (heroAssetKey && assetUrls[heroAssetKey]) {
-        var hero = $('#hero-download');
-        if (hero) { hero.href = assetUrls[heroAssetKey]; hero.setAttribute('download', ''); }
-      }
-    });
+    detectDevice().then(applyDevice);
+    bindJumpToDownload();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
