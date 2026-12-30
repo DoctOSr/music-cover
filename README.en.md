@@ -17,6 +17,8 @@
 
 ---
 
+**Official website (GitHub Pages)**: <https://naiteiy.github.io/music-cover/> — overview, features, screenshots and latest downloads.
+
 **MusicCover Studio** is a local-first desktop app for AI song covers: drop in a song, separate vocals and accompaniment, remove reverb and noise, convert the voice with RVC (or train your own voice model), mix with a 10-band EQ, and export WAV / MP3. Everything runs on your machine — **audio never leaves your device**.
 
 Current release: **v0.2.7 (2026-12-30)** — fixes the misleading macOS "damaged / move to Trash" dialog on browser downloads with **deep ad-hoc signing** + first-launch allow guidance (System Settings → Privacy & Security → Open Anyway / DMG helper `Open MusicCover Studio.command` / `FIRST LAUNCH.txt` / `xattr` fallback) and no `__pycache__` written into the bundle on first run (seal stays valid); **no UI feature changes** (English UI and 41 screenshots carried over from v0.2.6). Available for macOS 12+ (Apple Silicon tested on real hardware) and Windows 10/11 x64 (CI-built).

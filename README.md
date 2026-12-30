@@ -17,6 +17,8 @@
 
 ---
 
+**官网（GitHub Pages）**：<https://naiteiy.github.io/music-cover/> —— 产品介绍、完整功能、界面预览与最新版下载，都在官网。
+
 **MusicCover Studio** 是一个本地优先的 AI 翻唱桌面应用：上传一首歌，完成人声/伴奏分离、去混响降噪、RVC 换声（或训练自己的音色）、10 段 EQ 混音，最后导出 WAV / MP3。从导入到导出都在你的电脑上完成，**音频不上传云端**。
 
 当前版本 **v0.2.7（2026-12-30）**：修复 macOS 下载后「已损坏，无法移到废纸篓」——完整 **ad-hoc 深度签名** + 首次放行指引（系统设置 → 隐私与安全性 → 仍要打开 / DMG 内 `Open MusicCover Studio.command` / `FIRST LAUNCH.txt` / `xattr` 备选）+ 首启不写 `__pycache__`（保持封签有效）；**无 UI 功能变化**（英文界面与 41 张截图沿用 v0.2.6）。macOS 12+（Apple Silicon 已实机验证）与 Windows 10/11 x64（CI 构建）可用。
