@@ -89,7 +89,7 @@
 | macOS Intel | `MusicCover.Studio-0.2.6-x64.dmg` | CI 构建，未实机验证 |
 | Windows 10/11 x64 | `MusicCover.Studio-0.2.6-x64-setup.exe` | CI 构建，未实机验证；免安装版用 `…-x64-win.zip` |
 
-1. 下载后打开；当前构建**未签名/未公证**，首次需在「应用程序」里**右键 → 打开**（或 系统设置 → 隐私与安全性 → 仍要打开）。
+1. 下载后打开；当前构建**未签名/未公证**，首次需执行xattr -dr com.apple.quarantine "/Applications/MusicCover Studio.app"打开。
 2. 首次启动按引导**安装运行环境**（约 10–40 分钟）。**v0.2.3 起会同时自动下载缺失模型**（约 1.5 GB；RVC 预训练约 780 MB），首次耗时较长。
 3. 若网络原因导致模型未下完：设置页会出现「检测到 N 项需要处理」，点提示框内 **「一键下载缺失依赖」** 重试即可；也可重新运行「安装 / 修复运行环境」。详见 [QUICKSTART](docs/QUICKSTART.md) 与 [INSTALL](docs/INSTALL.md)（含国内镜像说明）。
 4. 环境与模型就绪后可**离线使用**；项目、模型与导出文件默认保存在 `~/Library/Application Support/MusicCover Studio/`。
