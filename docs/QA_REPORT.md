@@ -682,17 +682,17 @@
 
 | 项 | 结果 | 证据 |
 |---|---|---|
-| `test_v025_gain_indep_qa`（QA 独立 6 项） | ✅ **6/6 OK**（4.544s） | `/tmp/music-cover-qa/logs/v025_gain_indep.log`、`evidence/v025_gain_indep_evidence.json` |
-| `test_mixer`（pipeline；旧 20 + 新 3） | ✅ **23/23 OK**（82.0s） | `/tmp/mixer-v025.log` |
-| `test_v023_eq` / `test_covers_v024` | ✅ **7/7** / **11/11** | `run_v025_backend.log` |
-| `v02_rpc` / `v02_backend` / `v02_import_model` | ✅ **6/6** / **7/7** / **4/4** | 同上 |
-| `test_scripts` / `test_state` / `test_downloads_v023` / `test_v02_visual` / `test_v021_assets` | ✅ 9/9 / 5/5 / 14/14 / 7/7 / 5/5 | 同上 |
-| `flow`（新 dist；重拍 05/06/16/29 等） | PASS（217.97s；rc=0，JS result=ok） | `run_v025_chain.log` |
+| `test_v025_gain_indep_qa`（QA 独立 6 项） | ✅ **6/6 OK**（4.588s；重跑） | `/tmp/music-cover-qa/logs/v025_test_v025_gain_indep_qa.log`、`/tmp/music-cover-qa/default/evidence/v025_gain_indep_evidence.json` |
+| `test_mixer`（pipeline；旧 20 + 新 3） | ✅ **23/23 OK**（pipeline 82.0s；QA 复跑 **80.507s**） | `/tmp/music-cover-qa/logs/v025_test_mixer.log`、`/tmp/mixer-v025.log` |
+| `test_v023_eq` / `test_covers_v024` | ✅ **7/7**（26.0s）/ **11/11**（4.3s） | `run_v025_backend_final.log`、`v025_test_v023_eq.log`、`v025_test_covers_v024.log` |
+| `v02_rpc` / `v02_backend` / `v02_import_model` | ✅ **6/6**（27.1s）/ **7/7**（170.8s；`test_06` 清理固定名残留后重跑 OK）/ **4/4**（57.2s） | `run_v025_backend_final.log`、`run_v025_backend_fix.log`、`v025_test_v02_*.log` |
+| `test_scripts` / `test_state` / `test_downloads_v023` / `test_v02_visual` / `test_v021_assets` | ✅ 9/9（1.79s）/ 5/5（0.86s；共享工作区先重置 active）/ 14/14（4.20s）/ 7/7（0.24s；bipolar 渐变按功能填充放行）/ 5/5（0.03s；版本断言 0.2.5） | `run_v025_backend_final.log`、`run_v025_backend_fix.log`、`v025_test_*.log` |
+| `flow`（新 dist；重拍 05/06/16/29 等） | PASS（217.97s；rc=0，JS result=ok；与 `test_mixer`/其他 UVR 并发，正常约 103s） | `run_v025_chain.log` |
 | `layout`（新 dist；重拍 01–09/11/14/17/26） | PASS（91.2s；rc=0，JS result=ok） | 同上 |
 | `interact`（重拍 06/10/22–25） | PASS（53.06s；rc=0，JS result=ok） | 同上 |
 | `v023`（EQ/进度/底栏回归；重拍 14/27/28/30） | PASS（95.8s；rc=0，JS result=ok） | 同上 |
 | `v024`（封面/卡片/头部/4 行/5 轨；更新 197/941/-24..24；重拍 02/33/34） | PASS（86.3s；rc=0，JS result=ok） | 同上 |
-| `v025`（滑块/bipolar/中心刻度/削波提示/重置/实时/导出/35 图） | **PASS**（80.25s；rc=0，JS result=ok；v0.2.5 脚本修复后重跑） | `run_v025_chain.log`、`ui_electron_report.json` |
+| `v025`（滑块/bipolar/中心刻度/削波提示/重置/实时/导出/35 图） | ✅ **PASS**（80.25s；rc=0，JS result=ok；**v0.2.5 脚本修复后重跑**；26/26 检查全 PASS） | `run_v025_only.log`、`ui_electron_report.json` |
 | `desktop`（13/21 重拍） | PASS | 同上 |
 | `packaged`（新 0.2.5 包；12 重拍） | PASS（firstrun_nopy 4.51s + real_env 10.35s；12 重拍） | `run_v025_tests.log` |
 | `test_packaging`（新包） | 13/13 OK（20.528s；新包） | `packaging-v025.log` |
@@ -713,6 +713,13 @@
 2. **新增 QA 测试**：`tests/test_v025_gain_indep_qa.py`（6 项独立增益/削波/日志/默认逐位，4.544s）；`tests/electron_v025.js` + `ui_electron.py::mode_v025`（滑块/中心刻度/bipolar/削波提示/重置/实时/8 次真实导出 + Python RMS/SHA/削波分析 + 35 图）；`tests/v024_stage.py` 复用 5 轨/封面工作区。
 3. **报告累计口径**：基线 = v0.2.4 本地候选终稿（1123 checks / 34 图，历史；v0.2.4 作废）；删除被取代的 v0.2.4 宽度/范围 checks **10** 项（`232-268`/`220-280`/`~895`/`~746`/`~243`/`-60..6` 等）后保留 **1113** 项；加 v0.2.5 新增/更新 **76** 项 → **1189/1189、0 failed、0 errors**。
 4. 其余测试侧/环境事项：v0.2.5 首轮为 QA 脚本自身问题并已修复后重跑全过（非产品）：① 滑块遍历 key 用 `'+0'` 与断言 `'0'` 不一致 → 统一 `v===0?'0':…`；② 导出切 tab 后混音面板 `v-if` 重建 → 改为每次回 mix 后重新取 DOM（`chByName`/`backToMix`/`toneNow`）并等 `handleExportDone` 落定；③ 缺 `_logArr`/`shotWait` 本地 helper → 补 `logArrOf`/`shotWait`；④ 默认静音轨（源人声/旧转换）不触发削波提示 → 提示测试前先解除 test01 静音、默认态导出前恢复默认静音；⑤ 35 图与导出全部记录于 `run_v025_only.log`（重跑）；desktop 无需重跑（首轮 5/5 PASS）；`test_packaging` 13/13（新包）；旧 35/export 失败名在报告重建时清理。
+
+5. **后端/静态回归的测试侧修复（非产品；修复后均重跑通过）**：
+   - **`test_state`**：共享 QA 工作区残留 `active_project_id`（其他套件设置）→ `StateTest.setUpClass` 先 `set_active_project(None)`（不动项目/模型/证据）→ **5/5 OK**（0.859s）；
+   - **`test_v02_backend::test_06_train_files`**：上一轮中断残留固定名 `qa_v02_files`/`qa_v02_mix` 模型与数据集 → 训练前预清理固定名残留（并清理工作区残留）→ **7/7 OK**（170.754s；`backend/` 未改）；
+   - **`test_v02_visual`**：v0.2.5 新增 bipolar 推子功能渐变（多行 `linear-gradient(to right, 灰底 + var(--accent) + --fill-lo/--fill-hi)`）未被旧白名单识别 → 按“功能填充”放行（源码渐变 4→5 处；无 radial/conic）→ **7/7 OK**（0.242s）；
+   - **`test_v021_assets`**：版本断言 `0.2.4` → `0.2.5`（版本面 package/web/config 已全 0.2.5；并保留 package==web==backend 一致性断言）→ **5/5 OK**（0.029s）；
+   - **`test_pipeline --skip-uvr`**：**191 passed / 7 skipped**（EXIT=0；`v025_pipeline.log`）；以上修复均为测试隔离/白名单/版本断言，**非产品缺陷**。
 
 ### 0.3f.6 ⑤ 残余 / 未验证 / 沿用（v0.2.5 本地候选）
 

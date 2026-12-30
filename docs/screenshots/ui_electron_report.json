@@ -19154,18 +19154,18 @@
         }
       },
       "tests": {
-        "test_v025_gain_indep_qa": "6/6 OK (4.544 s)",
-        "test_mixer": "23/23 OK (82.0 s; 3 new MixerGainRangeTest)",
-        "test_v023_eq": "7/7 OK",
-        "test_covers_v024": "11/11 OK",
-        "v02_rpc": "6/6 OK",
-        "v02_backend": "7/7 OK",
-        "v02_import_model": "4/4 OK",
-        "test_scripts": "9/9 OK",
-        "test_state": "5/5 OK",
-        "test_downloads_v023": "14/14 OK",
-        "test_v02_visual": "7/7 OK",
-        "test_v021_assets": "5/5 OK",
+        "test_v025_gain_indep_qa": "6/6 OK (4.588 s; rerun)",
+        "test_mixer": "23/23 OK (pipeline 82.0 s; QA rerun 80.507 s)",
+        "test_v023_eq": "7/7 OK (26.006 s)",
+        "test_covers_v024": "11/11 OK (4.259 s)",
+        "v02_rpc": "6/6 OK (27.061 s)",
+        "v02_backend": "7/7 OK (170.754 s; test_06 pre-cleans fixed-name residue)",
+        "v02_import_model": "4/4 OK (57.224 s)",
+        "test_scripts": "9/9 OK (1.793 s)",
+        "test_state": "5/5 OK (0.859 s; resets active_project in setUpClass)",
+        "test_downloads_v023": "14/14 OK (4.202 s)",
+        "test_v02_visual": "7/7 OK (0.242 s; bipolar fader fill whitelisted as functional)",
+        "test_v021_assets": "5/5 OK (0.029 s; version assertion 0.2.5)",
         "test_packaging": "13/13 OK (new 0.2.5 package)",
         "electron": {
           "flow": "PASS",
@@ -19176,12 +19176,18 @@
           "v025": "PASS (slider/bipolar/tick/export/clip/35)",
           "desktop": "PASS",
           "packaged": "PASS"
-        }
+        },
+        "test_pipeline": "--skip-uvr: 191 passed / 7 skipped (EXIT=0)"
       },
       "test_side_updates": [
         "layout/interact/v023/v024 scripts updated for v0.2.5: left column 185–215 (192/197), waveform >=900/>=760 (~941/786), fader range -24..24 (was -60..6); v023/v024 check names updated",
         "new electron_v025.js + mode_v025 (slider attrs/center tick/bipolar fill/clip hint/reset/realtime/exports+Python RMS/SHA/clipping analysis/shot 35)",
-        "old superseded v0.2.4 width/range checks dropped from the cumulative report; baseline kept checks + v0.2.5 increment recorded in layers"
+        "old superseded v0.2.4 width/range checks dropped from the cumulative report; baseline kept checks + v0.2.5 increment recorded in layers",
+        "test_state: shared QA workspace retained active_project_id -> StateTest.setUpClass resets active project (5/5 OK) - test isolation, not product",
+        "test_v02_backend test_06: fixed-name qa_v02_files/qa_v02_mix residue from an interrupted run -> pre-clean before training; 7/7 OK (170.754 s), backend unchanged",
+        "test_v02_visual: v0.2.5 bipolar fader fill (multi-line linear-gradient with --fill-lo/--fill-hi + accent) accepted as a functional fill; 7/7 OK",
+        "test_v021_assets: version assertion 0.2.4 -> 0.2.5 (package/web/backend all 0.2.5); 5/5 OK",
+        "v025 script fixes (first runs): sweep key +0 vs 0; DOM re-query after export/mix tab remount; local logArrOf/shotWait helpers; default-muted track handling; rerun 26/26 checks PASS, 35 shot produced"
       ],
       "residuals": [
         "v0.2.5 is a LOCAL candidate: no push/tag/CI/Release/gh; GitHub unchanged (v0.2.3); issue #1 still open (Refs #1)",
@@ -19192,7 +19198,9 @@
         "clip hint triggers only above +12 dB and only for audible (unmuted, non-solo-hidden) tracks / master; it is a hint, not a limiter",
         "legacy screenshots 15/18/19/20/29/31/32 kept; 35-mixer-volume-center new; 34/28/14/06/10/22/30/27 etc re-shot on new dist",
         "v0.2.5 local package verified on this machine (/Applications smoke by infra); not published/not notarized externally"
-      ]
-    }
+      ],
+      "report_updated_at": "2026-12-30 09:29:32"
+    },
+    "updated_at": "2026-12-30 09:29:32"
   }
 }

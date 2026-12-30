@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-30 09:23:13",
+  "at": "2026-12-30 09:29:32",
   "note": "v0.2 QA timings (M4/16GB, isolated workspaces, serialized heavy tasks). Values vary with machine load. | v0.2.3 PUBLISHED 2026-12-29 (tag v0.2.3 -> 34dd1f1; CI run 52429843988; Release v0.2.3, 6 assets, Latest; issue #1 open / Refs #1). | v0.2.4 LOCAL CANDIDATE (unpublished) 23:42: covers + card/header buttons + mixer 4-row left column; report 1123/1123, 0 failed, 34 shots; current published remains v0.2.3. | v0.2.5 LOCAL CANDIDATE (unpublished) 09:23: narrower left column 192/197 + waveform 786/941 + -24..+24 dB faders 0-centered; report 1189/1189, 0 failed, 35 shots; current published remains v0.2.3; v0.2.4 obsolete.",
   "v02_backend": {
     "module_elapsed_s": 164.9,
@@ -899,18 +899,18 @@
       }
     },
     "tests": {
-      "test_v025_gain_indep_qa": "6/6 OK 4.544s",
-      "test_mixer": "23/23 OK 82.0s",
-      "test_v023_eq": "7/7 OK",
-      "test_covers_v024": "11/11 OK",
-      "v02_rpc": "6/6",
-      "v02_backend": "7/7",
-      "v02_import_model": "4/4",
-      "test_scripts": "9/9",
-      "test_state": "5/5",
-      "test_downloads_v023": "14/14",
-      "test_v02_visual": "7/7",
-      "test_v021_assets": "5/5",
+      "test_v025_gain_indep_qa": "6/6 OK 4.588s",
+      "test_mixer": "23/23 OK 80.507s (pipeline 82.0s)",
+      "test_v023_eq": "7/7 OK 26.006s",
+      "test_covers_v024": "11/11 OK 4.259s",
+      "v02_rpc": "6/6 OK 27.061s",
+      "v02_backend": "7/7 OK 170.754s (test_06 residue pre-clean)",
+      "v02_import_model": "4/4 OK 57.224s",
+      "test_scripts": "9/9 OK 1.793s",
+      "test_state": "5/5 OK 0.859s (active reset)",
+      "test_downloads_v023": "14/14 OK 4.202s",
+      "test_v02_visual": "7/7 OK 0.242s (fader fill functional)",
+      "test_v021_assets": "5/5 OK 0.029s (version 0.2.5)",
       "test_packaging": "13/13 OK（20.528s；新包）",
       "electron": {
         "flow": "PASS（217.97s；rc=0，JS result=ok）",
@@ -921,7 +921,8 @@
         "v025": "**PASS**（80.25s；rc=0，JS result=ok；v0.2.5 脚本修复后重跑）",
         "desktop": "PASS",
         "packaged": "PASS（firstrun_nopy 4.51s + real_env 10.35s；12 重拍）"
-      }
+      },
+      "test_pipeline": "--skip-uvr 191 passed / 7 skipped"
     },
     "screenshots": {
       "new": [
@@ -968,7 +969,12 @@
     },
     "test_side_notes": [
       "old width/range assertions updated to v0.2.5 (185-215 / 192-197 / waveform >=900/>=760 / -24..24; resetRight 4px)",
-      "new tests/test_v025_gain_indep_qa.py (6) + electron_v025.js + mode_v025; report cumulative baseline 1123 with superseded v0.2.4 width/range checks dropped"
+      "new tests/test_v025_gain_indep_qa.py (6) + electron_v025.js + mode_v025; report cumulative baseline 1123 with superseded v0.2.4 width/range checks dropped",
+      "test_state: reset active_project in setUpClass (shared workspace residue)",
+      "test_v02_backend test_06: pre-clean fixed-name qa_v02_* residue from interrupted run",
+      "test_v02_visual: bipolar fader gradient accepted as functional fill (src gradients 4->5)",
+      "test_v021_assets: version assertion 0.2.4 -> 0.2.5",
+      "test_pipeline --skip-uvr: 191 passed / 7 skipped"
     ],
     "published_remains": "v0.2.3 (tag 34dd1f1; CI run 52429843988; Release 6 assets, Latest; issue #1 open / Refs #1) — unchanged"
   }
