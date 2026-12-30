@@ -25,6 +25,7 @@ Current release: **v0.2.7 (2026-12-30)** — fixes the misleading macOS "damaged
 
 | Purpose | Link |
 | --- | --- |
+| Official website (GitHub Pages) | <https://naiteiy.github.io/music-cover/> |
 | Download latest (v0.2.7) · changelog & checksums | <https://github.com/Naiteiy/music-cover/releases/tag/v0.2.7> · [RELEASE_NOTES_v0.2.7.md](docs/RELEASE_NOTES_v0.2.7.md) |
 | Getting started · install & troubleshooting | [docs/QUICKSTART.md](docs/QUICKSTART.md) · [docs/INSTALL.md](docs/INSTALL.md) |
 | Screenshots (41) · product spec & acceptance | [docs/screenshots/](docs/screenshots/) · [docs/PRODUCT.md](docs/PRODUCT.md) · [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) |

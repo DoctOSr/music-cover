@@ -25,6 +25,7 @@
 
 | 用途 | 链接 |
 | --- | --- |
+| 官网（GitHub Pages） | <https://naiteiy.github.io/music-cover/> |
 | 下载最新版（v0.2.7）· 更新日志 / 校验值 | <https://github.com/Naiteiy/music-cover/releases/tag/v0.2.7> · [RELEASE_NOTES_v0.2.7.md](docs/RELEASE_NOTES_v0.2.7.md) |
 | 新手教程 · 安装与排错 | [docs/QUICKSTART.md](docs/QUICKSTART.md) · [docs/INSTALL.md](docs/INSTALL.md) |
 | 界面截图（41 张） | [docs/screenshots/](docs/screenshots/) |
