@@ -1,9 +1,10 @@
-# MusicCover Studio · QA 测试报告（v0.2.6 本地候选·未发布（英文界面选项；默认简体中文；设置页可切 English）· 当前已发布 v0.2.5（`§0.3g`）· 混音台左列再收窄 + 音量滑块 ±24 dB（0 dB 居中） + 专辑封面）
+# MusicCover Studio · QA 测试报告（v0.2.6 已发布（2026-12-30；tag `v0.2.6` → `e72fb89`；CI run `52712337146`；Release 6 附件；Latest）· 英文界面选项（默认简体中文；设置可切 English）· 混音台左列再收窄 + 音量滑块 ±24 dB（0 dB 居中） + 专辑封面）
 
-- **版本**：**v0.2.6 本地候选（未发布；用户已要求改完测完后发布 0.2.6；测试完成前不 push/tag/Release）**——**英文界面选项**：默认简体中文不变；设置页「界面语言」可切 English（保存 `settings.language`→刷新→重启保持；新 profile+后端 en 可对账为 EN；切回简体中文恢复）；EN 应用页面 0 中文残留（允许：`简体中文`/`临时 · ` 数据前缀/品牌技术名/英文夹具/原始 job.log 行仅日志容器内）；macOS 原生应用菜单保持中文（范围=应用页面）；**当前已发布仍 v0.2.5**（§0.3g；tag `v0.2.5`→`709bd58`；CI `52660737328`；Release `MusicCover Studio v0.2.5` id `503315231`/6 附件/Latest；issue #1 OPEN/`Refs #1`）；v0.2.4 本地候选作废/历史（§0.3e）；v0.2.3 发布记录保留（§0.3d）
+- **版本**：**v0.2.6 已发布（2026-12-30）**（main/tag `v0.2.6` → `e72fb89`（annotated `6e642d5d…`）；CI run `52712337146` success；Release `MusicCover Studio v0.2.6` id `503646577`、`2026-12-30T08:42:16Z`/本地 16:42:16、**Latest**、非 draft/pre、6 附件；**Release body = 更新日志**；**issue #1 保持 OPEN / `Refs #1`，未关闭**）——**发布验收见 §0.3i**；英文界面选项：默认简体中文不变；设置页「界面语言」可切 English（保存 `settings.language`→刷新→重启保持）；macOS 原生应用菜单保持中文（范围=应用页面）；**v0.2.6 本地候选阶段记录保留（§0.3h；本地包已作废/历史，发布产物以 CI 6 附件为准）**；v0.2.5 已发布记录保留（§0.3g/§0.2）；v0.2.4 本地候选作废/历史（§0.3e）；v0.2.3 发布记录保留（§0.3d）
 - **测试经理**：QA（v0.2 T14 / task-14；v0.2.1 T21 / task-21；v0.2.2 T27 / task-27）
-- **完成时间**：2026-12-30 16:23（Asia/Shanghai；v0.2.6 本地候选验收 15:46–16:23；v0.2.5 发布验收/本地候选 09:02–10:25；v0.2.4 本地候选 12-29 23:20–23:42（作废/历史）；v0.2.3 发布/CI/Release 记录 12-29 10:09）
-- **最终交付（v0.2.6 本地候选·未发布；英文界面选项；2026-12-30 16:01:35 冻结）**：dist `index-DdwVSkUr.js`（671,069B，sha256 `0b3c43247dc331b86a406db52d59c73856593405b01aa75168b6a9dd47fc0352`）+ `style-CUjGkHIW.css`（151,419B，`0839c34200f041cb0f501efa6a9194f0c21852e42e90be45335257f6657faebd`）+ `index.html`（927B，`ef538eb4a742f086d2aca1da99e79d9b2e8a463d11161e127342520f45666258`）；本地包（仅本地）dmg 131,912,344B `675a95b4…` / zip 117,897,519B `8a25f041…`；i18n UI 1604 键/backend 215 键+282 rules；EN E2E 7 阶段 + 静态 12/12 + 中文全套回归；截图 41（+36–41）；**v0.2.6 未发布**（发布验收发布后回填）；**当前已发布仍 v0.2.5（§0.3g）**；详见 **§0.3h**。
+- **完成时间**：2026-12-30 16:51（Asia/Shanghai；v0.2.6 发布验收 16:51；v0.2.6 本地候选 15:46–16:23；v0.2.5 发布验收/本地候选 09:02–10:25；v0.2.4 本地候选 12-29 23:20–23:42（作废/历史）；v0.2.3 发布/CI/Release 记录 12-29 10:09）
+- **最终交付（v0.2.6 已发布；2026-12-30；main/tag `v0.2.6` → `e72fb89`）**：GitHub Release **`MusicCover Studio v0.2.6`**（id `503646577`；6 附件；**Latest**；publishedAt `2026-12-30T08:42:16Z` = 16:42:16 CST；**Release body = 更新日志**）：<https://github.com/Naiteiy/music-cover/releases/tag/v0.2.6>；CI run `52712337146` 全绿（Windows (x64) 08:30:57–08:33:16（2m19s） + macOS (arm64 + x64) 08:35:58–08:41:18（5m20s） + Publish GitHub Release 08:41:26–08:42:17（0m51s））；6 附件 bytes/SHA-256、独立抽样/下载校验、CI 冒烟、README/QS/PRODUCT/ACC 发布版、更新日志/Contributors/issue #1 见 **§0.3i**；**issue #1 保持 OPEN（`Refs #1`，未关闭）**；v0.2.5 历史保留（§0.3g）；v0.2.4 本地候选作废/历史。以下为发布前本地候选阶段产物（保留作历史；本地验证包已作废，发布产物以 §0.3i CI 6 附件为准）。
+- **最终交付（v0.2.6 本地候选；**发布前阶段历史**；已随 v0.2.6 发布；旧本地验证包已作废）**：dist `index-DdwVSkUr.js`（671,069B，sha256 `0b3c43247dc331b86a406db52d59c73856593405b01aa75168b6a9dd47fc0352`）+ `style-CUjGkHIW.css`（151,419B，`0839c34200f041cb0f501efa6a9194f0c21852e42e90be45335257f6657faebd`）+ `index.html`（927B，`ef538eb4a742f086d2aca1da99e79d9b2e8a463d11161e127342520f45666258`）；本地包（仅本地）dmg 131,912,344B `675a95b4…` / zip 117,897,519B `8a25f041…`；i18n UI 1604 键/backend 215 键+282 rules；EN E2E 7 阶段 + 静态 12/12 + 中文全套回归；截图 41（+36–41）；**v0.2.6 未发布**（发布验收发布后回填）；**当前已发布仍 v0.2.5（§0.3g）**；详见 **§0.3h**。
 - **最终交付（v0.2.5 已发布；2026-12-30；main/tag `v0.2.5` → `709bd58`）**：GitHub Release **`MusicCover Studio v0.2.5`**（id `503315231`；6 附件；**Latest**；publishedAt `2026-12-30T02:18:47Z` = 10:18:47 CST；**Release body = 更新日志**）：<https://github.com/Naiteiy/music-cover/releases/tag/v0.2.5>；CI run `52660737328` 全绿（Windows 2m52s / macOS 5m48s / Publish 1m12s）；6 附件 bytes/SHA-256、独立抽样/下载校验、CI 冒烟、README 精简验收、更新日志/Contributors/issue #1 见 **§0.3g**；**issue #1 保持 OPEN（`Refs #1`，未关闭）**；v0.2.3 历史保留（§0.3d）；v0.2.4 本地候选作废/历史。以下为发布前本地候选阶段产物（保留作历史；本地验证包已作废，发布产物以 §0.3g CI 6 附件为准）。
 - **最终交付（v0.2.5 本地候选；**发布前阶段历史**；已随 v0.2.5 发布；旧本地验证包已作废）**：前端 dist `web/dist/assets/index-By9gFPof.js`（455,263B，sha256 `49bc2798b05c6e17e9aead5c632d6832c37bcffbe40d12828eac00018bf7ef2e`）+ `style-BKblF6Mf.css`（150,894B，sha256 `cbd399a89a9f9eea140b10951472bc82c3914588c19a7e0c8f4956451cbe65b3`）+ `index.html`（sha256 `bd00969dcd061b14e116921a40d6e29ae68940fba243a6842af0106272872a29`），版本 **0.2.5**；本地候选包 `release/MusicCover Studio-0.2.5-arm64.dmg`（**131,854,069B**，sha256 `080dfe0324ac06161b973768e2ec73a0e2ffae846b1fb7498ee4fd45d27677c1`）与 `.zip`（**117,832,576B**，sha256 `eacfbb3f39aa6edb436f43b42c32e355c7361ba9dc9675b2cf7247deb17821c8`）；**未发布**（无 push/tag/CI/Release/gh；当前已发布仍 v0.2.3，见 §0.3d）；`release/` 仅 0.2.5 本地包（旧 0.2.4 本地包作废移出）；验收与残余见 **§0.3f**。
 - **最终交付（v0.2.4 本地候选；**已作废/历史**；被 v0.2.5 取代；未发布）**：前端 dist `web/dist/assets/index-DVOIXPZp.js`（453,021B，sha256 `f40c2864619225b4f54cf91f35d6a42936e9fe4193b148e1eebc15a6d4dc7026`）+ `style-_R7jem13.css`（149,524B，sha256 `90ca35e5cc2bb63cbcf0802aa3595384cee1bcd3bbe8787c848bd858ab85fc30`）+ `index.html`（sha256 `0a6775ed73df9055493882a9e95972f92b28d5dde4a86f9d875000971a75b8a6`），版本 **0.2.4**；本地候选包 `release/MusicCover Studio-0.2.4-arm64.dmg`（**131,875,243B**，sha256 `b7855fb33c441d65abaa98405c167ff4a82afbf14526f6ef5ee594f5cbe2c2e7`）与 `.zip`（**117,821,123B**，sha256 `a0a0c7fdd0f2269c279edb14e1bd8ff89e1d0d96c36a8fe02c5f46ff9025f134`）；**未发布**（无 push/tag/CI/Release/gh；当前已发布仍 v0.2.3，见 §0.3d）；`release/` 仅 0.2.4 本地包（旧 0.2.3 本地包作废移出）；验收与残余见 **§0.3e**。
@@ -789,9 +790,11 @@
 3. **待办（非阻塞；收尾中）**：PM T71 已按 §0.3g 校准 4 文档（ACC V44 ☑/§8 ☑/发布验收通过；QS 124,392B、PRODUCT 305,579B、ACC 239,977B @10:26:09）；devmgr 签署 REVIEW 第十一部分（发布附录）；lead 统一 commit/push 发布文档（QA 不 push）；issue #1 待用户反馈后由维护者决定关闭（`Refs #1`，不自动关闭）。
 
 
-## 0.3h v0.2.6 本地候选验收（英文界面选项；**本地候选·未发布**；2026-12-30 15:46–16:23）
+## 0.3h v0.2.6 本地候选验收（英文界面选项；**已随 v0.2.6 发布（2026-12-30）**；发布前本地候选阶段 2026-12-30 15:46–16:23）
 
-> **用户要求与阶段**：用户要求**应用页面提供英文选项**、改完测试后发布 v0.2.6（已授权发布；**测试完成前不 push/tag/Release**）。本阶段为 **v0.2.6 本地候选验收**：dist 于 **16:01:35 冻结**（`index-DdwVSkUr.js`/`style-CUjGkHIW.css`/`index.html`）；本地包 0.2.6 已由 infra 构建（仅本地）；**当前已发布仍 v0.2.5（§0.3g，Latest；Release id 503315231/6 CI 附件/issue #1 OPEN/`Refs #1`）**；**v0.2.6 未 push/tag/CI/Release**（发布验收在发布后回填）。**默认简体中文不变**；设置页「界面语言」可切 **English**（保存 `settings.language` → 刷新 renderer → 重启保持）；EN 下应用页面无中文残留（允许：`简体中文` 原生语言名、`临时 · ` 数据前缀、品牌/技术名、英文夹具用户数据、**原始 job.log 行仅日志容器内**）。**macOS 原生应用菜单保持中文**（本次范围=应用页面；系统对话框/文件选择器按系统语言；`CONTRACT_V2 §13` 已注明）。
+> **发布后状态更新（2026-12-30 16:42:16 CST）**：**v0.2.6 已于 2026-12-30 发布**（tag `v0.2.6` → `e72fb89`；CI run `52712337146` 全绿；Release `MusicCover Studio v0.2.6` 6 附件、Latest；**issue #1 保持 OPEN / `Refs #1`**）；**发布验收见 §0.3i**。以下为**发布前本地候选阶段**记录，原样保留；本地验证包（dmg 131,912,344B `675a95b4…` / zip 117,897,519B `8a25f041…`）仅历史/验证用途，**发布产物以 §0.3i 的 CI 6 附件为准**。
+>
+> **用户要求与阶段（发布前阶段历史）**：用户要求**应用页面提供英文选项**、改完测试后发布 v0.2.6（已授权发布；**测试完成前不 push/tag/Release**）。本阶段为 **v0.2.6 本地候选验收**：dist 于 **16:01:35 冻结**（`index-DdwVSkUr.js`/`style-CUjGkHIW.css`/`index.html`）；本地包 0.2.6 已由 infra 构建（仅本地）；**当前已发布仍 v0.2.5（§0.3g，Latest；Release id 503315231/6 CI 附件/issue #1 OPEN/`Refs #1`）**；**v0.2.6 未 push/tag/CI/Release**（发布验收在发布后回填）。**默认简体中文不变**；设置页「界面语言」可切 **English**（保存 `settings.language` → 刷新 renderer → 重启保持）；EN 下应用页面无中文残留（允许：`简体中文` 原生语言名、`临时 · ` 数据前缀、品牌/技术名、英文夹具用户数据、**原始 job.log 行仅日志容器内**）。**macOS 原生应用菜单保持中文**（本次范围=应用页面；系统对话框/文件选择器按系统语言；`CONTRACT_V2 §13` 已注明）。
 
 ### 0.3h.1 实现与产物（v0.2.6 本地候选）
 
@@ -882,6 +885,54 @@
 5. EN 文案略长（不破版）：**EN EQ 浮层 880×406**（zh 389；行高 122 不变、1280×800 内）；`master-summary` 紧凑格式（`Export WAV · 2 / 5 tracks` / `Saved to Project exports`，189/189 完整）；左列 197/192 内长标签省略并保留 title/aria 全称：混音行名 `Accompani…`/`Vocals (de…`、stem 卡片 `Vocals (de-reverb + denoi…`、Master 说明 `Export follows …`、提示条尾句省略；极长源文件名+项目名同时出现时底栏第 3 项省略（单行无溢出）；模型库 cp 按钮换行；不破版。
 6. **环境说明（非残留/非缺陷）**：v026 EN 夹具工作区未 seed diarization 模型 → EN 页面显示 `Runtime is not fully ready` 横幅与 `Multi-vocal separation models missing (speaker segmentation model, speaker embedding model) — download them in Settings with one click; 2 dependencies pending download (about 35 MB)`（文案英文；属真实环境状态；`40-mixer-en`/`39-project-en`/`37-settings-en` 均可见该真实横幅）；`v022_flow` 等 zh 回归在自有工作区运行、不受影响。
 7. 沿用/未验证：x64/Windows 未实机；`v023c` 本次未重跑（`31-settings-warning-download` 沿用 v0.2.5 旧图——设置页 v0.2.6 新增语言卡片，该警告态旧图未含语言卡片，如需含卡片可 `v023c` 隔离重拍；已与 PM 对齐）；`test_v023_demuffle` 沿用；真实完整 `run_setup`/弱网未验；`v0.2.4` 本地候选作废/历史；`v0.2.3` 历史保留；**当前已发布仍 v0.2.5（§0.3g）；v0.2.6 为本地候选·未发布**（用户已授权发布；发布/CI/Release/6 附件/README 发布版与 issue #1 状态在发布验收回填）；issue #1 仍 OPEN/`Refs #1`。
+
+## 0.3i v0.2.6 发布验收（已发布；2026-12-30 16:42:16 CST）
+
+> **发布授权与状态**：用户已明确授权「改完测完后发布 0.2.6」；QA 本地候选验收通过（§0.3h：1352/1352、0 failed、0 errors、41 图）后，lead 执行 `git push main`（**`e72fb89`**）+ annotated tag **`v0.2.6`**（tag 对象 `6e642d5d…` → **`e72fb89`**）；CI run **`52712337146`** 全绿；Release **`MusicCover Studio v0.2.6`**（id `503646577`；publishedAt **`2026-12-30T08:42:16Z`** = 16:42:16 CST；**Latest**、非 draft、非 prerelease；6 附件）；**Release body = 更新日志**（`RELEASE_NOTES_v0.2.6.md`）；**issue #1 保持 OPEN（`Refs #1`，未关闭；comments 2 不变）**。**v0.2.6 已发布**；v0.2.5 历史保留（§0.3g/§0.3h 本地候选阶段记录保留）；v0.2.4 本地候选作废/历史（§0.3e）；v0.2.3 历史保留（§0.3d）。**QA 未执行 push/tag/Release/gh 写；发布操作由 lead/infra 执行；QA 仅只读核验 + 独立抽样。**
+
+### 0.3i.1 CI / Release / 6 附件（bytes / SHA-256）
+
+- **CI（tag run）**：**`52712337146`** 结论 **success**：Windows (x64) 08:30:57–08:33:16（2m19s） + macOS (arm64 + x64) 08:35:58–08:41:18（5m20s） + Publish GitHub Release 08:41:26–08:42:17（0m51s）；tag `v0.2.6` → `e72fb89`（annotated `6e642d5d…`）；`refs/heads/main` = `e72fb89`（<https://github.com/Naiteiy/music-cover/actions/runs/52712337146>）。
+- **Release**：<https://github.com/Naiteiy/music-cover/releases/tag/v0.2.6>；`MusicCover Studio v0.2.6`；id `503646577`；`publishedAt` **`2026-12-30T08:42:16Z`（本地 16:42:16）**；`draft=false`、`prerelease=false`；**`releases/latest` = 503646577 | v0.2.6 | MusicCover Studio v0.2.6 | 2026-12-30T08:42:16Z**；`release/` 本地 0.2.6 验证包（dmg 131,912,344B `675a95b4…` / zip 117,897,519B `8a25f041…`）为发布前本地验证产物（发布产物以本表 CI 6 附件为准；本地包仅历史/验证用途，CI 附件与本地包容器哈希不同但 app 内容同源：dist 冻结版）。
+- **6 附件（GitHub 实际；QA `gh` 核对 bytes/digest + 独立下载抽样）**：
+
+| 附件 | bytes | SHA-256 |
+|---|---|---|
+| `MusicCover.Studio-0.2.6-arm64.dmg` | 131,939,829 | `a915c4fde1f3552d78630eab13b90ee9b763067ee19bcbe852be10ebcd267aea` |
+| `MusicCover.Studio-0.2.6-arm64.zip` | 117,905,936 | `547b9c2f2d4b4d489250c2c749168ac56e9d1270776d7c0e0315eebb87aec922` |
+| `MusicCover.Studio-0.2.6-x64.dmg` | 137,461,360 | `12e06dd0c1fd457b428defac3536091a760190559c5f2be33877e20eea84e3ed` |
+| `MusicCover.Studio-0.2.6-x64.zip` | 122,058,039 | `785b29721f8cdd5154f3232d3e768009692a34b482b41c87a1c3d299b3c9451d` |
+| `MusicCover.Studio-0.2.6-x64-setup.exe` | 121,992,471 | `6a1a82cb93390aa03e50fa73090276445b7b21302786a8d9a0c4f9f31fb5e0b7` |
+| `MusicCover.Studio-0.2.6-x64-win.zip` | 154,073,838 | `2f7d245e41f689dbfd1fe462ff3f6f7ebf7b904819b4ee216756a7ef67b30512` |
+
+- **QA 独立抽样（下载 arm64 dmg + zip → sha256 / 挂载·解压 / `--app-version`）**：下载 `MusicCover.Studio-0.2.6-arm64.dmg` → **131,939,829B**，sha256 **`a915c4fde1f3552d…`** = digest（一致 ✓）；只读挂载成功→拷出 app→`--app-version`=**`MusicCover Studio 0.2.6`**；Info.plist `0.2.6` / `com.naiteiy.musiccover`；app 内 dist `index-DdwVSkUr.js`（`0b3c43247dc331b8…`，671,069B）/`style-CUjGkHIW.css`（`0839c34200f041cb…`）/index `ef538eb4a742f086…` = 冻结版；icon `876f34887b854f88…`；bundle 标记：`settings-language`=4、`settings-language-card`=1、`mc.uiLang`=1、`mc.langSync`=3、`简体中文`=3、`English`=1；包内 main/preload/backend/scripts 与仓库同 hash（6/6）；挂载卷已 detach。下载 `MusicCover.Studio-0.2.6-arm64.zip` → **117,905,936B**，sha256 **`547b9c2f2d4b4d48…`** = digest（一致 ✓）；解压 → `MusicCover Studio 0.2.6`；zip 内 dist sha=`0b3c43247dc331b8…`。
+
+### 0.3i.2 更新日志 / Release body / Contributors / issue #1
+
+- **Release body = 更新日志**（源 `docs/RELEASE_NOTES_v0.2.6.md` **20,889B / 89 行**；body **13,720 字符 / 89 行**（`body.strip()` 与源文件一致；源文件 89 行），head `# MusicCover Studio v0.2.6 更新日志（2026-12-30）  > ✅ **已发布 v0.2.6（2026-12-30）**：GitHub Release → **https`）：
+  - 结构/内容：新增 / 改进 / 修复 / 兼容与升级 / 下载与校验 / 已知限制 / 英文界面/语言 / 专辑封面 / 混音台/左列；`Refs #1` ✓；6 附件 SHA 全部在 body ✓；**无数字 `@mention`（`@[A-Za-z0-9_-]+`=0）**、**无 `Closes/Fixes/Resolves #1`（=0）**；覆盖英文界面选项（默认简体中文/设置切 English/刷新/重启保持）、专辑封面、混音台左列/±24 0 居中/削波提示、兼容与升级、下载与校验、已知限制（含 macOS 原生应用菜单保持中文、原始日志、`临时 · ` 数据前缀等）。
+- **Release 页 Contributors**：页面 HTML（165,091B）：**无 Contributors 区块**——`Contributors` 作为词仅出现 **1 次**（正文中「v0.2.3 Release Contributors 数字误识别」说明文字，非区块；无 Contributors 区块）；`user-mention` **0**；用户头像链接（`data-hovercard-type="user"`）**0**；`>1280<`/`>1440<` **0/0**；`/1280`/`/1440` 用户链接 **0**；`1280`/`1440` 纯文本各 7 次 = 左列宽度说明（非 @mention）；`Refs #1` 出现 2 次 → **无 Contributors 误识别、无 1280/1440 头像链接**。
+- **issue #1**：`gh issue view 1` = **OPEN**（comments 2，与发布前一致）；发布说明/提交 `Refs #1`（不自动关闭；未写 Closes/Fixes）；待反馈者验证后由维护者关闭。
+
+### 0.3i.3 README / QUICKSTART / PRODUCT / ACCEPTANCE（发布版）
+
+- **README.md 发布版**：**165 行 / 18,471B / mtime 16:43**；顶部/下载区 = **v0.2.6 已发布**（Release 链接）；**无「待发布/未发布/本地候选」大段**（仅历史/文档索引语境（.6 发布验收 §0.3i / 本地候选 §0.3h：1352/1352；§0.3g）与评审（第十二部分：本地候选 2026-12-30 16:2）；顶部/下载/结论无待发布/本地候选大段）；**下载/校验表 = 6 个 CI 附件精确文件名 + bytes + SHA-256 与 Release 实际一致**（6/6 在 README（MusicCover.Studio-0.2.6-arm64.dmg, MusicCover.Studio-0.2.6-arm64.zip, MusicCover.Studio-0.2.6-x64-setup.exe, MusicCover.Studio-0.2.6-x64-win.zip, MusicCover.Studio-0.2.6-x64.dmg, MusicCover.Studio-0.2.6-x64.zip）；SHA 命中 6/6）；链接 39 条 **缺失 0**；缩略图 **21 个本地图（20 缩略图 5×4 + 1 `build/icon.png`；另 5 个外部徽章 `<img>`）；缺图 0 张**全部在盘（第 5 排 4 格 36/38/39/40）；「全部 **41** 张」✓；README.en 同步（`README.en.md` 19,022B（v0.2.6×20））。
+- **QS / PRODUCT / ACC / 其它**：**PM T79 已回填发布口径**：`README.md`/`README.en.md`/`QUICKSTART.md`/`PRODUCT.md`/`ACCEPTANCE.md` 发布版（`V45–V48 ☑`、§7/§8 发布行 ☑、验收结论=发布验收通过；花括号占位=0、待发布/本地候选·待发布/待 QA §0.3h/不预写=0；link 0）；文档内 QA §0.3i 引用由 PM 以本节终值替换（QS/PRODUCT/ACC 各 2 处占位；PM T79 回填中）；`docs/RELEASE_NOTES_v0.2.6.md` **20,889B / 16:46:28**（正式更新日志；V026 花括号占位=0；数字 @=0；无 Fixes/Closes；= Release body ✓）；`docs/ELECTRON.md` **155,773B / 16:47:01**、`docs/INSTALL.md` **132,110B / 16:47:01**（已发布记录；保留 v0.2.5/v0.2.3 历史）；docs 中 `Fixes/Closes` 字样均为历史纪律说明（不写 Fixes/Closes #1），非关闭指令。
+- **更新日志可读性**：`RELEASE_NOTES_v0.2.6.md` 按「新增/改进/修复/兼容与升级/下载校验/已知限制/文档」组织，用户可读；发布版口径无花括号占位/待 QA/待发布/验收中占位。
+
+### 0.3i.4 CI 产物冒烟 & 验收沿用
+
+- **infra T80（CI 产物，只读交叉证据）**：（infra CI 冒烟/下载校验/首启/EN 重启保持——见 infra T80 报告；QA 独立抽样见 §0.3i.1）
+- **QA 独立抽样**：§0.3i.1（arm64 dmg+zip 下载 sha=digest / 挂载·解压 / `--app-version`=MusicCover Studio 0.2.6 / app 内 dist=`index-DdwVSkUr.js`（`0b3c4324…`）/`style-CUjGkHIW.css`（`0839c342…`）/index `ef538eb4…`=冻结版 / icon `876f3488…` / bundle `settings-language`=4/`settings-language-card`=1/`mc.uiLang`=1/`mc.langSync`=3/`简体中文`=3/`English`=1）。
+- **验收沿用（未重跑全套）**：QA 本地候选验收（§0.3h）对冻结 dist 完成：`v0.2.6-*` **167/167 全 PASS**（EN E2E 7 阶段：默认 zh→设置切 English→reload→重启保持 EN→切回简体中文→重启恢复 zh→新 profile+后端 en→EN→no-python Setup EN；EN 扫描 35 项 0 CJK；EN 真实导出 WAV 有效；1440/1280 布局）；静态 12/12；language 5/5；中文回归 `v022_flow/v022_layout/v022_interact/v023/v024/v025/desktop` 全 PASS（`desktop` 13/21 宿主机 1× 重拍 2,535,908B/302,973B）；`packaged`/`test_packaging`（0.2.6 本地包 13/13）；后端全套 PASS；**report 1352/1352、0 failed、0 errors、41 图、quality 37/41**。本地候选验收对象 = tag `e72fb89` 同源冻结 dist（`index-DdwVSkUr.js` `0b3c4324…` 等已核对）。
+- **说明**：x64 macOS / Windows 仍为 CI 构建、**未实机运行**（沿用）；`31-settings-warning-download` 沿用 v0.2.5 旧图（警告态未含新语言卡片；v023c 未重跑，§0.3h 已注明）；`36–41` 中 37/39/40 含真实环境横幅 EN 文案（v026 工作区未 seed diarization 模型，非残留）；v0.2.4 本地候选作废/历史。
+
+### 0.3i.5 发布后状态 / 残余 / 收尾
+
+1. **发布后状态**：`v0.2.6` = **Latest**（Release id `503646577`；publishedAt `2026-12-30T08:42:16Z`/16:42:16 CST；6 附件）；`v0.2.5` 为历史版本（Release 6 附件保留；§0.3g）；`v0.2.4` 本地候选作废/历史；`v0.2.3`/`v0.2.2`/`v0.2.1` 历史保留；main `e72fb89`；tag `v0.2.6`→`e72fb89`；**issue #1 仍 OPEN（`Refs #1`，comments 2 不变）**；QA 未 push/tag/Release/gh 写。
+2. **残余/未验证（如实）**：x64 macOS/Windows 仅 CI 构建未实机（Windows/Linux/Intel Mac 实机、空机器完整联网首装未验证）；安装包**未签名/未公证**；无自动更新；真实完整 `run_setup`/弱网未验；原始 `job.log` 行/setup 输出保留中文（仅日志容器/文件；strict 89.2%）；用户数据不译；`临时 · ` 数据前缀；**macOS 原生应用菜单保持中文**（范围=应用页面；系统对话框/文件选择器按系统语言）；EN 长标签省略（`Accompani…`/`Vocals (de…`/`Vocals (de-reverb + denoi…`，title/aria 全称；`master-summary` 完整；EN EQ 浮层 880×406）；`31` 旧图沿用；`v023c`/`test_v023_demuffle`/`run_setup` 沿用；issue #1 待用户反馈后由维护者关闭（`Refs #1`，不自动关闭）。
+3. **发布收尾（非阻塞；各 owner 回填）**：PM T79 以本节终值替换 QS/PRODUCT/ACC 内 QA §0.3i 占位并报 4 文档终值；devmgr REVIEW 第十二部分发布通过（签署二）；infra 发布记录已落盘（`RELEASE_NOTES_v0.2.6.md` 20,889B/16:46:28、`ELECTRON.md` 155,773B、`INSTALL.md` 132,110B @16:47:01；V026 花括号占位=0）；lead 统一 commit/push 发布文档（QA 不 push）；旧 0.2.5/0.2.4/0.2.3 本地包仅历史。
+
 
 ## 1. 环境、数据与测试方法
 

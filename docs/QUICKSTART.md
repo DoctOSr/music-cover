@@ -1,27 +1,27 @@
-# MusicCover Studio · 新手傻瓜教程（v0.2.5 已发布 · v0.2.6 本地候选（待发布）· Electron 桌面版）
+# MusicCover Studio · 新手傻瓜教程（v0.2.6 已发布 · Electron 桌面版）
 
 > 写给**第一次用**的人：从安装、首次启动，到做出第一首翻唱；再把「分离台 / 音色转换 / 人声训练 / 混音台」四个独立工具和「导入自己的 RVC 模型」讲清楚。
-> 适用版本：**v0.2.5 已发布（2026-12-30，Release v0.2.5）**：在 v0.2.3 基础上新增 **专辑封面**（内嵌、流程页头部 84×84）、**项目页按钮整理**、**混音台左列 4 行更窄**（192@1280/197@1440；波形 786/941）、**音量/主音量滑块 ±24 dB、0 dB 居中**（中点填充/中心 0 刻度；`> +12 dB` 削波提示；+24≈15.85×）；下载与 SHA-256 见 [RELEASE_NOTES_v0.2.5.md](RELEASE_NOTES_v0.2.5.md) 与「1.1/1.2」。**v0.2.3（2026-12-29）为上一已发布版（历史）；v0.2.4 本地候选作废/历史。** **v0.2.6 本地候选（待发布）**：新增**界面英文选项**（设置 → 界面语言；默认简体中文；切换保存并刷新、重启保持；全站英文含后端可见消息；原始日志/用户数据/原生菜单除外）。
+> 适用版本：**v0.2.6 已发布（2026-12-30，Release v0.2.6）**：新增**界面英文选项**（设置 → 界面语言；默认简体中文；切换保存并刷新、重启保持；全站英文含后端可见消息；品牌/技术名、用户数据、原始日志、macOS 原生应用菜单除外）；在 v0.2.5 基础上保留 **专辑封面**（内嵌、流程页头部 84×84）、**项目页按钮整理**、**混音台左列 4 行更窄**（192@1280/197@1440；波形 786/941）、**音量/主音量滑块 ±24 dB、0 dB 居中**（中点填充/中心 0 刻度；`> +12 dB` 削波提示；+24≈15.85×）；下载与 SHA-256 见 [RELEASE_NOTES_v0.2.6.md](RELEASE_NOTES_v0.2.6.md) 与「1.1/1.2」。**v0.2.5（2026-12-30 发布）为上一已发布版（历史）；v0.2.4 本地候选作废/历史；v0.2.3（2026-12-29）历史。**
 > 预计：安装应用 5 分钟；首次「安装/修复运行环境」约 10–40 分钟（**v0.2.3 起同时自动下载缺失模型，约 1.5 GB、RVC 预训练约 780 MB，典型再加 5–20 分钟，首次较久**）；第一首翻唱（4 分钟的歌）约 10–20 分钟。
 > 读不懂的术语先看文末「14. 术语小抄」；遇到报错先看「11. 常见问题」与 [INSTALL.md](INSTALL.md)。
 
 ---
 
-> **v0.2.6 新变化（本地候选 · 待发布；先看这 3 条）**：
+> **v0.2.6 新变化（已发布 2026-12-30；先看这 3 条）**：
 > 1. **界面语言可选 English / 简体中文**：设置 → 界面语言卡片（`data-testid="settings-language"`）；**默认简体中文**；选 English 后保存 `settings.language`（`workspace/settings.json`）并**立即刷新界面**，**重启后保持**；可随时切回中文；`<html lang>` 同步 `zh-CN`/`en`；`mc.uiLang` 仅作首屏缓存。详见 **9.4**、**Q36**。
 > 2. **全站英文**：首页、项目列表、新建项目、项目详情三阶段、四个工具页、设置页、任务中心、弹窗、toast、空态、校验/错误与**后端可见消息**（阶段/状态/错误提示）均提供英文；`title`/`aria-label`/`placeholder` 同步英文。详见 **9.4**、**Q37**。
 > 3. **不译与限制**：品牌/技术名（MusicCover Studio、UVR、RVC、FFmpeg、`rmvpe`/`fcpe`、`de_muffle`、WAV/MP3 等）与用户数据（项目/歌曲/模型/文件名/路径/自定义标签）原样；**保留中文/回退**：① 原始 `job.log` 长日志与 setup 脚本输出/tail；② 复合错误外层已译、内层罕见未覆盖可能留中文；③ 极少数低频内部错误回退中文；④ macOS 原生应用菜单保持中文（本次范围=应用页面；系统对话框/文件选择器按系统语言）。英文长文案使部分区域高度略增（EQ 浮层 880×406 vs 中文 389；行高/按钮 26 不变）；英文混音台 `FX` 59 / `Reset` 48 略宽；192/197 左列内长标签省略（`title`/`aria` 全称、Master 摘要完整）；1280/1440 适配（左列 192/197、波形 786/941、行高 122 不变）；其余沿用 v0.2.5。
 >
-> **版本说明（v0.2.6）**：**v0.2.6 本地候选、待发布**；当前已发布仍 **v0.2.5**（下载/校验见 1.1/1.2 与 [RELEASE_NOTES_v0.2.5.md](RELEASE_NOTES_v0.2.5.md)）；v0.2.6 发布信息/CI 6 附件/QA §0.3h/REVIEW 第十二部分 2026-12-30 16:26 本地候选通过（发布通过/CI 6 附件/Release 发布后回填）（`docs/RELEASE_NOTES_v0.2.6.md` 草稿）。
+> **版本说明（v0.2.6）**：**v0.2.6 已发布（2026-12-30，Release v0.2.6；tag `v0.2.6`→`e72fb89`（annotated tag object `6e642d5d…`）；CI run 52712337146 全绿（Windows 2m19s / macOS 5m20s / Publish 51s）；6 个 CI 附件；Latest；非 draft/pre；publishedAt 2026-12-30T08:42:16Z / 本地 16:42:16 +08:00；issue #1 open / `Refs #1`）**；下载/校验见 1.1/1.2 与 [RELEASE_NOTES_v0.2.6.md](RELEASE_NOTES_v0.2.6.md)；**v0.2.4 本地候选作废/历史**；v0.2.5 发布记录保留；**QA §0.3h 本地候选（1352/1352、41 图）+ **QA §0.3i 发布验收定稿（`QA_REPORT.md` 344,722B/16:51:54（§0.3i L889–L935）；`ui_electron_report.json` 955,915B/16:51:41、1352/1352、0 failed、0 errors、41 图、shot_quality 37/41、`published_version=v0.2.6`；`qa_timings.json` 55,944B/16:51:41；Release body=更新日志 13,720 字符/89 行（`strip()`==RN 21,548B/16:52:48 版）、Contributors 无区块/0 mention、issue #1 OPEN/comments 2；README 165 行/18,554B、链接 39/缺失 0、41 图；QA 独立抽样 arm64 dmg+zip sha=digest/挂载/`--app-version`=MusicCover Studio 0.2.6）**；REVIEW 第十二部分 2026-12-30 16:26 本地候选通过 + 2026-12-30 16:56 发布通过（签署二）**。
 >
-> **v0.2.5 新变化（已发布 2026-12-30；先看这 4 条）**：
+> **v0.2.5 新变化（历史，2026-12-30 已发布；先看这 4 条）**：
 > 1. **混音台左列再收窄**：左列 `clamp(192px,17%,212px)`（**1280≈192 / 1440≈197**；≤1120 clamp 184–204；≤900 单列）→ 波形约 **786@1280 / 941@1440**（原 746/895）；4 行/行高 122/Master 同宽同高/按钮 26/`特效↔EQ` gap 7/`重置` 靠右（距右缘 4px）；5 轨纵向滚动、无横滚。详见 **6**、**Q20g**。
 > 2. **音量滑块：对称 ±24 dB、0 dB 居中**：每轨「响度」与 Master「主音量」均 **-24…+24 dB 步 0.5、默认 0 dB 居中**（一半负/一半正）；**中点填充**（0→thumb 高亮，正向右/负向左）+ **中心 0 dB 刻度**（端点 `-24`/`+24`）；显示 `0.0 dB`/`+24.0 dB`/`-24.0 dB`；+24≈**15.85×**、-24≈**0.063×**；**Master 或任一发声轨 > +12 dB** 显示削波提示条；后端硬限幅 ±1 + 日志告警（无自动限幅/归一化）；整轨重置归 0、Master 无独立重置；默认 0 dB 导出与旧版逐位一致。详见 **6**、**Q20h**。
 > 3. **专辑封面（v0.2.4 并入）**：导入默认读内嵌封面（MP3/FLAC/M4A/NCM 解密后；仅内嵌/不联网；取不到/损坏/不支持→不显示不占位）；流程页头部（三阶段共用）84×84 圆角封面；**项目列表卡片不显示**；旧项目不显示。详见 **4**、**Q10c**。
 > 4. **项目页按钮（v0.2.4 并入）**：项目卡片移除浮动删除、删除仅在底部操作行（`打开项目`/`删除`/`下一步`；compact 无）；详情头部 4 按钮 gap 8/分隔/可换行，长名 1280/1440 不重叠。详见 **Q20g**。
 >
 > **发布版本**：版本 label `0.2.5`；**v0.2.5 已发布（2026-12-30，Release v0.2.5；tag `v0.2.5`→`709bd58`；CI run 52660737328 全绿；6 个 CI 附件；Latest；发布时间 2026-12-30T02:18:47Z / 本地 10:18:47 +08:00；issue #1 open / `Refs #1`）**；安装/下载/校验见 **1.1/1.2** 与 [RELEASE_NOTES_v0.2.5.md](RELEASE_NOTES_v0.2.5.md)；**截图 35 张**（01–35）；v0.2.3（2026-12-29）与 v0.2.4 本地候选为历史。
-> **应用 dist / 构建**：`index-By9gFPof.js`（455,263B，sha256 `49bc2798b05c6e17e9aead5c632d6832c37bcffbe40d12828eac00018bf7ef2e`）/`style-BKblF6Mf.css`（150,894B，sha256 `cbd399a89a9f9eea140b10951472bc82c3914588c19a7e0c8f4956451cbe65b3`）/`index.html`（`bd00969d…`）；CI arm64/Windows 包内同 dist（infra/QA 冒烟）；v0.2.3 旧 dist（`yOEpaKbd`/`BqPuBp_R`）与 v0.2.4（`DVOIXPZp`/`_R7jem13`）均为历史。
+> **应用 dist / 构建（v0.2.6）**：`index-DdwVSkUr.js`（671,069B，sha256 `0b3c43247dc331b86a406db52d59c73856593405b01aa75168b6a9dd47fc0352`）/`style-CUjGkHIW.css`（151,419B，sha256 `0839c34200f041cb0f501efa6a9194f0c21852e42e90be45335257f6657faebd`）/`index.html`（927B，sha256 `ef538eb4a742f086d2aca1da99e79d9b2e8a463d11161e127342520f45666258`）；CI 6 附件见 1.1/1.2；v0.2.5 旧 dist（`By9gFPof`/`BKblF6Mf`/`bd00969d…`）为历史。
 >
 > **v0.2.3 新变化（历史，2026-12-29 已发布；v0.2.5 用户可跳过；v0.2.3 起 EQ 为「EQ」按钮 → 10 段图示均衡器面板；旧 3 段/旧中间包已作废）**：
 > 1. **项目进度合并成一条**：顶部进度条变成可点击导航（`导入 → 分离 → 音色（可选）→ 混音`），保留连接线/done/当前/计数；点 分离/音色/混音 直接切阶段；下方重复的三卡已删除。详见 **4**。
@@ -87,7 +87,7 @@
 
 ### 1.1 macOS（安装包，推荐）
 
-1. 到 **[Releases v0.2.5](https://github.com/Naiteiy/music-cover/releases/tag/v0.2.5)** 下载 **`MusicCover.Studio-0.2.5-arm64.dmg`**（推荐；**131,837,718 B**，SHA-256 `da4100717d226900a576a4aeab71d864c48ced58dd4879dfb2628fbc26e4e026`）或 `MusicCover.Studio-0.2.5-arm64.zip`（**117,835,576 B**，SHA-256 `95cea69a6d73f9ff5a032d05bea458b682ae184ab0e63ffc59c61d3b90232c4c`）——**Release v0.2.5 已发布（2026-12-30T02:18:47Z / 本地 10:18:47 +08:00；6 个 CI 附件；tag `v0.2.5`→`709bd58`；CI run 52660737328 全绿；Latest）**。Intel Mac 用 `MusicCover.Studio-0.2.5-x64.dmg`（137,371,369 B，SHA-256 `8c3b0416b343a909217d310a025739d0f29eeab4396199c71171ee58ae523b34`），免安装版 `MusicCover.Studio-0.2.5-x64.zip`（121,987,679 B，SHA-256 `c38d35d46c2578775517d9da185ed5dee0fd259df74b05e6538e9548dd7148c8`）。完整 6 附件校验/更新日志见 [RELEASE_NOTES_v0.2.5.md](RELEASE_NOTES_v0.2.5.md) 与 Release 页；旧版 v0.2.3 仍在 Releases 历史（v0.2.4 本地候选作废/历史）。
+1. 到 **[Releases v0.2.6](https://github.com/Naiteiy/music-cover/releases/tag/v0.2.6)** 下载 **`MusicCover.Studio-0.2.6-arm64.dmg`**（推荐；**131,939,829 B**，SHA-256 `a915c4fde1f3552d78630eab13b90ee9b763067ee19bcbe852be10ebcd267aea`）或 `MusicCover.Studio-0.2.6-arm64.zip`（**117,905,936 B**，SHA-256 `547b9c2f2d4b4d489250c2c749168ac56e9d1270776d7c0e0315eebb87aec922`）——**Release v0.2.6 已发布（2026-12-30T08:42:16Z / 本地 16:42:16 +08:00；6 个 CI 附件；tag `v0.2.6`→`e72fb89`；CI run 52712337146 全绿；Latest；非 draft/pre）**。Intel Mac 用 `MusicCover.Studio-0.2.6-x64.dmg`（137,461,360 B，SHA-256 `12e06dd0c1fd457b428defac3536091a760190559c5f2be33877e20eea84e3ed`），免安装版 `MusicCover.Studio-0.2.6-x64.zip`（122,058,039 B，SHA-256 `785b29721f8cdd5154f3232d3e768009692a34b482b41c87a1c3d299b3c9451d`）。完整 6 附件校验/更新日志见 [RELEASE_NOTES_v0.2.6.md](RELEASE_NOTES_v0.2.6.md) 与 Release 页；旧版 v0.2.5 仍在 Releases 历史（v0.2.4 本地候选作废/历史）。
 2. 双击 dmg → 把 **MusicCover Studio** 拖到「应用程序」→ 推出 dmg。
 3. **首次打开**：当前构建**未签名/未公证**，系统可能提示「无法验证开发者」。
    - 方法 A：在「应用程序」里**右键（或 Control-点击）MusicCover Studio → 打开 → 再点「打开」**。
@@ -96,7 +96,7 @@
 
 ### 1.2 Windows（安装包；**未实机验证**）
 
-1. 到 **[Releases v0.2.5](https://github.com/Naiteiy/music-cover/releases/tag/v0.2.5)** 下载 `MusicCover.Studio-0.2.5-x64-setup.exe`（推荐；**121,948,626 B**，SHA-256 `fc8978934361c6ee32d2396ceeb475e4149b1dd592e5dab1d5604e0c4183980f`）或 `MusicCover.Studio-0.2.5-x64-win.zip`（**154,003,555 B**，SHA-256 `9e117efcf46af31b9d676a9f19a8356a765fefdbe41c95218e5b1e35692a6632`）；完整 6 附件表见 [RELEASE_NOTES_v0.2.5.md](RELEASE_NOTES_v0.2.5.md)；Intel Mac：`MusicCover.Studio-0.2.3-x64.dmg` **137,322,093 B**（`49901eb66919f1e3eead916225cbe09335ee750326fa765a6c3f068a078210c9`）/`MusicCover.Studio-0.2.3-x64.zip` **121,959,642 B**（`03b2507e3cb0dc45fb2595d32d6031613a473f6139df844babeaf40f561b0039`）。以上由 **tag `v0.2.3` CI 构建并随 Release v0.2.3 发布（6 附件；CI run 52429843988 全绿）**，完整校验见 [RELEASE_NOTES_v0.2.3.md](RELEASE_NOTES_v0.2.3.md)；**Windows/Intel 未实机验证**（仅构建与 CI 通过）。**本机 mac 不产 Windows 包**，由 GitHub Actions 构建。
+1. 到 **[Releases v0.2.6](https://github.com/Naiteiy/music-cover/releases/tag/v0.2.6)** 下载 `MusicCover.Studio-0.2.6-x64-setup.exe`（推荐；**121,992,471 B**，SHA-256 `6a1a82cb93390aa03e50fa73090276445b7b21302786a8d9a0c4f9f31fb5e0b7`）或 `MusicCover.Studio-0.2.6-x64-win.zip`（**154,073,838 B**，SHA-256 `2f7d245e41f689dbfd1fe462ff3f6f7ebf7b904819b4ee216756a7ef67b30512`）；完整 6 附件表见 [RELEASE_NOTES_v0.2.6.md](RELEASE_NOTES_v0.2.6.md)
 2. 运行安装器：可选择安装目录；创建桌面/开始菜单快捷方式；可勾选安装后立即运行。若 SmartScreen 提示未知发布者 → 「更多信息 → 仍要运行」。
 3. 打开后进入「2. 第一次启动」。
 > Windows 实机未验证：窗口自绘按钮、运行环境安装（PowerShell 脚本/CUDA 或 CPU 版 Applio）、路径/中文名/杀软等可能有问题；遇到请保留日志（`%APPDATA%\MusicCover Studio\logs\`）反馈。
@@ -540,7 +540,7 @@ npm run dist:win       # → release/…-x64-setup.exe + …-x64-win.zip（需 W
 
 ### 9.1 设置页
 
-- **应用信息**：应用名 **MusicCover Studio**、版本（v0.2.5 已发布；v0.2.6 本地候选 `0.2.6`）、Electron/Chrome/Node、平台、数据/引擎/应用目录（可复制、可打开工作目录）；打包 app 的菜单栏/Dock/关于面板显示 MusicCover Studio（dev 源码运行菜单栏顶层/Dock 仍显示 Electron，属 Electron 运行时限制，验收以打包 app 为准）。
+- **应用信息**：应用名 **MusicCover Studio**、版本（v0.2.6 已发布；v0.2.5 历史）、Electron/Chrome/Node、平台、数据/引擎/应用目录（可复制、可打开工作目录）；打包 app 的菜单栏/Dock/关于面板显示 MusicCover Studio（dev 源码运行菜单栏顶层/Dock 仍显示 Electron，属 Electron 运行时限制，验收以打包 app 为准）。
 - **界面语言（v0.2.6）**：设置 → 界面语言卡片（`data-testid="settings-language"`）：**简体中文（默认）/ English**；切换保存 `settings.language` 并立即刷新界面、重启保持；`mc.uiLang` 仅首屏缓存；`<html lang>` 同步 `zh-CN`/`en`；详见 **9.4** 与 **Q36/Q37**。
 - **运行环境**：Python/UVR/RVC/多人声/FFmpeg 状态；未安装/未就绪原因；「安装/修复运行环境」（`run_setup`）+ 状态/日志尾部（约 10–40 分钟；**v0.2.3 起自动下载缺失模型约 1.5 GB，首次较久**；完成后自动重探测；失败不再致命——模型失败只警告）；日志位置；手动命令含 `--with-models`/`-WithModels`。
 - **缺失依赖**：顶部提示框「检测到 N 项需要处理」内 **「一键下载缺失依赖（约 X MB）」**（v0.2.3 新增）+ 下方缺失项/大小/总大小 → 「一键下载全部（N 项）」；进度/重检/失败重试；全部就绪提示；安装完成仍有缺失→warning 提示。
@@ -570,7 +570,7 @@ npm run dist:win       # → release/…-x64-setup.exe + …-x64-win.zip（需 W
 | 工具输出（转换/混音） | 手动删 `workspace/tools/convert/`、`workspace/exports/` 中不需要的文件；**设置「清理临时项目」不会删这些输出** |
 | 上传暂存 | `workspace/uploads/`（确保没有正在进行的任务；设置「清理临时项目」不会删它） |
 
-### 9.4 界面语言（v0.2.6，本地候选 · 待发布）
+### 9.4 界面语言（v0.2.6，已发布）
 
 - **默认**：**简体中文**（升级后界面语言不变；不破坏现有中文体验与既有中文回归）。
 - **切换方法**：打开 **设置** → 找到 **界面语言** 卡片（English：**Settings → Language**）→ 在 `应用界面语言`（English: **Interface language**）下拉选择 **English**（或切回 **简体中文**）→ 界面立即保存并刷新为所选语言；**重启应用后保持**。
@@ -726,7 +726,7 @@ v0.2.2 重做了布局：页面内改为**子页签**（如 转换 | 模型库 |
 **Q30：工具页提示「路径无效」/选了文件不能用？**
 工具页只接受工作目录内文件：正常通过「选择文件/添加音频/导入模型」选择（应用会自动复制到 `uploads/`）；若文件被外部移走/改动，请重新选择/添加；不要手填外部路径。
 
-**界面语言（v0.2.6，本地候选 · 待发布）**
+**界面语言（v0.2.6）**
 
 **Q36：界面怎么切英文？重启后还在吗？**
 打开 **设置 → 界面语言** → 下拉选 **English**：立即保存 `settings.language`（`workspace/settings.json`）并刷新界面为英文；**重启应用后保持**；切回 **简体中文** 同理。默认简体中文（升级后不变）；旧 `settings.json` 无 `language` 键按默认中文；非法/未知值归一为 `zh`；其他设置保存不会清掉 `language`。切换会刷新界面（未提交的临时输入/展开状态会重置；已保存项目/结果/设置不受影响）。
@@ -775,13 +775,13 @@ v0.2.2 重做了布局：页面内改为**子页签**（如 转换 | 模型库 |
 
 应用真实截图在 [docs/screenshots/](screenshots/)（v0.2 Electron 版；旧 v0.1 截图已归档替换）。**v0.2.2 最终截图 01–26（68px 单行底栏 + 横向轨道行 + 紧凑左列/长波形）：第 4 轮按紧凑左列/长波形重拍 06/10/22/23/14/26 等；其余按最终包重拍（01–14、16、17、21–26；22–26 新增；06=默认折叠横排、22=展开「特效」+设值+播放中、10=工具混音默认折叠、23=波形拖动）；`15`/`18`–`20` 沿用 v0.2.1 环境/图标/应用名图。最终清单与验证以 `docs/QA_REPORT.md` v0.2.2 定稿为准。**
 
-> **v0.2.6 本地候选截图（总 41 张 = 新增 36–41 + 重拍 15 张 + 沿用 5 张；本地候选 · 待发布；QA §0.3h 终值）**：**新增** `36-settings-language` 427,727B/16:19、`37-settings-en` 363,551B/16:20、`38-home-en` 370,624B/16:19、`39-project-en` 392,485B/16:19、`40-mixer-en` 404,301B/16:19、`41-tools-en` 357,584B/16:21；**重拍** `11-settings` 391,125B/16:16、`12-setup-firstrun` 216,957B/16:19、`13-window-desktop` 2,535,908B/16:22（1× 宿主机 1584×1022，非黑屏）、`21-menubar-dev-electron` 302,973B/16:22、`35` 389,512B/16:13、`33` 179,121B/16:11、`34` 363,408B/16:11、`02` 170,415B/16:15、`14` 312,341B/16:16、`01–09/15–16/17–18/22–28/30` 16:05–16:17 重拍；沿用 `19/20/29/31/32`（**`31` 为 v0.2.5 旧图**：警告态未含新语言卡片；`v023c` 未重跑，已在 §0.3h 注明）；README 第 5 排 4 格缩略图为 `36`/`38`/`39`/`40`（共 20 缩略图 5×4）。
+> **v0.2.6 已发布截图（总 41 张 = 新增 36–41 + 重拍 15 张 + 沿用 5 张；已发布 2026-12-30；QA §0.3h 终值）**：
 >
-> **v0.2.5 已发布截图（35 张 `01`–`35`；已发布 2026-12-30；QA §0.3f 本地候选阶段定稿 292,746B/09:29（历史）+ §0.3g 发布验收定稿 309,394B/10:26:47；report 774,436B/09:29、1189/1189、0 failed、0 errors、35 图、shot_quality 31/35）**：新增/重拍 **`33-project-cover.png`**（178,923B/09:14：v0.2.4 并入——项目流程页头部 84×84 圆角封面 + `MP3` 小标；标题/4 按钮/进度不重叠）、**`34-mixer-left-spacious.png`**（364,013B/09:15：5 轨 + Master 全 0 dB 居中 + 新左列 197/波形 941）、**`35-mixer-volume-center.png`**（**389,968B/09:21**；1440 真实 5 轨——Master 0 dB 居中 + `伴奏 +24.0 dB`（满右半区）/`人声 -24.0 dB`（满左半区）/`test01 +12.0 dB`（半右）+ 削波提示条 `mixer-clip-hint`；展示 0 居中、中点填充方向、中心 0 刻度、±24/±12 显示）；重拍 `34`（364,013B/09:15；5 轨 + Master 全 0 dB 居中、左列 197/波形 941）、`33`（178,923B/09:14）、`28`（364,566B/09:13；EQ 面板 880×389 + 新左列）、`14`（279,035B/09:14；1280 左列 192/波形 786）、`06`（357,090B/09:12）、`10`（408,980B/09:12）、`02`（361,284B/09:14）、`12`（216,920B/09:19；新 0.2.5 包首启）、`13`（907,372B/09:15）、`21`（151,874B/09:16）、`22/23/24/25/27/30/01–09/11/16/17/26`；沿用 `15/18/19/20/29/31/32`。**v0.2.4 本地候选（34 张）作废/历史。**
+> **v0.2.5 已发布截图（历史；35 张 `01`–`35`；2026-12-30 已发布；QA §0.3f
 >
 > **v0.2.3（issue #1）已发布截图（32 张 `01`–`32`；QA 已落盘）**：**新增 `31-settings-warning-download.png`**（真实缺 contentvec `config.json`：提示框「检测到 1 项需要处理」+「一键下载缺失依赖（约 1 MB）」+ 缺失依赖区）与 **`32-home-banner-rvc-missing.png`**（首页缺失态 Banner：`RVC 预训练资源（缺少 contentvec（设置页可一键下载））；1 项依赖待下载（约 1 MB）`）；**`11-settings`（正常无缺失态）**、`12-setup-firstrun`（新包首启含「自动下载缺失模型（约 1.5 GB…）」）、`01-home` 重拍；其余按新 dist/包重拍；**v0.2.3c 终稿：32 张（重拍 27 + 沿用 5）；31=466,424B/09:51、32=329,628B/09:51；详见 QA §0.3c.4**。v0.2.3b 历史（30 张）：**28 = 混音台 EQ 10 段面板打开**（清晰去闷预设：125Hz −1/250 −2/500 −1.5/1k −0.5/2k +1/4k +3/8k +2.5/16k +2；透亮 +1.5；干湿 12%；播放中；Master 顶在遮罩后可见）；**14 = 1280×800 下 EQ 面板打开（完整不溢出）+ Master 顶/底栏精简**；22 = 「特效」仅声像/透亮度/干湿度（无 EQ）；06/10 = 默认（Master 顶 + 各轨「EQ」按钮，无面板）；27=单一进度合并、29=工具音色结果页（含清晰人声状态）、30=Voice 底栏精简；沿用 15/18/19/20。**QA 已重拍（30 张：重拍 25 张 `01`–`14`/`16`/`17`/`21`–`28`/`30` + 沿用 5 张（`15`/`18`/`19`/`20`/`29`；29 为工具结果页，de_muffle 未改、12-28 23:55、与 16 同页））；28=EQ 10 段面板打开、14=1280×800 面板打开；最终 mtime/数字见 `QA_REPORT.md` §0.3b。**
 >
-> **v0.2.6 本地候选验证（本地候选 · 待发布）：**QA §0.3h 定稿（`QA_REPORT.md` 331,733B/16:23:30；`ui_electron_report.json` 943,490B/16:23:01、1352/1352、0 failed、0 errors、41 图、shot_quality 37/41；EN E2E 167/167、35 项 EN 扫描 0 CJK；`qa_timings.json` 47,669B/16:23:04；基线 v0.2.5 1189−legacy flow 68=1121+v0.2.6 增量 231=1352；`published_version=v0.2.5`，v0.2.6 本地候选未发布）****——**EN E2E 167/167（35 项 EN 扫描 0 CJK）；中文回归全 PASS**（v022_flow 79.7s、v022_layout 90.5s、v022_interact 52.5s、v023 95.5s、v024 86.2s、v025 79.9s、desktop、packaged 0.2.6 包 4.33+10.31s、`test_packaging` 13/13 19.636s）；静态 `test_v026_i18n_static` 12/12、language 5/5、后端全套（`test_mixer` 23/23、`test_v023_eq` 7/7、`test_covers_v024` 11/11、`v02_rpc` 6/6、`v02_import_model` 4/4、`test_scripts` 9/9、`test_state` 6/6、`test_downloads_v023` 14/14、`v02_visual` 7/7、`test_v021_assets` 5/5、`test_v02_backend` 7/7 135.7s、`test_pipeline` 191 passed/7 skipped）；**REVIEW 第十二部分（2026-12-30 16:26 本地候选通过；发布通过待签署二）；CI/6 附件/Release 待发布后回填**（当前已发布仍 v0.2.5）。
+> **v0.2.6 发布验收（已发布 2026-12-30）：****QA §0.3h 本地候选定稿（`QA_REPORT.md` 331,733B/16:23:30；`ui_electron_report.json` 943,490B/16:23:01、1352/1352、0 failed、0 errors、41 图、shot_quality 37/41；EN E2E 167/167、35 项 EN 扫描 0 CJK；`qa_timings.json` 47,669B/16:23:04；基线 v0.2.5 1189−legacy flow 68=1121+v0.2.6 增量 231=1352）**；**Release v0.2.6（id 503646577；<https://github.com/Naiteiy/music-cover/releases/tag/v0.2.6>；`MusicCover Studio v0.2.6`；publishedAt 2026-12-30T08:42:16Z / 本地 16:42:16 +08:00；Latest；非 draft/pre；6 个 CI 附件与 1.1/1.2 一致；更新日志 body）；CI run 52712337146 全绿（Windows 2m19s / macOS 5m20s / Publish 51s）；tag `v0.2.6`→`e72fb89`（annotated `6e642d5d…`）；issue #1 open/`Refs #1`；README 发布版 165 行/18,554B（EN 165 行/19,087B；20 缩略图+41 图；link 0）；**QA §0.3i 发布验收定稿（`QA_REPORT.md` 344,722B/16:51:54（§0.3i L889–L935）；`ui_electron_report.json` 955,915B/16:51:41、1352/1352、0 failed、0 errors、41 图、shot_quality 37/41、`published_version=v0.2.6`；`qa_timings.json` 55,944B/16:51:41；Release body=更新日志 13,720 字符/89 行（`strip()`==RN 21,548B/16:52:48 版）、Contributors 无区块/0 mention、issue #1 OPEN/comments 2；README 165 行/18,554B、链接 39/缺失 0、41 图；QA 独立抽样 arm64 dmg+zip sha=digest/挂载/`--app-version`=MusicCover Studio 0.2.6）**；REVIEW 第十二部分 2026-12-30 16:26 本地候选通过 + 2026-12-30 16:56 发布通过（签署二）；详见 QA §0.3i/§0.3h 与 REVIEW 第十二部分。**
 >
 > **v0.2.5 发布验收（已发布 2026-12-30）：**QA §0.3g 定稿（`QA_REPORT.md` 309,394B/10:26:47；`ui_electron_report.json` 783,430B/10:26:44、1189/1189、0 failed、0 errors、35 图、shot_quality 31/35、version `0.2.5 PUBLISHED (2026-12-30)`；`qa_timings.json` 42,995B/10:26:44）**——CI run 52660737328 全绿；Release id 503315231 `MusicCover Studio v0.2.5`（Latest/非 draft-pre/publishedAt 2026-12-30T02:18:47Z）；6 个 CI 附件与 Release digest 一致；Release body=更新日志 12,857 字符/92 行（`strip()` 与源文件相等；源 RN 19,884B/93 行）（`RELEASE_NOTES_v0.2.5.md` 19,884B/93 行；head「MusicCover Studio v0.2.5 更新日志（2026-12-30）」）；Contributors 0/无 1280·1440；issue #1 **OPEN**（2 条评论不变）/`Refs #1`（无实际 Fixes/Closes）；QA 独立下载抽样 arm64.dmg 131,837,718B sha=digest→只读挂载→拷出→`--app-version`=`MusicCover Studio 0.2.5`；README 发布版 **145 行/16,773B**（链接 38/缺失 0；16 精选缩略图 4×4 + 全部 35 张在盘）；x64/Windows 仅 CI 构建未实机；**devmgr T73 独立复核**：CI 包 `test_packaging` **13/13（23.335s）**、CI-app 回归 **54/54**、dmg/zip sha=digest、首启 **13/13**；**REVIEW 第十一部分（v0.2.5 发布，2026-12-30 10:45 发布记录核对通过）**；详见 QA §0.3g 与 REVIEW 第十一部分。**
 >
@@ -889,4 +889,4 @@ v0.2.2 重做了布局：页面内改为**子页签**（如 转换 | 模型库 |
 
 ---
 
-*MusicCover Studio v0.2.5 已发布（2026-12-30）· v0.2.6 本地候选（待发布）· 新手傻瓜教程（Electron 版）· 若与界面实际文案略有差异，以应用与 PRODUCT/QA_REPORT 为准；欢迎反馈。*
+*MusicCover Studio v0.2.6 已发布（2026-12-30）· 新手傻瓜教程

@@ -19,13 +19,13 @@
 
 **MusicCover Studio** is a local-first desktop app for AI song covers: drop in a song, separate vocals and accompaniment, remove reverb and noise, convert the voice with RVC (or train your own voice model), mix with a 10-band EQ, and export WAV / MP3. Everything runs on your machine — **audio never leaves your device**.
 
-Current release: **v0.2.5 (2026-12-30)** — embedded album covers, tidier project-page buttons, a narrower 4-row mixer left column, and volume faders at ±24 dB with 0 dB centered. Available for macOS 12+ (Apple Silicon tested on real hardware) and Windows 10/11 x64 (CI-built).
+Current release: **v0.2.6 (2026-12-30)** — an **English UI option** for the app: Simplified Chinese by default; choose **English** in **Settings → Language** and the UI saves, reloads and persists across restarts, with English copy across all pages and visible backend messages. Everything from v0.2.5 is kept (album covers, project-page buttons, 192/197 mixer column, ±24 dB faders centered at 0 dB, clip hint). Available for macOS 12+ (Apple Silicon tested on real hardware) and Windows 10/11 x64 (CI-built).
 
 ## Quick Links
 
 | Purpose | Link |
 | --- | --- |
-| Download latest (v0.2.5) · changelog & checksums | <https://github.com/Naiteiy/music-cover/releases/tag/v0.2.5> · [RELEASE_NOTES_v0.2.5.md](docs/RELEASE_NOTES_v0.2.5.md) |
+| Download latest (v0.2.6) · changelog & checksums | <https://github.com/Naiteiy/music-cover/releases/tag/v0.2.6> · [RELEASE_NOTES_v0.2.6.md](docs/RELEASE_NOTES_v0.2.6.md) |
 | Getting started · install & troubleshooting | [docs/QUICKSTART.md](docs/QUICKSTART.md) · [docs/INSTALL.md](docs/INSTALL.md) |
 | Screenshots (41) · product spec & acceptance | [docs/screenshots/](docs/screenshots/) · [docs/PRODUCT.md](docs/PRODUCT.md) · [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) |
 | Feedback | [GitHub Issues](https://github.com/Naiteiy/music-cover/issues) |
@@ -80,13 +80,13 @@ Two workflows: a **project flow** for finishing a whole song (new project → se
 
 ## Download & Install
 
-Get the latest build from **[Releases v0.2.5](https://github.com/Naiteiy/music-cover/releases/tag/v0.2.5)** (published 2026-12-30):
+Get the latest build from **[Releases v0.2.6](https://github.com/Naiteiy/music-cover/releases/tag/v0.2.6)** (published 2026-12-30):
 
 | Platform | Recommended download | Notes |
 |---|---|---|
-| macOS Apple Silicon | `MusicCover.Studio-0.2.5-arm64.dmg` | Tested on real hardware; portable build: `…-arm64.zip` |
-| macOS Intel | `MusicCover.Studio-0.2.5-x64.dmg` | CI-built, not tested on real hardware |
-| Windows 10/11 x64 | `MusicCover.Studio-0.2.5-x64-setup.exe` | CI-built, not tested on real hardware; portable build: `…-x64-win.zip` |
+| macOS Apple Silicon | `MusicCover.Studio-0.2.6-arm64.dmg` | Tested on real hardware; portable build: `…-arm64.zip` |
+| macOS Intel | `MusicCover.Studio-0.2.6-x64.dmg` | CI-built, not tested on real hardware |
+| Windows 10/11 x64 | `MusicCover.Studio-0.2.6-x64-setup.exe` | CI-built, not tested on real hardware; portable build: `…-x64-win.zip` |
 
 1. Open the downloaded file. Builds are **unsigned / not notarized**: on first launch, right-click the app in Applications and choose **Open** (or System Settings → Privacy & Security → Open Anyway).
 2. On first run, follow the prompt to **install the runtime** (about 10–40 minutes). Since v0.2.3 this also **downloads the missing models** (about 1.5 GB; RVC pretrained models about 780 MB), so the first run takes longer.
@@ -94,18 +94,18 @@ Get the latest build from **[Releases v0.2.5](https://github.com/Naiteiy/music-c
 4. Once the runtime and models are ready, the app works **offline**. Projects, models and exports live under `~/Library/Application Support/MusicCover Studio/` by default.
 
 <details>
-<summary>SHA-256 checksums (v0.2.5 · 6 CI assets; matches the Release page)</summary>
+<summary>SHA-256 checksums (v0.2.6 · 6 CI assets; matches the Release page)</summary>
 
 | Asset | bytes | SHA-256 |
 |---|---|---|
-| `MusicCover.Studio-0.2.5-arm64.dmg` | 131,837,718 | `da4100717d226900a576a4aeab71d864c48ced58dd4879dfb2628fbc26e4e026` |
-| `MusicCover.Studio-0.2.5-arm64.zip` | 117,835,576 | `95cea69a6d73f9ff5a032d05bea458b682ae184ab0e63ffc59c61d3b90232c4c` |
-| `MusicCover.Studio-0.2.5-x64.dmg` | 137,371,369 | `8c3b0416b343a909217d310a025739d0f29eeab4396199c71171ee58ae523b34` |
-| `MusicCover.Studio-0.2.5-x64.zip` | 121,987,679 | `c38d35d46c2578775517d9da185ed5dee0fd259df74b05e6538e9548dd7148c8` |
-| `MusicCover.Studio-0.2.5-x64-setup.exe` | 121,948,626 | `fc8978934361c6ee32d2396ceeb475e4149b1dd592e5dab1d5604e0c4183980f` |
-| `MusicCover.Studio-0.2.5-x64-win.zip` | 154,003,555 | `9e117efcf46af31b9d676a9f19a8356a765fefdbe41c95218e5b1e35692a6632` |
+| `MusicCover.Studio-0.2.6-arm64.dmg` | 131,939,829 | `a915c4fde1f3552d78630eab13b90ee9b763067ee19bcbe852be10ebcd267aea` |
+| `MusicCover.Studio-0.2.6-arm64.zip` | 117,905,936 | `547b9c2f2d4b4d489250c2c749168ac56e9d1270776d7c0e0315eebb87aec922` |
+| `MusicCover.Studio-0.2.6-x64.dmg` | 137,461,360 | `12e06dd0c1fd457b428defac3536091a760190559c5f2be33877e20eea84e3ed` |
+| `MusicCover.Studio-0.2.6-x64.zip` | 122,058,039 | `785b29721f8cdd5154f3232d3e768009692a34b482b41c87a1c3d299b3c9451d` |
+| `MusicCover.Studio-0.2.6-x64-setup.exe` | 121,992,471 | `6a1a82cb93390aa03e50fa73090276445b7b21302786a8d9a0c4f9f31fb5e0b7` |
+| `MusicCover.Studio-0.2.6-x64-win.zip` | 154,073,838 | `2f7d245e41f689dbfd1fe462ff3f6f7ebf7b904819b4ee216756a7ef67b30512` |
 
-macOS: `shasum -a 256 <file>`; Windows: `Get-FileHash <file> -Algorithm SHA256`. **Full changelog and release notes: [RELEASE_NOTES_v0.2.5.md](docs/RELEASE_NOTES_v0.2.5.md)** (Chinese).
+macOS: `shasum -a 256 <file>`; Windows: `Get-FileHash <file> -Algorithm SHA256`. **Full changelog and release notes: [RELEASE_NOTES_v0.2.6.md](docs/RELEASE_NOTES_v0.2.6.md)** (Chinese).
 
 </details>
 
@@ -120,14 +120,14 @@ npm run dist:mac                            # build for macOS (outputs to releas
 npm run dist:win                            # build for Windows (on Windows or CI)
 ```
 
-## What's new in v0.2.6 (local candidate · unreleased)
+## What's new in v0.2.6 (2026-12-30)
 
 - **UI language: English / 简体中文**: Settings → **Language** (the **Interface language** dropdown, `data-testid="settings-language"`); **Simplified Chinese is the default**; choosing English saves `settings.language`, refreshes the UI immediately and **persists across restarts**; switch back anytime; `<html lang>` follows `zh-CN` / `en`.
 - **Full English UI**: Home, Projects, New project, all three project stages, the four tool pages, Settings, Job center, dialogs, toasts, empty/error states and **visible backend messages** (stage / status / errors) have English copy; `title`/`aria-label`/`placeholder` are localized too.
 - **Not translated & limits**: brand/technical names (MusicCover Studio, UVR, RVC, FFmpeg, `rmvpe`/`fcpe`, WAV/MP3…), user data (projects, songs, models, filenames, paths) and raw logs stay as-is; raw logs (`job.log` lines, setup script output) and uncovered rare/compound backend messages may stay Chinese (or partly Chinese); the native macOS app menu stays Chinese (this update covers the app UI), while system dialogs/file pickers follow the system language.
-- **Everything from v0.2.5 kept**: album cover, project buttons, 4-row 192/197 mixer column, ±24 dB faders centered at 0 dB, clip hint, 10-band EQ, de-electric, `de_muffle` and the issue #1 fixes. See [RELEASE_NOTES_v0.2.6.md](docs/RELEASE_NOTES_v0.2.6.md) (local-candidate draft; checksums filled after release).
+- **Everything from v0.2.5 kept**: album cover, project buttons, 4-row 192/197 mixer column, ±24 dB faders centered at 0 dB, clip hint, 10-band EQ, de-electric, `de_muffle` and the issue #1 fixes. Full changelog: **[RELEASE_NOTES_v0.2.6.md](docs/RELEASE_NOTES_v0.2.6.md)**.
 
-## What's new in v0.2.5 (2026-12-30, released)
+## What's new in v0.2.5 (2026-12-30, released; history)
 
 - **Album cover & project-page buttons**: reads the song's **embedded** cover on import (embedded only, no network; missing/corrupt/unsupported → nothing shown; 84×84 in project header; not on project cards); floating delete removed from project cards, header actions separated/wrappable — no overlap at 1280/1440.
 - **Narrower mixer left column + ±24 dB faders centered at 0 dB**: left column **192 px @1280 / 197 px @1440**, waveforms **786×52 / 941×52**, row height **122**, Master same width/height; track and Master faders `−24…+24 dB`, step 0.5, default 0 dB at center (bipolar fill + 0 dB tick + `−24`/`+24` ends; +24 ≈ 15.85×, −24 ≈ 0.063×); clip hint when Master or any audible track exceeds +12 dB; backend hard-limits to ±1 and logs a warning; default 0 dB export bit-identical.
@@ -150,10 +150,10 @@ Detailed docs are currently written in **Simplified Chinese**; this README cover
 | --- | --- |
 | [QUICKSTART.md](docs/QUICKSTART.md) | Getting started: install, page-by-page walkthrough, FAQ |
 | [INSTALL.md](docs/INSTALL.md) | Install/troubleshooting, model downloads and mirrors, FAQ |
-| [RELEASE_NOTES_v0.2.6.md](docs/RELEASE_NOTES_v0.2.6.md) · [v0.2.5](docs/RELEASE_NOTES_v0.2.5.md) | v0.2.6 (local candidate · unreleased): English UI changelog; v0.2.5 (current release, 2026-12-30): changelog & CI 6-asset checksums |
+| [RELEASE_NOTES_v0.2.6.md](docs/RELEASE_NOTES_v0.2.6.md) · [v0.2.5](docs/RELEASE_NOTES_v0.2.5.md) | v0.2.6 (current release, 2026-12-30): English UI changelog, CI 6-asset checksums, CI and known limits; v0.2.5 (history, 2026-12-30): changelog & historical checksums |
 | [PRODUCT.md](docs/PRODUCT.md) · [ACCEPTANCE.md](docs/ACCEPTANCE.md) · [I18N.md](docs/I18N.md) | Product spec and feature reference; acceptance checklist and release acceptance; v0.2.6 interface-English conventions, glossary, scope & limits |
 | [DE_FAKE.md](docs/DE_FAKE.md) · [MIXER_DSP.md](docs/MIXER_DSP.md) | "Fake/muffled" causes and fixes; brightness/dry-wet/10-band EQ and ±24 dB gain chain |
-| [QA_REPORT.md](docs/QA_REPORT.md) · [REVIEW.md](docs/REVIEW.md) | Test evidence (v0.2.6 local candidate §0.3h: 1352/1352, 41 shots; v0.2.5 release acceptance §0.3g) and engineering review (part 12: local candidate approved 2026-12-30 16:26; part 11) |
+| [QA_REPORT.md](docs/QA_REPORT.md) · [REVIEW.md](docs/REVIEW.md) | Test evidence (v0.2.6 release acceptance §0.3i, 344,722 B/16:51:54: 1352/1352, 41 shots, Release/changelog/issue #1 passed; local candidate §0.3h; v0.2.5 §0.3g) and engineering review (part 12: local candidate 2026-12-30 16:26 + release approved 2026-12-30 16:56 (sign-off 2); part 11) |
 | [ELECTRON.md](docs/ELECTRON.md) · [UI_NOTES.md](docs/UI_NOTES.md) · [COVER_IMPL.md](docs/COVER_IMPL.md) | Electron architecture and packaging, UI notes, album-cover implementation |
 | [RELEASE_NOTES_v0.2.3.md](docs/RELEASE_NOTES_v0.2.3.md) · [ISSUE1_FIX.md](docs/ISSUE1_FIX.md) | v0.2.3 historical release notes; issue #1 fix record |
 | [docs/screenshots/](docs/screenshots/) | 41 real Electron screenshots (v0.2.6 adds 36–41 English/language UI; v0.2.5: 35) |

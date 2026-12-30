@@ -19,13 +19,13 @@
 
 **MusicCover Studio** 是一个本地优先的 AI 翻唱桌面应用：上传一首歌，完成人声/伴奏分离、去混响降噪、RVC 换声（或训练自己的音色）、10 段 EQ 混音，最后导出 WAV / MP3。从导入到导出都在你的电脑上完成，**音频不上传云端**。
 
-当前版本 **v0.2.5（2026-12-30）**：新增专辑封面、整理项目页按钮、混音台左列 4 行再收窄、音量滑块 ±24 dB 且 0 dB 居中。macOS 12+（Apple Silicon 已实机验证）与 Windows 10/11 x64（CI 构建）可用。
+当前版本 **v0.2.6（2026-12-30）**：应用页面新增**英文界面选项**——默认简体中文；**设置 → 界面语言**切 **English** 后保存并刷新界面、重启保持；全站页面与后端可见消息提供英文；其余沿用 v0.2.5（专辑封面、项目页按钮、混音台左列 192/197、音量 ±24 dB 0 dB 居中、削波提示）。macOS 12+（Apple Silicon 已实机验证）与 Windows 10/11 x64（CI 构建）可用。
 
 ## 快速入口
 
 | 用途 | 链接 |
 | --- | --- |
-| 下载最新版（v0.2.5）· 更新日志 / 校验值 | <https://github.com/Naiteiy/music-cover/releases/tag/v0.2.5> · [RELEASE_NOTES_v0.2.5.md](docs/RELEASE_NOTES_v0.2.5.md) |
+| 下载最新版（v0.2.6）· 更新日志 / 校验值 | <https://github.com/Naiteiy/music-cover/releases/tag/v0.2.6> · [RELEASE_NOTES_v0.2.6.md](docs/RELEASE_NOTES_v0.2.6.md) |
 | 新手教程 · 安装与排错 | [docs/QUICKSTART.md](docs/QUICKSTART.md) · [docs/INSTALL.md](docs/INSTALL.md) |
 | 界面截图（35 张） | [docs/screenshots/](docs/screenshots/) |
 | 产品规格与验收 | [docs/PRODUCT.md](docs/PRODUCT.md) · [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md) |
@@ -81,13 +81,13 @@
 
 ## 下载与安装
 
-到 **[Releases v0.2.5](https://github.com/Naiteiy/music-cover/releases/tag/v0.2.5)** 下载（2026-12-30 发布）：
+到 **[Releases v0.2.6](https://github.com/Naiteiy/music-cover/releases/tag/v0.2.6)** 下载（2026-12-30 发布）：
 
 | 平台 | 推荐下载 | 说明 |
 |---|---|---|
-| macOS Apple Silicon | `MusicCover.Studio-0.2.5-arm64.dmg` | 已实机验证；免安装版用 `…-arm64.zip` |
-| macOS Intel | `MusicCover.Studio-0.2.5-x64.dmg` | CI 构建，未实机验证 |
-| Windows 10/11 x64 | `MusicCover.Studio-0.2.5-x64-setup.exe` | CI 构建，未实机验证；免安装版用 `…-x64-win.zip` |
+| macOS Apple Silicon | `MusicCover.Studio-0.2.6-arm64.dmg` | 已实机验证；免安装版用 `…-arm64.zip` |
+| macOS Intel | `MusicCover.Studio-0.2.6-x64.dmg` | CI 构建，未实机验证 |
+| Windows 10/11 x64 | `MusicCover.Studio-0.2.6-x64-setup.exe` | CI 构建，未实机验证；免安装版用 `…-x64-win.zip` |
 
 1. 下载后打开；当前构建**未签名/未公证**，首次需在「应用程序」里**右键 → 打开**（或 系统设置 → 隐私与安全性 → 仍要打开）。
 2. 首次启动按引导**安装运行环境**（约 10–40 分钟）。**v0.2.3 起会同时自动下载缺失模型**（约 1.5 GB；RVC 预训练约 780 MB），首次耗时较长。
@@ -95,18 +95,18 @@
 4. 环境与模型就绪后可**离线使用**；项目、模型与导出文件默认保存在 `~/Library/Application Support/MusicCover Studio/`。
 
 <details>
-<summary>SHA-256 校验值（v0.2.5 · 6 个 CI 附件；与 Release 页一致）</summary>
+<summary>SHA-256 校验值（v0.2.6 · 6 个 CI 附件；与 Release 页一致）</summary>
 
 | 附件 | bytes | SHA-256 |
 |---|---|---|
-| `MusicCover.Studio-0.2.5-arm64.dmg` | 131,837,718 | `da4100717d226900a576a4aeab71d864c48ced58dd4879dfb2628fbc26e4e026` |
-| `MusicCover.Studio-0.2.5-arm64.zip` | 117,835,576 | `95cea69a6d73f9ff5a032d05bea458b682ae184ab0e63ffc59c61d3b90232c4c` |
-| `MusicCover.Studio-0.2.5-x64.dmg` | 137,371,369 | `8c3b0416b343a909217d310a025739d0f29eeab4396199c71171ee58ae523b34` |
-| `MusicCover.Studio-0.2.5-x64.zip` | 121,987,679 | `c38d35d46c2578775517d9da185ed5dee0fd259df74b05e6538e9548dd7148c8` |
-| `MusicCover.Studio-0.2.5-x64-setup.exe` | 121,948,626 | `fc8978934361c6ee32d2396ceeb475e4149b1dd592e5dab1d5604e0c4183980f` |
-| `MusicCover.Studio-0.2.5-x64-win.zip` | 154,003,555 | `9e117efcf46af31b9d676a9f19a8356a765fefdbe41c95218e5b1e35692a6632` |
+| `MusicCover.Studio-0.2.6-arm64.dmg` | 131,939,829 | `a915c4fde1f3552d78630eab13b90ee9b763067ee19bcbe852be10ebcd267aea` |
+| `MusicCover.Studio-0.2.6-arm64.zip` | 117,905,936 | `547b9c2f2d4b4d489250c2c749168ac56e9d1270776d7c0e0315eebb87aec922` |
+| `MusicCover.Studio-0.2.6-x64.dmg` | 137,461,360 | `12e06dd0c1fd457b428defac3536091a760190559c5f2be33877e20eea84e3ed` |
+| `MusicCover.Studio-0.2.6-x64.zip` | 122,058,039 | `785b29721f8cdd5154f3232d3e768009692a34b482b41c87a1c3d299b3c9451d` |
+| `MusicCover.Studio-0.2.6-x64-setup.exe` | 121,992,471 | `6a1a82cb93390aa03e50fa73090276445b7b21302786a8d9a0c4f9f31fb5e0b7` |
+| `MusicCover.Studio-0.2.6-x64-win.zip` | 154,073,838 | `2f7d245e41f689dbfd1fe462ff3f6f7ebf7b904819b4ee216756a7ef67b30512` |
 
-macOS：`shasum -a 256 <file>`；Windows：`Get-FileHash <file> -Algorithm SHA256`。**更新日志 / 完整发布说明见 [RELEASE_NOTES_v0.2.5.md](docs/RELEASE_NOTES_v0.2.5.md)**。
+macOS：`shasum -a 256 <file>`；Windows：`Get-FileHash <file> -Algorithm SHA256`。**更新日志 / 完整发布说明见 [RELEASE_NOTES_v0.2.6.md](docs/RELEASE_NOTES_v0.2.6.md)**。
 
 </details>
 
@@ -121,14 +121,14 @@ npm run dist:mac                       # 打包 macOS（输出 release/）
 npm run dist:win                       # 打包 Windows（需在 Windows 或 CI）
 ```
 
-## v0.2.6 更新（本地候选 · 待发布）
+## v0.2.6 更新（2026-12-30）
 
 - **界面语言可选 English / 简体中文**：设置 → 界面语言（`data-testid="settings-language"`）；**默认简体中文**；选 English 后保存 `settings.language` 并立即刷新界面，**重启后保持**，可随时切回中文；`<html lang>` 同步 `zh-CN` / `en`。
 - **全站英文**：首页、项目列表、新建项目、项目详情三阶段、四个工具页、设置、任务中心、弹窗、toast、空态、校验/错误与**后端可见消息**（阶段 / 状态 / 错误提示）均提供英文；`title`/`aria-label`/`placeholder` 同步英文。
 - **不译与限制**：品牌/技术名（MusicCover Studio、UVR、RVC、FFmpeg、`rmvpe`/`fcpe`、WAV/MP3 等）、用户数据（项目/歌曲/模型/文件名/路径）与原始日志原样；原始日志（`job.log` 行、setup 脚本原始输出）与未覆盖的稀有/复合后端消息可保留中文或部分中文；macOS 原生应用菜单保持中文（本次范围为应用页面），系统对话框/文件选择器按系统语言。
-- **其余沿用 v0.2.5**：封面、项目页按钮、混音台左列 4 行 192/197、±24 dB 0 dB 居中、削波提示、10 段 EQ / 去电音 / `de_muffle` / issue #1 修复不变；详见 [RELEASE_NOTES_v0.2.6.md](docs/RELEASE_NOTES_v0.2.6.md)（本地候选草稿；校验值发布后回填）。
+- **其余沿用 v0.2.5**：封面、项目页按钮、混音台左列 4 行 192/197、±24 dB 0 dB 居中、削波提示、10 段 EQ / 去电音 / `de_muffle` / issue #1 修复不变；完整更新日志见 **[RELEASE_NOTES_v0.2.6.md](docs/RELEASE_NOTES_v0.2.6.md)**。
 
-## v0.2.5 更新（2026-12-30，已发布）
+## v0.2.5 更新（2026-12-30，已发布；历史）
 
 - **专辑封面与项目页按钮**：导入读取**内嵌**封面（仅内嵌、不联网；取不到/损坏/不支持 → 不显示、不占位；流程页头部 84×84，列表卡片不显示）；项目卡片移除浮动删除，头部按钮分隔/可换行，长名 1280/1440 不重叠。
 - **混音台左列更窄 + 音量滑块 ±24 dB 0 dB 居中**：左列 **192@1280 / 197@1440**、波形 **786×52 / 941×52**、行高 **122**、Master 同宽同高；响度/主音量 `-24…+24 dB` 步 0.5、默认 0 dB 居中（中点填充 + 中心 0 刻度 + 端点 `-24`/`+24`；+24≈15.85×、-24≈0.063×）；Master/发声轨 **> +12 dB** 显示削波提示；后端硬限幅 ±1 + 日志告警，默认 0 dB 导出逐位一致。
@@ -150,10 +150,10 @@ npm run dist:win                       # 打包 Windows（需在 Windows 或 CI�
 | [README.en.md](README.en.md) · [docs/I18N.md](docs/I18N.md) | English overview（英文简介）；v0.2.6 界面英文约定/术语表/范围与限制 |
 | [QUICKSTART.md](docs/QUICKSTART.md) | 新手教程：安装、各页面操作、常见问题 FAQ |
 | [INSTALL.md](docs/INSTALL.md) | 安装/排错、模型下载与国内镜像、FAQ |
-| [RELEASE_NOTES_v0.2.6.md](docs/RELEASE_NOTES_v0.2.6.md) · [v0.2.5](docs/RELEASE_NOTES_v0.2.5.md) | v0.2.6（本地候选 · 待发布）：界面英文选项更新日志；v0.2.5（当前已发布，2026-12-30）：更新日志与 CI 6 附件校验 |
+| [RELEASE_NOTES_v0.2.6.md](docs/RELEASE_NOTES_v0.2.6.md) · [v0.2.5](docs/RELEASE_NOTES_v0.2.5.md) | v0.2.6（当前已发布，2026-12-30）：界面英文选项更新日志、下载校验（CI 6 附件）、CI 与已知限制；v0.2.5（历史，2026-12-30 发布）：更新日志与历史校验 |
 | [PRODUCT.md](docs/PRODUCT.md) · [ACCEPTANCE.md](docs/ACCEPTANCE.md) | 产品规格与完整功能说明；验收清单与发布验收 |
 | [DE_FAKE.md](docs/DE_FAKE.md) · [MIXER_DSP.md](docs/MIXER_DSP.md) | “假/闷”成因与优化；透亮度/干湿度/10 段 EQ 与 ±24 dB 增益链路 |
-| [QA_REPORT.md](docs/QA_REPORT.md) · [REVIEW.md](docs/REVIEW.md) | 测试证据（v0.2.6 本地候选 §0.3h：1352/1352、41 图；v0.2.5 发布验收 §0.3g）与评审（第十二部分：本地候选 2026-12-30 16:26 通过；第十一部分） |
+| [QA_REPORT.md](docs/QA_REPORT.md) · [REVIEW.md](docs/REVIEW.md) | 测试证据（v0.2.6 发布验收 §0.3i 定稿 344,722B/16:51:54：1352/1352、41 图、Release/更新日志/issue #1 通过；本地候选 §0.3h；v0.2.5 §0.3g）与评审（第十二部分：本地候选 2026-12-30 16:26 + 2026-12-30 16:56 发布通过（签署二）；第十一部分） |
 | [ELECTRON.md](docs/ELECTRON.md) · [UI_NOTES.md](docs/UI_NOTES.md) · [COVER_IMPL.md](docs/COVER_IMPL.md) | Electron 架构与打包、界面实现备注、专辑封面技术记录 |
 | [RELEASE_NOTES_v0.2.3.md](docs/RELEASE_NOTES_v0.2.3.md) · [ISSUE1_FIX.md](docs/ISSUE1_FIX.md) | v0.2.3 历史发布说明；Issue #1 技术修复记录 |
 | [docs/screenshots/](docs/screenshots/) | 41 张真实 Electron 截图（v0.2.6：新增 36–41 英文/语言界面；v0.2.5：35 张） |

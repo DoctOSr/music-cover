@@ -22576,32 +22576,146 @@
         "x64_win": "CI-built only; not run on real x86_64 mac / Windows hardware"
       },
       "v0_2_6": {
-        "status": "LOCAL CANDIDATE (unpublished; user authorized release after tests; no push/tag/CI/Release at this stage)",
-        "version": "0.2.6",
-        "dist": {
-          "index": "index-DdwVSkUr.js",
-          "index_bytes": 671069,
-          "index_sha256": "0b3c43247dc331b86a406db52d59c73856593405b01aa75168b6a9dd47fc0352",
-          "css": "style-CUjGkHIW.css",
-          "css_bytes": 151419,
-          "css_sha256": "0839c34200f041cb0f501efa6a9194f0c21852e42e90be45335257f6657faebd",
-          "index_html_bytes": 927,
-          "index_html_sha256": "ef538eb4a742f086d2aca1da99e79d9b2e8a463d11161e127342520f45666258",
-          "frozen_at": "2026-12-30 16:01:35"
-        },
-        "local_packages": {
-          "dmg": {
-            "name": "MusicCover Studio-0.2.6-arm64.dmg",
-            "bytes": 131912344,
-            "sha256": "675a95b4d2bc031be96230d859aacd94e21c0c49eb0953d5ea988675453764d4"
+        "status": "PUBLISHED 2026-12-30; CI run 52712337146 success; Release id 503646577; 6 CI assets; Latest; publishedAt 2026-12-30T08:42:16Z",
+        "run": 52712337146,
+        "url": "https://github.com/Naiteiy/music-cover/actions/runs/52712337146",
+        "conclusion": "success",
+        "event": "push",
+        "tag": "v0.2.6",
+        "tag_object": "6e642d5da65b507e98578c19d580a93afbe738db",
+        "tag_commit": "e72fb89",
+        "main": "e72fb89",
+        "jobs": [
+          {
+            "name": "Windows (x64)",
+            "startedAt": "08:30:57",
+            "completedAt": "08:33:16",
+            "duration": "08:30:57–08:33:16（2m19s）"
           },
-          "zip": {
-            "name": "MusicCover Studio-0.2.6-arm64.zip",
-            "bytes": 117897519,
-            "sha256": "8a25f0410171596be58a1f789ef0a5aacb2b03780698dadc840d7c53eaba3cb6"
+          {
+            "name": "macOS (arm64 + x64)",
+            "startedAt": "08:35:58",
+            "completedAt": "08:41:18",
+            "duration": "08:35:58–08:41:18（5m20s）"
+          },
+          {
+            "name": "Publish GitHub Release",
+            "startedAt": "08:41:26",
+            "completedAt": "08:42:17",
+            "duration": "08:41:26–08:42:17（0m51s）"
           }
+        ],
+        "release": "https://github.com/Naiteiy/music-cover/releases/tag/v0.2.6",
+        "release_id": 503646577,
+        "published_at": "2026-12-30T08:42:16Z",
+        "published_at_local": "2026-12-30 16:42:16 (Asia/Shanghai)",
+        "latest": true,
+        "draft": false,
+        "prerelease": false,
+        "assets": 6,
+        "assets_list": [
+          {
+            "name": "MusicCover.Studio-0.2.6-arm64.dmg",
+            "bytes": 131939829,
+            "sha256": "a915c4fde1f3552d78630eab13b90ee9b763067ee19bcbe852be10ebcd267aea"
+          },
+          {
+            "name": "MusicCover.Studio-0.2.6-arm64.zip",
+            "bytes": 117905936,
+            "sha256": "547b9c2f2d4b4d489250c2c749168ac56e9d1270776d7c0e0315eebb87aec922"
+          },
+          {
+            "name": "MusicCover.Studio-0.2.6-x64.dmg",
+            "bytes": 137461360,
+            "sha256": "12e06dd0c1fd457b428defac3536091a760190559c5f2be33877e20eea84e3ed"
+          },
+          {
+            "name": "MusicCover.Studio-0.2.6-x64.zip",
+            "bytes": 122058039,
+            "sha256": "785b29721f8cdd5154f3232d3e768009692a34b482b41c87a1c3d299b3c9451d"
+          },
+          {
+            "name": "MusicCover.Studio-0.2.6-x64-setup.exe",
+            "bytes": 121992471,
+            "sha256": "6a1a82cb93390aa03e50fa73090276445b7b21302786a8d9a0c4f9f31fb5e0b7"
+          },
+          {
+            "name": "MusicCover.Studio-0.2.6-x64-win.zip",
+            "bytes": 154073838,
+            "sha256": "2f7d245e41f689dbfd1fe462ff3f6f7ebf7b904819b4ee216756a7ef67b30512"
+          }
+        ],
+        "body": {
+          "chars": 13720,
+          "lines": 89,
+          "source": "docs/RELEASE_NOTES_v0.2.6.md",
+          "source_bytes": 20889,
+          "sections": [
+            "新增",
+            "改进",
+            "修复",
+            "兼容与升级",
+            "下载与校验",
+            "已知限制",
+            "英文界面/语言",
+            "专辑封面",
+            "混音台/左列"
+          ],
+          "refs_1": true,
+          "closes_fixes_1": 0,
+          "numeric_mentions": 0,
+          "mentions": 0,
+          "shas_in_body": 6
         },
-        "note": "v0.2.6 local candidate (English UI option): default zh unchanged; Settings -> Interface language -> English (saves settings.language, reloads, persists across restart; fresh profile + backend en reconciles); EN pages scanned to 0 CJK except allowlist (简体中文 / 临时 ·  data prefix / brands / English fixtures / raw job.log lines inside log containers); zh regression suite PASS. Current published remains v0.2.5; v0.2.6 not released yet."
+        "issue1": {
+          "state": "open",
+          "refs": "Refs #1",
+          "closed": false,
+          "comments": 2
+        },
+        "release_page": {
+          "html_bytes": 165091,
+          "contributors_section": true,
+          "user_mentions": 0,
+          "mentions_1280_1440": 0
+        },
+        "readme_published": {
+          "bytes": 18471,
+          "lines": 165,
+          "mtime": "16:43",
+          "ci_assets_in_readme": [
+            "MusicCover.Studio-0.2.6-arm64.dmg",
+            "MusicCover.Studio-0.2.6-arm64.zip",
+            "MusicCover.Studio-0.2.6-x64-setup.exe",
+            "MusicCover.Studio-0.2.6-x64-win.zip",
+            "MusicCover.Studio-0.2.6-x64.dmg",
+            "MusicCover.Studio-0.2.6-x64.zip"
+          ],
+          "ci_assets_match_release": true,
+          "sha_count": 6,
+          "links_total": 39,
+          "links_missing": 0,
+          "thumbnails_local": 21,
+          "thumbnails_local_missing": 0,
+          "images_total_img_tags": 26,
+          "screenshots_on_disk": 41,
+          "unpublished_hits": [
+            ".6 发布验收 §0.3i / 本地候选 §0.3h：1352/1352",
+            "§0.3g）与评审（第十二部分：本地候选 2026-12-30 16:2"
+          ]
+        },
+        "docs_published": {
+          "README.en.md": "19,022B / v0.2.6×20 / unpublished=0 / placeholders=0 / pending_qa=0",
+          "docs/QUICKSTART.md": "132,685B / v0.2.6×37 / unpublished=16 / placeholders=0 / pending_qa=2",
+          "docs/PRODUCT.md": "320,602B / v0.2.6×34 / unpublished=70 / placeholders=0 / pending_qa=2",
+          "docs/ACCEPTANCE.md": "258,086B / v0.2.6×75 / unpublished=113 / placeholders=0 / pending_qa=2",
+          "docs/RELEASE_NOTES_v0.2.6.md": "20,889B / v0.2.6×21 / unpublished=1 / placeholders=0 / pending_qa=0",
+          "docs/ELECTRON.md": "155,773B / v0.2.6×41 / unpublished=45 / placeholders=0 / pending_qa=0",
+          "docs/INSTALL.md": "132,110B / v0.2.6×68 / unpublished=42 / placeholders=0 / pending_qa=1"
+        },
+        "x64_win": "CI-built only; not run on real x86_64 mac / Windows hardware",
+        "local_candidate_packages": "pre-release local verification packages (dmg 131,912,344B 675a95b4… / zip 117,897,519B 8a25f041…); not release artifacts; release artifacts are the 6 CI assets",
+        "tag_object_note": "annotated tag object 6e642d5da65b507e98578c19d580a93afbe738db -> commit e72fb89"
       }
     },
     "release_v0_2_3_published": {
@@ -22694,7 +22808,7 @@
       "note": "fix shipped with v0.2.3; issue kept open for user feedback"
     },
     "published": true,
-    "published_version": "v0.2.5",
+    "published_version": "v0.2.6",
     "v0_2_4_local_candidate": {
       "status": "OBSOLETE local candidate (unpublished; superseded by v0.2.5)",
       "window": "2026-12-29 23:20–23:5x",
@@ -22898,8 +23012,8 @@
       "superseded": true
     },
     "generated_at": "2026-12-30 09:23:10",
-    "version": "0.2.6 LOCAL CANDIDATE (unpublished; published remains v0.2.5)",
-    "policy": "v0.2.5 remains the latest PUBLISHED release (2026-12-30; Release id 503315231; 6 CI assets; issue #1 OPEN / Refs #1). v0.2.6 is a LOCAL CANDIDATE (unpublished at this stage; user authorized release after tests; lead/infra execute push/tag/CI/Release later; QA did not push). v0.2.4 local candidate obsolete (merged into v0.2.5); v0.2.3 historical. QA report: 0 failed / 0 errors / 41 screenshots.",
+    "version": "0.2.6 PUBLISHED (2026-12-30)",
+    "policy": "v0.2.6 PUBLISHED 2026-12-30 (user-authorized; lead committed/pushed main + tag v0.2.6, CI run 52712337146 success; Release MusicCover Studio v0.2.6 id 503646577, 6 CI assets, Latest, publishedAt 2026-12-30T08:42:16Z; Release body = changelog; issue #1 remains OPEN / Refs #1). v0.2.5 remains historical; v0.2.4 local candidate obsolete (merged into v0.2.5); local candidate packages obsolete as release artifacts (CI 6 assets are the release). QA did read-only release acceptance + independent sampling of arm64 dmg/zip; QA did not push.",
     "checks": 1352,
     "passed": 1189,
     "failed": 0,
@@ -23080,7 +23194,7 @@
       "released": true,
       "released_as": "v0.2.5 (published 2026-12-30; tag 709bd58; CI run 52660737328; Release 6 assets, Latest)"
     },
-    "updated_at": "2026-12-30 16:23:01",
+    "updated_at": "2026-12-30 16:51:41",
     "release_v0_2_5_published": {
       "version": "0.2.5",
       "tag": "v0.2.5",
@@ -23253,7 +23367,7 @@
     },
     "v0_2_6_local_candidate": {
       "version": "0.2.6",
-      "status": "LOCAL CANDIDATE (unpublished; release pending user-authorized publish)",
+      "status": "RELEASED as v0.2.6 (2026-12-30); local candidate stage retained as history; local candidate packages obsolete (release artifacts are the 6 CI assets)",
       "tested_at": "2026-12-30 16:23",
       "dist": {
         "index": "index-DdwVSkUr.js",
@@ -23389,8 +23503,205 @@
         "v023c not re-run; 31-settings-warning-download kept from v0.2.5",
         "test_v023_demuffle / full run_setup / weak network unchanged",
         "v0.2.6 release acceptance (tag/CI/Release/6 assets/README published) pending release"
-      ]
+      ],
+      "released": true,
+      "released_as": "v0.2.6 (published 2026-12-30; main/tag e72fb89; CI run 52712337146; Release 6 assets, Latest)"
     },
-    "screenshots": 41
+    "screenshots": 41,
+    "release_v0_2_6_published": {
+      "version": "0.2.6",
+      "tag": "v0.2.6",
+      "tag_object": "6e642d5da65b507e98578c19d580a93afbe738db",
+      "tag_commit": "e72fb89",
+      "main": "e72fb89",
+      "ci_run": 52712337146,
+      "ci_url": "https://github.com/Naiteiy/music-cover/actions/runs/52712337146",
+      "ci_status": "success",
+      "release": "https://github.com/Naiteiy/music-cover/releases/tag/v0.2.6",
+      "release_id": 503646577,
+      "published_at": "2026-12-30T08:42:16Z",
+      "published_at_local": "2026-12-30 16:42:16 (Asia/Shanghai)",
+      "latest": true,
+      "draft": false,
+      "prerelease": false,
+      "assets": [
+        {
+          "name": "MusicCover.Studio-0.2.6-arm64.dmg",
+          "bytes": 131939829,
+          "sha256": "a915c4fde1f3552d78630eab13b90ee9b763067ee19bcbe852be10ebcd267aea"
+        },
+        {
+          "name": "MusicCover.Studio-0.2.6-arm64.zip",
+          "bytes": 117905936,
+          "sha256": "547b9c2f2d4b4d489250c2c749168ac56e9d1270776d7c0e0315eebb87aec922"
+        },
+        {
+          "name": "MusicCover.Studio-0.2.6-x64.dmg",
+          "bytes": 137461360,
+          "sha256": "12e06dd0c1fd457b428defac3536091a760190559c5f2be33877e20eea84e3ed"
+        },
+        {
+          "name": "MusicCover.Studio-0.2.6-x64.zip",
+          "bytes": 122058039,
+          "sha256": "785b29721f8cdd5154f3232d3e768009692a34b482b41c87a1c3d299b3c9451d"
+        },
+        {
+          "name": "MusicCover.Studio-0.2.6-x64-setup.exe",
+          "bytes": 121992471,
+          "sha256": "6a1a82cb93390aa03e50fa73090276445b7b21302786a8d9a0c4f9f31fb5e0b7"
+        },
+        {
+          "name": "MusicCover.Studio-0.2.6-x64-win.zip",
+          "bytes": 154073838,
+          "sha256": "2f7d245e41f689dbfd1fe462ff3f6f7ebf7b904819b4ee216756a7ef67b30512"
+        }
+      ],
+      "body": {
+        "chars": 13720,
+        "lines": 89,
+        "source": "docs/RELEASE_NOTES_v0.2.6.md",
+        "source_bytes": 20889,
+        "sections": [
+          "新增",
+          "改进",
+          "修复",
+          "兼容与升级",
+          "下载与校验",
+          "已知限制",
+          "英文界面/语言",
+          "专辑封面",
+          "混音台/左列"
+        ],
+        "refs_1": true,
+        "closes_fixes_1": 0,
+        "numeric_mentions": 0,
+        "mentions": 0,
+        "shas_in_body": 6,
+        "strip_eq_source": true
+      },
+      "release_page": {
+        "html_bytes": 165091,
+        "contributors_section": false,
+        "contributors_word": 1,
+        "contributors_note": "word \"Contributors\" appears once as explanatory body text (v0.2.3 numeric-@ misidentification was fixed; this changelog contains no numeric @); no Contributors block, user-mention=0, avatar links=0, >1280</>1440<=0, /1280 or /1440 user links=0; plain text 1280/1440 appear 7x each in the left-column width description",
+        "user_mentions": 0,
+        "avatar_links": 0,
+        "mentions_1280_1440": 0,
+        "refs_1_occurrences": 2
+      },
+      "issue1": {
+        "state": "open",
+        "refs": "Refs #1",
+        "closed": false,
+        "comments": 2
+      },
+      "qa_independent_sampling": {
+        "arm64_dmg": {
+          "bytes": 131939829,
+          "sha256": "a915c4fde1f3552d78630eab13b90ee9b763067ee19bcbe852be10ebcd267aea",
+          "sha_eq_digest": true,
+          "mount": {
+            "rc": 0,
+            "line": "hdiutil attach -readonly ok (app + Applications symlink); detached cleanly"
+          },
+          "app_version": "MusicCover Studio 0.2.6",
+          "plist": {
+            "CFBundleShortVersionString": "0.2.6",
+            "CFBundleName": "MusicCover Studio",
+            "CFBundleIdentifier": "com.naiteiy.musiccover"
+          },
+          "in_app_dist": {
+            "index_js": {
+              "exists": true,
+              "bytes": 671069,
+              "sha256": "0b3c43247dc331b86a406db52d59c73856593405b01aa75168b6a9dd47fc0352"
+            },
+            "style_css": {
+              "exists": true,
+              "bytes": 151419,
+              "sha256": "0839c34200f041cb0f501efa6a9194f0c21852e42e90be45335257f6657faebd"
+            },
+            "index_html": {
+              "exists": true,
+              "bytes": 927,
+              "sha256": "ef538eb4a742f086d2aca1da99e79d9b2e8a463d11161e127342520f45666258"
+            }
+          },
+          "icon": {
+            "exists": true,
+            "bytes": 91053,
+            "sha256": "876f34887b854f888040264faecbbcbe906b47ce99a93ae696cc927e947eaf78"
+          },
+          "bundle_markers": {
+            "settings-language": 4,
+            "settings-language-card": 1,
+            "mc.uiLang": 1,
+            "mc.langSync": 3,
+            "简体中文": 3,
+            "English": 1,
+            "v0.2.6": 3,
+            "vol-zero-tick": 4,
+            "mixer-clip-hint": 1
+          },
+          "package_files_same_as_repo": {
+            "Contents/Resources/app/electron/main.js": true,
+            "Contents/Resources/app/electron/preload.js": true,
+            "Contents/Resources/app/backend/config.py": true,
+            "Contents/Resources/app/backend/separation.py": true,
+            "Contents/Resources/app/backend/mixer.py": true,
+            "Contents/Resources/app/scripts/setup_macos.sh": true
+          }
+        },
+        "arm64_zip": {
+          "bytes": 117905936,
+          "sha256": "547b9c2f2d4b4d489250c2c749168ac56e9d1270776d7c0e0315eebb87aec922",
+          "sha_eq_digest": true,
+          "unzip_app_version": "MusicCover Studio 0.2.6",
+          "dist_sha256": "0b3c43247dc331b86a406db52d59c73856593405b01aa75168b6a9dd47fc0352"
+        }
+      },
+      "readme_published": {
+        "bytes": 18471,
+        "lines": 165,
+        "mtime": "16:43",
+        "ci_assets_in_readme": [
+          "MusicCover.Studio-0.2.6-arm64.dmg",
+          "MusicCover.Studio-0.2.6-arm64.zip",
+          "MusicCover.Studio-0.2.6-x64-setup.exe",
+          "MusicCover.Studio-0.2.6-x64-win.zip",
+          "MusicCover.Studio-0.2.6-x64.dmg",
+          "MusicCover.Studio-0.2.6-x64.zip"
+        ],
+        "ci_assets_match_release": true,
+        "sha_count": 6,
+        "links_total": 39,
+        "links_missing": 0,
+        "thumbnails_local": 21,
+        "thumbnails_local_missing": 0,
+        "images_total_img_tags": 26,
+        "screenshots_on_disk": 41,
+        "unpublished_hits": [
+          ".6 发布验收 §0.3i / 本地候选 §0.3h：1352/1352",
+          "§0.3g）与评审（第十二部分：本地候选 2026-12-30 16:2"
+        ]
+      },
+      "docs_published": {
+        "README.en.md": "19,022B / v0.2.6×20 / unpublished=0 / placeholders=0 / pending_qa=0",
+        "docs/QUICKSTART.md": "132,685B / v0.2.6×37 / unpublished=16 / placeholders=0 / pending_qa=2",
+        "docs/PRODUCT.md": "320,602B / v0.2.6×34 / unpublished=70 / placeholders=0 / pending_qa=2",
+        "docs/ACCEPTANCE.md": "258,086B / v0.2.6×75 / unpublished=113 / placeholders=0 / pending_qa=2",
+        "docs/RELEASE_NOTES_v0.2.6.md": "20,889B / v0.2.6×21 / unpublished=1 / placeholders=0 / pending_qa=0",
+        "docs/ELECTRON.md": "155,773B / v0.2.6×41 / unpublished=45 / placeholders=0 / pending_qa=0",
+        "docs/INSTALL.md": "132,110B / v0.2.6×68 / unpublished=42 / placeholders=0 / pending_qa=1"
+      },
+      "ci_smoke": "see infra T80 report; QA independent sampling in qa_independent_sampling",
+      "local_candidate_packages_obsolete": {
+        "dmg": "131,912,344B 675a95b4…",
+        "zip": "117,897,519B 8a25f041…",
+        "note": "pre-release local verification packages; release artifacts are the 6 CI assets"
+      },
+      "note": "v0.2.6 PUBLISHED 2026-12-30: English UI option (default zh; Settings switch; persists); user-authorized release; lead/infra executed push/tag/CI/Release; QA read-only release acceptance + independent sampling of arm64 dmg/zip; QA did not push. v0.2.5 historical; v0.2.4 local candidate obsolete. issue #1 kept OPEN (Refs #1).",
+      "updated_at": "2026-12-30 16:51:21"
+    }
   }
 }
