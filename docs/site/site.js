@@ -151,14 +151,32 @@
   function applyDevice() {
     var devEl = $('#hero-device');
     if (devEl) devEl.textContent = device.short;
+    var isWin = device.card === 'win-x64';
     var labelEl = $('#hero-download-label');
-    if (labelEl) labelEl.textContent = '下载 ' + device.label;
+    if (labelEl) labelEl.textContent = isWin ? '下载 Windows 版' : '下载 macOS 版';
     var hero = $('#hero-download');
     if (hero) {
       // Always scroll to the on-page download section; actual files are there.
       hero.href = '#download';
+      hero.dataset.jump = device.card;
       hero.removeAttribute('target');
       hero.removeAttribute('rel');
+    }
+    // Secondary button: the other platform, always visible in the hero.
+    var alt = $('#hero-download-alt');
+    if (alt) {
+      var altLabel = $('#hero-download-alt-label');
+      var altUse = alt.querySelector('svg use');
+      alt.href = '#download';
+      if (isWin) {
+        alt.dataset.jump = 'mac-arm64';
+        if (altLabel) altLabel.textContent = '下载 macOS 版';
+        if (altUse) altUse.setAttribute('href', '#i-apple');
+      } else {
+        alt.dataset.jump = 'win-x64';
+        if (altLabel) altLabel.textContent = '下载 Windows 版';
+        if (altUse) altUse.setAttribute('href', '#i-windows');
+      }
     }
     $$('.dl-card[data-os-card]').forEach(function (card) {
       if (card.dataset.osCard === device.card) {
